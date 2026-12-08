@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 21 · THROAT STABS · KNIFE WEIGHT</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 22 · KNIFE GRIP · THROAT STABS</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -1233,10 +1233,20 @@ const KRES={torso:0.55,neck:0.68,head:0.78,uarm:0.5,thigh:0.52,farm:0.45,shin:0.
 function kRes(K,cap,bump){const r=(KRES[cap.kind]||0.5)+bump;if(r>K.resN){K.resN=r;K.resKind=cap.kind;}}
 // weight: inside a body the blade only follows part of your hand's motion and trails behind it; the hand and arm trail with it.
 // Runs before the arm IK so the elbow follows the dragged hand.
-function knifeWeight(){for(let i=0;i<2;i++){const p=XR.held[i],K=KN[i],h=XR.hands[i],g=XR.grip[i];if(!h||!g)continue;
-  if(!p||p.id!=='knife'||!K||K.p!==p){if(h.userData.kLag){h.userData.kLag=false;if(!h.userData.posed)h.position.set(0,0,0);}continue;}
-  g.updateWorldMatrix(true,false);_kL.copy(K.lag).applyQuaternion(g.getWorldQuaternion(_kQ).invert());
-  h.position.copy(_kL);h.userData.kLag=true;const H=HOLD.knife.p;p.m.position.set(H[0]+_kL.x,H[1]+_kL.y,H[2]+_kL.z);}}
+// How the hand holds it: a hammer grip, the handle running through your fist the way the controller's handle does, so the
+// hand stays where your real hand is; tipped forward a little (as if the wrist were cocked) so the blade points ahead and
+// up rather than straight up. Palm on the outside of the handle, fingers wrapped round it, the index finger in the choil
+// behind the blade, the thumb over the top. (handInGun works out the hand in the knife's own space, like the guns.)
+let KGRIP=null,KNIFE_TILT=0.9;const _kL2=new V3();
+function kGrip(s){if(!KGRIP){const Q=new THREE.Quaternion().setFromAxisAngle(new V3(1,0,0),-KNIFE_TILT),pv=new V3(0,-0.012,0.035);   // turned about the palm
+    KGRIP=[-1,1].map(sg=>{const hk=handInGun(sg,new V3(sg*0.026,0.012,0.005),new V3(sg,0,0),new V3(0,-1,0)),R=Q.clone().multiply(hk.q.clone().invert()),root=pv.clone().sub(pv.clone().applyQuaternion(Q));
+      return {R,hk,pos:root.sub(hk.p.clone().applyQuaternion(R))};});
+    KGRIP.pose={c:[0.9,0.94,0.96,0.98],t:0.85,th:GRIPTH};}return KGRIP[s<0?0:1];}
+// every frame (VR), before the arms: place the knife in the hand (trailing it when it drags through someone) and close the hand round it
+function knifeWeight(){for(let i=0;i<2;i++){const p=XR.held[i],K=KN[i],h=XR.hands[i],g=XR.grip[i];if(!h||!g||!p||p.id!=='knife'||!K||K.p!==p)continue;
+  const KG=kGrip(h.userData.s);g.updateWorldMatrix(true,false);_kL.copy(K.lag).applyQuaternion(g.getWorldQuaternion(_kQ).invert());
+  p.m.quaternion.copy(KG.R);p.m.position.copy(KG.pos).add(_kL);
+  setHandRoot(i,_kQ.copy(KG.R).multiply(KG.hk.q),_kL2.copy(KG.hk.p).applyQuaternion(KG.R).add(p.m.position));h.userData.pose=KGRIP.pose;}}
 // the lag: drag pulls it back against your motion, a spring pulls it home; heavy tissue = slow spring. Out of the body it snaps back.
 function knifeLag(K,i,dt){const R=Math.min(0.92,K.resN),L=K.lag;K.res=R;
   if(R>0){if(K.stuck){const ax=_kL.copy(K.tip).sub(K.base).normalize(),da=K.dc.dot(ax);   // lodged: sideways (ripping) fights hardest, in-and-out less
