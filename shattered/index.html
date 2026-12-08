@@ -584,6 +584,41 @@ function armFit(i,dt){const h=XR.hands[i];if(!h||!h.userData.armG)return;const u
     const q=p.clone();if(typeof solidPush==='function'&&solidPush(q,0.03)){f=Math.max(0.15,(k-1)/10);break;}}
   u.fit+=(f-u.fit)*Math.min(1,dt*(f<u.fit?30:6));   // shrink fast, grow back smoothly
   G.scale.set(1,1,u.fit);const showSleeve=u.fit>0.8;u.sleeve.visible=showSleeve;u.cuff.visible=showSleeve;}
+// Crossing your arms: the two forearms can't pass through each other. Where they'd overlap, one rides over the other by
+// tilting at the wrist (your hands stay exactly where the controllers are). Whichever arm is on top stays on top until you uncross.
+const ARMX={side:null};
+function segClosest(p1,d1,l1,p2,d2,l2){const r=p1.clone().sub(p2),b=d1.dot(d2),c=d1.dot(r),f=d2.dot(r),den=1-b*b;   // unit directions; returns the distance along each
+  let s=den>1e-6?clamp((b*f-c)/den,0,l1):0,t=b*s+f;
+  if(t<0){t=0;s=clamp(-c,0,l1);}else if(t>l2){t=l2;s=clamp(b*l2-c,0,l1);}return [s,t];}
+function armRad(u,x){const len=u.armLen-0.13,z=x/Math.max(0.15,u.fit);return z<len?0.031+0.005*z/len:(z<len+0.045||!u.sleeve.visible)?0.037:0.044;}   // rough half-thickness there: forearm, elbow, sleeve
+function armCross(dt){const H=XR.hands;if(!H[0]||!H[1]||!H[0].userData.armG||!H[1].userData.armG)return;
+  const U=[H[0].userData,H[1].userData],W=[],D=[],PQ=[];
+  for(let i=0;i<2;i++){const u=U[i];if(!u.armQ0){u.armQ0=u.armG.quaternion.clone();u.bend=new THREE.Quaternion();}
+    u.armG.quaternion.copy(u.armQ0);H[i].updateMatrixWorld(true);   // work it out from the natural pose
+    W[i]=u.armG.getWorldPosition(new V3());D[i]=new V3(0,0,1).applyQuaternion(u.armG.getWorldQuaternion(new THREE.Quaternion()));PQ[i]=H[i].getWorldQuaternion(new THREE.Quaternion());}
+  const [s,t]=segClosest(W[0],D[0],U[0].armLen*U[0].fit,W[1],D[1],U[1].armLen*U[1].fit);
+  const sep=W[0].clone().addScaledVector(D[0],s).sub(W[1].clone().addScaledVector(D[1],t)),dist=sep.length(),minD=armRad(U[0],s)+armRad(U[1],t)+0.006;
+  // which way to push them apart: arm 0 goes along n, arm 1 the opposite way
+  let n=null,sd=dist;
+  if(dist>0.012)n=sep.divideScalar(dist);
+  else{const cr=new V3().crossVectors(D[0],D[1]);if(cr.lengthSq()>1e-4){n=cr.normalize();if(ARMX.side?n.dot(ARMX.side)<0:n.y<0)n.negate();sd=sep.dot(n);}}
+  if(n&&ARMX.side&&n.dot(ARMX.side)<0){n.negate();sd=-dist;}   // the centre lines have slid through each other: keep the same arm on top
+  // overlaps right at the wrist (a hand resting on the other arm, like when you jab the syringe in) are left alone
+  const fade=n?clamp((Math.min(s,t)-0.03)/0.06,0,1):0;let pen=0;
+  if(n&&fade>0){if(!ARMX.side&&sd<minD)ARMX.side=n.clone();
+    if(ARMX.side){pen=minD-sd;if(pen<-0.02||pen>0.18){ARMX.side=null;pen=0;}else ARMX.side.copy(n);}}
+  else if(dist>minD+0.02)ARMX.side=null;
+  // the arm that crosses further from its wrist tilts more (it needs less angle); a hand holding the syringe always does the moving
+  const L=[s,t];let w=[s/(s+t+1e-6),t/(s+t+1e-6)];
+  const syr=[0,1].map(i=>!!((XR.held&&XR.held[i]&&XR.held[i].id==='morphine')||(INJ.p&&INJ.hand===i)));
+  if(syr[0]!==syr[1])w=syr[0]?[1,0]:[0,1];
+  const k=1-Math.exp(-dt*25);
+  for(let i=0;i<2;i++){const u=U[i],tq=new THREE.Quaternion();
+    if(pen>0&&w[i]>0){const dir=i?n.clone().negate():n.clone();dir.addScaledVector(D[i],-dir.dot(D[i]));
+      if(dir.lengthSq()>1e-6){dir.normalize();const ang=Math.min(0.6,Math.atan2(pen*w[i]*1.1*fade,Math.max(0.05,L[i])));
+        tq.setFromAxisAngle(new V3().crossVectors(D[i],dir).normalize(),ang);
+        tq.premultiply(PQ[i].clone().invert()).multiply(PQ[i]);}}   // into the hand's own space
+    u.bend.slerp(tq,k);u.armG.quaternion.copy(u.bend).multiply(u.armQ0);}}
 function handPose(i,dt){const h=XR.hands[i];if(!h)return;armFit(i,dt);const u=h.userData,gp=XR.src[i]&&XR.src[i].gamepad;
   let gv=gp&&gp.buttons[1]?gp.buttons[1].value:0,tv=gp&&gp.buttons[0]?gp.buttons[0].value:0;if(XR.held&&XR.held[i])gv=1;
   const k=1-Math.exp(-dt*18);u.grip+=(gv-u.grip)*k;u.trig+=(tv-u.trig)*k;
@@ -728,7 +763,7 @@ function drawWatch(){const x=WATCH.cv.getContext('2d');x.fillStyle='#050807';x.f
   x.fillStyle=P.hp<35?'#f55':'#9fc';x.fillText('HP '+Math.max(0,Math.round(P.hp)),8,26);x.fillStyle='#222';x.fillRect(8,32,112,8);x.fillStyle=P.hp<35?'#f55':'#5c8';x.fillRect(8,32,112*clamp(P.hp/100,0,1),8);
   x.fillStyle=P.battery<20?'#f84':'#cdf';x.fillText(PHONE.held?'BAT '+Math.round(P.battery)+'%':'BAT --',8,64);x.fillStyle='#bbb';x.font='14px monospace';x.fillText('MEM '+P.memories+'/4',8,88);WATCH.tex.needsUpdate=true;}
 XR.held=[null,null];XR.hv=[new V3(),new V3()];XR.lastP=[null,null];
-function xrInput(dt){handPose(0,dt);handPose(1,dt);doorPointStep();const L=XR.src[XR.left],R=XR.src[XR.right],gl=L&&L.gamepad,gr=R&&R.gamepad;
+function xrInput(dt){armCross(dt);handPose(0,dt);handPose(1,dt);doorPointStep();const L=XR.src[XR.left],R=XR.src[XR.right],gl=L&&L.gamepad,gr=R&&R.gamepad;
   const ax=(g,k)=>g&&g.axes&&g.axes.length>k?(Math.abs(g.axes[k])<0.15?0:g.axes[k]):0,bt=(g,k)=>!!(g&&g.buttons[k]&&g.buttons[k].pressed);
   const press=(n,v)=>{const w=XR.prev[n];XR.prev[n]=v;return v&&!w;},release=(n,v)=>{const w=XR.prev[n];XR.prev[n]=v;return !v&&w;};
   const stickDown=[false,false];if(XR.left>=0)stickDown[XR.left]=bt(gl,3);if(XR.right>=0)stickDown[XR.right]=bt(gr,3);const injecting=h=>INJ.p&&INJ.hand===h;
