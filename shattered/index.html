@@ -56,7 +56,7 @@ var ERRS=[];function showErr(e){const m=(e&&(e.message||e.reason&&e.reason.messa
 window.addEventListener('error',e=>showErr(e.error||e.message));window.addEventListener('unhandledrejection',e=>showErr(e.reason));
 
 'use strict';
-// ================= SHATTERED STATIC — web VR remake, Chapter 1 =================
+// ================= SHATTERED STATIC — web VR remake, Chapters 1-5 =================
 const $=s=>document.querySelector(s),V3=THREE.Vector3,clamp=(v,a,b)=>v<a?a:v>b?b:v,rnd=Math.random;
 const COARSE=matchMedia('(pointer:coarse)').matches;
 const renderer=new THREE.WebGLRenderer({canvas:$('#c'),antialias:true,powerPreference:'high-performance'});
@@ -105,8 +105,10 @@ function normalFrom(tex,strength){const src=tex.image,w=src.width,h=src.height,d
 for(const [k,t,st] of [['wall','wall',3],['floor','floor',4],['tile','tile',4],['conc','concrete',5],['wood','wood',3],['door','door',3],['ceil','ceil',3]]){try{MAT[k].normalMap=normalFrom(TEX[t],st);MAT[k].normalScale.set(0.7,0.7);}catch(e){}}
 // ---------- world: colliders, floors, interactables ----------
 const WALLS=[],FLOORS=[],INTER=[],DOORS=[],LIGHTS=[];
+// everything a chapter builds hangs off LVL, so the next chapter can clear it away
+let LVL=new THREE.Group();scene.add(LVL);
 const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
-function mesh(geo,mat,x,y,z,cast){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=!!cast&&!COARSE;m.receiveShadow=true;scene.add(m);return m;}
+function mesh(geo,mat,x,y,z,cast){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=!!cast&&!COARSE;m.receiveShadow=true;LVL.add(m);return m;}
 // solid block from (x0,y0,z0) to (x1,y1,z1)
 function block(x0,y0,z0,x1,y1,z1,mat,solid=true,uv=1){const w=x1-x0,h=y1-y0,d=z1-z0;const g=box(w,h,d);
   if(mat&&mat.map){const uvA=g.attributes.uv,pos=g.attributes.position,nor=g.attributes.normal;for(let i=0;i<uvA.count;i++){const nx=Math.abs(nor.getX(i)),ny=Math.abs(nor.getY(i));const px=pos.getX(i)+x0+w/2,py=pos.getY(i)+y0+h/2,pz=pos.getZ(i)+z0+d/2;
@@ -120,9 +122,9 @@ function room(x0,z0,x1,z1,y,fmat=MAT.floor,h=2.8){block(x0,y-0.2,z0,x1,y,z1,fmat
 // ramp: floor height goes from ya at za to yb at zb (stairs look)
 function ramp(x0,x1,za,zb,ya,yb){const z0=Math.min(za,zb),z1=Math.max(za,zb);FLOORS.push({x0,z0,x1,z1,ramp:true,za,zb,ya,yb});
   const n=Math.round(Math.abs(yb-ya)/0.2);for(let i=0;i<n;i++){const t0=i/n,t1=(i+1)/n,zz0=za+(zb-za)*t0,zz1=za+(zb-za)*t1,yy=ya+(yb-ya)*(t0+t1)/2;block(x0,Math.min(ya,yb)-0.3+(yy-Math.min(ya,yb))*0,Math.min(zz0,zz1),x1,yy,Math.max(zz0,zz1),MAT.conc,false);}}
-function groundAt(x,z,y){let best=-99;for(const f of FLOORS){if(x<f.x0||x>f.x1||z<f.z0||z>f.z1)continue;let h=f.y;if(f.ramp){const t=clamp((z-f.za)/(f.zb-f.za),0,1);h=f.ya+(f.yb-f.ya)*t;}if(h<=y+0.45&&h>best)best=h;}return best;}
+function groundAt(x,z,y){let best=-99;for(const f of FLOORS){if(x<f.x0||x>f.x1||z<f.z0||z>f.z1)continue;let h=f.y;if(f.ramp){const t=clamp((z-f.za)/(f.zb-f.za),0,1);h=f.ya+(f.yb-f.ya)*t;}else if(f.rampX){const t=clamp((x-f.xa)/(f.xb-f.xa),0,1);h=f.ya+(f.yb-f.ya)*t;}if(h<=y+0.45&&h>best)best=h;}return best;}
 function tubeLight(x,y,z,mode,color=0xbfd8ff,inten=1.1,dist=7){const fix=mesh(box(1.2,0.06,0.14),mode==='dead'?MAT.tubeOff:MAT.tubeOn.clone(),x,y-0.04,z);
-  let L=null;if(mode!=='dead'){L=new THREE.PointLight(color,inten,dist,2);L.position.set(x,y-0.3,z);scene.add(L);if(mode==='flicker'&&!COARSE){L.castShadow=false;}}
+  let L=null;if(mode!=='dead'){L=new THREE.PointLight(color,inten,dist,2);L.position.set(x,y-0.3,z);LVL.add(L);if(mode==='flicker'&&!COARSE){L.castShadow=false;}}
   LIGHTS.push({fix,L,mode,base:inten,t:rnd()*9});return fix;}
 function addInter(o){INTER.push(o);return o;}
 
@@ -179,12 +181,12 @@ function buildLevel(){
  // save room
  wallX(6,17,22.4,L0,[[18.5,19.5]]);wallZ(17,6,10,L0);
  block(19.8,L0,8.8,22.2,L0+0.8,9.85,MAT.wood);
- const lamp=new THREE.PointLight(0xffb070,1.1,6,2);lamp.position.set(21,L0+1.8,9);scene.add(lamp);mesh(new THREE.SphereGeometry(0.12,12,8),new THREE.MeshBasicMaterial({color:0xffc890}),21,L0+1.25,9.4);
+ const lamp=new THREE.PointLight(0xffb070,1.1,6,2);lamp.position.set(21,L0+1.8,9);LVL.add(lamp);mesh(new THREE.SphereGeometry(0.12,12,8),new THREE.MeshBasicMaterial({color:0xffc890}),21,L0+1.25,9.4);
  // mailboxes
  for(let i=0;i<6;i++)for(let j=0;j<3;j++)mesh(box(0.5,0.32,0.08),MAT.metal,9.5+i*0.55,L0+1.0+j*0.36,9.82);
  // exit sign + front door
  const ex=mesh(box(0.6,0.22,0.04),new THREE.MeshBasicMaterial({color:0x22ff66}),8.2,L0+2.4,5);ex.rotation.y=Math.PI/2;
- const exl=new THREE.PointLight(0x22ff66,0.6,5,2);exl.position.set(8.6,L0+2.3,5);scene.add(exl);
+ const exl=new THREE.PointLight(0x22ff66,0.6,5,2);exl.position.set(8.6,L0+2.3,5);LVL.add(exl);
  tubeLight(15,L0+2.78,4,'dead');tubeLight(19,L0+2.78,2,'flicker',0xffffff,0.6,7);
  // doors
  makeDoor(7.5,L4,8,'x',1,{ajar:0});makeDoor(4.1,L4,4.5,'x',0.85,{});makeDoor(4,L4,6,'z',0.9,{});
@@ -196,9 +198,9 @@ function buildLevel(){
  const bl=(x,y,z,w,h,ry)=>{const m=mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({color:0x2a0303,roughness:.3,transparent:true,opacity:.85,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),x,y,z);m.rotation.y=ry||0;return m;};
  bl(16,L2+1.2,7.86,1.2,0.9,Math.PI);const fp=bl(18,L2+0.01,3,0.8,2.5);fp.rotation.x=-Math.PI/2;bl(21.9,L4+1.1,6,0.9,1.4,-Math.PI/2);
  // dim cool-blue lights at the way-out points (front door, stairwell, save room) so you can find your way
- for(const [x,y,z] of [[8.7,L0+2.1,4.6],[21.8,L4+2.2,1.0],[19.0,L0+2.2,6.5]]){const l=new THREE.PointLight(0x80a8ff,0.4,4.5,2);l.position.set(x,y,z);scene.add(l);}
+ for(const [x,y,z] of [[8.7,L0+2.1,4.6],[21.8,L4+2.2,1.0],[19.0,L0+2.2,6.5]]){const l=new THREE.PointLight(0x80a8ff,0.4,4.5,2);l.position.set(x,y,z);LVL.add(l);}
  const strip=new THREE.MeshBasicMaterial({color:0x34507a,fog:true});
- for(const D of DOORS){const fr=new THREE.Group();fr.position.copy(D.pivot.position);fr.rotation.y=D.base;scene.add(fr);const st=new THREE.Mesh(box(D.w*0.8,0.025,0.02),strip);st.position.set(D.w/2,2.16,0.17);fr.add(st);const st2=st.clone();st2.position.z=-0.17;fr.add(st2);}
+ for(const D of DOORS){const fr=new THREE.Group();fr.position.copy(D.pivot.position);fr.rotation.y=D.base;LVL.add(fr);const st=new THREE.Mesh(box(D.w*0.8,0.025,0.02),strip);st.position.set(D.w/2,2.16,0.17);fr.add(st);const st2=st.clone();st2.position.z=-0.17;fr.add(st2);}
 }
 // ---------- room details: baseboards, outlets, light switches, pictures, counter clutter ----------
 // All merged into ONE mesh with vertex colours (one draw call), so it costs almost nothing on the Quest.
@@ -244,15 +246,15 @@ function detailRooms(){const parts=[];const UPV=new V3(0,1,0);
   for(const {g,col:c} of ng){const pa=g.attributes.position,na=g.attributes.normal;for(let i=0;i<pa.count;i++){pos[(o+i)*3]=pa.getX(i);pos[(o+i)*3+1]=pa.getY(i);pos[(o+i)*3+2]=pa.getZ(i);
       nor[(o+i)*3]=na.getX(i);nor[(o+i)*3+1]=na.getY(i);nor[(o+i)*3+2]=na.getZ(i);col[(o+i)*3]=c.r;col[(o+i)*3+1]=c.g;col[(o+i)*3+2]=c.b;}o+=pa.count;g.dispose();}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));
-  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.7}));m.receiveShadow=true;scene.add(m);return parts.length;}
+  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.7}));m.receiveShadow=true;LVL.add(m);return parts.length;}
 // ---------- doors ----------
-function makeDoor(x,y,z,axis,w,o){const pivot=new THREE.Group();pivot.position.set(x,y,z);scene.add(pivot);
+function makeDoor(x,y,z,axis,w,o){const pivot=new THREE.Group();pivot.position.set(x,y,z);LVL.add(pivot);
   const panel=new THREE.Mesh(box(w-0.04,2.05,0.06),o.metal?MAT.metal:MAT.door);panel.position.set(w/2,1.03,0);panel.castShadow=true;pivot.add(panel);
   const knob=new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8),MAT.metal);knob.position.set(w-0.12,1.0,0.06);pivot.add(knob);const k2=knob.clone();k2.position.z=-0.06;pivot.add(k2);const lever=new THREE.Mesh(box(0.1,0.018,0.018),MAT.metal);lever.position.set(w-0.17,1.0,0.085);pivot.add(lever);const lv2=lever.clone();lv2.position.z=-0.085;pivot.add(lv2);
   if(axis==='z')pivot.rotation.y=-Math.PI/2;
-  const D={pivot,panel,knob,knob2:k2,grab:null,w,axis,base:pivot.rotation.y,ang:(o.ajar||0),target:(o.ajar||0),locked:!!o.locked,front:!!o.front,y};
+  const D={pivot,panel,knob,knob2:k2,grab:null,w,axis,base:pivot.rotation.y,ang:(o.ajar||0),target:(o.ajar||0),locked:!!o.locked,front:!!o.front,msg:o.msg||null,y};
   DOORS.push(D);addInter({door:D,get pos(){return knob.getWorldPosition(new V3());},r:0.6,get label(){return D.locked?(D.front?'Front door':'Locked'):(D.target>0.5?'Close door':'Open door');},act:()=>useDoor(D)});return D;}
-function useDoor(D){if(D.locked){if(D.front)return EXIT.try();creak(0.3);sms('','It won\'t open.',true);return;}const pp=rig.position;
+function useDoor(D){if(D.locked){if(D.front)return EXIT.try();creak(0.3);sms('',D.msg||'It won\'t open.',true);return;}const pp=rig.position;
   // swing away from the player
   const lp=D.pivot.worldToLocal(pp.clone());D.target=D.target>0.3?0:(lp.z>0?-1.5:1.5);creak(0.6);noise(D.pivot.position,5);}
 function doorStep(dt){for(const D of DOORS){D.ang+=(D.target-D.ang)*(1-Math.exp(-dt*4));let r=0;if(D.rattle>0){D.rattle-=dt;r=Math.sin(D.rattle*70)*0.025;}D.pivot.rotation.y=D.base+D.ang+r;}}   // smooth slerp-style swing
@@ -364,7 +366,7 @@ const DRUG={k:0,hold:0,lp:null,ring:null,rg:null,beat:0,warned:false,veil:null,g
   // a faint warm wash over everything
   DRUG.ghost=new THREE.Mesh(new THREE.PlaneGeometry(0.7,0.7),new THREE.MeshBasicMaterial({color:0xff9a50,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false,blending:THREE.AdditiveBlending}));
   DRUG.ghost.position.z=-0.11;DRUG.ghost.renderOrder=1000;DRUG.ghost.visible=false;camera.add(DRUG.ghost);})();
-const FOG0=scene.fog.color.clone(),FOGD=scene.fog.density,HEMI=scene.children.find(o=>o.isHemisphereLight),HEMI_I=HEMI?HEMI.intensity:0,HEMI_C=HEMI?HEMI.color.clone():null;
+const FOG0=scene.fog.color.clone(),HEMI=scene.children.find(o=>o.isHemisphereLight),HEMI_C=HEMI?HEMI.color.clone():null;let FOGD=scene.fog.density,HEMI_I=HEMI?HEMI.intensity:0;
 const FOG_HIGH=new THREE.Color(0x3a2616),HEMI_HIGH=new THREE.Color(0x5a3a28);
 // overdose: past OD_AT the whole world runs at half speed (you too), and your view sways. It can't kill you.
 const OD_AT=1.3;
@@ -400,8 +402,8 @@ const NOISES=[];function noise(p,r){NOISES.push({p:p.clone?p.clone():new V3(p.x,
 // Tall, starved, joints bent the wrong way, head wrapped in dirty gauze with one torn hole, arms too long; it jerks and freezes.
 const ENEMIES=[];
 // ---------- monster pathfinding: a walkable grid per floor, A* to the target ----------
-const NAV={};const NC=0.4;
-function navFor(y){const k=Math.round(y);if(NAV[k])return NAV[k];const x0=-1,z0=-1,W=Math.ceil(31/NC),H=Math.ceil(18/NC),g=new Uint8Array(W*H);
+const NAV={};const NC=0.4;let NAVB={x0:-1,z0:-1,w:31,h:18};   // the area the grid covers (each chapter sets its own)
+function navFor(y){const k=Math.round(y);if(NAV[k])return NAV[k];const x0=NAVB.x0,z0=NAVB.z0,W=Math.ceil(NAVB.w/NC),H=Math.ceil(NAVB.h/NC),g=new Uint8Array(W*H);
   for(let j=0;j<H;j++)for(let i=0;i<W;i++){const x=x0+(i+0.5)*NC,z=z0+(j+0.5)*NC;const gh=groundAt(x,z,y+0.3);let ok=gh>-50&&Math.abs(gh-y)<0.6;
     if(ok)for(const w of WALLS){if(inBox(x,z,y+0.35,y+1.7,w,0.26)){ok=false;break;}}g[j*W+i]=ok?1:0;}
   return NAV[k]={x0,z0,W,H,g};}
@@ -430,7 +432,7 @@ function makeTwitcher(x,y,z,patrol){const g=new THREE.Group(),sk=new THREE.MeshS
   const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.2,0.58,0);torso.add(sh);sh.add(limb(0.04,0.03,0.5,sk));const el=new THREE.Group();el.position.y=-0.5;sh.add(el);el.add(limb(0.03,0.022,0.5,sk));
     const hand=new THREE.Group();hand.position.y=-0.5;el.add(hand);for(let f=0;f<4;f++){const fg=limb(0.007,0.004,0.16,sk);fg.position.x=(f-1.5)*0.015;fg.rotation.x=0.2;hand.add(fg);}return {sh,el};});
   const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.1,0,0);hips.add(hp);hp.add(limb(0.06,0.045,0.5,cloth));const kn=new THREE.Group();kn.position.y=-0.5;hp.add(kn);kn.add(limb(0.045,0.035,0.5,sk));return {hp,kn};});
-  g.traverse(o=>{if(o.isMesh){o.castShadow=true;}});g.position.set(x,y,z);scene.add(g);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;}});g.position.set(x,y,z);LVL.add(g);
   const E={g,hips,torso,neck,head,arms,legs,pos:new V3(x,y,z),vel:new V3(),yaw:0,hp:60,state:'patrol',aware:0,patrol,pi:0,wait:0,walk:0,burst:0,freeze:0,atk:0,stag:0,lastSeen:new V3(),seenT:99,speed:0,dead:false,deadT:0,clickT:0,twT:0,tw:new V3()};
   ENEMIES.push(E);return E;}
 const _ep=new V3(),_hp=new V3();
@@ -736,15 +738,21 @@ CHEST.mark=new THREE.Mesh(new THREE.TorusGeometry(0.05,0.006,6,20),new THREE.Mes
 const HOLD={phone:{p:[0,0.029,-0.091],r:[-1.0,0,0]},knife:{p:[0,-0.01,-0.03],r:[-0.35,0,0]},morphine:{p:[0,-0.005,-0.04],r:[-0.3,0,0]},battery:{p:[0,0,-0.04],r:[-0.3,0,0]},
   tape:{p:[0,0.01,-0.07],r:[-1.1,0,0]},note:{p:[0,0.02,-0.1],r:[-1.15,0,0]},photo:{p:[0,0.02,-0.09],r:[-1.15,0,0]}};
 function paperTex(lines,photo){return cvTex(256,320,(x,w,h)=>{x.fillStyle='#d9d1b9';x.fillRect(0,0,w,h);grime(x,w,h,14,.12);
-  if(photo){x.fillStyle='#57616a';x.fillRect(16,16,w-32,h-90);x.fillStyle='#8c8a78';x.fillRect(16,h*0.55,w-32,h*0.22);x.fillStyle='#2a2522';x.fillRect(60,90,34,90);x.fillRect(120,84,34,96);x.beginPath();x.arc(77,80,15,0,7);x.arc(137,74,15,0,7);x.fill();
-    x.fillStyle='#d9d1b9';x.beginPath();x.moveTo(w-70,0);for(let y=0;y<h;y+=12)x.lineTo(w-70+(rnd()-0.5)*16,y);x.lineTo(w,h);x.lineTo(w,0);x.fill();}
-  x.fillStyle='#1a1a2a';x.font=(photo?'bold 18px':'bold 22px')+' "Courier New",monospace';let y=photo?h-56:44;for(const l of lines){for(const ln of wrap(l,photo?20:17)){x.fillText(ln,18,y);y+=26;}y+=6;}});}
+  if(photo){const warm=photo==='whole';x.fillStyle=warm?'#7a8fa0':'#57616a';x.fillRect(16,16,w-32,h-90);x.fillStyle=warm?'#b0a080':'#8c8a78';x.fillRect(16,h*0.55,w-32,h*0.22);x.fillStyle='#2a2522';
+    if(photo==='piece'){x.fillRect(110,86,32,94);x.beginPath();x.arc(126,76,15,0,7);x.fill();x.fillStyle='#d9d1b9';x.beginPath();x.moveTo(70,0);for(let y=0;y<h;y+=12)x.lineTo(70+(rnd()-0.5)*16,y);x.lineTo(0,h);x.lineTo(0,0);x.fill();}
+    else{x.fillRect(60,90,34,90);x.fillRect(120,84,34,96);x.beginPath();x.arc(77,80,15,0,7);x.arc(137,74,15,0,7);x.fill();
+      if(warm){x.fillRect(182,88,32,92);x.beginPath();x.arc(198,78,15,0,7);x.fill();}
+      else{x.fillStyle='#d9d1b9';x.beginPath();x.moveTo(w-70,0);for(let y=0;y<h;y+=12)x.lineTo(w-70+(rnd()-0.5)*16,y);x.lineTo(w,h);x.lineTo(w,0);x.fill();}}}
+  // the writing shrinks to fit longer notes
+  x.fillStyle='#1a1a2a';if(photo){x.font='bold 18px "Courier New",monospace';let y=h-56;for(const l of lines){for(const ln of wrap(l,20)){x.fillText(ln,18,y);y+=26;}y+=6;}return;}
+  let fs=22,wr=17,lh=26;for(const [a,b,c] of [[22,17,26],[18,21,21],[15,26,18],[13,30,15]]){fs=a;wr=b;lh=c;let n=0;for(const l of lines)n+=wrap(l,wr).length*lh+6;if(44+n<h-6)break;}
+  x.font='bold '+fs+'px "Courier New",monospace';let y=fs+18;for(const l of lines){for(const ln of wrap(l,wr)){x.fillText(ln,14,y);y+=lh;}y+=6;}});}
 function propMesh(id,o){let m;
   if(id==='knife'){m=new THREE.Group();const b=new THREE.Mesh(box(0.024,0.02,0.11),MAT.dark);m.add(b);const bl=new THREE.Mesh(box(0.004,0.024,0.12),MAT.metal);bl.position.z=-0.115;m.add(bl);}
   else if(id==='morphine')m=makeSyringe();
   else if(id==='battery'){m=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.008,0.05,12),new THREE.MeshStandardMaterial({color:0xc8a020,metalness:.5,roughness:.4}));m.geometry.rotateX(Math.PI/2);}
   else if(id==='tape'){m=new THREE.Group();m.add(new THREE.Mesh(box(0.1,0.065,0.014),new THREE.MeshStandardMaterial({color:0x1c1c1c})));const lab=new THREE.Mesh(new THREE.PlaneGeometry(0.08,0.03),MAT.paper);lab.position.set(0,0.012,0.0075);m.add(lab);}
-  else if(id==='note'||id==='photo'){m=new THREE.Mesh(box(id==='note'?0.13:0.11,id==='note'?0.16:0.13,0.002),[MAT.paper,MAT.paper,MAT.paper,MAT.paper,new THREE.MeshStandardMaterial({map:paperTex(o.lines,id==='photo'),roughness:1}),MAT.paper]);}
+  else if(id==='note'||id==='photo'){m=new THREE.Mesh(box(id==='note'?0.13:0.11,id==='note'?0.16:0.13,0.002),[MAT.paper,MAT.paper,MAT.paper,MAT.paper,new THREE.MeshStandardMaterial({map:paperTex(o.lines,id==='photo'?(o.photo||'torn'):false),roughness:1}),MAT.paper]);}
   else if(id==='phone')m=PHONE.g;
   else if(id==='cap')m=new THREE.Group();
   m.traverse&&m.traverse(c=>{if(c.isMesh)c.castShadow=true;});return m;}
@@ -769,12 +777,12 @@ function makeSyringe(){const m=new THREE.Group(),cyl=(r,l,mat,seg)=>{const c=new
   m.userData={liq,pl,cap,dose:1,capOn:true};setSyrDose(m,1);return m;}
 const SY_TIP=-SY_LEN/2-0.059; // needle tip, local z
 function setSyrDose(m,d){const u=m.userData;u.dose=d;const back=-SY_LEN/2+SY_LEN*d;u.pl.position.z=back;u.liq.visible=d>0.01;u.liq.scale.y=Math.max(0.001,SY_LEN*d-0.006);u.liq.position.z=(-SY_LEN/2+back)/2-0.003;}
-function pickup(id,x,y,z,label,extra,o){const m=propMesh(id,o||{});m.position.set(x,y,z);if(id==='note'||id==='photo')m.rotation.set(-Math.PI/2,0,(rnd()-0.5)*0.6);scene.add(m);
-  const p={id,m,label,extra,hand:-1,slot:-1,vel:new V3(),rest:true,taken:false};PROPS.push(p);return p;}
+function pickup(id,x,y,z,label,extra,o){o=o||{};const pp=o.key&&PAPERS[o.key];if(pp){o.lines=pp.lines;o.photo=pp.photo;}const m=propMesh(id,o);m.position.set(x,y,z);if(id==='note'||id==='photo')m.rotation.set(-Math.PI/2,0,(rnd()-0.5)*0.6);scene.add(m);
+  const p={id,m,label,extra,hand:-1,slot:-1,vel:new V3(),rest:true,taken:false,key:o.key,mem:!!(pp&&pp.mem)};PROPS.push(p);return p;}
 const owned=id=>PROPS.some(p=>p.id===id&&(p.hand>=0||p.slot>=0||p.chest));
 function propHand(p){return p.hand>=0?XR.grip[p.hand]:null;}
 function holdProp(p,i){if(p.slot>=0){SLOTS[p.slot].prop=null;p.slot=-1;}p.chest=false;p.retT=0;const g=XR.grip[i];if(!g)return;g.add(p.m);const H=HOLD[p.id]||{p:[0,0,-0.05],r:[0,0,0]};p.m.position.set(...H.p);p.m.rotation.set(...H.r);p.m.scale.setScalar(1);p.hand=i;XR.held[i]=p;
-  if(!p.taken){p.taken=true;if(p.id==='photo')P.memories++;if(p.id==='phone')takePhone();if(p.extra)p.extra();}tick();vrHaptic(i,0.45,40);}
+  if(!p.taken){p.taken=true;if(p.mem)memory(p.key);if(p.id==='phone')takePhone();if(p.extra)p.extra();}tick();vrHaptic(i,0.45,40);}
 function releaseProp(i){const p=XR.held[i];if(!p)return;XR.held[i]=null;p.hand=-1;const wp=p.m.getWorldPosition(new V3()),wq=p.m.getWorldQuaternion(new THREE.Quaternion());
   // phone over your chest: clip it on as a hands-free torch
   if(p.id==='phone'&&wp.distanceTo(CHEST.w)<0.22){dockPhone(p);vrHaptic(i,0.6,50);return;}
@@ -904,6 +912,11 @@ function xrInput(dt){bodyStep(dt);armIK(0);armIK(1);armCross(dt);upperArms();han
     a=clamp(a,-1.7,1.7);if(Math.abs(a-D.ang)>0.25&&rnd()<dt*4)creak(0.25);D.ang=D.target=a;}
   return {mx,my};}
 function fingerTip(i){const h=XR.hands[i];if(h&&h.userData.tip){h.updateMatrixWorld(true);return h.userData.tip.getWorldPosition(new V3());}return XR.grip[i].localToWorld(new V3(0,-0.01,-0.11));}
+// put the player at a spot (and facing a way). In VR the rig moves so that your head lands there, wherever you stand in your room.
+function placeAt(pos,yaw){P.pos.copy(pos);P.lastPos.copy(pos);P.vel.set(0,0,0);P.place={yaw:yaw==null?null:yaw,n:4};doPlace();}
+function doPlace(){const q=P.place;if(!q)return;const head=playerHead(new V3());
+  if(q.yaw!=null){const f=lookDir(),hy=Math.atan2(-f.x,-f.z);snapTurn(Math.atan2(Math.sin(q.yaw-hy),Math.cos(q.yaw-hy)));playerHead(head);}
+  rig.position.x+=P.pos.x-head.x;rig.position.z+=P.pos.z-head.z;rig.position.y=P.pos.y;rig.updateMatrixWorld(true);if(--q.n<=0)P.place=null;}
 function snapTurn(a){const head=playerHead(new V3());rig.position.sub(head);rig.position.applyAxisAngle(new V3(0,1,0),a);rig.position.add(head);rig.rotation.y+=a;}
 function handGrab(i){const g=XR.grip[i];if(!g||XR.held[i])return;const h=g.getWorldPosition(new V3());
   // 1) reach into the bag: take the item nearest your hand
@@ -914,7 +927,7 @@ function handGrab(i){const g=XR.grip[i];if(!g||XR.held[i])return;const h=g.getWo
   let best=null,bd=0.24;for(const p of PROPS){if(p.hand>=0||p.slot>=0)continue;const d=p.m.getWorldPosition(new V3()).distanceTo(h);if(d<bd){bd=d;best=p;}}if(best){holdProp(best,i);return;}
   // 3) a door handle
   let dd=null,dbd=0.2;for(const D of DOORS){const k=D.knob.getWorldPosition(new V3()),k2=D.knob2.getWorldPosition(new V3());const d=Math.min(k.distanceTo(h),k2.distanceTo(h));if(d<dbd){dbd=d;dd=D;}}
-  if(dd){if(dd.front){EXIT.try();return;}dd.grab=i;vrHaptic(i,0.4,40);if(dd.locked){creak(0.3);sms('',dd===KEYPAD.door?'Locked. There\'s a keypad on the wall.':'It won\'t open.',true);}return;}
+  if(dd){if(dd.front){EXIT.try();return;}dd.grab=i;vrHaptic(i,0.4,40);if(dd.locked){creak(0.3);sms('',dd===KEYPAD.door?'Locked. There\'s a keypad on the wall.':(dd.msg||'It won\'t open.'),true);}return;}
   // 4) anything else you can use with a grab
   let it=null,ib=0.3;for(const q of INTER){if(q.poke||q.door||q.kp)continue;const d=q.pos.distanceTo(h);if(d<ib){ib=d;it=q;}}if(it){it.act();vrHaptic(i,0.5,40);}}
 function attachWatch(){const g=XR.grip[XR.left>=0?XR.left:0];if(!g)return;g.add(WATCH.g);WATCH.g.position.set(0,0.0,0.07);WATCH.g.rotation.set(0,0,Math.PI/2);}
@@ -929,7 +942,7 @@ function doorFor(i){const g=XR.grip[i],c=XR.ctrl[i];if(!g||!c)return null;const 
   // nothing solid in between?
   if(!los(o,hits[0].point.clone().addScaledVector(d,-0.05)))return null;return DOORS.find(D=>D.panel===hits[0].object)||null;}
 function triggerDoor(D,i){if(D.front){EXIT.try();return;}
-  if(D.locked){D.rattle=0.35;creak(0.4);vrHaptic(i,0.6,120);noise(D.pivot.position,4);if(!D.rattleMsg||performance.now()-D.rattleMsg>4000){D.rattleMsg=performance.now();sms('',D===KEYPAD.door?'Locked. There\'s a keypad on the wall.':'It won\'t open.',true);}return;}
+  if(D.locked){D.rattle=0.35;creak(0.4);vrHaptic(i,0.6,120);noise(D.pivot.position,4);if(!D.rattleMsg||performance.now()-D.rattleMsg>4000){D.rattleMsg=performance.now();sms('',D===KEYPAD.door?'Locked. There\'s a keypad on the wall.':(D.msg||'It won\'t open.'),true);}return;}
   useDoor(D);vrHaptic(i,0.3,50);}
 function doorPointStep(){for(let i=0;i<2;i++){const L=DLASER[i];L.visible=false;if(XR.held[i]||!XR.ctrl[i]||!XR_ON())continue;const c=XR.ctrl[i];c.updateMatrixWorld();
     const o=new V3().setFromMatrixPosition(c.matrixWorld),d=new V3(0,0,-1).transformDirection(c.matrixWorld);_dray.set(o,d);_dray.far=2.6;const hits=_dray.intersectObjects(DOORS.map(D=>D.panel),false);
@@ -945,8 +958,8 @@ function readNote(text){readerOpen=true;$('#rtext').textContent=text;$('#reader'
 function closeReader(){readerOpen=false;$('#reader').style.display='none';VRT.m.visible=false;}
 
 // ---------- keypad (0413) ----------
-const KP={btns:[],disp:null,dcv:null};
-function buildKeypad(){const g=new THREE.Group();g.position.set(22.25,L4+1.25,1.85);g.rotation.y=-Math.PI/2;scene.add(g);
+const KP={btns:[],disp:null,dcv:null,code:'0413',onOK:null};
+function buildKeypad(x=22.25,y=L4+1.25,z=1.85,ry=-Math.PI/2,code='0413',onOK=null){KP.btns=[];KP.code=code;KP.onOK=onOK;KEYPAD.entered='';const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;LVL.add(g);
   g.add(new THREE.Mesh(box(0.2,0.3,0.03),MAT.metal));const cv=document.createElement('canvas');cv.width=128;cv.height=32;KP.dcv=cv;const tex=new THREE.CanvasTexture(cv);KP.dtex=tex;
   const disp=new THREE.Mesh(new THREE.PlaneGeometry(0.16,0.04),new THREE.MeshBasicMaterial({map:tex}));disp.position.set(0,0.11,0.017);g.add(disp);
   const keys=['1','2','3','4','5','6','7','8','9','C','0','OK'];keys.forEach((k,i)=>{const b=new THREE.Mesh(box(0.045,0.035,0.015),new THREE.MeshStandardMaterial({color:0x2a2a2a}));b.position.set(-0.055+(i%3)*0.055,0.055-Math.floor(i/3)*0.045,0.02);g.add(b);
@@ -954,10 +967,10 @@ function buildKeypad(){const g=new THREE.Group();g.position.set(22.25,L4+1.25,1.
     KP.btns.push({k,m:b});addInter({get pos(){return b.getWorldPosition(new V3());},r:0.09,label:'Press '+k,act:()=>kpPress(k),kp:true});});
   const l=new THREE.PointLight(0x88ff88,0.25,1.2,2);l.position.set(0,0,0.1);g.add(l);kpDraw();}
 function kpDraw(msg){const x=KP.dcv.getContext('2d');x.fillStyle='#061';x.fillRect(0,0,128,32);x.fillStyle='#8f8';x.font='bold 22px monospace';x.fillText(msg||(KEYPAD.entered+'____').slice(0,4),20,24);KP.dtex.needsUpdate=true;}
-function kpPress(k){if(!KEYPAD.door.locked)return;const b=KP.btns.find(q=>q.k===k);if(b){b.m.position.z=0.012;setTimeout(()=>b.m.position.z=0.02,120);}
+function kpPress(k){if(!KEYPAD.door||!KEYPAD.door.locked)return;const b=KP.btns.find(q=>q.k===k);if(b){b.m.position.z=0.012;setTimeout(()=>b.m.position.z=0.02,120);}
   if(k==='C'){KEYPAD.entered='';beep(true);kpDraw();return;}
-  if(k==='OK'){if(KEYPAD.entered==='0413'){beep(true);setTimeout(()=>beep(true),120);KEYPAD.door.locked=false;P.flags.ch1_stair_open=true;kpDraw('OPEN');sms('UNKNOWN','down is the only way out. it always was.');}
-    else{beep(false);noise(new V3(22,L4,1.5),22);kpDraw('ERR');KEYPAD.entered='';setTimeout(()=>kpDraw(),800);}return;}
+  if(k==='OK'){if(KEYPAD.entered===KP.code){beep(true);setTimeout(()=>beep(true),120);KEYPAD.door.locked=false;kpDraw('OPEN');if(KP.onOK)KP.onOK();}
+    else{beep(false);noise(KEYPAD.door.pivot.position,22);kpDraw('ERR');KEYPAD.entered='';setTimeout(()=>kpDraw(),800);}return;}
   if(KEYPAD.entered.length<4){KEYPAD.entered+=k;beep(true);kpDraw();}}
 
 // ---------- story ----------
@@ -965,10 +978,17 @@ const TRIG=[];
 function trigger(id,x0,y,z0,x1,z1,f){TRIG.push({id,x0,z0,x1,z1,y,f});}
 function storyStep(){for(let i=TRIG.length-1;i>=0;i--){const t=TRIG[i];if(P.flags['t_'+t.id])continue;if(Math.abs(P.pos.y-t.y)<1.5&&P.pos.x>t.x0&&P.pos.x<t.x1&&P.pos.z>t.z0&&P.pos.z<t.z1){P.flags['t_'+t.id]=true;t.f();}}}
 let dread=0,bigLightDone=false;
-function bigLight(){if(bigLightDone)return;bigLightDone=true;click();const L=new THREE.PointLight(0xffffff,2.2,10,2);L.position.set(2.5,L4+2.6,2.2);scene.add(L);stinger();shriek(0.5);let n=0;
-  const iv=setInterval(()=>{L.intensity=rnd()<0.5?0:2.5;n++;if(n>14){clearInterval(iv);scene.remove(L);sms('UNKNOWN','i told you.');noise(new V3(2,L4,2),40);dread=1;}},70);}
+function bigLight(){if(bigLightDone)return;bigLightDone=true;click();const L=new THREE.PointLight(0xffffff,2.2,10,2);L.position.set(2.5,L4+2.6,2.2);LVL.add(L);stinger();shriek(0.5);let n=0;
+  const iv=setInterval(()=>{L.intensity=rnd()<0.5?0:2.5;n++;if(n>14){clearInterval(iv);L.parent&&L.parent.remove(L);sms('UNKNOWN','i told you.');noise(new V3(2,L4,2),40);dread=1;}},70);}
 const NOTE_LINES=['Laundry: 0413','','(under it, in your handwriting:)','she knew. she always knew.'],PHOTO_LINES=['the pier, summer.','[torn away]'];
+// paper you can pick up and read (notes, photos, forms). A memory counts the first time you pick it up.
+const PAPERS={lund:{lines:NOTE_LINES},pier:{lines:PHOTO_LINES,photo:'torn',mem:true}};
+function memory(key){if(P.flags['mem_'+key])return false;P.flags['mem_'+key]=true;P.memories++;return true;}
+const paperOpt=w=>({key:w.key||(w.id==='note'?'lund':w.id==='photo'?'pier':undefined)});
 const REC={l:null,pos:null};
+// the cassette recorder: hold a tape to it to save
+function makeRecorder(x,y,z){const rec=new THREE.Mesh(box(0.3,0.1,0.2),MAT.dark);rec.position.set(x,y,z);LVL.add(rec);const rl=new THREE.Mesh(box(0.03,0.01,0.01),new THREE.MeshBasicMaterial({color:0xff2200}));rl.position.set(x-0.1,y+0.055,z-0.09);LVL.add(rl);
+  REC.l=rl;REC.pos=new V3(x,y+0.05,z);}
 function setupStory(){
   // the phone glows on the nightstand
   const ph=pickup('phone',2.45,L4+0.565,0.4,'your phone');PHONE.g.rotation.set(-Math.PI/2,0,0.3);PHONE.glow.intensity=0.6;
@@ -976,13 +996,12 @@ function setupStory(){
   pickup('knife',7.4,L4+0.95,0.45,'switchblade',()=>sms('UNKNOWN','it was always in the sink. you just never looked.'));
   pickup('morphine',3.3,L4+0.88,7.6,'morphine');
   pickup('battery',9.55,L4+0.92,2.4,'AA battery');
-  pickup('note',9.6,L4+0.77,15.0,'note',()=>sms('','Mrs. Lund\'s handwriting. And underneath it... yours.',true),{lines:NOTE_LINES});
-  pickup('photo',14.4,L4+0.01,13.6,'torn photo',()=>{sms('UNKNOWN','you cut yourself out of it. why?');vrToast('Memory found ('+P.memories+'/4)',4);},{lines:PHOTO_LINES});
+  pickup('note',9.6,L4+0.77,15.0,'note',()=>sms('','Mrs. Lund\'s handwriting. And underneath it... yours.',true),{key:'lund'});
+  pickup('photo',14.4,L4+0.01,13.6,'torn photo',()=>{sms('UNKNOWN','you cut yourself out of it. why?');vrToast('Memory found ('+P.memories+'/4)',4);},{key:'pier'});
   pickup('morphine',20.6,L2+1.02,0.5,'morphine');
   pickup('tape',21.3,L0+0.82,9.3,'cassette tape');pickup('tape',10.6,L0+1.38,9.75,'cassette tape');
   // cassette recorder: save
-  const rec=new THREE.Mesh(box(0.3,0.1,0.2),MAT.dark);rec.position.set(20.5,L0+0.85,9.3);scene.add(rec);const rl=new THREE.Mesh(box(0.03,0.01,0.01),new THREE.MeshBasicMaterial({color:0xff2200}));rl.position.set(20.4,L0+0.905,9.21);scene.add(rl);
-  REC.l=rl;REC.pos=new V3(20.5,L0+0.9,9.3);
+  makeRecorder(20.5,L0+0.85,9.3);
   trigger('corr',0,L4,8.1,22.4,10.4,()=>sms('UNKNOWN','Mrs. Lund in 4C always kept the code by the phone.'));
   trigger('flat4c',8,L4,10.5,16,16,()=>{dread=Math.max(dread,0.3);});
   trigger('stairs',22.4,L4,0,28,2,()=>{});
@@ -992,39 +1011,515 @@ function setupStory(){
   EXIT.try=()=>{if(!P.flags.ch1_stair_open)return;endChapter();};EXIT.door.locked=true;
   // the first Twitcher, behind the dryers
   makeTwitcher(21.4,L2,6.3,[new V3(19.5,L2,6.2),new V3(16,L2,3.2),new V3(19.8,L2,2.5),new V3(15,L2,6)]);}
-function endChapter(){state='end';document.exitPointerLock&&document.exitPointerLock();const s=XR_ON()?renderer.xr.getSession():null;
-  $('#ctitle').textContent='CHAPTER 1 COMPLETE';$('#ctext').innerHTML='The Apartment Block<br><br>Memories found: '+P.memories+' / 4 · Kills: '+P.kills+' · Morphine used: '+P.morph+'<br><br>The street outside is raining static.<br>Chapter 2: Rainy Alleys &amp; Flooded Subway is coming soon.';
-  $('#cbtn').textContent='BACK TO TITLE';$('#card').style.display='flex';vrToast('CHAPTER 1 COMPLETE. Memories '+P.memories+'/4. Chapter 2 is coming soon.',20);if(s)setTimeout(()=>s.end(),6000);}
+function endChapter(){goChapter(2);}
 function die(){P.dead=true;state='dead';stinger();document.exitPointerLock&&document.exitPointerLock();$('#ctitle').textContent='YOU DIED';$('#ctext').textContent=save0()?'The tape rewinds.':'The page tears. It starts again.';$('#cbtn').textContent=save0()?'LOAD LAST TAPE':'TRY AGAIN';$('#card').style.display='flex';
   vrToast('YOU DIED. Pull the trigger to try again.',60);}
 $('#cbtn').onclick=()=>{if(state==='end'){location.reload();return;}restart();};
 // ---------- saving (cassette tapes) ----------
 const SKEY='shattered-static-save';
 function save0(){try{return JSON.parse(localStorage.getItem(SKEY));}catch(e){return null;}}
-function saveGame(tapeProp){consumeProp(tapeProp);
-  const sy=p=>p.id==='morphine'?{dose:p.m.userData.dose,capOn:p.m.userData.capOn}:{};const world=PROPS.filter(p=>p.hand<0&&p.slot<0&&!p.chest&&p.id!=='cap').map(p=>Object.assign({id:p.id,x:p.m.position.x,y:p.m.position.y,z:p.m.position.z,taken:p.taken},sy(p)));const mine=PROPS.filter(p=>p.hand>=0||p.slot>=0||p.chest).map(p=>Object.assign({id:p.id,slot:p.slot,chest:!!p.chest},sy(p)));
-  const s={pos:[P.pos.x,P.pos.y,P.pos.z],hp:P.hp,bat:P.battery,flags:P.flags,kills:P.kills,morph:P.morph,mem:P.memories,world,mine,dead:ENEMIES.map(e=>e.dead),open:!KEYPAD.door.locked,phone:PHONE.held};
-  try{localStorage.setItem(SKEY,JSON.stringify(s));}catch(e){}tone(now(),660,0.6,0.15,'triangle');REC.l.material.color.setHex(0x22ff44);setTimeout(()=>REC.l.material.color.setHex(0xff2200),1500);sms('','Recorded. Your voice sounds older on tape.',true);}
+function saveGame(tapeProp){consumeProp(tapeProp);writeSave();REC.l.material.color.setHex(0x22ff44);setTimeout(()=>REC.l&&REC.l.material.color.setHex(0xff2200),1500);sms('','Recorded. Your voice sounds older on tape.',true);}
+function writeSave(){
+  const sy=p=>p.id==='morphine'?{dose:p.m.userData.dose,capOn:p.m.userData.capOn}:{};const world=PROPS.filter(p=>p.hand<0&&p.slot<0&&!p.chest&&p.id!=='cap').map(p=>Object.assign({id:p.id,key:p.key,x:p.m.position.x,y:p.m.position.y,z:p.m.position.z,taken:p.taken},sy(p)));const mine=PROPS.filter(p=>p.hand>=0||p.slot>=0||p.chest).map(p=>Object.assign({id:p.id,key:p.key,slot:p.slot,chest:!!p.chest},sy(p)));
+  const s={pos:[P.pos.x,P.pos.y,P.pos.z],hp:P.hp,bat:P.battery,flags:P.flags,kills:P.kills,morph:P.morph,mem:P.memories,world,mine,dead:ENEMIES.map(e=>e.dead),open:KEYPAD.door?!KEYPAD.door.locked:false,phone:PHONE.held,ch:CH.n};
+  try{localStorage.setItem(SKEY,JSON.stringify(s));}catch(e){}tone(now(),660,0.6,0.15,'triangle');}
 function loadSy(p,w){if(p.id!=='morphine'||w.dose==null)return;const u=p.m.userData;setSyrDose(p.m,w.dose);if(!w.capOn){u.capOn=false;p.m.remove(u.cap);}}
-function loadGame(s){P.pos.set(...s.pos);P.hp=s.hp;P.battery=s.bat;P.flags=Object.assign({},s.flags);P.kills=s.kills;P.morph=s.morph;P.memories=s.mem;
+function loadGame(s){P.flags=Object.assign({},s.flags);P.memories=s.mem;const chg=(s.ch||1)!==CH.n;if(chg)loadChapter(s.ch||1);P.pos.set(...s.pos);P.hp=s.hp;P.battery=s.bat;P.flags=Object.assign({},s.flags);P.kills=s.kills;P.morph=s.morph;P.memories=s.mem;
   // rebuild every item: the ones you carried go back into your slots, the rest where they lay
   const extras={};for(const p of PROPS)extras[p.id+(p.label||'')]=p.extra;for(const p of PROPS.slice()){if(p.id==='phone'){p.hand=-1;p.slot=-1;continue;}consumeProp(p);}
   const ph=PROPS.find(p=>p.id==='phone');if(ph)consumeProp(ph);
-  for(const w of s.world){const p=pickup(w.id,w.x,w.y,w.z,w.id,null,w.id==='note'?{lines:NOTE_LINES}:w.id==='photo'?{lines:PHOTO_LINES}:null);loadSy(p,w);p.taken=w.taken;if(w.id==='phone')PHONE.g.rotation.set(-Math.PI/2,0,0.3);}
-  let free=0;for(const m of s.mine){const p=pickup(m.id,0,0,0,m.id,null,m.id==='note'?{lines:NOTE_LINES}:m.id==='photo'?{lines:PHOTO_LINES}:null);loadSy(p,m);p.taken=true;if(m.chest){p.chest=true;continue;}let k=m.slot>=0&&!SLOTS[m.slot].prop?m.slot:-1;if(k<0){while(free<6&&SLOTS[free].prop)free++;k=free<6?free:-1;}if(k>=0){p.slot=k;SLOTS[k].prop=p;}}
+  for(const w of s.world){const p=pickup(w.id,w.x,w.y,w.z,w.id,null,paperOpt(w));loadSy(p,w);p.taken=w.taken;if(w.id==='phone')PHONE.g.rotation.set(-Math.PI/2,0,0.3);}
+  let free=0;for(const m of s.mine){const p=pickup(m.id,0,0,0,m.id,null,paperOpt(m));loadSy(p,m);p.taken=true;if(m.chest){p.chest=true;continue;}let k=m.slot>=0&&!SLOTS[m.slot].prop?m.slot:-1;if(k<0){while(free<6&&SLOTS[free].prop)free++;k=free<6?free:-1;}if(k>=0){p.slot=k;SLOTS[k].prop=p;}}
   PHONE.held=!!s.phone;if(PHONE.held)PHONE.glow.intensity=0.22;
-  s.dead.forEach((d,i)=>{if(d&&ENEMIES[i]){ENEMIES[i].dead=true;ENEMIES[i].deadT=5;}});if(s.open){KEYPAD.door.locked=false;kpDraw('OPEN');}}
+  s.dead.forEach((d,i)=>{if(d&&ENEMIES[i]){ENEMIES[i].dead=true;ENEMIES[i].deadT=5;}});if(s.open&&KEYPAD.door){KEYPAD.door.locked=false;kpDraw('OPEN');}
+  if(CH.restore)CH.restore(s);placeAt(P.pos);if(chg&&CHAPTERS[CH.n].intro)CHAPTERS[CH.n].intro();}
 function restart(){unSway();clearScratches();DRUG.k=0;DRUG.hold=0;if(!XR_ON()){location.reload();return;}const s=save0();
-  if(s){P.pos.set(...s.pos);P.hp=s.hp;P.battery=Math.max(s.bat,P.battery);}else{P.pos.set(1.1,L4,2.8);P.hp=100;}
+  if(s&&(s.ch||1)===CH.n){P.pos.set(...s.pos);P.hp=s.hp;P.battery=Math.max(s.bat,P.battery);}else{P.pos.copy(CH.spawn);P.hp=100;}
   P.hp=Math.max(P.hp,60);P.vel.set(0,0,0);P.dead=false;P.hurtT=0;
   for(const E of ENEMIES){if(E.dead)continue;E.pos.copy(E.patrol[0]);E.state='patrol';E.aware=0;E.hp=60;E.atk=0;E.path=null;}
   const head=playerHead(new V3());rig.position.x+=P.pos.x-head.x;rig.position.z+=P.pos.z-head.z;rig.position.y=P.pos.y;
-  $('#card').style.display='none';state='play';VRT.m.visible=false;vrToast(s?'The tape rewinds.':'The page tears. It starts again.',4);}
+  $('#card').style.display='none';state='play';VRT.m.visible=false;vrToast(s?'The tape rewinds.':'The page tears. It starts again.',4);P.vel.set(0,0,0);P.lastPos.copy(P.pos);}
 
+// ---------- chapters: loading, clearing, moving between them ----------
+// Each chapter builds its own level into LVL. What you carry (in your hands, bag or on your chest) comes with you;
+// everything else is cleared away. Reaching the end of a chapter fades out, builds the next one, saves, and fades back in.
+const CH={n:1,name:'The Apartment Block',spawn:new V3(1.1,L4,2.8),yaw:-0.52,killY:-20,step:null,restore:null,rain:false,water:[]};
+const CHAPTERS={};
+const ENV1={bg:0x14171d,fog:0x14171d,fogD:0.025,sky:0x2c3446,ground:0x0b0a09,hemi:0.5,amb:0x1a1e26,ambI:1.4};
+const AMBL=scene.children.find(o=>o.isAmbientLight);
+function setEnv(e){scene.background=new THREE.Color(e.bg);scene.fog.color.setHex(e.fog);scene.fog.density=e.fogD;FOG0.setHex(e.fog);FOGD=e.fogD;
+  if(HEMI){HEMI.color.setHex(e.sky);HEMI.groundColor.setHex(e.ground);HEMI.intensity=e.hemi;HEMI_C.setHex(e.sky);HEMI_I=e.hemi;}if(AMBL){AMBL.color.setHex(e.amb);AMBL.intensity=e.ambI;}}
+function clearLevel(){
+  for(const p of PROPS.slice())if(p.hand<0&&p.slot<0&&!p.chest)consumeProp(p);   // things you didn't take stay behind
+  INJ.p=null;for(const D of DOORS)D.grab=null;
+  scene.remove(LVL);LVL.traverse(o=>{if(o.geometry)o.geometry.dispose();});LVL=new THREE.Group();scene.add(LVL);
+  WALLS.length=FLOORS.length=INTER.length=DOORS.length=LIGHTS.length=TRIG.length=ENEMIES.length=NOISES.length=0;
+  for(const k in NAV)delete NAV[k];KP.btns=[];KEYPAD.door=null;KEYPAD.entered='';EXIT.door=null;EXIT.try=()=>{};REC.l=null;REC.pos=null;
+  for(const d of DROPS)scene.remove(d.m);DROPS.length=0;
+  CH.step=null;CH.restore=null;CH.useHeld=null;CH.rainCover=null;CH.rain=false;CH.water=[];CH.killY=-20;focus=null;dread=0;stopRain();}
+function loadChapter(n){clearLevel();const C=CHAPTERS[n];CH.n=n;CH.name=C.name;P.flags.chapter=n;CH.spawn=C.spawn.clone();CH.yaw=C.yaw;
+  NAVB=C.nav;setEnv(C.env);C.build();placeAt(CH.spawn,CH.yaw);}
+// fade to black around your head (chapter changes, endings)
+const FADE=(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(0.25,16,12),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0,side:THREE.BackSide,depthTest:false,depthWrite:false,fog:false}));
+  m.renderOrder=1002;m.visible=false;camera.add(m);return {m,a:0,to:0};})();
+function fadeStep(dt){if(FADE.a===FADE.to&&FADE.a===0){FADE.m.visible=false;}else{FADE.a+=clamp(FADE.to-FADE.a,-dt/0.9,dt/0.9);FADE.m.material.opacity=FADE.a;FADE.m.visible=FADE.a>0.001;}
+  if(CARD.t>0){CARD.t-=dt;CARD.m.material.opacity=clamp(Math.min(CARD.t,CARD.T-CARD.t)/0.8,0,1);CARD.m.visible=true;}else CARD.m.visible=false;}
+// a big title card floating in front of you (chapter names, endings)
+const CARD=(()=>{const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const tex=new THREE.CanvasTexture(cv);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(1.4,0.7),new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false}));m.position.set(0,0.02,-1.3);m.renderOrder=1003;m.visible=false;camera.add(m);
+  return {cv,tex,m,t:0,T:1};})();
+function showCard(title,sub,lines,secs){const x=CARD.cv.getContext('2d');x.clearRect(0,0,1024,512);x.textAlign='center';x.fillStyle='#e6e6e6';x.shadowColor='#600';x.shadowOffsetX=4;
+  x.font='bold 64px "Courier New",monospace';x.fillText(title,512,150);x.shadowOffsetX=0;x.fillStyle='#bfc6cc';x.font='34px "Courier New",monospace';x.fillText(sub||'',512,215);
+  x.font='26px "Courier New",monospace';x.fillStyle='#9aa4aa';let y=300;for(const l of (lines||[]))for(const ln of wrap(l,52)){x.fillText(ln,512,y);y+=36;}CARD.tex.needsUpdate=true;CARD.T=CARD.t=secs||6;}
+function goChapter(n){if(state==='trans')return;state='trans';FADE.to=1;stinger();
+  setTimeout(()=>{try{loadChapter(n);P.hp=Math.max(P.hp,70);writeSave();}catch(e){showErr(e);}
+    setTimeout(()=>{FADE.to=0;state='play';const C=CHAPTERS[n];showCard(n<5?'CHAPTER '+n:'EPILOGUE',C.name,C.cardLines||[],7);if(C.intro)C.intro();},400);},1300);}
+// ---------- rain (outdoors): streaks that fall around you, and the hiss of it ----------
+const RAIN={g:null,pos:null,n:900,snd:null};
+function rainStep(dt){if(!RAIN.g){const pos=new Float32Array(RAIN.n*6);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    RAIN.g=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x8a9aae,transparent:true,opacity:0.35,fog:true}));RAIN.g.frustumCulled=false;scene.add(RAIN.g);RAIN.pos=pos;
+    for(let i=0;i<RAIN.n;i++){pos[i*6]=(rnd()-0.5)*16;pos[i*6+1]=rnd()*9;pos[i*6+2]=(rnd()-0.5)*16;}}
+  const head=playerHead(new V3()),cover=CH.rainCover?CH.rainCover(head):false;RAIN.g.visible=!cover;
+  if(ac){if(!RAIN.snd){const s=ac.createBufferSource();s.buffer=noiseBuf(3);s.loop=true;const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=1800;const g2=ac.createGain();g2.gain.value=0;s.connect(f).connect(g2).connect(master);s.start();RAIN.snd=g2;}
+    RAIN.snd.gain.setTargetAtTime(cover?0.03:0.12,now(),0.4);}
+  if(cover)return;const p=RAIN.pos,fall=dt*11;
+  for(let i=0;i<RAIN.n;i++){const k=i*6;p[k+1]-=fall;if(p[k+1]<head.y-2.2||Math.abs(p[k]-head.x)>8||Math.abs(p[k+2]-head.z)>8){p[k]=head.x+(rnd()-0.5)*16;p[k+2]=head.z+(rnd()-0.5)*16;p[k+1]=head.y+3+rnd()*5;}
+    p[k+3]=p[k]+0.01;p[k+4]=p[k+1]+0.32;p[k+5]=p[k+2];}
+  RAIN.g.geometry.attributes.position.needsUpdate=true;}
+function stopRain(){if(RAIN.snd)RAIN.snd.gain.setTargetAtTime(0,now(),0.3);if(RAIN.g)RAIN.g.visible=false;}
+// ---------- water you wade through (flooded places): slow and loud ----------
+function inWater(p){for(const w of CH.water)if(p.x>w.x0&&p.x<w.x1&&p.z>w.z0&&p.z<w.z1&&p.y<w.y)return w;return null;}
+function splash(){if(!ac)return;nz(now(),0.28,700,0.7,0.32);nz(now()+0.05,0.18,2200,1.5,0.12);}
+// a still, dark water surface
+function waterPlane(x0,z0,x1,z1,y,col){const m=mesh(new THREE.PlaneGeometry(x1-x0,z1-z0),new THREE.MeshStandardMaterial({color:col||0x1a2a2e,roughness:0.08,metalness:0.6,transparent:true,opacity:0.82}),(x0+x1)/2,y,(z0+z1)/2);m.rotation.x=-Math.PI/2;m.receiveShadow=false;CH.water.push({x0,z0,x1,z1,y});return m;}
+// outdoor ground: a floor with no ceiling over it
+function ground(x0,z0,x1,z1,y,mat){block(x0,y-0.2,z0,x1,y,z1,mat,false);FLOORS.push({x0,z0,x1,z1,y});}
+// invisible walls (edges you shouldn't walk off)
+function fence(x0,y0,z0,x1,y1,z1){WALLS.push({x0,y0,z0,x1,y1,z1});}
+// a ramp along x: floor height goes from ya at xa to yb at xb
+function rampX(z0,z1,xa,xb,ya,yb,mat){const x0=Math.min(xa,xb),x1=Math.max(xa,xb);FLOORS.push({x0,z0,x1,z1,rampX:true,xa,xb,ya,yb});
+  const n=Math.max(1,Math.round(Math.abs(yb-ya)/0.2));for(let i=0;i<n;i++){const t0=i/n,t1=(i+1)/n,xx0=xa+(xb-xa)*t0,xx1=xa+(xb-xa)*t1,yy=ya+(yb-ya)*(t0+t1)/2;block(Math.min(xx0,xx1),Math.min(ya,yb)-0.3,z0,Math.max(xx0,xx1),yy,z1,mat||MAT.conc,false);}}
+function pointLight(x,y,z,col,inten,dist){const l=new THREE.PointLight(col,inten,dist,2);l.position.set(x,y,z);LVL.add(l);return l;}
+// a glowing panel (signs, windows, screens)
+function glow(w,h,col,x,y,z,ry){const m=mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:col,fog:true}),x,y,z);m.rotation.y=ry||0;m.receiveShadow=false;return m;}
+// the end of the story
+function endGame(kind){state='end';const C=kind==='morning';
+  const stats='Memories '+P.memories+'/4 · Morphine used '+P.morph+' · Twitchers killed '+P.kills;
+  showCard(C?'THE END':'THE END?',C?'Morning':'Static',C?['You wrote this one yourself.',stats,'Thank you for playing.']:['The Manuscript keeps writing.',stats,'Some stories need another draft. There are 4 memories to find.'],24);
+  $('#ctitle').textContent=C?'THE END: MORNING':'THE END?: STATIC';$('#ctext').innerHTML=(C?'You wrote this one yourself.':'The Manuscript keeps writing.<br>Some stories need another draft: there are 4 memories to find.')+'<br><br>'+stats+'<br><br>Thank you for playing Shattered Static.';
+  $('#cbtn').textContent='BACK TO TITLE';$('#card').style.display='flex';
+  setTimeout(()=>{FADE.to=1;},20000);setTimeout(()=>{const s=XR_ON()?renderer.xr.getSession():null;if(s)s.end();},23500);}
+CHAPTERS[1]={name:'The Apartment Block',spawn:new V3(1.1,L4,2.8),yaw:-0.52,nav:{x0:-1,z0:-1,w:31,h:18},env:ENV1,
+  build(){buildLevel();detailRooms();buildKeypad(22.25,L4+1.25,1.85,-Math.PI/2,'0413',()=>{P.flags.ch1_stair_open=true;sms('UNKNOWN','down is the only way out. it always was.');});setupStory();}};
+// ==== CHAPTERS 2-5 ====
+// ================= CHAPTERS 2-5 =================
+// Built from the same pieces as chapter 1 (rooms, walls, blocks, ramps, doors, tube lights, Twitchers, notes, tapes).
+// Story: the UNKNOWN texts come from the Manuscript, the voice that keeps writing your story for you. There are four
+// memories in the whole game (the pier photo, Sam's voicemail, your intake form, the piece of the photo you cut away).
+// At the end, if you found at least three, you can write the last page yourself.
+
+// materials made the first time a chapter needs them (keeps chapter 1 quick to start)
+const XM={};
+function xmat(k){if(XM[k])return XM[k];let t,st=3,o={roughness:0.9};
+  if(k==='brick'){t=cvTex(256,256,(x,w,h)=>{x.fillStyle='#3a3431';x.fillRect(0,0,w,h);for(let j=0;j<h;j+=16)for(let i=-(j/16%2)*24;i<w;i+=48){const r=70+rnd()*30,g=34+rnd()*14;x.fillStyle=`rgb(${r},${g},${g*0.8})`;x.fillRect(i+2,j+2,44,12);}grime(x,w,h,24,.1);
+      for(let i=0;i<10;i++){x.fillStyle='rgba(10,12,16,.25)';x.fillRect(rnd()*w,0,2+rnd()*4,h);}});st=4;o={roughness:0.6,metalness:0.05};}
+  else if(k==='asphalt'){t=cvTex(256,256,(x,w,h)=>{x.fillStyle='#1d1f22';x.fillRect(0,0,w,h);for(let i=0;i<2500;i++){const v=20+rnd()*40;x.fillStyle=`rgba(${v},${v},${v+4},.5)`;x.fillRect(rnd()*w,rnd()*h,2,2);}
+      for(let i=0;i<3;i++){x.fillStyle='rgba(8,10,14,.3)';x.beginPath();x.ellipse(rnd()*w,rnd()*h,20+rnd()*40,10+rnd()*20,rnd()*3,0,7);x.fill();}});o={roughness:0.25,metalness:0.25};}
+  else if(k==='subtile'){t=cvTex(256,256,(x,w,h)=>{x.fillStyle='#a9aa9e';x.fillRect(0,0,w,h);x.strokeStyle='rgba(40,40,36,.55)';x.lineWidth=1.5;for(let i=0;i<=w;i+=16){x.beginPath();x.moveTo(i,0);x.lineTo(i,h);x.stroke();}for(let j=0;j<=h;j+=8){x.beginPath();x.moveTo(0,j);x.lineTo(w,j);x.stroke();}
+      x.fillStyle='#2f5a4a';x.fillRect(0,h*0.62,w,10);grime(x,w,h,70,.25);for(let i=0;i<14;i++){x.fillStyle='rgba(50,40,20,.3)';x.fillRect(rnd()*w,rnd()*h*0.5,2,40+rnd()*100);}});o={roughness:0.45};}
+  else if(k==='asyl'){t=cvTex(256,256,(x,w,h)=>{x.fillStyle='#8d958a';x.fillRect(0,0,w,h*0.6);x.fillStyle='#3c5848';x.fillRect(0,h*0.6,w,h*0.4);x.strokeStyle='rgba(20,30,24,.5)';for(let i=0;i<=w;i+=16){x.beginPath();x.moveTo(i,h*0.6);x.lineTo(i,h);x.stroke();}
+      for(let j=h*0.6;j<=h;j+=16){x.beginPath();x.moveTo(0,j);x.lineTo(w,j);x.stroke();}x.fillStyle='#2a3a30';x.fillRect(0,h*0.58,w,6);grime(x,w,h,70,.2);for(let i=0;i<9;i++){x.fillStyle='rgba(60,50,30,.25)';x.fillRect(rnd()*w,rnd()*h*0.3,3,30+rnd()*90);}});o={roughness:0.7};}
+  else if(k==='check'){t=cvTex(256,256,(x,w,h)=>{for(let j=0;j<8;j++)for(let i=0;i<8;i++){x.fillStyle=(i+j)%2?'#5b5c55':'#85867c';x.fillRect(i*32,j*32,32,32);}grime(x,w,h,50,.25);});o={roughness:0.4};}
+  else if(k==='void'){t=cvTex(256,256,(x,w,h)=>{x.fillStyle='#17121a';x.fillRect(0,0,w,h);for(let i=0;i<1600;i++){const v=rnd()*40;x.fillStyle=`rgba(${v+20},${v},${v+10},.5)`;x.fillRect(rnd()*w,rnd()*h,2,2);}
+      x.strokeStyle='rgba(120,16,24,.38)';x.lineWidth=1.2;for(let i=0;i<9;i++){x.beginPath();let px=rnd()*w,py=rnd()*h;x.moveTo(px,py);for(let s=0;s<6;s++){px+=(rnd()-0.5)*60;py+=(rnd()-0.5)*60;x.lineTo(px,py);}x.stroke();}});o={roughness:0.85,emissive:new THREE.Color(0x120204),emissiveIntensity:0.35};}
+  else if(k==='plank'){t=cvTex(128,256,(x,w,h)=>{for(let i=0;i<w;i+=16){const v=110+rnd()*40;x.fillStyle=`rgb(${v},${v*0.75},${v*0.5})`;x.fillRect(i,0,15,h);x.fillStyle='rgba(30,20,10,.6)';x.fillRect(i+15,0,1,h);for(let k=0;k<6;k++){x.strokeStyle='rgba(70,45,25,.35)';x.beginPath();x.moveTo(i+rnd()*15,0);x.lineTo(i+rnd()*15,h);x.stroke();}}});o={roughness:0.85};}
+  else if(k==='sand'){t=cvTex(256,256,(x,w,h)=>{x.fillStyle='#b8a07a';x.fillRect(0,0,w,h);for(let i=0;i<3000;i++){const v=150+rnd()*60;x.fillStyle=`rgba(${v},${v*0.85},${v*0.6},.5)`;x.fillRect(rnd()*w,rnd()*h,2,2);}});o={roughness:1};}
+  const m=new THREE.MeshStandardMaterial(Object.assign({map:t},o));try{m.normalMap=normalFrom(t,st);m.normalScale.set(0.7,0.7);}catch(e){}return XM[k]=m;}
+const colMat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.8},o||{}));
+// a sign or screen with words on it
+function signTex(lines,fg,bg,w,h){return cvTex(w||256,h||64,(x,W,H)=>{x.fillStyle=bg||'#000';x.fillRect(0,0,W,H);x.fillStyle=fg||'#fff';x.textAlign='center';const n=lines.length;let fs=Math.floor(H/(n+0.6));x.font='bold '+fs+'px "Courier New",monospace';const wid=Math.max(...lines.map(l=>x.measureText(l).width));if(wid>W*0.92){fs=Math.floor(fs*W*0.92/wid);x.font='bold '+fs+'px "Courier New",monospace';}lines.forEach((l,i)=>x.fillText(l,W/2,H*(i+0.8)/(n+0.15)));});}
+function sign(lines,w,h,x,y,z,ry,fg,bg,lit){const m=mesh(new THREE.PlaneGeometry(w,h),lit?new THREE.MeshBasicMaterial({map:signTex(lines,fg,bg),fog:true}):new THREE.MeshStandardMaterial({map:signTex(lines,fg,bg),roughness:0.8}),x,y,z);m.rotation.y=ry||0;return m;}
+// a small animated noise screen (TV static, the static wall)
+function staticTex(){const cv=document.createElement('canvas');cv.width=64;cv.height=48;const t=new THREE.CanvasTexture(cv);t.magFilter=THREE.NearestFilter;return {cv,t,draw(a){const x=cv.getContext('2d'),d=x.createImageData(64,48);for(let i=0;i<d.data.length;i+=4){const v=rnd()*255*a;d.data[i]=v;d.data[i+1]=v;d.data[i+2]=v*1.05;d.data[i+3]=255;}x.putImageData(d,0,0);t.needsUpdate=true;}};}
+// new things to hold: a fuse (chapter 2) and a pen (chapter 4)
+HOLD.fuse={p:[0,0,-0.04],r:[-0.3,0,0]};HOLD.pen={p:[0,-0.005,-0.05],r:[-0.5,0,0]};
+const _propMesh0=propMesh;
+propMesh=function(id,o){if(id==='fuse'){const m=new THREE.Group();const g=new THREE.Mesh(new THREE.CylinderGeometry(0.011,0.011,0.045,12),new THREE.MeshStandardMaterial({color:0xcfe6ff,transparent:true,opacity:0.55,roughness:0.1}));g.rotation.x=Math.PI/2;m.add(g);
+    for(const z of [-0.027,0.027]){const c=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.012,12),MAT.metal);c.rotation.x=Math.PI/2;c.position.z=z;m.add(c);}m.add(new THREE.Mesh(box(0.002,0.002,0.045),new THREE.MeshBasicMaterial({color:0xffaa44})));m.traverse(c=>{if(c.isMesh)c.castShadow=true;});return m;}
+  if(id==='pen'){const m=new THREE.Group();const b=new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.0075,0.13,10),colMat(0x111111,{roughness:0.3,metalness:0.4}));b.rotation.x=Math.PI/2;m.add(b);
+    const nib=new THREE.Mesh(new THREE.ConeGeometry(0.006,0.025,8),colMat(0xd8b048,{metalness:0.9,roughness:0.25}));nib.rotation.x=-Math.PI/2;nib.position.z=-0.077;m.add(nib);m.traverse(c=>{if(c.isMesh)c.castShadow=true;});return m;}
+  return _propMesh0(id,o);};
+// chapters can react to the trigger on an item they own (the fuse, the pen)
+const _useHeld0=useHeld;useHeld=function(i){const p=XR.held[i];if(p&&CH.useHeld&&CH.useHeld(p,i))return;return _useHeld0(i);};
+// a fence around a flat area, with openings: gaps = {n:[[a,b]],s:[...],w:[...],e:[...]} (n is the low-z side)
+function edgeFence(x0,z0,x1,z1,y,gaps,glowCol){const G=gaps||{},T=0.08,H=2.2;
+  const run=(a,b,list,mk)=>{let c=a;for(const [g0,g1] of (list||[]).slice().sort((p,q)=>p[0]-q[0])){if(g0>c)mk(c,g0);c=g1;}if(b>c)mk(c,b);};
+  const strip=glowCol?new THREE.MeshBasicMaterial({color:glowCol,fog:true}):null;
+  run(x0,x1,G.n,(a,b)=>{fence(a,y,z0-T,b,y+H,z0);if(strip)mesh(box(b-a,0.03,0.05),strip,(a+b)/2,y+0.015,z0+0.03);});
+  run(x0,x1,G.s,(a,b)=>{fence(a,y,z1,b,y+H,z1+T);if(strip)mesh(box(b-a,0.03,0.05),strip,(a+b)/2,y+0.015,z1-0.03);});
+  run(z0,z1,G.w,(a,b)=>{fence(x0-T,y,a,x0,y+H,b);if(strip)mesh(box(0.05,0.03,b-a),strip,x0+0.03,y+0.015,(a+b)/2);});
+  run(z0,z1,G.e,(a,b)=>{fence(x1,y,a,x1+T,y+H,b);if(strip)mesh(box(0.05,0.03,b-a),strip,x1-0.03,y+0.015,(a+b)/2);});}
+function memToast(){vrToast('Memory found ('+P.memories+'/4)',4);}
+
+// ---------- CHAPTER 2: Rainy Alleys & Flooded Subway ----------
+// Out the back of the apartment block into a rainy alley. A payphone in the courtyard has been ringing for years (memory:
+// Sam's voicemail). The street ends in static, so you go down into the subway. The maintenance door has no power: the
+// fuse is in the driver's cab of a train stalled on the flooded tracks, where every splash carries.
+PAPERS.post={lines:['THE EVENING POST','ASHGROVE HOSPITAL TO CLOSE','"We reached out to every patient," says the director.','(someone has circled "every patient")']};
+PAPERS.rota={lines:['NIGHT SERVICE SUSPENDED','Line 4 to Ashgrove Hill','Flooding at Wexler St.','Maintenance: fuse box by the','east door. Spares kept in','the driver\'s cab.']};
+const C2={Y1:-3.6,YP:-6.0,YT:-7.2,ring:0,fuseBox:new V3(39.82,-6.0+1.3,33.0),power:[],tv:null};
+function c2power(silent){P.flags.c2_power=true;const D=C2.door;if(D){D.locked=false;D.msg=null;}for(const l of C2.power)l.intensity=l.userData.on;if(C2.fuseIn)C2.fuseIn.visible=true;if(C2.boxLed)C2.boxLed.material.color.setHex(0x30ff60);
+  if(!silent){tone(now(),60,1.6,0.25,'sawtooth',62);tone(now()+0.1,120,1.2,0.08,'sine');click();sms('UNKNOWN','there. a door that opens. keep going up.');noise(C2.fuseBox,14);}}
+CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spawn:new V3(1.0,0,2.0),yaw:-Math.PI/2,nav:{x0:-1,z0:-9,w:51,h:49},
+  env:{bg:0x0b0e13,fog:0x0f131a,fogD:0.034,sky:0x2a3446,ground:0x08090b,hemi:0.6,amb:0x161a22,ambI:1.35},
+  intro(){setTimeout(()=>{if(CH.n===2)sms('UNKNOWN','the rain doesn\'t wash anything off. it just makes everything louder.');},5000);},
+  build(){const B=xmat('brick'),A=xmat('asphalt'),T=xmat('subtile'),C=MAT.conc,{Y1,YP,YT}=C2;
+    // ----- the alley (y 0) -----
+    ground(0,0,24,4,0,A);
+    block(-0.3,0,-0.3,0,9,4.3,B);block(0,0,-0.3,10,9,0,B);block(14,0,-0.3,36,9,0,B);block(0,0,4,24,9,4.3,B);
+    makeDoor(0,0,1.5,'z',1,{locked:true,msg:'The way you came. It\'s locked from the inside now.'});
+    // fire escapes, pipes, a dumpster, bins
+    for(const x of [4,18]){block(x,3.2,0,x+2.4,3.26,0.9,MAT.metal,false);block(x,6.2,0,x+2.4,6.26,0.9,MAT.metal,false);for(const xx of [x,x+2.4])mesh(box(0.04,6.4,0.04),MAT.metal,xx,3.2,0.88);}
+    block(2.2,0,3.2,4.0,1.25,3.95,colMat(0x23402c,{roughness:0.6,metalness:0.3}));block(2.15,1.25,3.15,4.05,1.32,4.0,colMat(0x1c3324),false);
+    for(const [x,z] of [[7,3.6],[7.6,3.65],[20.5,0.4]]){const c=mesh(new THREE.CylinderGeometry(0.28,0.25,0.8,12),colMat(0x3a3d40,{metalness:0.4}),x,0.4,z);WALLS.push({x0:x-0.28,y0:0,z0:z-0.28,x1:x+0.28,y1:0.8,z1:z+0.28});}
+    mesh(box(0.08,9,0.08),MAT.metal,11,4.5,0.08);mesh(box(0.08,9,0.08),MAT.metal,22.3,4.5,3.9);
+    // windows in the buildings, a few lit
+    for(let i=0;i<14;i++){const x=1+i*1.7,lit=rnd()<0.25;glow(0.8,1.1,lit?0x6a5a30:0x0b0d10,x,4.5+(i%3)*1.6,3.99,Math.PI);}
+    for(let i=0;i<7;i++){if(i===3||i===4)continue;const x=1+i*3.2;glow(0.8,1.1,rnd()<0.3?0x506070:0x0b0d10,x,5.2,0.01,0);}
+    // neon over a side door, and a sodium lamp
+    sign(['OPEN 24'],1.2,0.32,18,3.0,3.98,Math.PI,'#ff3a4a','#100204',true);pointLight(18,2.6,3.4,0xff2a40,0.7,6);
+    tubeLight(6,4.2,0.6,'flicker',0xffa24a,0.9,10);
+    // ----- the courtyard and the payphone -----
+    ground(8,-8,16,0,0,A);block(7.7,0,-8.3,8,9,-0.3,B);block(16,0,-8.3,16.3,9,-0.3,B);block(7.7,0,-8.3,16.3,9,-8,B);
+    block(9,0,-7.6,10.2,0.7,-6.4,MAT.wood);block(10.3,0,-7.7,11.2,0.55,-7.0,MAT.wood);
+    block(8.1,0,-3.2,9.0,1.0,-1.0,colMat(0x2a3a44,{metalness:0.3}));   // a broken vending machine
+    glow(0.6,0.7,0x1a2a33,9.01,1.2,-2.1,Math.PI/2);
+    // payphone on the east wall
+    const ph=new THREE.Group();ph.position.set(15.85,0,-5.5);ph.rotation.y=-Math.PI/2;LVL.add(ph);
+    const pb=new THREE.Mesh(box(0.42,0.7,0.18),colMat(0x4a4f55,{metalness:0.5,roughness:0.4}));pb.position.set(0,1.45,0.09);ph.add(pb);
+    const hood=new THREE.Mesh(box(0.7,0.08,0.45),colMat(0x2e3236,{metalness:0.5}));hood.position.set(0,2.15,0.22);ph.add(hood);
+    const scr=new THREE.Mesh(new THREE.PlaneGeometry(0.16,0.06),new THREE.MeshBasicMaterial({color:0x3a6a50}));scr.position.set(0,1.66,0.181);ph.add(scr);
+    const rcv=new THREE.Mesh(box(0.06,0.24,0.06),colMat(0x111111));rcv.position.set(-0.15,1.45,0.22);ph.add(rcv);C2.rcv=rcv;
+    for(let k=0;k<12;k++){const b=new THREE.Mesh(box(0.035,0.025,0.01),colMat(0x999999,{metalness:0.6}));b.position.set(0.03+(k%3)*0.05,1.55-Math.floor(k/3)*0.04,0.185);ph.add(b);}
+    pointLight(15.2,2.4,-5.5,0x9ab8c8,0.35,4);
+    addInter({pos:new V3(15.63,1.45,-5.65),r:0.45,label:'Answer the phone',act:()=>{if(P.flags.c2_vm)return;P.flags.c2_vm=true;C2.rcv.visible=false;click();noise(new V3(15,0,-5.5),12);
+      sms('VOICEMAIL','1 new message, received 3 years ago.');setTimeout(()=>sms('SAM','hey. it\'s me again. you don\'t have to call back. just text me so i know you\'re ok.'),2600);
+      setTimeout(()=>{memory('voicemail');memToast();sms('UNKNOWN','you never texted back. i made sure of that.');},8000);}});
+    // ----- the street, the bus, the static -----
+    ground(24,0,30,16,0,A);ground(32.5,0,36,16,0,A);ground(30,0,32.5,6,0,A);ground(30,14,32.5,16,0,A);
+    block(36,0,-0.3,36.3,9,16.3,B);block(23.7,0,4.3,24,9,16.3,B);block(24,0,16,36,9,16.3,B);
+    block(24.3,0,13.3,29.6,3.0,15.8,colMat(0x6a5a2a,{metalness:0.3,roughness:0.6}));glow(4.8,0.7,0x101418,26.95,2.0,13.29,Math.PI);   // a dead bus, windows dark
+    block(33,0,13.8,35.8,1.1,14.4,colMat(0x8a2a1a));block(33,0,12.2,33.4,1.1,13.8,MAT.wood);   // barricade
+    C2.wall=staticTex();C2.wall.draw(1);const sw=mesh(new THREE.PlaneGeometry(12,9),new THREE.MeshBasicMaterial({map:C2.wall.t,transparent:true,opacity:0.5,fog:false}),30,4.5,15.95);sw.rotation.y=Math.PI;
+    tubeLight(26,5.0,1.0,'on',0xb8c8ff,0.9,13);mesh(box(0.1,5,0.1),MAT.metal,26,2.5,0.25);
+    // subway entrance: railings, sign, stairs down
+    block(29.85,0,6,30,1.0,13.85,MAT.metal);block(32.5,0,6,32.65,1.0,13.85,MAT.metal);block(30,0,13.85,32.5,1.0,14,MAT.metal);
+    sign(['SUBWAY','LINE 4'],1.6,0.5,31.25,2.6,5.8,Math.PI,'#d8ffe0','#0a3a1a',true);mesh(box(0.08,2.6,0.08),MAT.metal,30.2,1.3,5.9);mesh(box(0.08,2.6,0.08),MAT.metal,32.3,1.3,5.9);pointLight(31.25,2.3,6.4,0x30ff80,0.45,6);
+    ramp(30,32.5,6,14,0,Y1);block(29.7,Y1,6,30,0,14,T);block(32.5,Y1,6,32.8,0,14,T);
+    pickup('note',3.1,1.33,3.55,'newspaper',null,{key:'post'});
+    // ----- ticket hall (y -3.6) -----
+    room(24,14,38,24,Y1,T,2.8);wallX(14,24,38,Y1,[[30,32.5]],2.8,T);wallZ(24,14,24,Y1,[],2.8,T);wallZ(38,14,24,Y1,[],2.8,T);wallX(24,24,38,Y1,[[34,36]],2.8,T);
+    for(let i=0;i<8;i++)block(29+i*0.62,Y1,18.6,29.35+i*0.62,Y1+1.0,19.0,MAT.metal);block(34.6,Y1,18.6,37.85,Y1+1.0,19.0,MAT.metal);
+    block(36.6,Y1,14.2,37.85,Y1+1.6,15.0,colMat(0x2a3440,{metalness:0.4}));glow(0.5,0.4,0x113322,36.59,Y1+1.25,14.6,-Math.PI/2);   // ticket machine
+    sign(['LINE 4','ASHGROVE HILL','WEXLER ST.'],1.6,0.8,31.25,Y1+1.6,23.84,Math.PI,'#e8e8e0','#202a2a');
+    // the booth (save room)
+    wallX(20,24,28.5,Y1,[[25.6,26.6]],2.8,MAT.metal);wallZ(28.5,20,24,Y1,[],2.8,MAT.metal);makeDoor(25.6,Y1,20,'x',1,{metal:true});
+    block(24.2,Y1,22.9,28.3,Y1+0.85,23.85,MAT.wood);makeRecorder(26.2,Y1+0.9,23.3);
+    pickup('tape',25.2,Y1+0.87,23.4,'cassette tape');pickup('tape',27.6,Y1+0.87,23.5,'cassette tape');pickup('battery',24.8,Y1+0.87,23.2,'AA battery');
+    pickup('note',27.0,Y1+0.86,23.1,'service notice',null,{key:'rota'});
+    const lamp=pointLight(26.4,Y1+1.9,22.6,0xffb070,1.0,5.5);mesh(new THREE.SphereGeometry(0.1,10,8),new THREE.MeshBasicMaterial({color:0xffc890}),26.4,Y1+1.35,23.4);
+    tubeLight(31,Y1+2.78,17,'flicker',0xd8ffe8,0.8,9);tubeLight(31,Y1+2.78,21.5,'dead');pointLight(35,Y1+2.3,23.6,0x80a8ff,0.4,4.5);
+    // ----- stairs down to the platform -----
+    ramp(34,36,24,30,Y1,YP);block(33.7,YP,24,34,Y1+2.8,30,T);block(36,YP,24,36.3,Y1+2.8,30,T);block(33.7,Y1+2.8,24,36.3,Y1+3.0,30,MAT.ceil,false);
+    // ----- platform (y -6) -----
+    room(4,30,40,34,YP,T,3.2);block(4,YT,30,40,YP-0.2,34,C);wallX(30,4,40,YP,[[34,36]],3.2,T);wallZ(4,30,38,YT,[],4.4,T);wallZ(40,30,34,YP,[[31.5,32.5]],3.2,T);
+    mesh(box(36,0.012,0.12),new THREE.MeshBasicMaterial({color:0x9a8a20}),22,YP+0.006,33.8);   // the yellow line
+    for(const x of [10,22,32])block(x,YP,30.3,x+1.8,YP+0.45,30.75,MAT.wood);
+    sign(['WEXLER ST.'],2.2,0.5,20,YP+2.0,30.16,0,'#f0f0e8','#1c3a30');sign(['WEXLER ST.'],2.2,0.5,8,YP+2.0,30.16,0,'#f0f0e8','#1c3a30');
+    pickup('morphine',32.6,YP+0.48,30.5,'morphine');
+    tubeLight(20,YP+3.18,32,'flicker',0xd8ffe8,0.7,9);tubeLight(30,YP+3.18,32,'dead');tubeLight(10,YP+3.18,32,'dead');
+    pointLight(39.4,YP+2.6,32.6,0xff2010,0.5,5);
+    // the maintenance door and its fuse box
+    C2.door=makeDoor(40,YP,31.5,'z',1,{locked:true,metal:true,msg:'No power. The lock is dead. There\'s a fuse box beside it.'});
+    const fb=mesh(box(0.08,0.4,0.3),colMat(0x51565a,{metalness:0.6,roughness:0.4}),39.86,YP+1.3,33.0);C2.boxLed=mesh(box(0.01,0.02,0.02),new THREE.MeshBasicMaterial({color:0xff2010}),39.81,YP+1.46,32.9);
+    C2.fuseIn=mesh(new THREE.CylinderGeometry(0.011,0.011,0.07,10),new THREE.MeshStandardMaterial({color:0xcfe6ff,transparent:true,opacity:0.6}),39.8,YP+1.28,33.05);C2.fuseIn.visible=false;
+    addInter({pos:C2.fuseBox.clone(),r:0.35,label:'Fuse box',act:()=>{if(!P.flags.c2_power)sms('','The fuse slot is empty.',true);}});
+    // ----- the flooded tracks -----
+    ground(4,34,40,38,YT,C);block(4,YP+3.2,34,40,YP+3.4,38,MAT.ceil,false);block(4,YT,38,40,YP+3.4,38.3,T);block(39.85,YT,34,40.15,YP+3.4,38,C);
+    for(const z of [35.2,36.8])block(4,YT,z-0.04,40,YT+0.14,z+0.04,MAT.metal,false);
+    waterPlane(4,34,40,38,-6.75);
+    ramp(4.2,5.7,34,37,YP,YT);
+    // the stalled train: you get in at the back end
+    const TM=colMat(0x56626c,{metalness:0.5,roughness:0.45}),TR=colMat(0x7a1a18,{roughness:0.6});
+    block(12,YT,34.4,30,-7.0,37.6,MAT.metal,false);FLOORS.push({x0:12,z0:34.4,x1:30,z1:37.6,y:-7.0});
+    block(12,-7.0,34.4,30,-4.6,34.55,TM);block(12,-7.0,37.45,30,-4.6,37.6,TM);block(12,-4.6,34.4,30,-4.45,37.6,TM,false);
+    block(12,-7.0,34.55,12.15,-4.6,35.5,TM);block(12,-7.0,36.5,12.15,-4.6,37.45,TM);block(12,-5.0,35.5,12.15,-4.6,36.5,TM);block(29.85,-7.0,34.55,30,-4.6,37.45,TM);
+    block(26.9,-7.0,34.55,27.05,-4.6,35.5,TM);block(26.9,-7.0,36.5,27.05,-4.6,37.45,TM);block(26.9,-5.0,35.5,27.05,-4.6,36.5,TM);
+    mesh(box(18,0.12,0.01),TR,21,-5.9,34.39);mesh(box(18,0.12,0.01),TR,21,-5.9,37.61);
+    for(let i=0;i<6;i++){glow(1.4,0.6,0x0c1216,13.5+i*2.4,-5.4,34.39,Math.PI);glow(1.4,0.6,0x0c1216,13.5+i*2.4,-5.4,37.61,0);}
+    block(13,-7.0,34.6,26.5,-6.55,35.1,MAT.fabric);block(13,-7.0,36.9,26.5,-6.55,37.4,MAT.fabric);
+    for(const x of [15,19,23])mesh(new THREE.CylinderGeometry(0.02,0.02,2.4,8),MAT.metal,x,-5.8,36);
+    block(28.6,-7.0,34.6,29.8,-6.0,37.4,MAT.dark);glow(0.5,0.12,0x401010,28.59,-6.2,36,-Math.PI/2);
+    pickup('fuse',29.1,-5.97,36.2,'fuse',()=>sms('UNKNOWN','the water heard that. so did something else.'));
+    pickup('morphine',20.0,-6.5,37.15,'morphine');
+    tubeLight(20,-4.47,36,'flicker',0xd8ffe8,0.5,7);
+    // ----- maintenance stairs up (lit once the power's back) -----
+    room(40,30,48,32.5,YP,C);wallX(30,40,48,YP,[[46,48]]);wallX(32.5,40,48,YP);wallZ(48,30,32.5,YP);
+    ramp(46,48,30,24,YP,Y1);block(45.7,YP,24,46,-1,30,C);block(48,YP,24,48.3,-1,30,C);block(45.7,-1,24,48.3,-0.8,30,MAT.ceil,false);
+    room(46,22,48,24,Y1,C);block(45.7,Y1,22,46,-0.8,24,C);block(48,Y1,22,48.3,-0.8,24,C);
+    ramp(46,48,22,16,Y1,-1.2);block(45.7,Y1,16,46,1.6,22,C);block(48,Y1,16,48.3,1.6,22,C);block(45.7,1.6,16,48.3,1.8,22,MAT.ceil,false);
+    room(46,14,48,16,-1.2,C);block(45.7,-1.2,14,46,1.6,16,C);block(48,-1.2,14,48.3,1.6,16,C);wallX(14,46,48,-1.2,[[46.5,47.5]]);
+    EXIT.door=makeDoor(46.5,-1.2,14,'x',1,{locked:true,front:true,metal:true});EXIT.try=()=>goChapter(3);
+    sign(['EXIT','ASHGROVE HILL'],0.9,0.36,47,0.85,14.17,0,'#ff8070','#200');
+    C2.power=[pointLight(44,YP+2.4,31.2,0xe8f0ff,0,8),pointLight(47,Y1+2.2,23,0xe8f0ff,0,7),pointLight(47,0.9,15,0xffd8a0,0,6)];C2.power[0].userData.on=1.0;C2.power[1].userData.on=0.8;C2.power[2].userData.on=0.7;
+    // ----- the things in the dark -----
+    makeTwitcher(12,0,-6,[new V3(12,0,-6),new V3(12,0,2),new V3(21,0,2),new V3(9.5,0,-4.5)]);
+    makeTwitcher(20,-7.0,36,[new V3(14,-7.0,36),new V3(25.5,-7.0,36),new V3(8,YT,36),new V3(18,-7.0,36)]);
+    // ----- story -----
+    trigger('c2_court',8,0,-8,16,-0.4,()=>sms('UNKNOWN','a phone is ringing. it\'s been ringing for years.'));
+    trigger('c2_street',24,0,0,36,13,()=>sms('UNKNOWN','the street goes nowhere. it never did. go under.'));
+    trigger('c2_hall',24,Y1,14.5,38,24,()=>{stopRain();sms('UNKNOWN','they used to take this train up to the hospital on the hill.');});
+    trigger('c2_booth',24,Y1,20.2,28.4,24,()=>sms('UNKNOWN','rest. the tape remembers.'));
+    trigger('c2_plat',4,YP,30,40,34,()=>{dread=Math.max(dread,0.4);sms('UNKNOWN','the water carries sound. walk slow.');});
+    CH.rain=true;CH.rainCover=h=>h.y<-1.2||(h.x>29.9&&h.x<32.6&&h.z>9);CH.killY=-14;
+    CH.step=dt=>{
+      // the payphone rings until you answer it
+      if(!P.flags.c2_vm){C2.ring-=dt;if(C2.ring<=0){C2.ring=3.2;const d=P.pos.distanceTo(new V3(15.8,0,-5.5));if(d<26&&ac){const v=0.16*Math.max(0.1,1-d/26);for(let k=0;k<2;k++){tone(now()+k*0.45,440,0.35,v,'square');tone(now()+k*0.45,480,0.35,v*0.8,'square');}}}}
+      // the static at the end of the street shimmers
+      if((C2.wt=(C2.wt||0)-dt)<=0){C2.wt=0.08;C2.wall.draw(0.85);}
+      // touch the fuse to the fuse box
+      if(!P.flags.c2_power)for(let i=0;i<2;i++){const p=XR.held[i];if(p&&p.id==='fuse'&&p.m.getWorldPosition(new V3()).distanceTo(C2.fuseBox)<0.3){consumeProp(p);vrHaptic(i,0.8,120);c2power();break;}}};
+    CH.useHeld=(p,i)=>{if(p.id!=='fuse')return false;vrToast('Hold the fuse up to the fuse box by the east door.',4);return true;};
+    CH.restore=()=>{if(P.flags.c2_power)c2power(true);if(P.flags.c2_vm&&C2.rcv)C2.rcv.visible=false;if(P.pos.y<-1)stopRain();};}};
+
+// ---------- CHAPTER 3: Ashgrove ----------
+// The hospital on the hill, years after it closed. Your intake form is still on file in the records office (memory: you
+// asked for help once). Your patient number opens the keypad to Ward B and the stairs down.
+PAPERS.hale={lines:['Dr. Hale. Notes, patient 0612:','Writes all the time in a notebook they call "the Manuscript".','Says it writes them, not the other way round. Says the ending is already written.','I told them endings get rewritten all the time.','They left before our next session.']};
+PAPERS.intake={mem:true,lines:['ASHGROVE HOSPITAL','INTAKE FORM','Patient no. 0612','Reason for visit (in your handwriting):','"everything is static. i can\'t hear myself think. i don\'t want to feel like this anymore. i want help."','Status: left before treatment.']};
+const C3={tv:null,tvL:null,tvOn:false,radio:new V3(21.2,1,10.3),rt:0};
+function c3tv(){if(C3.tvOn)return;C3.tvOn=true;P.flags.c3_tv=true;if(C3.tvL)C3.tvL.intensity=0.9;}
+function wheelchair(x,z,ry){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry||0;LVL.add(g);const m=MAT.metal,f=MAT.fabric;
+  const add=(geo,mat,px,py,pz,rx,ryy)=>{const o=new THREE.Mesh(geo,mat);o.position.set(px,py,pz);if(rx)o.rotation.x=rx;if(ryy)o.rotation.y=ryy;g.add(o);};
+  add(box(0.46,0.05,0.44),f,0,0.5,0);add(box(0.46,0.42,0.04),f,0,0.75,0.22);
+  for(const s of [-1,1]){add(new THREE.TorusGeometry(0.28,0.018,6,18),m,s*0.27,0.3,0.05,0,Math.PI/2);add(new THREE.TorusGeometry(0.07,0.012,5,10),m,s*0.2,0.07,-0.25,0,Math.PI/2);add(box(0.03,0.03,0.5),m,s*0.24,0.62,0);}
+  WALLS.push({x0:x-0.32,y0:0,z0:z-0.32,x1:x+0.32,y1:0.9,z1:z+0.32});}
+CHAPTERS[3]={name:'Ashgrove',cardLines:['The service stairs come up behind the reception desk. The door bangs shut below you.'],spawn:new V3(2.0,0,4.0),yaw:-Math.PI/2,nav:{x0:-1,z0:-1,w:42,h:17},
+  env:{bg:0x0e1210,fog:0x111714,fogD:0.03,sky:0x34403a,ground:0x0a0b0a,hemi:0.55,amb:0x1a201c,ambI:1.35},
+  intro(){setTimeout(()=>{if(CH.n===3)sms('UNKNOWN','ashgrove. you know this smell. bleach and old rain.');},5000);},
+  build(){const W=xmat('asyl'),F=xmat('check'),C=MAT.conc;
+    // ----- rooms and walls -----
+    room(0,0,10,8,0,F);room(10,3,34,5.5,0,F);room(10,0,34,3,0,F);room(10,5.5,20,12,0,MAT.tile);room(20,5.5,26,12,0,F);room(26,5.5,34,12,0,F);
+    wallX(0,0,34,0,[],2.8,W);wallZ(0,0,8,0,[[3.5,4.5]],2.8,W);wallX(8,0,10,0,[],2.8,W);wallZ(10,0,3,0,[],2.8,W);wallZ(10,5.5,12,0,[],2.8,W);
+    wallX(3,10,34,0,[[11.5,12.5],[15.5,16.5],[19.5,20.5],[23,24],[31.5,32.5]],2.8,W);for(const x of [14,18,22,30])wallZ(x,0,3,0,[],2.8,W);
+    wallX(5.5,10,34,0,[[12,13],[22.5,23.5],[27,28]],2.8,W);wallZ(20,5.5,12,0,[],2.8,W);wallZ(26,5.5,12,0,[],2.8,W);wallX(12,10,34,0,[],2.8,W);
+    wallZ(34,0,12,0,[[3.75,4.75]],2.8,W);
+    // the stairs down behind Ward B
+    room(34,2,40,6.5,0,C);wallX(2,34,40,0,[],2.8,C);wallZ(40,2,6.5,0,[],2.8,C);block(34,0,6.35,37,2.8,6.65,C);block(39.5,0,6.35,40,2.8,6.65,C);
+    ramp(37,39.5,6.5,12.5,0,-3);block(36.7,-3,6.5,37,2.8,12.5,C);block(39.5,-3,6.5,39.8,2.8,12.5,C);block(36.7,2.8,6.5,39.8,3.0,12.5,MAT.ceil,false);
+    room(37,12.5,39.5,15,-3,C);wallZ(37,12.5,15,-3,[],2.8,C);wallZ(39.5,12.5,15,-3,[],2.8,C);wallX(15,37,39.5,-3,[[37.75,38.75]],2.8,C);
+    // ----- doors -----
+    makeDoor(0,0,3.5,'z',1,{locked:true,msg:'Chained shut from the outside.'});
+    makeDoor(11.5,0,3,'x',1,{ajar:0.4});makeDoor(15.5,0,3,'x',1,{});makeDoor(19.5,0,3,'x',1,{ajar:-0.3});makeDoor(23,0,3,'x',1,{});makeDoor(31.5,0,3,'x',1,{});
+    makeDoor(12,0,5.5,'x',1,{ajar:0.6});makeDoor(22.5,0,5.5,'x',1,{});makeDoor(27,0,5.5,'x',1,{ajar:-0.5});
+    KEYPAD.door=makeDoor(34,0,3.75,'z',1,{locked:true,metal:true});
+    buildKeypad(33.8,1.25,5.15,-Math.PI/2,'0612',()=>{P.flags.c3_open=true;sms('UNKNOWN','you remembered your own number. i\'m almost proud of you.');});
+    EXIT.door=makeDoor(37.75,-3,15,'x',1,{locked:true,front:true,metal:true});EXIT.try=()=>goChapter(4);
+    // ----- entrance hall -----
+    block(5,0,0.6,8.5,1.05,1.6,MAT.wood);mesh(new THREE.SphereGeometry(0.04,10,6,0,6.3,0,1.6),MAT.metal,7.6,1.05,1.0);
+    block(1,0,6.9,4,0.45,7.6,MAT.wood);block(5.5,0,6.9,8.5,0.45,7.6,MAT.wood);
+    sign(['ASHGROVE HOSPITAL','EST. 1931'],1.6,0.5,5,2.05,0.16,0,'#d8d0a0','#2a2418');
+    for(const [x,z] of [[0.6,0.6],[9.4,7.4]]){mesh(new THREE.CylinderGeometry(0.2,0.16,0.4,10),colMat(0x5a3020),x,0.2,z);for(let k=0;k<4;k++){const st=mesh(box(0.015,0.7,0.015),colMat(0x3a2a18),x+(rnd()-0.5)*0.15,0.7,z+(rnd()-0.5)*0.15);st.rotation.z=(rnd()-0.5)*0.6;}}
+    wheelchair(8.6,4.9,2.4);pointLight(6.5,2.1,1.7,0xffc890,0.6,6);mesh(new THREE.SphereGeometry(0.09,10,8),new THREE.MeshBasicMaterial({color:0xffd0a0}),6.6,1.2,1.0);
+    // ----- patient rooms -----
+    const bed=(x0,z0)=>{block(x0,0,z0,x0+1.9,0.55,z0+0.9,MAT.white);for(const dx of [0.5,1.3])mesh(box(0.06,0.02,0.92),MAT.dark,x0+dx,0.56,z0+0.45);};
+    bed(10.3,0.2);sign(['IIII IIII IIII IIII','IIII IIII IIII II'],1.4,0.4,12.2,1.45,0.16,0,'#2a2a26','#8d958a');
+    bed(14.2,0.2);block(17.0,0,1.6,17.6,0.45,2.2,MAT.wood);pickup('note',15.2,0.57,0.65,'doctor\'s notes',()=>sms('UNKNOWN','he never understood. endings don\'t get rewritten. i\'ve read this one a hundred times.'),{key:'hale'});
+    wheelchair(21.2,2.2,3.6);block(18.3,0,0.2,19.1,0.7,0.8,MAT.wood);pickup('morphine',18.7,0.73,0.5,'morphine');
+    // ----- records office: your intake form -----
+    for(let i=0;i<6;i++){block(22.3+i*0.9,0,0.18,23.05+i*0.9,1.4,0.8,MAT.metal);for(let d=0;d<3;d++)mesh(box(0.5,0.02,0.01),MAT.dark,22.68+i*0.9,0.35+d*0.42,0.805);}
+    block(27.2,0,1.6,29.6,0.78,2.6,MAT.wood);pointLight(28.6,1.35,2.0,0xffc070,0.8,5);mesh(new THREE.ConeGeometry(0.1,0.12,10,1,true),colMat(0x2a4a2a),28.9,1.05,2.4);
+    pickup('note',28.1,0.79,2.1,'intake form',()=>{memToast();sms('UNKNOWN','you asked once. out loud. then i talked you out of it.');},{key:'intake'});
+    for(let i=0;i<7;i++){const pz=mesh(new THREE.PlaneGeometry(0.21,0.28),MAT.paper,23+rnd()*4,0.004,1.2+rnd()*1.5);pz.rotation.set(-Math.PI/2,0,rnd()*6);}
+    // ----- storage -----
+    block(30.2,0,0.2,33.8,1.6,0.7,MAT.wood);block(32.5,0,2.0,33.6,0.6,2.8,MAT.wood);pickup('morphine',33.0,0.63,2.4,'morphine');pickup('battery',32.75,0.62,2.25,'AA battery');
+    // ----- hydrotherapy -----
+    for(let i=0;i<3;i++){const x=11+i*3;block(x,0,9.4,x+2.2,0.75,11.6,MAT.white);const wt=mesh(new THREE.PlaneGeometry(1.9,1.9),colMat(0x1a2420,{roughness:0.1,metalness:0.5}),x+1.1,0.68,10.5);wt.rotation.x=-Math.PI/2;
+      mesh(new THREE.CylinderGeometry(0.015,0.015,1.2,6),MAT.metal,x+1.1,1.4,11.7);}
+    mesh(new THREE.CircleGeometry(0.15,12),MAT.dark,15,0.005,7.6).rotation.x=-Math.PI/2;
+    tubeLight(15,2.78,8.5,'flicker',0x9fffc0,0.6,8);
+    // ----- nurse station (save) -----
+    block(20.2,0,9.8,25.8,0.9,10.6,MAT.wood);block(20.2,0,11.0,22,1.9,11.85,MAT.metal);
+    makeRecorder(23,0.95,10.2);pickup('tape',21.6,0.92,10.3,'cassette tape');pickup('tape',24.8,0.92,10.3,'cassette tape');pickup('battery',22.2,0.92,10.15,'AA battery');
+    mesh(box(0.25,0.14,0.1),colMat(0x4a3a2a),21.0,0.97,10.3);pointLight(23,2.0,10.8,0xffb070,0.9,5.5);pointLight(23,2.2,6.2,0x80a8ff,0.4,4.5);
+    // ----- day room -----
+    block(29.3,0,11.2,30.7,0.7,11.85,MAT.wood);block(29.4,0.7,11.3,30.6,1.5,11.8,MAT.dark);
+    C3.tv=staticTex();C3.tv.draw(0.05);const scr=mesh(new THREE.PlaneGeometry(1.0,0.66),new THREE.MeshBasicMaterial({map:C3.tv.t,fog:true}),30,1.1,11.29);scr.rotation.y=Math.PI;
+    C3.tvL=pointLight(30,1.2,10.6,0x9ab8ff,0,7);
+    for(const [x,z] of [[27.4,8.2],[28.6,7.4],[30,7.1],[31.4,7.4],[32.6,8.2]]){block(x-0.25,0,z-0.25,x+0.25,0.45,z+0.25,MAT.fabric);block(x-0.25,0.45,z-0.3,x+0.25,0.95,z-0.25,MAT.fabric,false);}
+    for(const x of [27.5,32.5]){glow(1.0,1.2,0x1a2433,x,1.6,11.84,Math.PI);for(let b=0;b<4;b++)mesh(box(0.03,1.2,0.03),MAT.dark,x-0.375+b*0.25,1.6,11.8);}
+    // ----- corridor -----
+    block(16.5,0,4.65,18.4,0.8,5.3,MAT.metal);wheelchair(25.2,3.45,0.6);
+    tubeLight(14,2.78,4.25,'flicker',0xcfffe0,0.8,8);tubeLight(22,2.78,4.25,'dead');tubeLight(30,2.78,4.25,'flicker',0xcfffe0,0.7,8);
+    sign(['WARD B','STAFF ONLY'],0.9,0.36,33.84,2.35,4.25,-Math.PI/2,'#e8e0d0','#3a1010');
+    const bl=(x,y,z,w,h,ry,fl)=>{const m=mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({color:0x2a0303,roughness:.3,transparent:true,opacity:.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),x,y,z);m.rotation.y=ry||0;if(fl)m.rotation.x=-Math.PI/2;return m;};
+    bl(19,1.1,3.16,1.0,0.8,0);bl(28,0.012,4.2,0.7,2.2,0,true);bl(33.84,1.0,3.3,0.5,1.2,-Math.PI/2);
+    // ----- stairwell -----
+    pointLight(37.5,2.3,3.2,0xff3020,0.5,5);sign(['EXIT'],0.5,0.2,38.25,-0.75,14.84,Math.PI,'#ff6050','#200',true);pointLight(38.25,-0.8,14.2,0x80a8ff,0.4,4.5);
+    detailRooms();
+    // ----- the things in the dark -----
+    makeTwitcher(32,0,4.25,[new V3(12,0,4.25),new V3(32,0,4.25),new V3(25,0,1.6),new V3(16,0,4.3)]);
+    makeTwitcher(30,0,8.5,[new V3(30,0,8.6),new V3(27.5,0,6.3),new V3(15,0,7.6),new V3(12.5,0,6.6)]);
+    // ----- story -----
+    trigger('c3_corr',10.5,0,3,34,5.5,()=>sms('UNKNOWN','they kept your file. they keep everything.'));
+    trigger('c3_rec',22.2,0,0,30,3,()=>sms('UNKNOWN','go on. read what you wrote.'));
+    trigger('c3_day',26.2,0,5.6,34,12,()=>{c3tv();noise(new V3(30,0,11),22);stinger();sms('UNKNOWN','you sat right there for a week and didn\'t say a word. i did all the talking.');});
+    trigger('c3_nurse',20.2,0,5.6,26,12,()=>sms('UNKNOWN','rest. i\'ll wait. i\'m very patient.'));
+    trigger('c3_stairs',34.2,0,2,40,6.5,()=>sms('UNKNOWN','down. where i live.'));
+    CH.step=dt=>{if(C3.tvOn){if((C3.tt=(C3.tt||0)-dt)<=0){C3.tt=0.07;C3.tv.draw(1);C3.tvL.intensity=0.6+rnd()*0.5;}if((C3.ts=(C3.ts||0)-dt)<=0){C3.ts=0.5;const d=P.pos.distanceTo(new V3(30,0,11.3));if(d<12&&ac)nz(now(),0.55,3000,0.4,0.12*(1-d/12));}}
+      if((C3.rt-=dt)<=0){C3.rt=0.45;const d=P.pos.distanceTo(C3.radio);if(d<7&&ac)nz(now(),0.45,1500,0.6,0.05*(1-d/7));}};
+    CH.restore=()=>{if(P.flags.c3_tv)c3tv();};}};
+
+// ---------- CHAPTER 4: The Inner Abyss ----------
+// Islands of stone in a red dark, joined by narrow bridges, pages drifting everywhere. On a side island: the piece of
+// the photo you cut away (memory 4). At the centre, the Manuscript: the one who's been texting you all along. Its book
+// lies open on a lectern with a pen. Write the last page yourself: with at least 3 memories the pen writes.
+PAPERS.piece={mem:true,photo:'piece',lines:['the piece you cut away.','it was you. smiling.']};
+const C4={book:null,bookTex:null,pen:null,fig:null,pages:null,written:false,trying:0,page:new V3(4.5,1.32,-45.55)};
+function c4memLines(){const f=P.flags,L=[];L.push(f.mem_pier?'the pier, summer. you cut yourself out of it.':'(a page torn out)');L.push(f.mem_voicemail?'sam called. you didn\'t call back.':'(a page torn out)');
+  L.push(f.mem_intake?'you asked for help. then you left.':'(a page torn out)');L.push(f.mem_piece?'the piece you cut away was you, smiling.':'(a page torn out)');return L;}
+// the open book: the story so far on the left, the last page on the right
+function c4drawBook(mode){const x=C4.bookTex.image.getContext('2d'),W=1024,H=512;x.setTransform(1,0,0,1,0,0);x.fillStyle='#d8cfb4';x.fillRect(0,0,W,H);x.fillStyle='#bdb294';x.fillRect(W/2-6,0,12,H);
+  x.fillStyle='#2a1a12';x.textAlign='left';x.font='bold 30px "Courier New",monospace';x.fillText('THE STORY SO FAR',40,60);x.font='22px "Courier New",monospace';let y=110;
+  for(const l of c4memLines()){for(const ln of wrap(l,34)){x.fillText(ln,40,y);y+=30;}y+=18;}
+  x.font='bold 30px "Courier New",monospace';x.fillText('THE LAST PAGE',W/2+40,60);x.font='22px "Courier New",monospace';y=110;
+  const last=mode==='mine'?['you put the pieces back together.','you text sam: "i\'m ok. not really. can we talk?"','in the daylight you go back up the hill, and this time you stay for the answer.','(this page is in your handwriting.)']
+    :mode==='its'?['and then they went back to sleep,','and it was 3 AM again,','and the phone buzzed,','and they did not answer.','(this page is in its handwriting.)']
+    :['and then they went back to sleep,','and it was 3 AM again,','and ...','','(the ink is still wet. there is a pen.)'];
+  for(const l of last){for(const ln of wrap(l,34)){x.fillText(ln,W/2+40,y);y+=30;}y+=12;}C4.bookTex.needsUpdate=true;}
+function c4write(){if(C4.written)return;
+  if(P.memories>=3){C4.written=true;P.flags.ending='morning';c4drawBook('mine');click();tone(now(),220,2.5,0.12,'sine',440);tone(now()+0.4,330,2.2,0.08,'sine',660);
+    sms('THE MANUSCRIPT','no. that isn\'t how it ends. that isn\'t how it...');setTimeout(()=>sms('','The pen moves on its own. No. It moves because you\'re moving it.',true),3000);
+    C4.burn=1;for(const E of ENEMIES)if(!E.dead){E.dead=true;E.deadT=0;}setTimeout(()=>goChapter(5),9000);}
+  else{if((C4.trying-=1)>0)return;C4.trying=180;vrHaptic(XR.right,0.4,80);
+    if(!P.flags.c4_dry){P.flags.c4_dry=true;sms('','The pen won\'t write. You don\'t remember enough of it to write it differently.',true);
+      setTimeout(()=>sms('THE MANUSCRIPT','see? you can\'t even remember. let me finish it for you. i always do.'),3500);
+      setTimeout(()=>{C4.written=true;P.flags.ending='static';c4drawBook('its');stinger();setTimeout(()=>goChapter(5),5000);},9000);}}}
+// the pages drifting through the dark
+function c4pages(dt){const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),sc=new V3(1,1,1),p=new V3();
+  for(let i=0;i<C4.pd.length;i++){const d=C4.pd[i];d.a+=d.s*dt*0.3;d.y+=dt*d.sp;p.set(d.c.x+Math.cos(d.a)*d.r,d.c.y+Math.sin(d.y*0.3)*0.6,d.c.z+Math.sin(d.a)*d.r);e.set(Math.sin(d.y)*0.8,d.a*2,Math.cos(d.y*0.7)*0.6);q.setFromEuler(e);m.compose(p,q,sc);C4.pages.setMatrixAt(i,m);}
+  C4.pages.instanceMatrix.needsUpdate=true;}
+CHAPTERS[4]={name:'The Inner Abyss',cardLines:['The stairs keep going down long after there should be any more building.'],spawn:new V3(4,0,6.2),yaw:0,nav:{x0:-24,z0:-56,w:40,h:66},
+  env:{bg:0x050203,fog:0x0b0306,fogD:0.042,sky:0x501420,ground:0x050203,hemi:0.75,amb:0x240c12,ambI:1.75},
+  intro(){setTimeout(()=>{if(CH.n===4)sms('UNKNOWN','you came all the way down. hello.');},5000);},
+  build(){const V=xmat('void'),EG=0x6a0a14;
+    const isle=(x0,z0,x1,z1,gaps,deep)=>{ground(x0,z0,x1,z1,0,V);const u=mesh(box(x1-x0-0.4,deep||3,z1-z0-0.4),MAT.dark,(x0+x1)/2,-0.2-(deep||3)/2,(z0+z1)/2);u.receiveShadow=false;edgeFence(x0,z0,x1,z1,0,gaps,EG);};
+    const bridge=(x0,z0,x1,z1,alongX)=>{ground(x0,z0,x1,z1,0,V);mesh(box(x1-x0,0.5,z1-z0),MAT.dark,(x0+x1)/2,-0.45,(z0+z1)/2);
+      if(alongX){edgeFence(x0,z0,x1,z1,0,{w:[[z0,z1]],e:[[z0,z1]]},EG);}else edgeFence(x0,z0,x1,z1,0,{n:[[x0,x1]],s:[[x0,x1]]},EG);};
+    isle(0,0,8,8,{n:[[3,5]]});bridge(3,-10,5,0,false);
+    isle(-2,-22,10,-10,{s:[[3,5]],n:[[3,5]],w:[[-17,-15]]});bridge(-14,-17,-2,-15,true);
+    isle(-22,-20,-14,-12,{e:[[-17,-15]]});bridge(3,-36,5,-22,false);
+    isle(-6,-54,14,-36,{s:[[3,5]]},5);
+    // island A: doors from every place you've been, standing in the dark; and somewhere to rest
+    for(const [x,z,r,mt] of [[0.5,-12,0.4,0],[8.5,-13,-0.7,1],[0,-19.5,1.2,0],[8.6,-20.2,-1.6,1],[1.2,-13.2,2.4,0]]){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=r;LVL.add(g);
+      const fr=new THREE.Mesh(box(1.1,2.2,0.12),MAT.dark);fr.position.y=1.1;g.add(fr);const pn=new THREE.Mesh(box(0.96,2.05,0.06),mt?MAT.metal:MAT.door);pn.position.set(0.45,1.03,0.2);pn.rotation.y=0.9;g.add(pn);WALLS.push({x0:x-0.6,y0:0,z0:z-0.6,x1:x+0.6,y1:2.2,z1:z+0.6});}
+    block(7.6,0,-11.4,9.4,0.8,-10.6,MAT.wood);makeRecorder(8.5,0.85,-11.0);pickup('tape',7.95,0.82,-10.9,'cassette tape');pickup('morphine',9.1,0.83,-10.85,'morphine');
+    pointLight(8.4,2.2,-12.0,0x80a8ff,0.5,5);
+    // island M: the missing piece, in a pool of pale light
+    block(-18.4,0,-16.4,-17.6,1.0,-15.6,colMat(0xd8d0c0,{roughness:0.6}));pointLight(-18,2.6,-16,0xfff0e0,1.1,7);
+    pickup('photo',-18,1.01,-16,'the missing piece',()=>{memToast();sms('UNKNOWN','put that down. you threw it away for a reason.');},{key:'piece'});
+    pickup('morphine',-15,0.02,-19.3,'morphine');
+    // the centre: the lectern and the book, the Manuscript behind it
+    block(3.5,0,-46.2,5.5,1.05,-44.9,MAT.wood);
+    C4.bookTex=new THREE.CanvasTexture(document.createElement('canvas'));C4.bookTex.image.width=1024;C4.bookTex.image.height=512;c4drawBook();
+    C4.book=mesh(new THREE.PlaneGeometry(1.5,0.75),new THREE.MeshBasicMaterial({map:C4.bookTex,fog:false,side:THREE.DoubleSide}),4.5,1.32,-45.55);C4.book.rotation.x=-1.0;
+    mesh(box(1.58,0.8,0.05),colMat(0x3a1a10),4.5,1.29,-45.57).rotation.x=-1.0;
+    C4.pen=pickup('pen',5.1,1.08,-45.0,'pen',()=>sms('THE MANUSCRIPT','careful. that\'s mine.'));
+    pointLight(4.5,3.2,-44.5,0xff4030,1.3,12);pointLight(4.5,1.8,-44.0,0xffe8c8,0.5,3);
+    // the Manuscript: a towering shape of torn pages with a blank page for a face
+    const fig=new THREE.Group();fig.position.set(4.5,0,-50);LVL.add(fig);C4.fig=fig;const PM=new THREE.MeshStandardMaterial({color:0xcfc6aa,roughness:1,side:THREE.DoubleSide}),IM=new THREE.MeshBasicMaterial({color:0x0a0505});
+    for(let i=0;i<70;i++){const t=i/70,r=1.4*(1-t*0.75)+0.2,a=rnd()*6.3,pg=new THREE.Mesh(new THREE.PlaneGeometry(0.5+rnd()*0.4,0.7+rnd()*0.5),PM);pg.position.set(Math.cos(a)*r,0.3+t*5.2,Math.sin(a)*r*0.7);pg.rotation.set((rnd()-0.5)*0.8,a+Math.PI/2,(rnd()-0.5)*0.8);fig.add(pg);}
+    const face=new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.4),new THREE.MeshBasicMaterial({map:signTex(['','•   •','','~~~~'],'#120808','#d9cfb2',256,320),fog:true}));face.position.set(0,5.4,0.75);fig.add(face);C4.face=face;
+    for(const s of [-1,1]){const arm=new THREE.Group();arm.position.set(s*1.1,4.2,0.2);fig.add(arm);for(let k=0;k<8;k++){const pg=new THREE.Mesh(new THREE.PlaneGeometry(0.35,0.5),PM);pg.position.set(s*k*0.32,-k*0.28,0.3+k*0.12);pg.rotation.set(0.3,s*0.6,(rnd()-0.5));arm.add(pg);}fig.userData['arm'+s]=arm;}
+    const quill=new THREE.Mesh(new THREE.ConeGeometry(0.06,1.6,6),IM);quill.position.set(2.4,2.6,1.4);quill.rotation.z=0.6;fig.add(quill);
+    WALLS.push({x0:2.6,y0:0,z0:-51.6,x1:6.4,y1:6,z1:-48.6});
+    // pages drifting through the dark, and pieces of the places you've been
+    const PG=new THREE.PlaneGeometry(0.21,0.28),pm=new THREE.MeshBasicMaterial({color:0xbfb498,side:THREE.DoubleSide,fog:true,transparent:true,opacity:0.85});
+    C4.pages=new THREE.InstancedMesh(PG,pm,160);C4.pd=[];for(let i=0;i<160;i++)C4.pd.push({c:new V3(-8+rnd()*24,rnd()*6-1,-50+rnd()*58),r:1+rnd()*4,a:rnd()*6.3,s:(0.1+rnd()*0.3)*(rnd()<0.5?1:-1),y:rnd()*6.3,sp:rnd()*2+1});LVL.add(C4.pages);
+    for(const [x,y,z,w,h,d,m] of [[-30,4,-30,3,7,0.3,MAT.wall],[26,-2,-20,2,0.6,4,MAT.wood],[-12,8,-48,4,0.3,6,xmat('brick')],[24,6,-50,1.2,2.2,0.1,MAT.door],[-26,-4,0,6,0.3,3,MAT.tile]]){const m2=mesh(box(w,h,d),m,x,y,z);m2.rotation.set(rnd(),rnd(),rnd()*0.5);m2.userData.spin=0.02+rnd()*0.05;C4.fl=(C4.fl||[]);C4.fl.push(m2);}
+    c4pages(0);pointLight(4,2.5,3,0x6080c0,0.4,8);pointLight(-8,2,-16,0x800818,0.6,10);pointLight(-2,2,-42,0xa01020,0.7,12);pointLight(11,2,-42,0xa01020,0.7,12);
+    // the things in the dark
+    makeTwitcher(4,0,-18,[new V3(1,0,-12.5),new V3(7,0,-19),new V3(4,0,-16),new V3(1,0,-20)]);
+    makeTwitcher(-2,0,-40,[new V3(-3,0,-39),new V3(-3,0,-52),new V3(11,0,-52),new V3(11,0,-39)]);
+    makeTwitcher(11,0,-52,[new V3(11,0,-52),new V3(11,0,-39),new V3(-3,0,-39),new V3(-3,0,-52)]);
+    // story
+    trigger('c4_a',-2,0,-22,10,-10,()=>sms('UNKNOWN','every door you walked through. i built them all.'));
+    trigger('c4_c',-6,0,-54,14,-37,()=>{stinger();dread=Math.max(dread,0.6);sms('THE MANUSCRIPT','yes. it was me texting you. i wrote every word of you: the rooms, the rain, the things in the dark. i even wrote the ending. come and read it.');});
+    trigger('c4_book',2.5,0,-47.5,6.5,-43.5,()=>{setTimeout(()=>sms('','The last page isn\'t finished. The pen is right there.',true),1500);if(P.memories<3)setTimeout(()=>sms('UNKNOWN','you only remember '+P.memories+' of the 4. not enough to change a word.'),6000);});
+    CH.killY=-12;
+    CH.step=dt=>{c4pages(dt);const t=performance.now()/1000,m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),sc=new V3(1,1,1);
+      for(const f of (C4.fl||[]))f.rotation.y+=f.userData.spin*dt;
+      // the Manuscript breathes, turns toward you, and shreds away if you write your own ending
+      if(C4.fig){const f=C4.fig;f.scale.y=1+0.02*Math.sin(t*0.8);f.rotation.y=Math.atan2(P.pos.x-f.position.x,P.pos.z-f.position.z)*0.3;f.userData.arm1.rotation.z=0.15*Math.sin(t*0.6);f.userData['arm-1'].rotation.z=-0.15*Math.sin(t*0.6+1);
+        if(C4.burn){C4.burn+=dt*0.25;f.scale.setScalar(Math.max(0.01,1-(C4.burn-1)*0.7));f.position.y=(C4.burn-1)*3;if(C4.burn>2.4){f.visible=false;}}}
+      // touch the pen to the last page to write
+      if(!C4.written)for(let i=0;i<2;i++){const p=XR.held[i];if(!p||p.id!=='pen')continue;const tip=p.m.localToWorld(new V3(0,0,-0.09));if(tip.distanceTo(C4.page)<0.45&&tip.distanceTo(C4.book.getWorldPosition(new V3()))<0.5){c4write();break;}}};
+    CH.useHeld=(p,i)=>{if(p.id!=='pen')return false;vrToast('Touch the pen to the last page of the book.',4);return true;};
+    CH.restore=()=>{c4drawBook();};}};
+// ---------- CHAPTER 5: Epilogue ----------
+// Morning (you wrote the last page): the pier from the photo, at dawn. Sam is on the way with coffee.
+// Static (it wrote the last page): Flat 4B, 3 AM, the phone buzzing again.
+PAPERS.whole={photo:'whole',lines:['the pier, summer.','(all of you, this time.)']};
+PAPERS.pier2={photo:'torn',lines:['the pier, summer.','[torn away]']};
+const MORNING=()=>P.flags.ending==='morning';
+CHAPTERS[5]={get name(){return MORNING()?'Morning':'Static';},get cardLines(){return MORNING()?['The light is real this time.']:['3:12 AM.'];},
+  get spawn(){return MORNING()?new V3(0,0,4):new V3(1.1,L4,2.8);},get yaw(){return MORNING()?0:-0.52;},get nav(){return MORNING()?{x0:-20,z0:-40,w:40,h:54}:{x0:-1,z0:-1,w:31,h:18};},
+  get env(){return MORNING()?{bg:0xd9a27a,fog:0xe2b08a,fogD:0.016,sky:0xffd8b0,ground:0x4a5a66,hemi:1.15,amb:0x8a7a70,ambI:0.75}:ENV1;},
+  intro(){if(MORNING()){setTimeout(()=>sms('SAM','you up? i\'m at the pier. it\'s actually nice out.'),5000);setTimeout(()=>sms('SAM','end of the pier. i\'ll bring coffee.'),15000);}
+    else{setTimeout(()=>{buzz();sms('UNKNOWN','you\'re awake. don\'t turn on the big light.');},4000);setTimeout(()=>{if(state==='play')endGame('static');},45000);}},
+  build(){CH.killY=-12;
+    if(!MORNING()){buildLevel();detailRooms();bigLightDone=false;
+      pickup('photo',2.6,L4+0.57,0.5,'torn photo',null,{key:'pier2'});
+      // the switch ends it either way
+      const sw=INTER.find(q=>q.label==='Turn on the big light');if(sw)sw.act=()=>{if(bigLightDone)return;bigLight();setTimeout(()=>endGame('static'),3500);};return;}
+    // ----- the pier at dawn -----
+    const PL=xmat('plank'),SA=xmat('sand');
+    const sky=new THREE.Mesh(new THREE.SphereGeometry(55,24,16),new THREE.MeshBasicMaterial({side:THREE.BackSide,fog:false,map:cvTex(64,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#3a5a8a');g.addColorStop(0.42,'#8aa0c0');g.addColorStop(0.5,'#f0b088');g.addColorStop(0.53,'#ffd0a0');g.addColorStop(1,'#5a6a7a');x.fillStyle=g;x.fillRect(0,0,w,h);})}));
+    sky.position.set(0,0,-18);LVL.add(sky);
+    const sun=mesh(new THREE.CircleGeometry(4,24),new THREE.MeshBasicMaterial({color:0xfff0c8,fog:false}),0,4,-60);sun.receiveShadow=false;
+    const dl=new THREE.DirectionalLight(0xffd0a0,1.4);dl.position.set(0,6,-40);LVL.add(dl);LVL.add(dl.target);
+    const sea=mesh(new THREE.PlaneGeometry(220,220),colMat(0x3a6888,{roughness:0.15,metalness:0.35}),0,-1.3,-40);sea.rotation.x=-Math.PI/2;sea.receiveShadow=false;
+    const glint=mesh(new THREE.PlaneGeometry(6,60),new THREE.MeshBasicMaterial({color:0xffe0b0,transparent:true,opacity:0.35,fog:false,depthWrite:false}),0,-1.28,-45);glint.rotation.x=-Math.PI/2;
+    // the beach and the pier
+    ground(-18,0,18,12,0,SA);mesh(box(36,1.5,12),SA,0,-0.95,6).receiveShadow=false;
+    ground(-1.5,-30,1.5,0,0,PL);ground(-4,-38,4,-30,0,PL);
+    for(let z=-2;z>-38;z-=3)for(const x of (z<-30?[-3.8,3.8]:[-1.4,1.4]))mesh(new THREE.CylinderGeometry(0.12,0.14,2.2,8),MAT.wood,x,-1.1,z);
+    // railings (solid) along the pier and round the end
+    const rail=(x0,z0,x1,z1)=>{fence(x0,0,z0,x1,1.05,z1);const lx=x1-x0,lz=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2,L=Math.max(lx,lz),alongX=lx>lz;
+      for(const [y,h] of [[1.0,0.08],[0.55,0.06]])mesh(box(alongX?lx:0.1,h,alongX?0.1:lz),MAT.wood,cx,y,cz);
+      for(let t=0;t<=L+0.01;t+=2){mesh(box(0.1,1.05,0.1),MAT.wood,alongX?x0+Math.min(t,lx):cx,0.52,alongX?cz:z0+Math.min(t,lz));}};
+    rail(-1.6,-30,-1.45,0);rail(1.45,-30,1.6,0);rail(-4.1,-38,-3.95,-30);rail(3.95,-38,4.1,-30);rail(-4.1,-38.15,4.1,-38);rail(-4.1,-30.1,-1.6,-29.95);rail(1.6,-30.1,4.1,-29.95);
+    fence(-18,0,-0.2,-1.6,3,0);fence(1.6,0,-0.2,18,3,0);fence(-18.2,0,0,-18,3,12);fence(18,0,0,18.2,3,12);fence(-18,0,12,18,3,12.2);
+    for(const [x,z] of [[-1.5,-10],[1.5,-20],[-3.95,-34]]){mesh(box(0.08,2.6,0.08),MAT.metal,x,1.3,z);mesh(new THREE.SphereGeometry(0.12,10,8),colMat(0xeee8d8),x,2.65,z);}
+    // the bench at the end, two cups of coffee and the photo
+    block(-1.0,0,-36.6,1.0,0.45,-36.1,MAT.wood);block(-1.0,0.45,-36.65,1.0,0.95,-36.55,MAT.wood,false);
+    for(const x of [-0.6,0.65]){mesh(new THREE.CylinderGeometry(0.04,0.034,0.11,12),colMat(0xf0ece0),x,0.505,-36.35);mesh(new THREE.CylinderGeometry(0.041,0.041,0.012,12),colMat(0x3a2a1a),x,0.565,-36.35);}
+    pickup('photo',0.1,0.46,-36.35,'photo',()=>{sms('SAM','i see you! hang on, i\'m coming down the pier.');setTimeout(()=>endGame('morning'),5000);},{key:'whole'});
+    sign(['ASHGROVE PIER'],2.4,0.45,0,2.35,0.05,0,'#2a2016','#d8c8a0');mesh(box(0.1,2.6,0.1),MAT.wood,-1.55,1.3,0.05);mesh(box(0.1,2.6,0.1),MAT.wood,1.55,1.3,0.05);
+    trigger('c5_end',-4,0,-38,4,-30,()=>sms('','The wind smells like salt and coffee. Someone is waving from the beach.',true));
+    CH.step=dt=>{if((C5.g-=dt)<=0){C5.g=4+rnd()*6;if(ac){const f=1400+rnd()*500;tone(now(),f,0.35,0.05,'sine',f*0.6);tone(now()+0.4,f*0.9,0.3,0.04,'sine',f*0.55);}}
+      if((C5.w-=dt)<=0){C5.w=2.2+rnd()*1.5;if(ac)nz(now(),1.6,500,0.5,0.07,'lowpass');}glint.material.opacity=0.28+0.1*Math.sin(performance.now()/700);};}};
+const C5={g:3,w:1};
+
+
+// ---------- the title screen knows where your last tape is ----------
+$('#title .sub').textContent='A VR HORROR IN FIVE CHAPTERS';
+(()=>{const s=save0();if(s&&(s.ch||1)>1)$('#bcont').textContent='CONTINUE: '+((s.ch||1)<5?'CHAPTER '+s.ch:'EPILOGUE');})();
+// ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
   if(!vr&&!COARSE)$('#c').requestPointerLock();
-  rig.position.copy(P.pos);if(load){const s=save0();if(s)loadGame(s);}
+  rig.position.copy(P.pos);if(load){const s=save0();if(s)loadGame(s);}else placeAt(P.pos,CH.yaw);
   if(vr)enterVR();}
 $('#bcont').onclick=()=>startGame(true,true);
 const noVR=()=>{$('#novr').style.display='';};
@@ -1043,10 +1538,10 @@ async function enterVR(){if(vrPending||renderer.xr.isPresenting)return;vrPending
 
 
 // ---------- main loop ----------
-buildLevel();detailRooms();buildKeypad();setupStory();
+buildLevel();detailRooms();buildKeypad(22.25,L4+1.25,1.85,-Math.PI/2,'0413',()=>{P.flags.ch1_stair_open=true;sms('UNKNOWN','down is the only way out. it always was.');});setupStory();
 const clock=new THREE.Clock();let stepAcc=0,hbT=0,grainT=0,uiT=0;
 renderer.setAnimationLoop(()=>{try{frame();}catch(e){showErr(e);try{renderer.render(scene,camera);}catch(_){}}});
-function frame(){const dt=Math.min(clock.getDelta(),0.05);const wdt=dt*worldScale();unSway();
+function frame(){const dt=Math.min(clock.getDelta(),0.05);const wdt=dt*worldScale();unSway();if(P.place&&XR_ON())doPlace();fadeStep(dt);
   if(state==='play'&&!readerOpen)playStep(dt);else if(state==='play'&&XR_ON())xrInput(dt);
   if(state==='dead'&&XR_ON()){const g=XR.src[XR.right]&&XR.src[XR.right].gamepad;if(g&&g.buttons[0]&&g.buttons[0].pressed)restart();}
   doorStep(wdt);dropStep(wdt);
@@ -1062,25 +1557,25 @@ function playStep(dt){let mx=0,my=0;
   // move relative to where you look
   const yaw=XR_ON()?(()=>{const d=lookDir();return Math.atan2(-d.x,-d.z);})():P.yaw;const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml;}
   if(P.run&&ml>0.2){P.stam=Math.max(0,P.stam-dt*0.18);if(P.stam<=0)P.run=false;}else P.stam=Math.min(1,P.stam+dt*0.12);
-  const sp=(P.run?3.6:1.7)*(P.hp<30?0.8:1)*(DRUG.k>OD_AT?0.5:1);
+  const wading=inWater(P.pos);const sp=(P.run?3.6:1.7)*(P.hp<30?0.8:1)*(DRUG.k>OD_AT?0.5:1)*(wading?0.6:1);
   _mv.set(mx,0,my).applyAxisAngle(new V3(0,1,0),yaw).multiplyScalar(sp*dt);
   // body position follows the head in VR (room-scale), feet stay on the floor
   const head=playerHead(new V3());if(XR_ON()){P.pos.x=head.x;P.pos.z=head.z;}
   const before=P.pos.clone();P.pos.add(_mv);P.vel.y-=9.8*dt;P.pos.y+=P.vel.y*dt;
-  const gh=groundAt(P.pos.x,P.pos.z,P.pos.y+0.1);if(gh>-50&&P.pos.y<=gh+0.02){P.pos.y=gh;P.vel.y=0;P.onGround=true;}else if(gh>-50&&P.pos.y-gh<0.3&&P.vel.y<=0){P.pos.y=gh;P.vel.y=0;}
-  if(P.pos.y<-20){P.pos.copy(P.lastPos);}
+  const gh=groundAt(P.pos.x,P.pos.z,P.pos.y+0.1);P.onGround=false;if(gh>-50&&P.pos.y<=gh+0.02){P.pos.y=gh;P.vel.y=0;P.onGround=true;}else if(gh>-50&&P.pos.y-gh<0.3&&P.vel.y<=0){P.pos.y=gh;P.vel.y=0;P.onGround=true;}
+  if(P.pos.y<CH.killY){P.pos.copy(P.lastPos);P.vel.set(0,0,0);hurt(8);}
   collide(P.pos,0.28,1.75);
   if(XR_ON()){rig.position.x+=P.pos.x-head.x;rig.position.z+=P.pos.z-head.z;rig.position.y=P.pos.y;}else rig.position.copy(P.pos);
   if(P.onGround)P.lastPos.copy(P.pos);
   // footsteps make noise
-  const moved=Math.hypot(P.pos.x-before.x,P.pos.z-before.z);stepAcc+=moved;if(stepAcc>(P.run?0.9:0.7)){stepAcc=0;step();if(P.run)noise(P.pos,7);else if(ml>0.2)noise(P.pos,2.2);}
+  const moved=Math.hypot(P.pos.x-before.x,P.pos.z-before.z);stepAcc+=moved;if(stepAcc>(P.run?0.9:0.7)){stepAcc=0;if(wading){splash();noise(P.pos,P.run?9:5);}else{step();if(P.run)noise(P.pos,7);else if(ml>0.2)noise(P.pos,2.2);}}
   // phone light + battery
   if(PHONE.held){if(P.light){P.battery-=dt*0.45;if(P.battery<=0){P.battery=0;P.light=false;sms('','The battery died.',true);}}
     PHONE.spot.intensity=P.light&&PHONE.open>0.6?(2.4*(P.battery<10?(rnd()<0.1?0.2:0.8):1)):0;}
   phoneStep(dt);
   if((uiT-=dt)<=0){uiT=0.25;drawPhone();$('#stat').innerHTML=(PHONE.held?'BATTERY '+Math.round(P.battery)+'%<br>':'')+'HEALTH '+Math.max(0,Math.round(P.hp))+(P.run?'<br>RUNNING':'');}
   drugStep(dt);scratchStep(dt);for(const E of ENEMIES)enemyStep(E,dt*worldScale());for(let i=NOISES.length-1;i>=0;i--){NOISES[i].t-=dt;if(NOISES[i].t<=0)NOISES.splice(i,1);}
-  storyStep();
+  storyStep();if(CH.step)CH.step(dt);if(CH.rain)rainStep(dt);
   // fear: heartbeat when hurt or something is close
   let near=99;for(const E of ENEMIES)if(!E.dead&&E.state==='chase')near=Math.min(near,E.pos.distanceTo(P.pos));dread=Math.max(dread*Math.exp(-dt*0.25),near<10?1-near/10:0);
   hbT-=dt;if((P.hp<40||dread>0.4)&&hbT<=0){hbT=P.hp<25?0.55:0.85;heartbeat();}
