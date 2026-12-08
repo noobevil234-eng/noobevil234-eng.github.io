@@ -39,7 +39,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
 <div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
-<div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
+<div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
 Left stick: move (click it to run) · Right stick: turn<br>Grip: grab / use / open doors · Left trigger: phone torch<br>Right trigger: use item · Swing your hand to stab · B: switch item · A: close notes</div></div>
 <div id="hud"></div><div id="cross"></div><div id="prompt"></div><div id="sms"></div><div id="stat"></div><div id="inv"></div>
@@ -275,7 +275,7 @@ function collide(p,r,h){const y0=p.y+0.35,y1=p.y+h;for(let it=0;it<2;it++){for(c
 function solidPush(p,r){let hit=null;for(const w of WALLS){if(p.x<w.x0-r||p.x>w.x1+r||p.y<w.y0-r||p.y>w.y1+r||p.z<w.z0-r||p.z>w.z1+r)continue;
     const c=[[p.x-(w.x0-r),-1,0,0],[(w.x1+r)-p.x,1,0,0],[p.y-(w.y0-r),0,-1,0],[(w.y1+r)-p.y,0,1,0],[p.z-(w.z0-r),0,0,-1],[(w.z1+r)-p.z,0,0,1]];let m=c[0];for(const q of c)if(q[0]<m[0])m=q;
     p.x+=m[1]*m[0];p.y+=m[2]*m[0];p.z+=m[3]*m[0];hit=hit||{x:0,y:0,z:0};hit.x=m[1];hit.y=m[2];hit.z=m[3];}return hit;}
-function los(a,b){const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;for(const w of WALLS){let t0=0,t1=1;for(const [o,d,lo,hi] of [[a.x,dx,w.x0,w.x1],[a.y,dy,w.y0,w.y1],[a.z,dz,w.z0,w.z1]]){if(Math.abs(d)<1e-6){if(o<lo||o>hi){t0=2;break;}continue;}let u=(lo-o)/d,v=(hi-o)/d;if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)break;}if(t0<=t1&&t0<1&&t1>0)return false;}return true;}
+function los(a,b){const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;for(const w of WALLS){if(w.ghost)continue;let t0=0,t1=1;for(const [o,d,lo,hi] of [[a.x,dx,w.x0,w.x1],[a.y,dy,w.y0,w.y1],[a.z,dz,w.z0,w.z1]]){if(Math.abs(d)<1e-6){if(o<lo||o>hi){t0=2;break;}continue;}let u=(lo-o)/d,v=(hi-o)/d;if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)break;}if(t0<=t1&&t0<1&&t1>0)return false;}return true;}
 
 // flat-screen leftovers (the game is VR only now)
 const cycleItem=()=>{},useItem=()=>{},paintInv=()=>{};
@@ -1076,7 +1076,7 @@ function propsStep(dt){
   for(const p of PROPS){if(p.hand>=0||p.slot>=0||p.chest||p.rest)continue;p.vel.y-=9.8*dt;p.m.position.addScaledVector(p.vel,dt);if(p.spin){p.m.rotation.x+=p.spin.x*dt;p.m.rotation.y+=p.spin.y*dt;p.m.rotation.z+=p.spin.z*dt;}
     // solid: walls, counters, tables, beds (land on top of them, bounce off the sides)
     const n=solidPush(p.m.position,0.035);let onTop=false;if(n){if(n.y>0.5)onTop=true;else{const vn=p.vel.x*n.x+p.vel.z*n.z;if(vn<0){p.vel.x-=1.3*vn*n.x;p.vel.z-=1.3*vn*n.z;}}}
-    const g=groundAt(p.m.position.x,p.m.position.z,p.m.position.y+0.05);if(onTop||(g>-50&&p.m.position.y<g+0.02)){if(!onTop)p.m.position.y=g+0.02;if(Math.abs(p.vel.y)>1.5){noise(p.m.position,6);tone(now(),300+rnd()*300,0.06,0.15,'triangle');}p.vel.y*=-0.25;p.vel.x*=0.6;p.vel.z*=0.6;if(p.vel.length()<0.3){p.rest=true;p.spin=null;p.m.rotation.x=p.id==='note'||p.id==='photo'?-Math.PI/2:0;p.m.rotation.z=0;}}
+    const g=groundAt(p.m.position.x,p.m.position.z,p.m.position.y+0.05);if(onTop||(g>-50&&p.m.position.y<g+0.02)){if(!onTop)p.m.position.y=g+0.02;if(Math.abs(p.vel.y)>1.5){noise(p.m.position,6);tone(now(),300+rnd()*300,0.06,0.15,'triangle');}p.vel.y*=-0.25;p.vel.x*=0.6;p.vel.z*=0.6;if(p.vel.length()<0.3){p.rest=true;p.spin=null;p.m.rotation.x=p.id==='note'||p.id==='photo'?-Math.PI/2:0;p.m.rotation.z=(GUN[p.id]||MAGOF[p.id])?Math.PI/2:0;}}
     if(p.m.position.y<-20){p.m.position.copy(P.pos).add(new V3(0,0.5,0));}}}
 // flick the orange cap off the needle (trigger), it falls to the floor
 function popCap(p){const u=p.m.userData;u.capOn=false;const w=u.cap.getWorldPosition(new V3());p.m.remove(u.cap);const c=pickup('cap',w.x,w.y,w.z,'cap');c.m.add(u.cap);u.cap.position.set(0,0,0);c.vel.set((rnd()-0.5),1.2,(rnd()-0.5));c.rest=false;c.taken=true;tone(now(),1800,0.03,0.08,'square');vrHaptic(p.hand,0.4,30);}
@@ -1139,7 +1139,7 @@ const WATCH=(()=>{const cv=document.createElement('canvas');cv.width=128;cv.heig
   const face=new THREE.Mesh(new THREE.PlaneGeometry(0.05,0.0375),new THREE.MeshBasicMaterial({map:tex}));face.position.set(0,0.037,0);face.rotation.x=-Math.PI/2;g.add(face);return {g,cv,tex,t:0};})();
 function drawWatch(){const x=WATCH.cv.getContext('2d');x.fillStyle='#050807';x.fillRect(0,0,128,96);x.font='bold 18px monospace';
   x.fillStyle=P.hp<35?'#f55':'#9fc';x.fillText('HP '+Math.max(0,Math.round(P.hp)),8,26);x.fillStyle='#222';x.fillRect(8,32,112,8);x.fillStyle=P.hp<35?'#f55':'#5c8';x.fillRect(8,32,112*clamp(P.hp/100,0,1),8);
-  x.fillStyle=P.battery<20?'#f84':'#cdf';x.fillText(PHONE.held?'BAT '+Math.round(P.battery)+'%':'BAT --',8,64);x.fillStyle='#bbb';x.font='14px monospace';x.fillText('MEM '+P.memories+'/4',8,88);WATCH.tex.needsUpdate=true;}
+  x.fillStyle=P.battery<20?'#f84':'#cdf';x.fillText(PHONE.held?'BAT '+Math.round(P.battery)+'%':'BAT --',8,64);x.fillStyle='#bbb';x.font='14px monospace';{const gp=XR.held&&(XR.held[0]&&XR.held[0].gun?XR.held[0]:XR.held[1]&&XR.held[1].gun?XR.held[1]:null);if(gp){const G=gp.gun;x.fillStyle=G.ch||(G.mag&&G.mag.ammo)?'#fd8':'#f66';x.fillText('AMMO '+(G.mag?G.mag.ammo:'--')+'+'+(G.ch?1:0),8,88);}else x.fillText('MEM '+P.memories+'/4',8,88);}WATCH.tex.needsUpdate=true;}
 XR.held=[null,null];XR.hv=[new V3(),new V3()];XR.lastP=[null,null];
 function xrInput(dt){bodyStep(dt);armIK(0);armIK(1);armCross(dt);upperArms();handPose(0,dt);handPose(1,dt);doorPointStep();const L=XR.src[XR.left],R=XR.src[XR.right],gl=L&&L.gamepad,gr=R&&R.gamepad;
   const ax=(g,k)=>g&&g.axes&&g.axes.length>k?(Math.abs(g.axes[k])<0.15?0:g.axes[k]):0,bt=(g,k)=>!!(g&&g.buttons[k]&&g.buttons[k].pressed);
@@ -1154,9 +1154,10 @@ function xrInput(dt){bodyStep(dt);armIK(0);armIK(1);armCross(dt);upperArms();han
   for(const [i,g,n] of [[XR.left,gl,'l'],[XR.right,gr,'r']]){if(i<0)continue;const gp=bt(g,1);const was=XR.prev['g'+n];XR.prev['g'+n]=gp;
     if(gp&&!was)handGrab(i);if(!gp&&was)handRelease(i);if(press('t'+n,bt(g,0)))handTrigger(i);}
   const trigDown=[false,false];if(XR.left>=0)trigDown[XR.left]=bt(gl,0);if(XR.right>=0)trigDown[XR.right]=bt(gr,0);
-  syringeStep(dt,stickDown,trigDown);
+  syringeStep(dt,stickDown,trigDown);gunStep(dt,trigDown);
   if(press('y',bt(gl,5))){const m=PHONE.msgs[PHONE.msgs.length-1];vrToast(m?m.from+': '+m.text:'No messages.',5);}
   if(press('b',bt(gr,5)))toggleLight();
+  for(const [hi,hg,hn] of [[XR.left,gl,'xbtn'],[XR.right,gr,'abtn']]){if(hi<0)continue;if(press(hn,bt(hg,4))){const hp=XR.held[hi];if(hp&&hp.gun)dropMag(hp,hi);}}
   // the switchblade cuts when you actually swing it
   for(let i=0;i<2;i++){const p=XR.held[i];if(!p||p.id!=='knife')continue;const tip=p.m.localToWorld(new V3(0,0,-0.17)),v=XR.hv[i].length();
     if(v>2.0&&swingCD<=0){for(const E of ENEMIES){if(E.dead)continue;const c=E.pos.clone();c.y+=E.T.cy;if(c.distanceTo(tip)<0.6||new V3(E.pos.x,tip.y,E.pos.z).distanceTo(tip)<0.4){hurtEnemy(E,20);swingCD=0.35;vrHaptic(i,1,90);break;}}if(swingCD<=0&&v>3.2){swish();swingCD=0.18;}}}
@@ -1179,6 +1180,7 @@ function doPlace(){const q=P.place;if(!q)return;const head=playerHead(new V3());
   rig.position.x+=P.pos.x-head.x;rig.position.z+=P.pos.z-head.z;rig.position.y=P.pos.y;rig.updateMatrixWorld(true);if(--q.n<=0)P.place=null;}
 function snapTurn(a){const head=playerHead(new V3());rig.position.sub(head);rig.position.applyAxisAngle(new V3(0,1,0),a);rig.position.add(head);rig.rotation.y+=a;}
 function handGrab(i){const g=XR.grip[i];if(!g||XR.held[i])return;const h=g.getWorldPosition(new V3());
+  if(gunGrabTry(i,h))return;
   // 1) reach into the bag: take the item nearest your hand
   if(h.distanceTo(BAG.open)<0.24){let bs=null,bd=9;for(const s of SLOTS){if(!s.prop)continue;const d=s.w.distanceTo(h);if(d<bd){bd=d;bs=s;}}if(bs){holdProp(bs.prop,i);bagSound(false);return;}}
   // the phone clipped on your chest
@@ -1191,7 +1193,7 @@ function handGrab(i){const g=XR.grip[i];if(!g||XR.held[i])return;const h=g.getWo
   // 4) anything else you can use with a grab
   let it=null,ib=0.3;for(const q of INTER){if(q.poke||q.door||q.kp)continue;const d=q.pos.distanceTo(h);if(d<ib){ib=d;it=q;}}if(it){it.act();vrHaptic(i,0.5,40);}}
 function attachWatch(){const g=XR.grip[XR.left>=0?XR.left:0];if(!g)return;g.add(WATCH.g);WATCH.g.position.set(0,0.0,0.07);WATCH.g.rotation.set(0,0,Math.PI/2);}
-function handRelease(i){for(const D of DOORS)if(D.grab===i)D.grab=null;releaseProp(i);}
+function handRelease(i){for(const D of DOORS)if(D.grab===i)D.grab=null;gunRelease(i);releaseProp(i);}
 function handTrigger(i){if(XR.held[i]){useHeld(i);return;}const D=doorFor(i);if(D)triggerDoor(D,i);}
 // Point at a door with an empty hand (or touch it) and pull the trigger: it swings open, away from you, or shut.
 const _dray=new THREE.Raycaster(),DLASER=[0,1].map(()=>{const g=new THREE.BufferGeometry().setFromPoints([new V3(),new V3(0,0,-1)]);const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:0x9fd0ff,transparent:true,opacity:0.6}));l.visible=false;scene.add(l);return l;});
@@ -1272,7 +1274,8 @@ function setupStory(){
   // the first Twitcher, behind the dryers
   makeTwitcher(21.4,L2,6.3,[new V3(19.5,L2,6.2),new V3(16,L2,3.2),new V3(19.8,L2,2.5),new V3(15,L2,6)]);
   // something crawls around in 4A, among the junk
-  makeEnemy('crawler',4,L4,13.4,[new V3(4,L4,13.4),new V3(1.5,L4,11.5),new V3(6.8,L4,11.2)]);}
+  makeEnemy('crawler',4,L4,13.4,[new V3(4,L4,13.4),new V3(1.5,L4,11.5),new V3(6.8,L4,11.2)]);
+  spawnLoot(1);}
 function endChapter(){goChapter(2);}
 function die(){P.dead=true;state='dead';stinger();document.exitPointerLock&&document.exitPointerLock();$('#ctitle').textContent='YOU DIED';$('#ctext').textContent=save0()?'The tape rewinds.':'The page tears. It starts again.';$('#cbtn').textContent=save0()?'LOAD LAST TAPE':'TRY AGAIN';$('#card').style.display='flex';
   vrToast('YOU DIED. Pull the trigger to try again.',60);}
@@ -1282,10 +1285,10 @@ const SKEY='shattered-static-save';
 function save0(){try{return JSON.parse(localStorage.getItem(SKEY));}catch(e){return null;}}
 function saveGame(tapeProp){consumeProp(tapeProp);writeSave();REC.l.material.color.setHex(0x22ff44);setTimeout(()=>REC.l&&REC.l.material.color.setHex(0xff2200),1500);sms('','Recorded. Your voice sounds older on tape.',true);}
 function writeSave(){
-  const sy=p=>p.id==='morphine'?{dose:p.m.userData.dose,capOn:p.m.userData.capOn}:{};const world=PROPS.filter(p=>p.hand<0&&p.slot<0&&!p.chest&&p.id!=='cap').map(p=>Object.assign({id:p.id,key:p.key,x:p.m.position.x,y:p.m.position.y,z:p.m.position.z,taken:p.taken},sy(p)));const mine=PROPS.filter(p=>p.hand>=0||p.slot>=0||p.chest).map(p=>Object.assign({id:p.id,key:p.key,slot:p.slot,chest:!!p.chest},sy(p)));
+  const sy=p=>p.id==='morphine'?{dose:p.m.userData.dose,capOn:p.m.userData.capOn}:propState(p);const world=PROPS.filter(p=>p.hand<0&&p.slot<0&&!p.chest&&p.id!=='cap').map(p=>Object.assign({id:p.id,key:p.key,x:p.m.position.x,y:p.m.position.y,z:p.m.position.z,taken:p.taken},sy(p)));const mine=PROPS.filter(p=>p.hand>=0||p.slot>=0||p.chest).map(p=>Object.assign({id:p.id,key:p.key,slot:p.slot,chest:!!p.chest},sy(p)));
   const s={pos:[P.pos.x,P.pos.y,P.pos.z],hp:P.hp,bat:P.battery,flags:P.flags,kills:P.kills,morph:P.morph,mem:P.memories,world,mine,dead:ENEMIES.map(e=>e.dead),open:KEYPAD.door?!KEYPAD.door.locked:false,phone:PHONE.held,ch:CH.n};
   try{localStorage.setItem(SKEY,JSON.stringify(s));}catch(e){}tone(now(),660,0.6,0.15,'triangle');}
-function loadSy(p,w){if(p.id!=='morphine'||w.dose==null)return;const u=p.m.userData;setSyrDose(p.m,w.dose);if(!w.capOn){u.capOn=false;p.m.remove(u.cap);}}
+function loadSy(p,w){propLoad(p,w);if(p.id!=='morphine'||w.dose==null)return;const u=p.m.userData;setSyrDose(p.m,w.dose);if(!w.capOn){u.capOn=false;p.m.remove(u.cap);}}
 function loadGame(s){P.flags=Object.assign({},s.flags);P.memories=s.mem;const chg=(s.ch||1)!==CH.n;if(chg)loadChapter(s.ch||1);P.pos.set(...s.pos);P.hp=s.hp;P.battery=s.bat;P.flags=Object.assign({},s.flags);P.kills=s.kills;P.morph=s.morph;P.memories=s.mem;
   // rebuild every item: the ones you carried go back into your slots, the rest where they lay
   const extras={};for(const p of PROPS)extras[p.id+(p.label||'')]=p.extra;for(const p of PROPS.slice()){if(p.id==='phone'){p.hand=-1;p.slot=-1;continue;}consumeProp(p);}
@@ -1318,9 +1321,9 @@ function clearLevel(){
   WALLS.length=FLOORS.length=INTER.length=DOORS.length=LIGHTS.length=TRIG.length=ENEMIES.length=NOISES.length=0;
   for(const k in NAV)delete NAV[k];KP.btns=[];KEYPAD.door=null;KEYPAD.entered='';EXIT.door=null;EXIT.try=()=>{};REC.l=null;REC.pos=null;
   for(const d of DROPS)scene.remove(d.m);DROPS.length=0;
-  CH.step=null;CH.restore=null;CH.useHeld=null;CH.rainCover=null;CH.rain=false;CH.water=[];CH.killY=-20;focus=null;dread=0;stopRain();}
+  HOLES.length=0;XR.gunGrab=[null,null];CH.step=null;CH.restore=null;CH.useHeld=null;CH.rainCover=null;CH.rain=false;CH.water=[];CH.killY=-20;focus=null;dread=0;stopRain();}
 function loadChapter(n){clearLevel();const C=CHAPTERS[n];CH.n=n;CH.name=C.name;P.flags.chapter=n;CH.spawn=C.spawn.clone();CH.yaw=C.yaw;
-  NAVB=C.nav;setEnv(C.env);C.build();placeAt(CH.spawn,CH.yaw);}
+  NAVB=C.nav;setEnv(C.env);C.build();if(n>1)spawnLoot(n);placeAt(CH.spawn,CH.yaw);}
 // fade to black around your head (chapter changes, endings)
 const FADE=(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(0.25,16,12),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0,side:THREE.BackSide,depthTest:false,depthWrite:false,fog:false}));
   m.renderOrder=1002;m.visible=false;camera.add(m);return {m,a:0,to:0};})();
@@ -1357,7 +1360,7 @@ function waterPlane(x0,z0,x1,z1,y,col){const m=mesh(new THREE.PlaneGeometry(x1-x
 // outdoor ground: a floor with no ceiling over it
 function ground(x0,z0,x1,z1,y,mat){block(x0,y-0.2,z0,x1,y,z1,mat,false);FLOORS.push({x0,z0,x1,z1,y});}
 // invisible walls (edges you shouldn't walk off)
-function fence(x0,y0,z0,x1,y1,z1){WALLS.push({x0,y0,z0,x1,y1,z1});}
+function fence(x0,y0,z0,x1,y1,z1){WALLS.push({x0,y0,z0,x1,y1,z1,ghost:true});}   // blocks walking only: you (and they) can see and shoot past it
 // a ramp along x: floor height goes from ya at xa to yb at xb
 function rampX(z0,z1,xa,xb,ya,yb,mat){const x0=Math.min(xa,xb),x1=Math.max(xa,xb);FLOORS.push({x0,z0,x1,z1,rampX:true,xa,xb,ya,yb});
   const n=Math.max(1,Math.round(Math.abs(yb-ya)/0.2));for(let i=0;i<n;i++){const t0=i/n,t1=(i+1)/n,xx0=xa+(xb-xa)*t0,xx1=xa+(xb-xa)*t1,yy=ya+(yb-ya)*(t0+t1)/2;block(Math.min(xx0,xx1),Math.min(ya,yb)-0.3,z0,Math.max(xx0,xx1),yy,z1,mat||MAT.conc,false);}}
@@ -1422,6 +1425,167 @@ function edgeFence(x0,z0,x1,z1,y,gaps,glowCol){const G=gaps||{},T=0.08,H=2.2;
   run(z0,z1,G.w,(a,b)=>{fence(x0-T,y,a,x0,y+H,b);if(strip)mesh(box(0.05,0.03,b-a),strip,x0+0.03,y+0.015,(a+b)/2);});
   run(z0,z1,G.e,(a,b)=>{fence(x1,y,a,x1+T,y+H,b);if(strip)mesh(box(0.05,0.03,b-a),strip,x1-0.03,y+0.015,(a+b)/2);});}
 function memToast(){vrToast('Memory found ('+P.memories+'/4)',4);}
+
+// ---------- guns: a pistol and an AR, found at random ----------
+// Real handling, no buttons for reloading:
+//  - TRIGGER fires (the pistol once per pull, the rifle on full auto while you hold it).
+//  - A / X on the gun hand drops the magazine out. Push a magazine into the magwell to load it
+//    (up into the grip on the pistol, into the well in front of the trigger on the rifle).
+//  - Rack it with your other hand: grab the back of the pistol's slide (or the rifle's charging handle, on top at the back),
+//    pull it back and let go. That ejects whatever's in the chamber and loads the next round from the magazine.
+//  - After the last shot the slide (or the rifle's bolt) locks back: put in a full magazine and rack it again.
+//  - Rifle: grab the handguard with your other hand to aim with two hands.
+// Gunshots are LOUD: everything within about 30 m hears them. Ammo is scarce. Headshots do double damage.
+const GUN={pistol:{kind:'p',cap:12,dmg:26,rate:0.12,auto:false,travel:0.035,kick:0.16,muzzle:new V3(0,0.056,-0.14),well:new V3(0,-0.088,0.018),rack:[new V3(0,0.056,-0.02),new V3(0,0.056,0.065)],name:'pistol'},
+  rifle:{kind:'r',cap:30,dmg:19,rate:0.085,auto:true,travel:0.07,kick:0.06,muzzle:new V3(0,0.093,-0.7),well:new V3(0,-0.035,-0.072),rack:[new V3(0,0.128,0.075),new V3(0,0.128,0.115)],fore:[new V3(0,0.085,-0.16),new V3(0,0.085,-0.46)],name:'rifle'}};
+const MAGOF={pmag:'p',rmag:'r'},MAGCAP={pmag:12,rmag:30};
+HOLD.pistol={p:[0,0,0],r:[0,0,0]};HOLD.rifle={p:[0,0,0],r:[0,0,0]};HOLD.pmag={p:[0,0,-0.04],r:[-0.4,0,0]};HOLD.rmag={p:[0,0,-0.05],r:[-0.4,0,0]};
+const GM={poly:colMat(0x1b1c1e,{roughness:0.55}),steel:colMat(0x34363a,{metalness:0.75,roughness:0.35}),dark:colMat(0x0e0f10,{metalness:0.5,roughness:0.5}),brass:colMat(0xc89a3a,{metalness:0.85,roughness:0.3}),
+  tan:colMat(0x5a5244,{roughness:0.7}),glass:new THREE.MeshStandardMaterial({color:0x223344,transparent:true,opacity:0.35,roughness:0.05,metalness:0.2}),dot:new THREE.MeshBasicMaterial({color:0xff2010})};
+function gbox(par,w,h,d,mat,x,y,z,rx){const m=new THREE.Mesh(box(w,h,d),mat);m.position.set(x,y,z);if(rx)m.rotation.x=rx;par.add(m);return m;}
+function gcyl(par,r,l,mat,x,y,z){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,10),mat);m.rotation.x=Math.PI/2;m.position.set(x,y,z);par.add(m);return m;}
+// magazines: the top round shows while there's ammo in it
+function magMesh(id){const g=new THREE.Group();let top;
+  if(id==='pmag'){gbox(g,0.022,0.105,0.032,GM.dark,0,0,0);gbox(g,0.026,0.012,0.038,GM.poly,0,-0.056,0.002);top=gcyl(g,0.0045,0.02,GM.brass,0,0.055,0.002);}
+  else{const a=gbox(g,0.024,0.08,0.058,GM.tan,0,0.025,0);const b=gbox(g,0.024,0.08,0.056,GM.tan,0,-0.05,0.012,0.22);gbox(g,0.028,0.012,0.062,GM.poly,0,-0.092,0.022,0.22);top=gcyl(g,0.0055,0.03,GM.brass,0,0.067,0);}
+  g.userData.top=top;return g;}
+function pistolMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(body);
+  gbox(body,0.03,0.115,0.046,GM.poly,0,-0.03,0.012,-0.22);                    // the grip (the magazine sits inside it)
+  gbox(body,0.03,0.025,0.15,GM.poly,0,0.03,-0.055);                           // frame under the slide
+  const tg=new THREE.Mesh(new THREE.TorusGeometry(0.02,0.004,5,10,Math.PI),GM.poly);tg.rotation.set(0,Math.PI/2,Math.PI);tg.position.set(0,0.012,-0.035);body.add(tg);
+  gbox(body,0.006,0.02,0.006,GM.steel,0,0.008,-0.028);                        // trigger
+  const slide=new THREE.Group();body.add(slide);
+  gbox(slide,0.03,0.033,0.19,GM.steel,0,0.057,-0.042);gbox(slide,0.031,0.012,0.04,GM.dark,0.0001,0.06,0.03);   // slide, rear serrations
+  gbox(slide,0.004,0.006,0.006,GM.dark,0,0.077,-0.13);gbox(slide,0.014,0.006,0.005,GM.dark,0,0.077,0.045);     // front and rear sights
+  gbox(slide,0.002,0.012,0.032,GM.dark,0.0157,0.06,-0.02);                    // ejection port
+  gcyl(body,0.0055,0.012,GM.dark,0,0.056,-0.14);                              // the end of the barrel
+  const mag=magMesh('pmag');mag.position.set(0,-0.032,0.014);mag.rotation.x=-0.22;body.add(mag);
+  m.userData={body,slide,mag,muzzleFX:muzzleFX(m,GUN.pistol.muzzle)};return m;}
+function rifleMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(body);
+  gbox(body,0.03,0.1,0.042,GM.poly,0,-0.03,0.015,-0.3);                       // pistol grip
+  gbox(body,0.042,0.055,0.2,GM.steel,0,0.035,-0.04);                          // lower receiver
+  gbox(body,0.04,0.05,0.24,GM.steel,0,0.088,-0.04);                           // upper receiver
+  gbox(body,0.02,0.012,0.24,GM.dark,0,0.118,-0.04);                           // top rail
+  gbox(body,0.05,0.052,0.32,GM.poly,0,0.085,-0.31);for(let k=0;k<6;k++)gbox(body,0.052,0.01,0.012,GM.dark,0,0.085,-0.19-k*0.05);   // handguard
+  gcyl(body,0.009,0.22,GM.dark,0,0.088,-0.58);gcyl(body,0.014,0.05,GM.dark,0,0.088,-0.705);                                     // barrel, muzzle brake
+  gbox(body,0.008,0.05,0.01,GM.dark,0,0.12,-0.45);                            // front sight post
+  gcyl(body,0.014,0.2,GM.dark,0,0.08,0.17);gbox(body,0.04,0.09,0.14,GM.poly,0,0.06,0.3);gbox(body,0.042,0.02,0.15,GM.dark,0,0.1,0.3);   // buffer tube, stock
+  const tg=new THREE.Mesh(new THREE.TorusGeometry(0.022,0.004,5,10,Math.PI),GM.poly);tg.rotation.set(0,Math.PI/2,Math.PI);tg.position.set(0,0.004,-0.025);body.add(tg);
+  gbox(body,0.006,0.02,0.006,GM.steel,0,0.0,-0.02);gbox(body,0.044,0.05,0.07,GM.steel,0,0.005,-0.07);   // trigger, magwell
+  // a little red-dot sight
+  gbox(body,0.03,0.012,0.05,GM.dark,0,0.13,-0.06);const hood=gbox(body,0.032,0.038,0.006,GM.dark,0,0.152,-0.085);gbox(body,0.032,0.038,0.006,GM.dark,0,0.152,-0.035);
+  const gl=new THREE.Mesh(new THREE.PlaneGeometry(0.026,0.03),GM.glass);gl.position.set(0,0.152,-0.06);body.add(gl);const dt=new THREE.Mesh(new THREE.CircleGeometry(0.0016,8),GM.dot);dt.position.set(0,0.152,-0.0598);body.add(dt);
+  const slide=new THREE.Group();body.add(slide);gbox(slide,0.05,0.012,0.012,GM.dark,0,0.128,0.088);gbox(slide,0.012,0.008,0.05,GM.dark,0,0.124,0.06);   // charging handle
+  const bolt=gbox(body,0.002,0.016,0.034,GM.brass,0.0205,0.085,-0.02);       // the bolt, seen through the ejection port
+  const mag=magMesh('rmag');mag.position.set(0,-0.06,-0.075);body.add(mag);
+  m.userData={body,slide,bolt,mag,muzzleFX:muzzleFX(m,GUN.rifle.muzzle)};return m;}
+function muzzleFX(m,at){const fl=new THREE.Mesh(new THREE.ConeGeometry(0.035,0.12,7,1,true),new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:0.9,fog:false,side:THREE.DoubleSide,depthWrite:false}));
+  fl.rotation.x=-Math.PI/2;fl.position.copy(at).add(new V3(0,0,-0.06));fl.visible=false;m.add(fl);return fl;}
+const _pm1=propMesh;
+propMesh=function(id,o){if(id==='pistol')return pistolMesh();if(id==='rifle')return rifleMesh();if(id==='pmag'||id==='rmag'){const g=new THREE.Group();g.add(magMesh(id));return g;}return _pm1(id,o);};
+// the state a gun carries around: its magazine, the chamber, the slide, cooling between shots, recoil
+function gunInit(p){if(p.gun||!GUN[p.id])return p.gun;const G=p.gun={def:GUN[p.id],mag:null,ch:false,slide:0,lock:false,racked:false,cool:0,kick:0};p.m.userData.mag.visible=false;return G;}
+function gunSetMag(p,ammo){const G=gunInit(p);G.mag=ammo==null?null:{ammo};p.m.userData.mag.visible=!!G.mag;p.m.userData.mag.userData.top.visible=!!(G.mag&&G.mag.ammo>0);}
+function magAmmo(p,a){p.ammo=a;const t=p.m.children[0]&&p.m.children[0].userData.top;if(t)t.visible=a>0;}
+// a light flash at the muzzle, shared by every gun
+const MFLASH=new THREE.PointLight(0xffc070,0,9,2);scene.add(MFLASH);let mflashT=0;
+// spent brass flying out, tinkling on the floor
+const CASINGS=[];const casingG=new THREE.CylinderGeometry(0.0045,0.0045,0.02,8);
+function ejectCasing(p,live){const G=p.gun,m=new THREE.Mesh(casingG,GM.brass);const w=p.m.localToWorld(new V3(0.02,G.def.kind==='p'?0.06:0.09,-0.02));m.position.copy(w);scene.add(m);
+  const q=p.m.getWorldQuaternion(new THREE.Quaternion()),v=new V3(1.6+rnd()*0.6,1.2+rnd()*0.6,0.3).applyQuaternion(q);CASINGS.push({m,v,t:6,spin:new V3(rnd()*20,rnd()*20,rnd()*20),land:false,live});if(CASINGS.length>30){const o=CASINGS.shift();scene.remove(o.m);}}
+function casingStep(dt){for(let i=CASINGS.length-1;i>=0;i--){const c=CASINGS[i];c.t-=dt;if(c.t<=0){scene.remove(c.m);CASINGS.splice(i,1);continue;}if(c.land)continue;
+    c.v.y-=9.8*dt;c.m.position.addScaledVector(c.v,dt);c.m.rotation.x+=c.spin.x*dt;c.m.rotation.y+=c.spin.y*dt;
+    const g=groundAt(c.m.position.x,c.m.position.z,c.m.position.y+0.05);if(g>-50&&c.m.position.y<g+0.005){c.m.position.y=g+0.005;if(Math.abs(c.v.y)>1){if(ac)tone(now(),2600+rnd()*1200,0.05,0.04,'sine',1800);c.v.y*=-0.3;c.v.x*=0.5;c.v.z*=0.5;}else{c.land=true;c.m.rotation.set(Math.PI/2,0,rnd()*6);}}}}
+// bullet holes in walls (the oldest ones go)
+const HOLES=[];const holeM=new THREE.MeshBasicMaterial({color:0x080706,transparent:true,opacity:0.85,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),holeG=new THREE.CircleGeometry(0.012,8);
+function bulletHole(p,n){const m=new THREE.Mesh(holeG,holeM);m.position.copy(p).addScaledVector(n,0.003);m.lookAt(p.clone().add(n));LVL.add(m);HOLES.push(m);if(HOLES.length>40){const o=HOLES.shift();o.parent&&o.parent.remove(o);}
+  for(let i=0;i<5;i++){const d=new THREE.Mesh(dropG,colMat(0x8a8478));d.scale.setScalar(0.5);d.position.copy(p).addScaledVector(n,0.02);scene.add(d);DROPS.push({m:d,v:n.clone().multiplyScalar(1.2).add(new V3((rnd()-0.5)*1.2,rnd()*1.2,(rnd()-0.5)*1.2)),t:0.8});}}
+// what the bullet hits first: a wall or door, or something alive
+function rayWalls(o,d,maxT){let best=maxT,nrm=null;for(const w of WALLS){let t0=0,t1=best,ax=-1,sg=0;
+    for(const [k,lo,hi] of [[0,w.x0,w.x1],[1,w.y0,w.y1],[2,w.z0,w.z1]]){const oo=k===0?o.x:k===1?o.y:o.z,dd=k===0?d.x:k===1?d.y:d.z;
+      if(Math.abs(dd)<1e-9){if(oo<lo||oo>hi){t0=2e9;break;}continue;}let u=(lo-oo)/dd,v=(hi-oo)/dd,s=-1;if(u>v){[u,v]=[v,u];s=1;}if(u>t0){t0=u;ax=k;sg=s;}t1=Math.min(t1,v);if(t0>t1)break;}
+    if(t0<=t1&&t0<best&&t0>0){best=t0;nrm=new V3(ax===0?sg:0,ax===1?sg:0,ax===2?sg:0);}}
+  _dray.set(o,d);_dray.far=best;const dh=_dray.intersectObjects(DOORS.map(D=>D.panel),false);if(dh.length&&dh[0].distance<best){best=dh[0].distance;nrm=dh[0].face?dh[0].face.normal.clone().transformDirection(dh[0].object.matrixWorld):d.clone().negate();}
+  return {t:best,n:nrm};}
+function rayEnemy(o,d,maxT){let best=null;for(const E of ENEMIES){if(E.dead||E.sub||E.riseT>0)continue;const T=E.T,r=T.hitR||0.27,y0=E.pos.y+(E.subY||0),y1=y0+(T.height||1.9);
+    const fx=o.x-E.pos.x,fz=o.z-E.pos.z,a=d.x*d.x+d.z*d.z;let ts=[];
+    if(a<1e-8){if(fx*fx+fz*fz<r*r)ts=[(y1-o.y)/d.y,(y0-o.y)/d.y];}else{const b=2*(fx*d.x+fz*d.z),c=fx*fx+fz*fz-r*r,disc=b*b-4*a*c;if(disc<0)continue;const sq=Math.sqrt(disc);ts=[(-b-sq)/(2*a),(-b+sq)/(2*a)];}
+    for(const t of ts){if(!(t>0&&t<maxT))continue;const y=o.y+d.y*t;if(y<y0||y>y1)continue;if(!best||t<best.t)best={E,t,head:y>y0+(y1-y0)*(T.headAt||0.86)};break;}}
+  return best;}
+function gunshotSnd(rifle){if(!ac)return;const t=now();nz(t,0.22,rifle?3800:3000,0.5,0.9,'lowpass');tone(t,rifle?90:70,0.22,0.5,'sine',38);nz(t+0.02,1.3,900,0.4,0.12,'lowpass');nz(t,0.06,6000,1,0.35);}
+function gunClick(){tone(now(),2200,0.03,0.12,'square');}
+function rackSnd(back){if(!ac)return;nz(now(),0.1,back?2600:1800,2,0.22);tone(now()+0.02,back?900:1300,0.04,0.12,'square');}
+function magSnd(inn){if(!ac)return;tone(now(),inn?700:500,0.04,0.18,'square');tone(now()+0.05,inn?1100:300,0.05,0.14,'square');nz(now(),0.08,1500,2,0.12);}
+function fireGun(p,i){const G=p.gun,D=G.def;if(G.cool>0)return;G.cool=D.rate;p.m.updateWorldMatrix(true,false);
+  if(!G.ch||G.slide>0.2){gunClick();vrHaptic(i,0.25,20);G.cool=0.2;return;}
+  G.ch=false;const o=p.m.localToWorld(D.muzzle.clone()),q=p.m.getWorldQuaternion(new THREE.Quaternion()),d=new V3(0,0,-1).applyQuaternion(q);
+  const w=rayWalls(o,d,80),e=rayEnemy(o,d,w.t);
+  if(e){const hp=o.clone().addScaledVector(d,e.t);hurtEnemy(e.E,D.dmg*(e.head?2:1));if(e.head&&!e.E.dead)e.E.stag=Math.max(e.E.stag,0.8);}
+  else if(w.n)bulletHole(o.clone().addScaledVector(d,w.t),w.n);
+  gunshotSnd(D.auto);noise(o,30);vrHaptic(i,D.auto?0.8:1,D.auto?40:70);const other=i===XR.left?XR.right:XR.left;if(XR.gunGrab&&XR.gunGrab[other]&&XR.gunGrab[other].p===p)vrHaptic(other,0.6,40);
+  MFLASH.position.copy(o);MFLASH.intensity=3.2;mflashT=0.05;p.m.userData.muzzleFX.visible=true;p.m.userData.muzzleFX.rotation.z=rnd()*6;G.kick=1;
+  ejectCasing(p,false);
+  // the slide cycles: the next round comes up from the magazine, or the slide locks back when it's empty
+  if(G.mag&&G.mag.ammo>0){G.mag.ammo--;G.ch=true;G.cycle=1;}else{G.lock=true;G.cycle=0;}
+  gunSetMag(p,G.mag?G.mag.ammo:null);}
+// rack: pull the slide (or charging handle) all the way back and let go
+function rackRelease(p){const G=p.gun;if(!G.racked)return;G.racked=false;G.lock=false;
+  if(G.mag&&G.mag.ammo>0){G.mag.ammo--;G.ch=true;gunSetMag(p,G.mag.ammo);}rackSnd(false);}
+function dropMag(p,i){const G=p.gun;if(!G||!G.mag)return;p.m.updateWorldMatrix(true,false);const a=G.mag.ammo;gunSetMag(p,null);magSnd(false);vrHaptic(i,0.4,30);
+  const id=G.def.kind==='p'?'pmag':'rmag',w=p.m.localToWorld(G.def.well.clone().add(new V3(0,-0.05,0))),mp=pickup(id,w.x,w.y,w.z,id==='pmag'?'pistol magazine':'rifle magazine');
+  magAmmo(mp,a);mp.taken=true;mp.m.quaternion.copy(p.m.getWorldQuaternion(new THREE.Quaternion()));mp.rest=false;mp.vel.set(0,-1.2,0).add(XR.hv[i]||new V3());}
+const GTIPS={};
+function gunTip(p){if(GTIPS[p.id])return;GTIPS[p.id]=true;
+  if(p.id==='pistol')vrToast('PISTOL. Trigger fires. A/X drops the magazine; push one up into the grip. Grab the back of the slide with your other hand, pull it back and let go to load a round.',12);
+  else if(p.id==='rifle')vrToast('RIFLE. Hold the trigger: full auto. A/X drops the magazine; push one into the well in front of the trigger. Pull the charging handle (top, at the back) with your other hand. Grab the front to aim with two hands.',14);
+  else vrToast((p.id==='pmag'?'Pistol':'Rifle')+' magazine: '+(p.ammo||0)+' rounds. Push it into a matching gun.',5);}
+XR.gunGrab=[null,null];
+// your other hand on the gun: the slide, the charging handle, or the rifle's handguard
+function gunGrabTry(i,h){for(let j=0;j<2;j++){if(j===i)continue;const p=XR.held[j];if(!p||!p.gun)continue;p.m.updateWorldMatrix(true,false);const D=p.gun.def,lp=p.m.worldToLocal(h.clone());
+    const segD=(a,b)=>{const ab=b.clone().sub(a),t=clamp(lp.clone().sub(a).dot(ab)/ab.lengthSq(),0,1);return a.clone().addScaledVector(ab,t).distanceTo(lp);};
+    if(segD(D.rack[0],D.rack[1])<0.075){XR.gunGrab[i]={p,part:'rack',z0:lp.z,s0:p.gun.slide};vrHaptic(i,0.4,25);return true;}
+    if(D.fore&&segD(D.fore[0],D.fore[1])<0.1){XR.gunGrab[i]={p,part:'fore'};vrHaptic(i,0.35,25);return true;}}return false;}
+function gunRelease(i){const g=XR.gunGrab[i];if(!g)return;XR.gunGrab[i]=null;if(g.part==='rack'){rackRelease(g.p);}}
+// every frame: aim, racking, loading magazines, full auto, the slide's spring, recoil, the flash
+const _gq=new THREE.Quaternion(),_gq2=new THREE.Quaternion(),_gm=new THREE.Matrix4();
+function gunStep(dt,trigDown){if(mflashT>0){mflashT-=dt;if(mflashT<=0){MFLASH.intensity=0;for(const p of PROPS)if(p.gun)p.m.userData.muzzleFX.visible=false;}}
+  casingStep(dt);
+  for(let i=0;i<2;i++){const p=XR.held[i];if(!p||!p.gun)continue;const G=p.gun,D=G.def,u=p.m.userData,g=XR.grip[i];G.cool-=dt;
+    // aim along the controller's pointing ray; with your other hand on the handguard, along the line between your hands
+    const o=i===XR.left?XR.right:XR.left,fg=XR.gunGrab[o];
+    if(fg&&fg.p===p&&fg.part==='fore'&&XR.grip[o]){const a=g.getWorldPosition(new V3()),b=XR.grip[o].getWorldPosition(new V3()),dir=b.sub(a).normalize(),up=new V3(0,1,0).applyQuaternion(g.getWorldQuaternion(_gq));
+      const x=new V3().crossVectors(up,dir.clone().negate()).normalize(),y=new V3().crossVectors(dir.clone().negate(),x);_gm.makeBasis(x,y,dir.clone().negate());_gq2.setFromRotationMatrix(_gm);p.m.quaternion.copy(_gq.invert().multiply(_gq2));}
+    else if(XR.ctrl[i]){XR.ctrl[i].getWorldQuaternion(_gq2);g.getWorldQuaternion(_gq);p.m.quaternion.copy(_gq.invert().multiply(_gq2));}
+    p.m.updateWorldMatrix(true,false);   // (positions below are read straight away, before the next render)
+    if(D.auto&&trigDown&&trigDown[i]&&G.cool<=0&&G.ch)fireGun(p,i);
+    // a magazine pushed into the magwell clicks in
+    if(!G.mag){const well=p.m.localToWorld(D.well.clone());for(let j=0;j<2;j++){const mp=XR.held[j];if(!mp||MAGOF[mp.id]!==D.kind)continue;mp.m.updateWorldMatrix(true,false);const top=mp.m.localToWorld(new V3(0,0.055,0));
+        if(top.distanceTo(well)<0.07){const a=mp.ammo==null?MAGCAP[mp.id]:mp.ammo;consumeProp(mp);gunSetMag(p,a);magSnd(true);vrHaptic(j,0.6,40);vrHaptic(i,0.5,40);break;}}}
+    // the slide: your hand drives it while you hold it, a spring sends it home when you let go
+    const rg=XR.gunGrab[o];
+    if(rg&&rg.p===p&&rg.part==='rack'&&XR.grip[o]){const lp=p.m.worldToLocal(XR.grip[o].getWorldPosition(new V3()));const pull=clamp(rg.s0+(lp.z-rg.z0)/D.travel,0,1);
+      if(pull>0.92&&!G.racked){G.racked=true;rackSnd(true);vrHaptic(o,0.6,40);if(G.ch){G.ch=false;ejectCasing(p,true);}}if(G.racked&&pull<0.25)rackRelease(p);G.slide=pull;}
+    else{const home=G.lock?1:0;if(G.cycle>0){G.cycle-=dt/0.06;G.slide=Math.max(home,Math.sin(Math.max(0,G.cycle)*Math.PI));}else G.slide+=(home-G.slide)*Math.min(1,dt*30);}
+    u.slide.position.z=G.slide*D.travel;if(u.bolt)u.bolt.position.z=-0.02+(G.lock?0.03:0)+(G.cycle>0?0.03:0);
+    G.kick=Math.max(0,G.kick-dt*12);u.body.rotation.x=D.kick*G.kick*(D.auto?1:1.4);u.body.position.z=0.025*G.kick;}}
+// what each new gun and magazine has in it when you find it
+const LOOT={1:[[1.4,0.45],[8.8,8.92,0.45],[10.1,8.77,15.35],[2.2,8.02,12.4],[21.6,5.02,0.55],[22.0,0.82,9.0],[23.8,6.02,9.2],[12.5,0.02,8.8]],
+  2:[[1.5,0.4],[10.75,0.57,-7.35],[13.5,0.02,3.2],[28.5,0.02,11.0],[24.7,-2.73,23.55],[10.9,-5.53,30.52],[24.0,-6.53,34.85],[43.0,-5.98,31.2],[33.5,0.02,1.5]],
+  3:[[1.6,0.5],[5.6,1.07,1.1],[13.5,0.02,2.6],[29.2,0.8,2.45],[18.3,0.02,6.2],[25.3,0.92,10.3],[32.8,0.02,10.6],[35.2,0.02,5.6],[9.2,0.02,7.2]],
+  4:[[1.6,0.7],[6.6,0.02,1.4],[-1.2,0.02,-21.2],[-20.8,0.02,-13.2],[-5.2,0.02,-37.2],[13.2,0.02,-37.2],[9.4,0.02,-21.2]]};
+function spawnLoot(n){const L=LOOT[n];if(!L)return;const [nMagMin,rifleChance]=[L[0][0],L[0][1]],spots=L.slice(1).sort(()=>rnd()-0.5);let k=0;
+  const place=(id,s)=>{const p=pickup(id,s[0],s[1]+(id==='rifle'?0.025:0.015),s[2],id);p.m.rotation.set(0,rnd()*6.3,Math.PI/2);return p;};
+  // one gun per chapter, at a random spot, with a part-loaded magazine in it (nothing in the chamber: rack it)
+  const gid=rnd()<rifleChance?'rifle':'pistol',gp=place(gid,spots[k++]);gunSetMag(gp,Math.floor(GUN[gid].cap*(0.3+rnd()*0.4)));
+  // and a few spare magazines, mostly for that gun (or one you're already carrying)
+  const have=PROPS.filter(q=>q.gun&&(q.hand>=0||q.slot>=0)).map(q=>q.id);const nm=Math.min(spots.length-1,Math.floor(nMagMin+rnd()*1.6));
+  for(let j=0;j<nm;j++){const want=rnd()<0.7?gid:(have.length&&rnd()<0.6?have[0]:(rnd()<0.5?'pistol':'rifle')),id=want==='rifle'?'rmag':'pmag',mp=place(id,spots[k++]);magAmmo(mp,Math.floor(MAGCAP[id]*(0.35+rnd()*0.65)));}}
+// saving: what's in each gun and magazine
+function propState(p){if(p.gun)return {mag:p.gun.mag?p.gun.mag.ammo:null,ch:p.gun.ch,lock:p.gun.lock};if(MAGOF[p.id])return {ammo:p.ammo==null?MAGCAP[p.id]:p.ammo};return {};}
+function propLoad(p,w){if(GUN[p.id]){gunSetMag(p,w.mag==null?null:w.mag);p.gun.ch=!!w.ch;p.gun.lock=!!w.lock;}if(MAGOF[p.id])magAmmo(p,w.ammo==null?MAGCAP[p.id]:w.ammo);}
+// picking one up: get it ready and show how it works (the first time); the trigger on a gun fires it
+const _hold1=holdProp;holdProp=function(p,i){_hold1(p,i);if(GUN[p.id])gunInit(p);if(GUN[p.id]||MAGOF[p.id])gunTip(p);};
+const _uh1=useHeld;useHeld=function(i){const p=XR.held[i];if(p&&p.gun){fireGun(p,i);return;}if(p&&MAGOF[p.id]){vrToast((p.id==='pmag'?'Pistol':'Rifle')+' magazine: '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds.',3);return;}return _uh1(i);};
 
 // ---------- CHAPTER 2: Rainy Alleys & Flooded Subway ----------
 // Out the back of the apartment block into a rainy alley. A payphone in the courtyard has been ringing for years (memory:
