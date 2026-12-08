@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 26 · BIGGER SCHOOL · THE AUDIENCE</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 27 · CLASSROOMS · THE TEACHER</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -914,7 +914,11 @@ ETYPE.audience={hp:30,eye:1.62,cy:1.15,sight:14,sightK:1,hear:1,forget:99,walk:1
     // the censor block glitches: jumps, stretches, doubles
     if(E.glT>0){E.glT-=dt;E.cen.position.set(0.014*(rnd()-0.5),0.106+0.014*(rnd()-0.5),0.108);E.cen.scale.set(1+0.35*rnd(),1+0.45*rnd(),1);E.ghost.visible=true;E.ghost.position.x=0.04*(rnd()-0.5);}
     else{E.cen.position.set(0,0.106,0.108);E.cen.scale.set(1,1,1);E.ghost.visible=false;if(rnd()<dt*(crying?3:1.2))E.glT=0.07+rnd()*0.12;}}};
-const _audAnim=ETYPE.audience.anim;ETYPE.audience.anim=function(E,dt,c){_audAnim.call(this,E,dt,c);if(CH.cullR&&!c.dead&&Math.hypot(E.pos.x-P.pos.x,E.pos.z-P.pos.z)>CH.cullR)E.g.visible=false;};
+const _audAnim=ETYPE.audience.anim;ETYPE.audience.anim=function(E,dt,c){_audAnim.call(this,E,dt,c);if(E.sit&&!c.dead&&E.grp&&!E.grp.on&&E.mood==='idle'){   // sitting at a desk, waiting (they get up when the room wakes)
+    E.hips.position.y=0.52;E.hips.rotation.set(0,0,0);E.legs.forEach((L,i)=>{L.hp.rotation.set(-1.45,0,(i?-1:1)*0.06);L.kn.rotation.set(1.45,0,0);});E.torso.rotation.set(0.14,0,0);
+    E.arms.forEach((A,i)=>{A.sh.rotation.set(-0.65,0,(i?-1:1)*0.1);A.el.rotation.set(-0.95,0,0);});
+    const dx=P.pos.x-E.pos.x,dz=P.pos.z-E.pos.z,near=Math.hypot(dx,dz)<5;let a=Math.atan2(dx,dz)-E.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));E.head.rotation.set(0.15,spr(E,'sitHy',near?clamp(a,-1.3,1.3):0,dt,30,8),0);}
+  if(CH.cullR&&!c.dead&&Math.hypot(E.pos.x-P.pos.x,E.pos.z-P.pos.z)>CH.cullR)E.g.visible=false;};
 
 // ---------- gore and ragdolls ----------
 // Blood sprays out of entry and exit wounds, mists, drips, splashes up whatever is behind and runs down the walls, and
@@ -1745,6 +1749,51 @@ function bossAnim(E,dt,c){if(c.dead){if(!E.rag)E.g.visible=false;return;}
   if(B.stun>0){R=new V3(-0.3,0.1,0.15);Lh=new V3(0.3,0.1,0.15);}
   arm(0,R,new V3(-0.6,-0.7,-0.4));arm(1,Lh,new V3(0.6,-0.7,-0.4));
   for(const A of E.arms)A.hand.rotation.set(-0.6,0,0);}
+
+// ---------- the Teacher ----------
+// At the front of every classroom in Lindell Primary. Tall, thin, grey cardigan, long skirt, hair in a bun, glasses
+// with something shining behind them. She doesn't walk, she doesn't attack, she doesn't make a sound. She just watches
+// you: her head follows you everywhere, further round than a head should go, and her body slowly turns to face you.
+// (You can hurt her. She still won't do anything.)
+ETYPE.teacher={hp:90,eye:1.72,cy:1.2,height:2.0,hitR:0.27,headAt:0.86,sight:99,sightK:0,hear:0,forget:999,walk:0,run:0,reach:0,dmg:0,atkT:1,hitAt:0,alert:0,stride:2,stagT:0,rad:0.28,front:0.2,
+  build(E){const g=E.g,M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r||0.85}),pick=a=>a[Math.floor(rnd()*a.length)];
+    const skin=M(pick([0xd8b8a0,0xb08868,0x8a6248,0xe8ccb4])),card=M(pick([0x4a4a50,0x3a4048,0x504438,0x3e3a44])),skirt=M(pick([0x1e1e24,0x2a2018,0x1a2228])),hair=M(pick([0x6a6a6a,0x3a2a1e,0x9a9a96,0x1a1410]),0.95),shoe=M(0x141414,0.6);
+    const glass=new THREE.MeshBasicMaterial({color:0x101010}),eyeM=new THREE.MeshBasicMaterial({color:0xf0f0e8,fog:true});
+    const bx=(par,w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(box(w,h,d),m);o.position.set(x,y,z);par.add(o);return o;},hang=(par,w,l,d,m,y0)=>{const gm=box(w,l,d);gm.translate(0,-l/2-(y0||0),0);const o=new THREE.Mesh(gm,m);par.add(o);return o;};
+    const hips=new THREE.Group();hips.position.y=1.0;g.add(hips);
+    const sk=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.26,0.92,10),skirt);sk.position.y=-0.42;hips.add(sk);   // the long skirt hides the legs
+    const torso=new THREE.Group();torso.position.y=0.04;hips.add(torso);bx(torso,0.34,0.58,0.2,card,0,0.3,0);bx(torso,0.12,0.4,0.01,M(0xd8d4c8),0,0.33,0.101);
+    const neck=new THREE.Group();neck.position.y=0.6;torso.add(neck);bx(neck,0.07,0.12,0.07,skin,0,0.05,0);
+    const head=new THREE.Group();head.position.y=0.1;neck.add(head);bx(head,0.17,0.24,0.19,skin,0,0.12,0);
+    bx(head,0.19,0.07,0.21,hair,0,0.245,-0.005);bx(head,0.19,0.16,0.05,hair,0,0.17,-0.085);const bun=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,8),hair);bun.position.set(0,0.24,-0.12);head.add(bun);
+    // glasses, and the eyes behind them that catch the light
+    for(const s of [-1,1]){const r=new THREE.Mesh(new THREE.TorusGeometry(0.03,0.005,5,14),glass);r.position.set(s*0.042,0.135,0.098);head.add(r);const e=new THREE.Mesh(new THREE.SphereGeometry(0.009,8,6),eyeM);e.position.set(s*0.042,0.135,0.093);head.add(e);}
+    bx(head,0.03,0.006,0.006,glass,0,0.14,0.1);bx(head,0.05,0.008,0.004,M(0x5a2a2a),0,0.065,0.097);
+    const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.2,0.54,0);torso.add(sh);hang(sh,0.09,0.31,0.09,card);const el=new THREE.Group();el.position.y=-0.31;sh.add(el);hang(el,0.075,0.27,0.075,card);
+      const hand=new THREE.Group();hand.position.y=-0.28;el.add(hand);hang(hand,0.05,0.09,0.03,skin);return {s,sh,el,hand};});
+    // a ruler, held in both hands
+    const ruler=new THREE.Mesh(box(0.03,0.004,0.32),M(0xb89a60,0.6));ruler.position.set(0,-0.07,0.05);ruler.rotation.y=Math.PI/2;arms[1].hand.add(ruler);
+    const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.08,-0.02,0);hips.add(hp);hang(hp,0.09,0.48,0.09,M(0x2a2420));const kn=new THREE.Group();kn.position.y=-0.48;hp.add(kn);hang(kn,0.07,0.44,0.07,M(0x2a2420));bx(kn,0.08,0.05,0.2,shoe,0,-0.47,0.04);return {hp,kn};});
+    Object.assign(E,{hips,torso,neck,head,arms,legs,eyes:eyeM,jaw:null});
+    for(const q of [hips,torso,neck,head,...arms.flatMap(a=>[a.sh,a.el,a.hand]),...legs.flatMap(l=>[l.hp,l.kn])])audMerge(q);},
+  init(E){E.tc={glint:0};E.speed=0;},
+  pre(E,dt,d,head){const C=E.tc;
+    // she turns to face you, slowly, when she can see you
+    const see=d<16&&los(new V3(E.pos.x,E.pos.y+1.7,E.pos.z),head);if(see)faceToward(E,P.pos,dt,0.5);
+    E.g.position.set(E.pos.x,E.pos.y,E.pos.z);E.g.rotation.y=E.yaw;E.T.anim(E,dt,{d,see});return true;},
+  onHurt(){},onDie(){},
+  anim(E,dt,c){if(c.dead){if(!E.rag)E.g.visible=false;return;}
+    if(CH.cullR&&Math.hypot(E.pos.x-P.pos.x,E.pos.z-P.pos.z)>CH.cullR+3){E.g.visible=false;return;}E.g.visible=true;
+    const t=E.t;E.hips.position.y=1.0;E.torso.rotation.set(0.03+0.01*Math.sin(t*0.9),0,0);
+    // hands together in front, holding the ruler
+    E.arms[0].sh.rotation.set(-0.45,0,0.22);E.arms[0].el.rotation.set(-1.15,0,0);E.arms[1].sh.rotation.set(-0.45,0,-0.22);E.arms[1].el.rotation.set(-1.15,0,0);
+    for(const L of E.legs){L.hp.rotation.set(0,0,0);L.kn.rotation.set(0,0,0);}
+    // the head follows you, all the way round, a little too far
+    E.g.updateMatrixWorld(true);const hd=E.torso.worldToLocal(playerHead(new V3())),want=c.see?clamp(Math.atan2(hd.x,hd.z),-2.3,2.3):0,pitch=c.see?clamp(-Math.atan2(hd.y-0.72,Math.hypot(hd.x,hd.z)),-0.5,0.5):0.2;
+    E.head.rotation.set(spr(E,'tHx',pitch,dt,40,9),spr(E,'tHy',want,dt,40,9),spr(E,'tHz',c.see?0.12*Math.sin(t*0.4):0,dt,20,6));
+    E.neck.rotation.y=E.head.rotation.y*0.25;
+    // the glint behind her glasses gets brighter the closer you are
+    const k=c.see?clamp(1-c.d/10,0.15,1):0.1;E.eyes.color.setRGB(0.4+0.6*k,0.4+0.6*k,0.38+0.55*k);}};
 
 // blood bits
 const DROPS=[];const dropG=new THREE.SphereGeometry(0.02,5,4);
@@ -3284,7 +3333,7 @@ PAPERS.kid={lines:['THE MANUSCRIPT','by me, age 9','','"there is a voice that wr
 PAPERS.okafor={lines:['Note to parents, from Mrs. Okafor (Year 4):','Your child is bright and very imaginative,','but seems to be carrying something heavy.','They told me a voice "won\'t let them stop writing".','Could we talk? Nobody came.']};
 PAPERS.janitor={lines:['JANITOR','Closet key: Mr. Hart borrowed it (music room, new wing).','Basement door is CHAINED. Bolt cutters in the closet.','Do not let the kids in the gym after dark.','They are NOT kids.']};
 const C7={notebook:null};
-CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school corridor. It smells of floor polish and wet coats.'],spawn:new V3(2.5,0,5),yaw:-Math.PI/2,nav:{x0:-1,z0:-13,w:75,h:29},
+CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school corridor. It smells of floor polish and wet coats.'],spawn:new V3(2.5,0,5),yaw:-Math.PI/2,nav:{x0:-1,z0:-13,w:103,h:29},
   env:{bg:0x0e0f14,fog:0x101219,fogD:0.032,sky:0x30364a,ground:0x0a0a0c,hemi:0.5,amb:0x1a1c26,ambI:1.3},
   intro(){setTimeout(()=>{if(CH.n===7)sms('UNKNOWN','lindell primary. this is where we met. you were nine.');},5000);},
   build(){const F=xmat('check'),W=xmat('asyl'),PL=xmat('plank');
@@ -3344,7 +3393,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     detailRooms();
     // ----- the night staff -----
     // ----- the new wing: art room, music room, 5A, the cafeteria and the kitchen -----
-    room(40,3.5,72,6.5,0,F);wallX(6.5,40,72,0,[[44,45],[54,55],[65,66]],2.8,W);wallX(3.5,40,72,0,[[47,49],[62,63]],2.8,W);wallZ(72,-12,14,0,[],2.8,W);wallX(14,40,72,0,[],2.8,W);
+    room(40,3.5,72,6.5,0,F);wallX(6.5,40,72,0,[[44,45],[54,55],[65,66]],2.8,W);wallX(3.5,40,72,0,[[47,49],[62,63]],2.8,W);wallZ(72,-12,3.5,0,[],2.8,W);wallZ(72,6.5,14,0,[],2.8,W);wallX(14,40,72,0,[],2.8,W);
     room(40,6.5,50,14,0,PL);room(50,6.5,60,14,0,PL);room(60,6.5,72,14,0,F);wallZ(50,6.5,14,0,[],2.8,W);wallZ(60,6.5,14,0,[],2.8,W);
     room(40,-12,58,3.5,0,MAT.tile);room(58,-6,72,3.5,0,MAT.conc);wallZ(58,-12,3.5,0,[[-1,0]],2.8,W);wallX(-12,40,58,0,[],2.8,W);wallX(-6,58,72,0,[],2.8,W);
     makeDoor(44,0,6.5,'x',1,{});makeDoor(54,0,6.5,'x',1,{ajar:0.4});makeDoor(65,0,6.5,'x',1,{});makeDoor(62,0,3.5,'x',1,{ajar:-0.5});makeDoor(58,0,-1,'z',1,{});
@@ -3370,6 +3419,24 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
       const G=makeAudience(pts.map(p=>[p.x,0,p.z,ty!=null?ty+(rnd()-0.5)*0.6:rnd()*6.28]),[x0,z0,x1,z1,0]);for(const E of G.m)E.g.traverse(o=>{if(o.isMesh)o.castShadow=false;});return G;};
     crowd(3,0,0,8,10);crowd(6,8,3.5,40,6.5);crowd(4,8,6.5,16,14,Math.PI);crowd(5,16,6.5,24,14,Math.PI);crowd(4,24,6.5,34,14);crowd(2,34,6.5,40,14);crowd(3,12,-4,20,3.5);
     crowd(9,26,-10,40,3.5,0);crowd(5,40,3.5,72,6.5);crowd(4,40,6.5,50,14);crowd(7,50,6.5,60,14,Math.PI);crowd(5,60,6.5,72,14,Math.PI);crowd(11,40,-12,58,3.5);crowd(3,58,-6,72,3.5);
+    // ----- the far wing: four more classrooms, 6A and 6B, 3A and 3B. Children's chairs, and someone sitting in most of them
+    room(72,3.5,100,6.5,0,F);wallX(6.5,72,100,0,[[78,79],[92,93]],2.8,W);wallX(3.5,72,100,0,[[78,79],[92,93]],2.8,W);wallZ(100,-6,14,0,[],2.8,W);wallX(14,72,100,0,[],2.8,W);wallX(-6,72,100,0,[],2.8,W);
+    room(72,6.5,86,14,0,F);room(86,6.5,100,14,0,F);room(72,-6,86,3.5,0,PL);room(86,-6,100,3.5,0,PL);wallZ(86,6.5,14,0,[],2.8,W);wallZ(86,-6,3.5,0,[],2.8,W);
+    for(const x of [78,92]){makeDoor(x,0,6.5,'x',1,{ajar:x===78?0.4:0});makeDoor(x,0,3.5,'x',1,{ajar:x===92?-0.4:0});}
+    for(const x of [76,84,92,98])tubeLight(x,2.78,5,x===84?'flicker':'on',0xfff0d8,0.8,8);
+    const board=(x,z,ry,t)=>{const m=mesh(box(5,1.3,0.04),colMat(0x1a2a20),x,1.6,z);m.rotation.y=ry;sign([t],1.0,0.25,x,2.45,z+(ry?-0.03:0.03),ry,'#202020','#e8e0c0');};
+    desks(73.5,8.6,7,3);desks(87.5,8.6,7,3);desks(73.5,-3.8,7,3);desks(87.5,-3.8,7,3);
+    board(82.5,6.64,0,'6A');board(96.5,6.64,0,'6B');board(79,-5.86,0,'3A');board(93,-5.86,0,'3B');
+    for(const [x,z] of [[79,10],[93,10],[79,-1.5],[93,-1.5]])pointLight(x,2.3,z,0xb0c0ff,0.4,8);
+    for(const [x,y,z] of [[80,0.72,9.2],[94,0.72,11.8],[78,0.72,-2.5],[92,0.72,-0.2],[85,0.02,5],[99,0.02,4]])pickup('pmag',x,y,z,'magazine');pickup('morphine',96,0.72,9.2,'morphine');pickup('morphine',75,0.72,-3.2,'morphine');
+    // seated: an Audience at a desk, facing the board. They stay sat (heads turning to follow you) until the room wakes
+    const seated=(x0,z0,n,m,k,zone)=>{const seats=[];for(let i=0;i<n;i++)for(let j=0;j<m;j++)seats.push([x0+i*1.4+0.35,0,z0+j*1.3+0.95,Math.PI]);seats.sort(()=>rnd()-0.5);
+      const G=makeAudience(seats.slice(0,k),zone);for(const E of G.m){E.sit=true;E.g.traverse(o=>{if(o.isMesh)o.castShadow=false;});}return G;};
+    seated(9,8,5,3,8,[8,6.5,16,14,0]);seated(17,8,5,3,9,[16,6.5,24,14,0]);seated(61,8,7,3,12,[60,6.5,72,14,0]);
+    seated(73.5,8.6,7,3,13,[72,6.5,86,14,0]);seated(87.5,8.6,7,3,11,[86,6.5,100,14,0]);seated(73.5,-3.8,7,3,12,[72,-6,86,3.5,0]);seated(87.5,-3.8,7,3,14,[86,-6,100,3.5,0]);
+    crowd(4,72,3.5,100,6.5);crowd(2,72,6.5,86,14);crowd(2,86,-6,100,3.5);
+    // and at the front of every classroom, a Teacher. She only watches
+    for(const [x,z,yaw] of [[12.5,12.2,Math.PI],[18.2,12.4,Math.PI],[64,12.2,Math.PI],[82.5,7.4,0],[96.5,7.4,0],[79,-4.9,0],[93,-4.9,0]])makeEnemy('teacher',x,0,z,[],{yaw});
     CH.cullR=11;   // a whole school of them: only the ones near you are drawn (and they cast no shadows)
     // ----- story -----
     trigger('c7_corr',8.2,0,3.5,40,6.5,()=>sms('UNKNOWN','you ran down this corridor every morning so you wouldn\'t be late. i liked you then.'));

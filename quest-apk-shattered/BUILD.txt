@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 26: bigger school full of the Audience, tall wall fix.
+# Shattered Static Quest app (Bubblewrap). Build for Update 27: more classrooms, seated Audience, the Teacher.
