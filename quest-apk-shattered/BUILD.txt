@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 22: knife grip, throat stabs, knife weight, gore + ragdolls, the Audience, guns.
+# Shattered Static Quest app (Bubblewrap). Build for Update 23: leaning, writing in the book, knife grip, throat stabs.
