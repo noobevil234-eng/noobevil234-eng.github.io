@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 18 · GORE + RAGDOLLS · THE AUDIENCE</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 19 · KNIFE: SLICE, STAB, RIP · GORE</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -443,6 +443,7 @@ function enemyMove(E,tgt,sp,dt){const T=E.T,goal=tgt;
 function faceToward(E,p,dt,k){const ty=Math.atan2(p.x-E.pos.x,p.z-E.pos.z);let dy=ty-E.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.yaw+=dy*Math.min(1,dt*(k||6));}
 function enemyStep(E,dt){const T=E.T;E.t+=dt;if(E.wounds||E.fount)goreTick(E,dt);
   if(E.dead){E.deadT+=dt;if(E.rag){ragStep(E,dt);return;}E.g.position.set(E.pos.x,E.pos.y+(E.subY||0),E.pos.z);E.g.rotation.y=E.yaw;T.anim(E,dt,{dead:true,d:99});return;}
+  if(E.pinned){E.pinned=false;E.g.position.set(E.pos.x+(rnd()-0.5)*0.006,E.pos.y+(E.subY||0),E.pos.z+(rnd()-0.5)*0.006);E.g.rotation.y=E.yaw;return;}   // held on a blade: stuck, shaking
   const head=playerHead(_hp),d=Math.hypot(head.x-E.pos.x,head.z-E.pos.z),sameFloor=Math.abs(P.pos.y-E.pos.y)<1.5;
   if(T.pre&&T.pre(E,dt,d,head,sameFloor))return;   // its own special states (under the water, frozen while watched...)
   // senses: sight (a cone, line of sight, much easier if your torch is on), sound, and (for some) feeling you close by
@@ -903,6 +904,11 @@ function goreSnd(kind,v,p){if(!ac)return;v*=p?goreVol(p):1;if(v<0.02)return;cons
   else if(kind==='spurt'){nz(t,0.17,480+rnd()*220,1.5,0.11*v);}
   else if(kind==='splat'){nz(t,0.08,1000+rnd()*700,1.5,0.09*v);}
   else if(kind==='thud'){tone(t,68,0.24,0.26*v,'sine',36);nz(t,0.2,300,0.8,0.2*v,'lowpass');}
+  else if(kind==='stab'){nz(t,0.2,480,0.8,0.32*v,'lowpass');nz(t+0.01,0.12,1400,1.6,0.14*v);tone(t,120,0.16,0.18*v,'sine',50);}
+  else if(kind==='slice'){nz(t,0.12,2600,2.2,0.12*v);nz(t+0.02,0.14,900,1.2,0.14*v);}
+  else if(kind==='rip'){nz(t,0.22,700+rnd()*500,1.1,0.16*v);nz(t+0.03,0.16,2400+rnd()*1500,3,0.08*v);}
+  else if(kind==='pull'){nz(t,0.2,650,0.9,0.22*v,'lowpass');tone(t,320,0.16,0.08*v,'sine',110);}
+  else if(kind==='sever'){for(let i=0;i<3;i++)nz(t+i*0.02,0.03,3000+rnd()*2000,6,0.2*v);nz(t,0.3,800,0.7,0.35*v,'lowpass');tone(t+0.02,1800,0.04,0.06*v,'square',900);}
   else if(kind==='exhale'){nz(t,0.9,420,0.9,0.08*v,'lowpass');tone(t,95,0.7,0.035*v,'triangle',70);}}
 // ----- the splat atlas: 16 shapes drawn white on transparent; the blood's colour comes from the vertex colour -----
 // 0-5 round splats with spikes and spatter, 6-9 directional (pointing +u), 10-11 drop clusters, 12 a run down a wall, 13-15 pools
@@ -994,10 +1000,10 @@ const WOUND_TEX=(()=>{const cv=document.createElement('canvas');cv.width=cv.heig
   x.beginPath();for(let i=0;i<=22;i++){const a=i/22*6.283,r=27*(0.72+rnd()*0.32);i?x.lineTo(32+Math.cos(a)*r,32+Math.sin(a)*r):x.moveTo(32+Math.cos(a)*r,32+Math.sin(a)*r);}x.fill();return new THREE.CanvasTexture(cv);})();
 const WOUND_G=new THREE.CircleGeometry(1,10),WOUND_M=new THREE.MeshStandardMaterial({map:WOUND_TEX,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,roughness:0.3}),
   WOUND_INK=new THREE.MeshStandardMaterial({map:WOUND_TEX,color:0x202020,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,roughness:0.2});
-function goreWound(E,h,r,big,along){if(!h||!h.face||!h.object.parent)return;const obj=h.object,n=h.face.normal.clone().transformDirection(obj.matrixWorld);
+function goreWound(E,h,r,big,along,cut){if(!h||!h.face||!h.object.parent)return;const obj=h.object,n=h.face.normal.clone().transformDirection(obj.matrixWorld);
   const m=new THREE.Mesh(WOUND_G,E.T.bloodC===GORE_INK?WOUND_INK:WOUND_M);m.position.copy(h.point).addScaledVector(n,0.003);m.lookAt(m.position.clone().add(n));
   if(along){const a=along.clone().addScaledVector(n,-along.dot(n));if(a.lengthSq()>1e-6){a.normalize();const x=new V3(1,0,0).applyQuaternion(m.quaternion);m.rotateZ(Math.atan2(a.clone().cross(x).dot(n)*-1,a.dot(x)));m.scale.set(r*2.6,r*0.45,1);}else m.scale.set(r,r,1);}else m.scale.set(r,r,1);
-  scene.add(m);obj.parent.attach(m);(E.wounds||(E.wounds=[])).push({m,t:big?8:5,L:big?8:5,big});if(E.wounds.length>12){const o=E.wounds.shift();o.m.parent&&o.m.parent.remove(o.m);}}
+  scene.add(m);obj.parent.attach(m);const L=cut?(E.cuts||(E.cuts=[])):(E.wounds||(E.wounds=[]));L.push({m,t:cut?2.5:big?8:5,L:cut?2.5:big?8:5,big});if(L.length>(cut?70:12)){const o=L.shift();o.m.parent&&o.m.parent.remove(o.m);}}
 // what part of the body a shot actually went through (front and back), and whether it was the head
 const _goRc=new THREE.Raycaster();
 function goreSeen(o,root){for(let q=o;q&&q!==root;q=q.parent)if(!q.visible)return false;return true;}
@@ -1014,7 +1020,10 @@ function goreBackSpatter(p,d,col,size){const w=rayWalls(p,d,2.6);let t=w.t,n=w.n
 // ----- a hit on someone alive (or a body): spray in and out, a wound, the splash behind, and a jolt -----
 function goreHitInfo(E,hit){hit=hit||{};const h=playerHead(new V3());if(!hit.p)hit.p=new V3(E.pos.x,E.pos.y+(E.T.cy||1),E.pos.z);
   if(!hit.d){hit.d=hit.p.clone().sub(h);hit.d.y*=0.3;if(hit.d.lengthSq()<1e-6)hit.d.set(0,0,1);hit.d.normalize();}if(!hit.o)hit.o=h;return hit;}
+function goreJolt(E,d,k){const T=E.T,fl=new V3(d.x,0,d.z);if(fl.lengthSq()>1e-6){E.pos.addScaledVector(fl.normalize(),0.035*k);collide(E.pos,T.rad||0.3,1.8);}E.yaw+=(rnd()-0.5)*0.2;
+  for(const key of ['tx','bx','hx','ty','hy']){const s=E.sp&&E.sp[key];if(s)s.v+=(key==='tx'||key==='bx'?-1:(rnd()<0.5?-1:1))*(5+5*rnd())*Math.min(1.5,k);}}
 function goreHit(E,hit,dmg,lethal){const T=E.T,col=bloodCol(T),d=hit.d,k=Math.min(2.2,dmg/22)*(lethal?1.4:1);let pin=hit.p,pout=null;
+  if(hit.noGore){if(!E.dead&&!lethal&&!hit.stab)goreJolt(E,d,k*0.6);return;}
   if(hit.mh){pin=hit.mh.first.point;if(hit.mh.last!==hit.mh.first&&hit.mh.last.distance-hit.mh.first.distance>0.04)pout=hit.mh.last.point;}
   if(hit.knife){const side=new V3().crossVectors(d,GORE_UP);if(side.lengthSq()<1e-6)side.set(1,0,0);side.normalize();
     goreSpray(pin,side.clone().add(new V3(0,0.5,0)).normalize(),14,2.2,0.45,col,0.003,0.009,0.4);goreSpray(pin,side.clone().negate().add(new V3(0,0.4,0)).normalize(),8,1.6,0.4,col,0.003,0.008,0.3);
@@ -1024,8 +1033,7 @@ function goreHit(E,hit,dmg,lethal){const T=E.T,col=bloodCol(T),d=hit.d,k=Math.mi
     if(hit.mh){goreWound(E,hit.mh.first,hit.rifle?0.016:0.02,false);if(pout)goreWound(E,hit.mh.last,0.03+0.012*k,true);}
     goreBackSpatter(ex,d,col,(lethal?0.36:0.22)*(0.8+0.4*rnd()));}
   goreSnd('hit',1,pin);
-  if(!E.dead&&!lethal){const fl=new V3(d.x,0,d.z);if(fl.lengthSq()>1e-6){E.pos.addScaledVector(fl.normalize(),0.035*k);collide(E.pos,T.rad||0.3,1.8);}E.yaw+=(rnd()-0.5)*0.2;
-    for(const key of ['tx','bx','hx','ty','hy']){const s=E.sp&&E.sp[key];if(s)s.v+=(key==='tx'||key==='bx'?-1:(rnd()<0.5?-1:1))*(5+5*rnd())*Math.min(1.5,k);}}}
+  if(!E.dead&&!lethal)goreJolt(E,d,k);}
 // ----- a headshot kill: the head comes apart -----
 function goreHead(E,hit){if(!E.head||E.headGone)return;E.headGone=true;const col=bloodCol(E.T),d=hit.d||new V3(0,0,1);E.g.updateMatrixWorld(true);
   const hb=ragBox(E.head),hc=E.head.localToWorld(hb.isEmpty()?new V3():hb.getCenter(new V3()));let skin=null;for(const c of E.head.children)if(c.isMesh&&c.material&&c.material.isMeshStandardMaterial){skin=c.material;break;}
@@ -1038,12 +1046,12 @@ function goreHead(E,hit){if(!E.head||E.headGone)return;E.headGone=true;const col
   goreSpray(hc,d,60,4.8,0.45,col,0.003,0.012,0.4);goreSpray(hc,GORE_UP,22,2.4,0.7,col,0.003,0.01,0.3);
   for(let i=0;i<4;i++)goreMist(hc.clone().add(new V3((rnd()-0.5)*0.1,(rnd()-0.5)*0.1,(rnd()-0.5)*0.1)),d.clone().multiplyScalar(0.6+rnd()*1.2).add(new V3((rnd()-0.5)*0.5,0.3*rnd(),(rnd()-0.5)*0.5)),col,0.5+rnd()*0.45);
   goreBackSpatter(hc,d,col,0.55+rnd()*0.25);goreBackSpatter(hc,d.clone().add(new V3((rnd()-0.5)*0.5,0.15,(rnd()-0.5)*0.5)).normalize(),col,0.3);
-  E.fount={t:5,next:0.05};goreSnd('crunch',1.2,hc);}
+  (E.founts||(E.founts=[])).push({st:E.stump,t:5,next:0.05});goreSnd('crunch',1.2,hc);}
 // per enemy, every frame: wounds drip; the neck pumps
-function goreTick(E,dt){const col=bloodCol(E.T);
-  if(E.wounds&&E.g.visible)for(const w of E.wounds){if(w.t<=0)continue;w.t-=dt;if(rnd()<dt*(w.big?5:2.5)*(w.t/w.L+0.2)){const p=w.m.getWorldPosition(_goV2);goreDrop(p,new V3((rnd()-0.5)*0.2,-0.2,(rnd()-0.5)*0.2),0.004+rnd()*0.004,col,rnd()<0.6?1:0);}}
-  const F=E.fount;if(F&&F.t>0&&E.stump&&E.g.visible){F.t-=dt;F.next-=dt;if(F.next<=0){const k=F.t/5;F.next=0.36+(1-k)*0.38;const p=E.stump.getWorldPosition(_goV2),dir=new V3(0,0,1).transformDirection(E.stump.matrixWorld);
-      goreSpray(p,dir,Math.round(4+10*k),1.0+2.6*k,0.18,col,0.003,0.009,0.35);if(k>0.25)goreSnd('spurt',0.7*k,p);}}}
+function goreTick(E,dt){const col=bloodCol(E.T);if(!E.g.visible)return;
+  for(const L of [E.wounds,E.cuts])if(L)for(const w of L){if(w.t<=0||!w.m.parent)continue;w.t-=dt;if(rnd()<dt*(w.big?5:2.5)*(w.t/w.L+0.2)){const p=w.m.getWorldPosition(_goV2);goreDrop(p,new V3((rnd()-0.5)*0.2,-0.2,(rnd()-0.5)*0.2),0.004+rnd()*0.004,col,rnd()<0.6?1:0);}}
+  if(E.founts)for(const F of E.founts){if(F.t<=0||!F.st)continue;F.t-=dt;F.next-=dt;if(F.next<=0){const k=F.t/5;F.next=0.36+(1-k)*0.38;const p=F.st.getWorldPosition(_goV2),dir=new V3(0,0,1).transformDirection(F.st.matrixWorld);
+      goreSpray(p,dir,Math.round((F.small?2:4)+(F.small?6:10)*k),1.0+(F.small?1.6:2.6)*k,0.18,col,0.003,0.009,0.35);if(k>0.25)goreSnd('spurt',0.7*k,p);}}}
 // ===== ragdolls =====
 // Points (joints, with weight and a size) held together by sticks; the body's bones are posed from the points each frame.
 function ragBox(g){const b=new THREE.Box3();for(const c of g.children){if(!c.isMesh)continue;if(!c.geometry.boundingBox)c.geometry.computeBoundingBox();c.updateMatrix();b.union(c.geometry.boundingBox.clone().applyMatrix4(c.matrix));}return b;}
@@ -1066,7 +1074,7 @@ function ragHuman(E){const pts=[],add=(g,l,r,m)=>{pts.push({g,l:l||new V3(),r,m}
   const hl=legs.length===2?[legs[0].hp,legs[1].hp]:[shL,shR];
   bone(E.hips,pel,che,hl[0],hl[1]);bone(E.torso,pel,che,shL,shR);for(const g of legs){bone(g.L.hp,g.hp,g.kn);bone(g.L.kn,g.kn,g.ft);}
   bone(E.neck,che,nt,shL,shR);bone(E.head,nt,ht,shL,shR);for(const a of arms){bone(a.A.sh,a.s,a.e);const e=bone(a.A.el,a.e,a.h);bone(a.A.hand,null,null,null,null,e);}
-  const segs=[[pel,che,0.17],[nt,ht,0.12,true]];for(const a of arms)segs.push([a.s,a.e,0.06],[a.e,a.h,0.055]);for(const g of legs)segs.push([g.hp,g.kn,0.085],[g.kn,g.ft,0.065]);
+  const segs=[[pel,che,0.17,'torso',E.torso],[che,nt,0.065,'neck',E.neck],[nt,ht,0.12,'head',E.head]];for(const a of arms)segs.push([a.s,a.e,0.06,'uarm',a.A.sh],[a.e,a.h,0.055,'farm',a.A.el]);for(const g of legs)segs.push([g.hp,g.kn,0.085,'thigh',g.L.hp],[g.kn,g.ft,0.065,'shin',g.L.kn]);
   return {kind:'human',pts,S,B,segs,pel,che,nt,ht,shL,shR,arms,legs,heavy:pel};}
 // the crawler: a long body on four limbs, the head out in front
 function ragCrawler(E){const pts=[],add=(g,l,r,m)=>{pts.push({g,l:l||new V3(),r,m});return pts.length-1;};const b=E.body;
@@ -1076,7 +1084,7 @@ function ragCrawler(E){const pts=[],add=(g,l,r,m)=>{pts.push({g,l:l||new V3(),r,
   for(const l of limbs){st(l.s,back);st(l.s,front);st(l.s,top);st(l.s,l.e);st(l.e,l.h);st(l.h,l.s,{min:0.3});}
   const B=[],bone=(g,a,c,ta,tb,follow)=>{B.push({g,a,b:c,ta,tb,follow});return B.length-1;},la=limbs[1].s,lb=limbs[0].s;
   bone(b,back,front,la,lb);bone(E.neck,front,nt,la,lb);bone(E.head,nt,ht,la,lb);for(const l of limbs){bone(l.L.sh,l.s,l.e);const e=bone(l.L.el,l.e,l.h);bone(l.L.hand,null,null,null,null,e);}
-  const segs=[[back,front,0.2],[nt,ht,0.12,true]];for(const l of limbs)segs.push([l.s,l.e,0.05],[l.e,l.h,0.045]);
+  const segs=[[back,front,0.2,'torso',b],[front,nt,0.05,'neck',E.neck],[nt,ht,0.12,'head',E.head]];for(const l of limbs)segs.push([l.s,l.e,0.05,'uarm',l.L.sh],[l.e,l.h,0.045,'farm',l.L.el]);
   return {kind:'crawler',pts,S,B,segs,back,front,top,nt,ht,limbs,heavy:back};}
 function ragWalls(R){const c=R.P[R.sp.heavy].p;R.walls=WALLS.filter(w=>c.x>w.x0-3&&c.x<w.x1+3&&c.z>w.z0-3&&c.z<w.z1+3&&c.y>w.y0-3&&c.y<w.y1+3);R.wallT=0.5;}
 function ragStart(E,hit){const T=E.T;if(T.noRag||E.rag)return;let sp=null;try{sp=E.limbs&&E.body?ragCrawler(E):(E.hips&&E.torso&&E.neck&&E.head?ragHuman(E):null);}catch(e){sp=null;}if(!sp)return;
@@ -1087,7 +1095,7 @@ function ragStart(E,hit){const T=E.T;if(T.noRag||E.rag)return;let sp=null;try{sp
   const B=sp.B.map(b=>{const o={g:b.g,a:b.a,b:b.b,ta:b.ta,tb:b.tb,follow:b.follow,O0:b.g.getWorldPosition(new V3()),Q0:b.g.getWorldQuaternion(new THREE.Quaternion()),S0:b.g.getWorldScale(new V3()),rq:new THREE.Quaternion(),W:new THREE.Matrix4()};
     if(b.a!=null){o.A0=P[b.a].p.clone();o.dp=P[b.b].p.clone().sub(P[b.a].p);if(o.dp.lengthSq()<1e-8)o.dp.set(0,1,0);o.dp.normalize();if(b.ta!=null)o.F0=ragFrame(o.dp,P[b.tb].p.clone().sub(P[b.ta].p),new THREE.Quaternion()).invert();}return o;});
   const R=E.rag={P,S,B,sp,segs:sp.segs,t:0,acc:0,still:0,sleep:false,stiff:null,stiffT:0,stiffAge:0,walls:[],wallT:0,thud:false,twT:2+rnd()*2,tw:sp.kind==='human'?4+Math.floor(rnd()*3):3,pool:false,gone:false};
-  ragWalls(R);
+  ragWalls(R);if(E.light)for(const i of E.light)if(P[i]){P[i].m=0.04;P[i].im=25;}
   if(hit&&hit.d){const f=(hit.f||2.4)*(hit.head?1.35:1)/60;for(const q of P){const w=Math.exp(-q.p.distanceToSquared(hit.p)/0.08);q.o.addScaledVector(hit.d,-f*w);}}
   if(hit&&hit.head)ragStiff(R);}
 // locked rigid: the pose at the moment of death, with the arms and legs snapped straight, for 4 seconds
@@ -1119,11 +1127,12 @@ function ragSub(E,R,h){const P=R.P,G=9.8*h*h;let mv=0;if((R.wallT-=h)<=0)ragWall
   for(let it=0;it<8;it++){for(const s of R.S)ragDist(P,s.a,s.b,s.L,s.mn,s.mx);
     if(R.stiff)for(const s of R.stiff)ragDist(P,s.a,s.b,s.L0+(s.L1-s.L0)*kS,null,null);
     ragHinges(R);
+    if(R.pin){const q=P[R.pin.i];q.p.lerp(R.pin.t,0.4);}
     for(const q of P){if(q.gy>-50&&q.p.y<q.gy+q.r){q.p.y=q.gy+q.r;q.c=true;}
       for(const w of R.walls){const r=q.r;if(q.p.x<w.x0-r||q.p.x>w.x1+r||q.p.y<w.y0-r||q.p.y>w.y1+r||q.p.z<w.z0-r||q.p.z>w.z1+r)continue;
         const a=q.p.x-(w.x0-r),b=(w.x1+r)-q.p.x,c=q.p.y-(w.y0-r),d=(w.y1+r)-q.p.y,e=q.p.z-(w.z0-r),f=(w.z1+r)-q.p.z,m=Math.min(a,b,c,d,e,f);
         if(m===a)q.p.x-=a;else if(m===b)q.p.x+=b;else if(m===c)q.p.y-=c;else if(m===d){q.p.y+=d;q.c=true;}else if(m===e)q.p.z-=e;else q.p.z+=f;}}}
-  if(mv<0.0007&&!R.stiff){R.still+=h;if(R.still>1.3)R.sleep=true;}else R.still=0;
+  if(mv<0.0007&&!R.stiff&&!R.pin){R.still+=h;if(R.still>1.3)R.sleep=true;}else R.still=0;
   if(!R.thud){const c=P[R.sp.heavy];if(c.c){R.thud=true;goreSnd('thud',1,c.p);}}
   if(P[R.sp.heavy].p.y<-60)R.sleep=true;}
 function ragApply(E,R){const P=R.P;
@@ -1147,21 +1156,173 @@ function ragStep(E,dt){const R=E.rag,T=E.T;R.t+=dt;
 function ragRaySeg(o,d,a,b,r,maxT){const vx=b.x-a.x,vy=b.y-a.y,vz=b.z-a.z,wx=o.x-a.x,wy=o.y-a.y,wz=o.z-a.z,Bv=d.x*vx+d.y*vy+d.z*vz,C=vx*vx+vy*vy+vz*vz||1e-9,D=d.x*wx+d.y*wy+d.z*wz,Ev=vx*wx+vy*wy+vz*wz,den=C-Bv*Bv;
   let t=den<1e-9?0:(Ev-Bv*D)/den;t=clamp(t,0,1);const s=t*Bv-D;if(s<0||s>maxT)return null;const px=o.x+d.x*s-(a.x+vx*t),py=o.y+d.y*s-(a.y+vy*t),pz=o.z+d.z*s-(a.z+vz*t);return px*px+py*py+pz*pz<r*r?s:null;}
 function ragRay(o,d,maxT){let best=null;for(const E of ENEMIES){const R=E.rag;if(!E.dead||!R||R.gone)continue;if(R.P[R.sp.heavy].p.distanceTo(o)>maxT+2)continue;
-    for(const [a,b,r,head] of R.segs){const t=ragRaySeg(o,d,R.P[a].p,R.P[b].p,r,maxT);if(t!=null&&(!best||t<best.t))best={E,t,head:!!head};}}return best;}
+    for(const [a,b,r,kind] of R.segs){const t=ragRaySeg(o,d,R.P[a].p,R.P[b].p,r,maxT);if(t!=null&&(!best||t<best.t))best={E,t,head:kind==='head'};}}return best;}
 function ragShot(rg,o,d,f,rifle){const E=rg.E,R=E.rag,p=o.clone().addScaledVector(d,rg.t);R.sleep=false;R.still=0;
   for(const q of R.P)q.o.addScaledVector(d,-f*1.1*Math.exp(-q.p.distanceToSquared(p)/0.05)/60);
   const mh=enemyMeshHit(E,o,d,rg.t+1);goreHit(E,{o,d,p:mh?mh.first.point:p,mh,gun:true,rifle},20,false);if((rg.head||(mh&&mh.head))&&!E.headGone)goreHead(E,{o,d,p,rifle});}
+// ----- severing: a part comes off at its joint and falls on its own; the stump pumps -----
+const PIECES=[],SEV_KEEP={neck:'ht',farm:'h',uarm:'h',shin:'ft',thigh:'ft'};
+function goreSever(E,cap,v){const g=cap.g;if(!g||g.userData.severed||!g.parent)return false;g.userData.severed=true;const col=bloodCol(E.T);E.g.updateMatrixWorld(true);
+  const sp=E.rag?E.rag.sp:E.capSp,P=E.rag?E.rag.P.map(q=>q.p):sp.pts.map(q=>q.g.localToWorld(q.l.clone()));
+  const A0=P[cap.a].clone(),far=cap.kind==='neck'?P[sp.ht]:cap.kind==='farm'?P[cap.b].clone().addScaledVector(P[cap.b].clone().sub(P[cap.a]).normalize(),0.06):cap.kind==='uarm'?P[sp.arms?sp.arms.find(a=>a.s===cap.a).h:sp.limbs.find(l=>l.s===cap.a).h]:P[sp.legs?sp.legs.find(l=>l.hp===cap.a||l.kn===cap.a).ft:cap.b];
+  const piece=cap.kind==='neck'?E.head:g,pq=new THREE.Quaternion(),ps=new V3(),pp=new V3();piece.matrixWorld.decompose(pp,pq,ps);
+  const clone=piece.clone(true);clone.position.copy(pp);clone.quaternion.copy(pq);clone.scale.copy(ps);LVL.add(clone);piece.visible=false;
+  const dir=far.clone().sub(A0);if(dir.lengthSq()<1e-6)dir.set(0,-1,0);const L=Math.max(0.05,dir.length());dir.normalize();
+  // the cut faces: on the body (pumping) and on the piece
+  const face=(par,n,r)=>{const st=new THREE.Group();st.quaternion.setFromUnitVectors(new V3(0,0,1),n);par.add(st);const fl=new THREE.Mesh(new THREE.CircleGeometry(r,10),GIB_M.flesh);st.add(fl);const bn=new THREE.Mesh(new THREE.CircleGeometry(r*0.28,8),GIB_M.bone);bn.position.z=0.002;st.add(bn);return st;};
+  const par=piece.parent,inv=new THREE.Quaternion();par.getWorldQuaternion(inv).invert();const stG=face(par,dir.clone().applyQuaternion(inv),cap.r*0.8);stG.position.copy(piece.position);
+  (E.founts||(E.founts=[])).push({st:stG,t:4,next:0.05,small:cap.kind!=='neck'});
+  const ci=clone.quaternion.clone().invert();face(clone,dir.clone().negate().applyQuaternion(ci),cap.r*0.8);
+  const vel=(v||new V3()).clone().multiplyScalar(0.5).add(new V3((rnd()-0.5)*0.6,0.8+rnd()*0.6,(rnd()-0.5)*0.6));
+  PIECES.push({m:clone,A:{p:A0.clone(),o:A0.clone().addScaledVector(vel,-1/60)},B:{p:far.clone(),o:far.clone().addScaledVector(vel,-1/60).add(new V3((rnd()-0.5)*0.03,0,(rnd()-0.5)*0.03))},L,O0:pp.clone(),A0:A0.clone(),Q0:pq.clone(),rq:new THREE.Quaternion(),dp:dir.clone(),col,t:0,rest:false,still:0,splat:0});
+  if(PIECES.length>24){const o=PIECES.shift();o.m.parent&&o.m.parent.remove(o.m);}
+  // whatever came off is (nearly) weightless in the body's own ragdoll from now on
+  const light=E.light||(E.light=[]),key=SEV_KEEP[cap.kind];const idx=key==='ht'?[sp.ht]:cap.kind==='uarm'?[cap.b,(sp.arms?sp.arms.find(a=>a.s===cap.a).h:sp.limbs.find(l=>l.s===cap.a).h)]:cap.kind==='thigh'?[cap.b,sp.legs.find(l=>l.hp===cap.a).ft]:[cap.b];
+  for(const i of idx){light.push(i);if(E.rag&&E.rag.P[i]){E.rag.P[i].m=0.04;E.rag.P[i].im=25;}}
+  goreSpray(A0,dir,18,2.2,0.45,col,0.003,0.01,0.45);goreMist(A0,dir.clone().multiplyScalar(0.5),col,0.3);goreSnd('sever',1.1,A0);return true;}
+function piecesStep(dt){const h=Math.min(dt,1/30),G=9.8*h*h;
+  for(const S of PIECES){if(S.rest)continue;S.t+=h;let mv=0;
+    for(const q of [S.A,S.B]){const vx=(q.p.x-q.o.x)*0.995,vy=(q.p.y-q.o.y)*0.995,vz=(q.p.z-q.o.z)*0.995;q.o.copy(q.p);q.p.x+=vx*(q.c?0.6:1);q.p.y+=vy-G;q.p.z+=vz*(q.c?0.6:1);mv=Math.max(mv,Math.abs(vx)+Math.abs(vy)+Math.abs(vz));q.c=false;}
+    for(let it=0;it<4;it++){const d=S.B.p.clone().sub(S.A.p),l=d.length()||1e-6,k=(l-S.L)/l*0.5;S.A.p.addScaledVector(d,k);S.B.p.addScaledVector(d,-k);
+      for(const q of [S.A,S.B]){const gy=groundAt(q.p.x,q.p.z,q.p.y+0.3);if(gy>-50&&q.p.y<gy+0.04){if(!q.c&&S.splat<3&&q.o.y-q.p.y>0.02){S.splat++;goreDecal(new V3(q.p.x,gy,q.p.z),GORE_UP,0.05+rnd()*0.05,GCELL.round(),S.col);goreSnd('thud',0.4,q.p);}q.p.y=gy+0.04;q.c=true;}solidPush(q.p,0.04);}}
+    if(S.t<1.6&&rnd()<h*20)goreDrop(S.A.p,new V3((rnd()-0.5)*0.3,0,(rnd()-0.5)*0.3),0.004,S.col,0.5);
+    const D=S.B.p.clone().sub(S.A.p).normalize();_goQ1.setFromUnitVectors(S.dp,D);S.rq.premultiply(_goQ1);S.dp.copy(D);
+    S.m.position.copy(S.A.p).add(S.O0.clone().sub(S.A0).applyQuaternion(S.rq));S.m.quaternion.copy(S.rq).multiply(S.Q0);
+    if(mv<0.0006){S.still+=h;if(S.still>1)S.rest=true;}else S.still=0;if(S.A.p.y<-60)S.rest=true;}}
 // what happens when something dies: the head (if that's where it was hit), then the body falls
 function goreKill(E,hit){if(hit&&hit.head&&!E.T.noRag)goreHead(E,hit);ragStart(E,hit);}
 // every frame: drops, splats, runs, mist, gibs, pools
-function goreStep(dt){dropsStep(dt);gibsStep(dt);
+function goreStep(dt){dropsStep(dt);gibsStep(dt);piecesStep(dt);
   for(let i=GRUNS.length-1;i>=0;i--){const r=GRUNS[i];r.len=Math.min(r.max,r.len+r.sp*dt);r.sp*=Math.pow(0.6,dt);goreQuad(r.i,r.top.clone().addScaledVector(r.u,r.len/2),r.n,r.u,r.len/2+r.w*1.2,r.w*1.1,GCELL.run,r.col,r.sh);if(r.len>=r.max||r.sp<0.004)GRUNS.splice(i,1);}
   for(const q of GMIST.L){if(!q.s.visible)continue;q.t+=dt;const k=q.t/q.T;if(k>=1){q.s.visible=false;continue;}q.v.multiplyScalar(1-dt*2.5);q.s.position.addScaledVector(q.v,dt);q.s.scale.setScalar(0.05+q.g*easeO(k));q.s.material.opacity=0.5*(1-k);}
   for(const o of POOLS){if(o.t>=o.T)continue;o.t+=dt;const k=Math.min(1,o.t/o.T);o.m.scale.setScalar(Math.max(0.02,o.S*(1-Math.pow(1-k,2.5))));}
   if(GDEC.dirty){const g=GDEC.g.attributes;g.position.needsUpdate=g.normal.needsUpdate=g.uv.needsUpdate=g.color.needsUpdate=true;GDEC.dirty=false;}}
 // a new level: clean everything up
 function goreClear(){GDEC.pos.fill(0);GDEC.dirty=true;GDEC.k=0;GRUNS.length=0;for(const q of GDROP.P)if(q.on){q.on=false;GDROP.m.setMatrixAt(q.i,GDROP.Z);}GDROP.was=true;
-  for(const q of GMIST.L)q.s.visible=false;GIBS.length=0;POOLS.length=0;}
+  for(const q of GMIST.L)q.s.visible=false;GIBS.length=0;POOLS.length=0;PIECES.length=0;}
+
+// ---------- the knife: slicing, stabbing and ripping ----------
+// The blade is tested against each body's real shape (a capsule per body part), and what it does depends on how it meets them:
+//  - SLICE: draw it through someone with the edge (or the flat) leading and it opens a cut along the exact path the blade
+//    took across them: a line of gashes that bleed, blood flicked off along the stroke. Saw back and forth to cut deeper.
+//    Cut the same neck, arm or leg enough and it comes off (legs only once they're dead; fewer cuts once they're dead).
+//  - STAB: thrust it point-first and it goes in and stays in. While it's in, they're stuck on it, shaking, and can't hit
+//    you; you can shove them about. Rip it sideways (or up and down) and it tears the wound open; work it in and out and
+//    it does more damage; pull it straight back and it comes out with a gush. Bodies hang off it: lift them, drag them.
+//  - Let go while it's in someone and it stays in. Grab the handle to take it back out.
+//  - Lead with the spine and it's just a knock.
+// The blade gets bloody, and drips.
+const KN=[null,null],KTIP=new V3(0,-0.001,-0.171),KBASE=new V3(0,0,-0.062),KEDGE=new V3(0,-1,0),_kA={c1:new V3(),c2:new V3(),s:0,t:0,d2:0},_kB={c1:new V3(),c2:new V3(),s:0,t:0,d2:0};
+let knifeIds=0;
+// closest points between two segments (p1-q1, p2-q2)
+function kSegSeg(p1,q1,p2,q2,out){const d1x=q1.x-p1.x,d1y=q1.y-p1.y,d1z=q1.z-p1.z,d2x=q2.x-p2.x,d2y=q2.y-p2.y,d2z=q2.z-p2.z,rx=p1.x-p2.x,ry=p1.y-p2.y,rz=p1.z-p2.z;
+  const a=d1x*d1x+d1y*d1y+d1z*d1z,e=d2x*d2x+d2y*d2y+d2z*d2z,f=d2x*rx+d2y*ry+d2z*rz;let s,t;
+  if(a<=1e-10&&e<=1e-10){s=t=0;}else if(a<=1e-10){s=0;t=clamp(f/e,0,1);}
+  else{const c=d1x*rx+d1y*ry+d1z*rz;if(e<=1e-10){t=0;s=clamp(-c/a,0,1);}else{const b=d1x*d2x+d1y*d2y+d1z*d2z,den=a*e-b*b;s=den>1e-10?clamp((b*f-c*e)/den,0,1):0;t=(b*s+f)/e;if(t<0){t=0;s=clamp(-c/a,0,1);}else if(t>1){t=1;s=clamp((b-c)/a,0,1);}}}
+  out.s=s;out.t=t;out.c1.set(p1.x+d1x*s,p1.y+d1y*s,p1.z+d1z*s);out.c2.set(p2.x+d2x*t,p2.y+d2y*t,p2.z+d2z*t);out.d2=out.c1.distanceToSquared(out.c2);return out;}
+// a body as capsules, one per part, in the world right now (alive: from its bones; dead: from its ragdoll)
+function bodyCaps(E){E.kid=E.kid||++knifeIds;let sp,P;E.g.updateMatrixWorld(true);
+  if(E.rag){sp=E.rag.sp;P=E.rag.P.map(q=>q.p);}
+  else{if(E.capSp===undefined){try{E.capSp=E.limbs&&E.body?ragCrawler(E):(E.hips&&E.torso&&E.neck&&E.head?ragHuman(E):null);}catch(e){E.capSp=null;}}sp=E.capSp;if(!sp)return null;P=sp.pts.map(q=>q.g.localToWorld(q.l.clone()));}
+  const sc=E.g.scale.x,out=[];sp.segs.forEach((s,k)=>{const g=s[4];if(g&&(g.userData.severed||!goreSeen(g,E.g)))return;out.push({A:P[s[0]],B:P[s[1]],r:s[2]*sc,kind:s[3],g,a:s[0],b:s[1],k});});return out;}
+function knifeSurf(E,cap,rd){const o=_kA.c2.clone().addScaledVector(rd,cap.r+0.15),mh=enemyMeshHit(E,o,rd.clone().negate(),cap.r+0.3);if(!mh)return null;const h=mh.first;h.n=h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):rd.clone();return h;}
+// enough cutting in one place and the part comes off
+const SEVER_AT={neck:[0.45,0.3],farm:[0.3,0.2],uarm:[0.4,0.26],shin:[null,0.26],thigh:[null,0.4]};
+function knifeCutAdd(E,cap,len,v){const th=SEVER_AT[cap.kind];if(!th)return;if(cap.kind==='neck'&&E.headGone)return;const lim=th[E.dead?1:0];if(lim==null)return;
+  const c=E.cutLen||(E.cutLen={}),key=cap.kind+cap.a;c[key]=(c[key]||0)+len;
+  if(c[key]>=lim&&goreSever(E,cap,v)){for(const K of KN)if(K&&K.stuck&&K.stuck.E===E&&(K.stuck.cap.k===cap.k||!goreSeen(K.stuck.g,E.g))){K.stuck=null;if(E.rag)E.rag.pin=null;}
+    if(cap.kind==='neck'){E.headGone=true;if(!E.dead)hurtEnemy(E,999,{p:cap.A.clone(),d:new V3(0,1,0),knife:true,noGore:true,f:0.5});}}}
+function knifeStab(K,i,E,cap,axis,ax,mh,entry){const col=bloodCol(E.T);cap.g.updateMatrixWorld(true);
+  const d0=K.tip.clone().sub(entry).dot(axis);K.stuck={E,cap,g:cap.g,entryL:cap.g.worldToLocal(entry.clone()),rip:0,ripAcc:0,lastDepth:d0,dLock:d0,grind:0,pi:null};
+  if(mh)goreWound(E,mh.first,0.02,true);
+  goreSpray(entry,axis.clone().negate().add(new V3(0,0.3,0)).normalize(),12,1.6,0.35,col,0.003,0.009,0.4);goreMist(entry,axis.clone().multiplyScalar(-0.3),col,0.18);
+  goreSnd('stab',1.1,entry);vrHaptic(i,1,90);K.p.blood=Math.min(1,(K.p.blood||0)+0.35);
+  if(!E.dead)hurtEnemy(E,(22+10*Math.min(2,ax-1.3))*(cap.kind==='head'?2:cap.kind==='neck'?1.5:1),{p:entry,d:axis.clone(),knife:true,noGore:true,stab:true,f:1.2});
+  else if(E.rag){E.rag.sleep=false;E.rag.still=0;for(const q of E.rag.P)q.o.addScaledVector(axis,-0.8*Math.exp(-q.p.distanceToSquared(entry)/0.05)/60);}
+  knifeCutAdd(E,cap,0.05,K.vt);}
+// the point has touched them, moving point-first: find where it'll go in, and land the stab once it's through
+function knifePend(K,i,E,cap,axis,ax){const mh=enemyMeshHit(E,K.tip.clone().addScaledVector(axis,-0.45),axis,0.6);if(!mh){knifeStab(K,i,E,cap,axis,ax,null,K.tip.clone().addScaledVector(axis,-0.02));return true;}
+  cap.g.updateMatrixWorld(true);K.pend={E,cap,mh,entryL:cap.g.worldToLocal(mh.first.point.clone()),ax,t:0.25};return knifePendStep(K,i,0);}
+function knifePendStep(K,i,dt){const S=K.pend;S.t-=dt;const E=S.E;if(S.t<=0||E.rag&&E.rag.gone||!E.g.visible){K.pend=null;return false;}E.g.updateMatrixWorld(true);
+  const entry=S.cap.g.localToWorld(S.entryL.clone()),axis=K.tip.clone().sub(K.base).normalize(),depth=K.tip.clone().sub(entry).dot(axis);
+  if(!E.dead)E.pinned=true;
+  if(depth>0.02){K.pend=null;const mh=enemyMeshHit(E,K.tip.clone().addScaledVector(axis,-0.45),axis,0.6);let en=mh&&K.tip.clone().sub(mh.first.point).dot(axis)>0.012?mh.first.point.clone():null;   // exactly where the blade line crosses the skin now
+    if(!en){const t=entry.clone().sub(K.base).dot(axis);en=K.base.clone().addScaledVector(axis,Math.min(t,K.tip.clone().sub(K.base).length()-0.015));}knifeStab(K,i,E,S.cap,axis,Math.max(S.ax,K.vt.dot(axis)),mh||S.mh,en);return true;}if(dt>0&&K.vt.dot(axis)<0.2){K.pend=null;}return false;}
+function knifeOut(K,i,torn,entry,axis){const S=K.stuck;K.stuck=null;K.cd=0.25;if(!S)return;const E=S.E;if(E.rag)E.rag.pin=null;if(!entry||!axis)return;const col=bloodCol(E.T);
+  goreSpray(entry,axis.clone().negate().add(new V3(0,0.25,0)).normalize(),torn?26:16,torn?2.6:2.0,0.35,col,0.003,0.01,0.45);goreMist(entry,axis.clone().multiplyScalar(-0.4),col,0.22);
+  goreSnd(torn?'rip':'pull',1.1,entry);if(i!=null)vrHaptic(i,0.9,60);const mh=enemyMeshHit(E,entry.clone().addScaledVector(axis,-0.3),axis,0.5);if(mh)goreWound(E,mh.first,torn?0.035:0.026,true);}
+function knifeRip(K,i,E,S,a,b,axis,mv,col){S.rip+=mv;const dir=b.clone().sub(a);if(dir.lengthSq()<1e-10)return;dir.normalize();
+  S.ripAcc+=mv;if(S.ripAcc>0.02){S.ripAcc=0;const mh=enemyMeshHit(E,b.clone().addScaledVector(axis,-0.3),axis,0.5);if(mh)goreWound(E,mh.first,0.013,false,dir,true);}
+  if(!E.dead)hurtEnemy(E,mv*90,{p:b.clone(),d:dir,knife:true,noGore:true,stab:true,f:0.4});
+  goreSpray(b,dir.clone().sub(axis).normalize(),Math.max(1,Math.round(mv*120)),1.6,0.35,col,0.003,0.009,0.45);
+  if(K.ripT<=0){K.ripT=0.12;goreSnd('rip',1,b);}vrHaptic(i,Math.min(1,0.4+mv*20),25);K.p.blood=Math.min(1,(K.p.blood||0)+mv*0.8);knifeCutAdd(E,S.cap,mv,K.vt);}
+// while the blade is in someone
+function knifeHeld(K,i,dt){const S=K.stuck,E=S.E;
+  if(!E.g.visible||(E.rag&&E.rag.gone)||(E.dead&&!E.rag)||!goreSeen(S.g,E.g)){knifeOut(K,i,false);return;}
+  E.g.updateMatrixWorld(true);const entry=S.g.localToWorld(S.entryL.clone()),axis=K.tip.clone().sub(K.base).normalize(),depth=K.tip.clone().sub(entry).dot(axis),col=bloodCol(E.T);
+  if(S.dLock==null)S.dLock=Math.max(0.02,depth);
+  if(!E.dead&&depth<-0.004){knifeOut(K,i,false,entry,axis);return;}   // pulled straight out
+  const on=K.base.clone().addScaledVector(axis,entry.clone().sub(K.base).dot(axis)),off=on.clone().sub(entry),lat=off.length();
+  if(E.dead){const R=E.rag;R.sleep=false;R.still=0;   // the body hangs off the blade: lift it, drag it
+    if(S.dLock-depth>0.07){knifeOut(K,i,false,entry,axis);return;}   // pulled hard enough, it slides out
+    if(S.pi==null){let b=0,bd=1e9;R.P.forEach((q,k)=>{const d=q.p.distanceToSquared(entry);if(d<bd){bd=d;b=k;}});S.pi=b;}
+    const corr=K.tip.clone().addScaledVector(axis,-Math.min(S.dLock,Math.max(depth,0))).sub(entry);R.pin={i:S.pi,t:R.P[S.pi].p.clone().add(corr)};
+    if(corr.length()>0.25){knifeOut(K,i,true,entry,axis);return;}}   // it couldn't follow: the blade tears out
+  else{E.pinned=true;E.stag=Math.max(E.stag,0.4);E.atk=0;E.alertT=0;const pull=off.clone();pull.y=0;E.pos.addScaledVector(pull,0.3);collide(E.pos,E.T.rad||0.3,1.8);
+    if(lat>0.03){const mv=lat-0.03,ne=entry.clone().addScaledVector(off,mv/lat);knifeRip(K,i,E,S,entry,ne,axis,mv,col);S.entryL=S.g.worldToLocal(ne.clone());
+      if(S.rip>0.45||lat>0.16){knifeOut(K,i,true,ne,axis);return;}}}   // torn right through
+  // working it in and out
+  const dd=Math.abs(depth-S.lastDepth);S.lastDepth=depth;
+  if(dd>0.003&&(S.grind+=dd)>0.04){S.grind=0;if(!E.dead)hurtEnemy(E,4,{p:entry,d:axis,knife:true,noGore:true,stab:true,f:0.3});goreSpray(entry,axis.clone().negate(),4,1.0,0.4,col,0.003,0.007,0.4);goreSnd('rip',0.4,entry);}
+  if((K.hapT-=dt)<=0){K.hapT=0.05;vrHaptic(i,Math.min(1,0.15+lat*6+dd*30),30);}
+  if(rnd()<dt*4)goreDrop(entry,new V3((rnd()-0.5)*0.2,-0.3,(rnd()-0.5)*0.2),0.004+rnd()*0.003,col,0.7);}
+function knifeSliceStart(K,i,E,cap,rd,vperp,vp){const col=bloodCol(E.T),dir=vperp.clone().normalize(),surf=knifeSurf(E,cap,rd),key=E.kid+':'+cap.k,S={last:null,len:0,dmg:0};K.strokes.set(key,S);
+  if(surf){goreWound(E,surf,0.013,false,dir,true);S.last=surf.point.clone();goreSpray(surf.point,surf.n.clone().multiplyScalar(0.7).addScaledVector(dir,0.8).normalize(),12,2.2,0.35,col,0.003,0.009,0.4);}
+  goreSnd('slice',1,K.tip);vrHaptic(i,0.8,40);K.p.blood=Math.min(1,(K.p.blood||0)+0.2);
+  if(!E.dead){const first=!((K.ecd.get(E)||0)>0);K.ecd.set(E,0.35);hurtEnemy(E,first?(12+6*Math.min(3,vp-1.6))*(cap.kind==='head'||cap.kind==='neck'?1.5:1):3,{p:surf?surf.point.clone():K.tip.clone(),d:dir,knife:true,noGore:true,f:first?0.8:0.2});}
+  else if(E.rag){for(const q of E.rag.P)q.o.addScaledVector(dir,-0.6*Math.exp(-q.p.distanceToSquared(K.tip)/0.04)/60);E.rag.sleep=false;E.rag.still=0;}
+  K.scd.set(key,0.12);}
+function knifeCut(K,i,E,cap,rd,S){const surf=knifeSurf(E,cap,rd);if(!surf)return;const p=surf.point;if(!S.last){S.last=p.clone();return;}
+  const seg=p.distanceTo(S.last);if(seg<0.022)return;const dir=p.clone().sub(S.last).normalize(),col=bloodCol(E.T);S.last.copy(p);S.len+=seg;
+  goreWound(E,surf,0.013,false,dir,true);goreSpray(p,surf.n.clone().multiplyScalar(0.6).addScaledVector(dir,0.8).normalize(),3,1.6,0.3,col,0.003,0.008,0.4);
+  if(!E.dead&&S.dmg<12){const d=Math.min(12-S.dmg,seg*40);S.dmg+=d;hurtEnemy(E,d,{p:p.clone(),d:dir,knife:true,noGore:true,f:0.2});}
+  vrHaptic(i,0.5,20);knifeCutAdd(E,cap,seg,K.vt);}
+function knifeKnock(K,i,E,vC){if(!E.dead)hurtEnemy(E,4,{p:K.tip.clone(),d:vC.clone().normalize(),knife:true,noGore:true,f:0.6});goreSnd('thud',0.5,K.tip);vrHaptic(i,0.6,30);K.cd=0.2;}
+// the blade against every body near it
+function knifeContacts(K,i,dt,edge){const axis=K.tip.clone().sub(K.base).normalize(),seen=new Set();
+  for(const E of ENEMIES){if(!E.g.visible||(E.rag&&E.rag.gone)||(E.dead&&!E.rag))continue;if(!E.dead&&E.T.immune&&E.T.immune(E))continue;
+    const c=E.rag?E.rag.P[E.rag.sp.heavy].p:E.pos;if(Math.hypot(c.x-K.tip.x,c.z-K.tip.z)>2.4)continue;const caps=bodyCaps(E);if(!caps)continue;
+    for(const cap of caps){kSegSeg(K.base,K.tip,cap.A,cap.B,_kA);if(_kA.d2>cap.r*cap.r)continue;
+      const key=E.kid+':'+cap.k;seen.add(key);const was=K.touch.has(key);K.touch.set(key,1);
+      const vC=K.vb.clone().lerp(K.vt,_kA.s),rd=_kA.c1.clone().sub(_kA.c2);if(rd.lengthSq()<1e-8)rd.copy(edge).negate();rd.normalize();
+      if(K.cd<=0&&!K.pend&&!K.strokes.has(key)){kSegSeg(K.tip,K.tip,cap.A,cap.B,_kB);const ax=K.vt.dot(axis);   // point first, moving point first: it goes in
+        if(_kB.d2<cap.r*cap.r*0.9&&ax>1.3&&ax>0.6*K.vt.length()){if(knifePend(K,i,E,cap,axis,ax))return;continue;}}
+      const vperp=vC.clone().addScaledVector(axis,-vC.dot(axis)),vp=vperp.length(),lead=vp>1e-4?vperp.dot(edge)/vp:0;
+      const st=K.strokes.get(key);if(st){if(vp>0.5)knifeCut(K,i,E,cap,rd,st);else K.strokes.delete(key);}
+      else if((K.scd.get(key)||0)<=0&&vp>1.6&&lead>-0.35)knifeSliceStart(K,i,E,cap,rd,vperp,vp);
+      else if(!was&&K.cd<=0&&vp>2.0&&lead<=-0.35)knifeKnock(K,i,E,vC);}}
+  for(const k of [...K.touch.keys()])if(!seen.has(k)){K.touch.delete(k);K.strokes.delete(k);}}
+// the blade gets bloody, drips, and slowly dulls back
+function knifeBlood(p,dt,tip){const b=p.blood||0;if(b<=0)return;p.blood=Math.max(0,b-dt*0.01);const mt=p.m.userData.bloodMat;if(mt)mt.opacity=Math.min(1,p.blood*1.1);
+  if(b>0.2&&rnd()<dt*b*1.6)goreDrop(tip,new V3((rnd()-0.5)*0.1,-0.2,(rnd()-0.5)*0.1),0.0035+rnd()*0.002,new THREE.Color(GORE_RED),0.7);}
+function knifeStep(dt){if(dt<=0)return;
+  for(const p of PROPS){if(!p.stuckIn)continue;const E=p.stuckIn.E;if(!E.g.visible||(E.rag&&E.rag.gone)||!goreSeen(p.stuckIn.g,E.g))knifeDrop(p);}   // the body it was in is gone: it falls
+  for(let i=0;i<2;i++){const p=XR.held[i];let K=KN[i];
+    if(!p||p.id!=='knife'){if(K){if(K.stuck)knifeOut(K,i,false);KN[i]=null;}continue;}
+    if(!K||K.p!==p)K=KN[i]=knifeState(p,null);
+    p.m.updateWorldMatrix(true,false);p.m.localToWorld(K.tip.copy(KTIP));p.m.localToWorld(K.base.copy(KBASE));const edge=KEDGE.clone().transformDirection(p.m.matrixWorld);
+    if(K.pt){K.vt.copy(K.tip).sub(K.pt).divideScalar(dt);K.vb.copy(K.base).sub(K.pb).divideScalar(dt);}else{K.pt=new V3();K.pb=new V3();K.vt.set(0,0,0);K.vb.set(0,0,0);}
+    K.cd-=dt;K.ripT-=dt;if(K.vt.length()>3.2&&swingCD<=0){swish();swingCD=0.18;}
+    for(const [k,v] of K.scd)K.scd.set(k,v-dt);for(const [k,v] of K.ecd)K.ecd.set(k,v-dt);knifeBlood(p,dt,K.tip);if(K.stuck)knifeHeld(K,i,dt);else{if(K.pend)knifePendStep(K,i,dt);if(!K.stuck)knifeContacts(K,i,dt,edge);}K.pt.copy(K.tip);K.pb.copy(K.base);}}
+function knifeState(p,stuck){return {p,tip:new V3(),base:new V3(),pt:null,pb:null,vt:new V3(),vb:new V3(),stuck,pend:null,strokes:new Map(),scd:new Map(),ecd:new Map(),touch:new Map(),cd:0,ripT:0,hapT:0};}
+// letting go while it's in someone: it stays in them; grab the handle to take it back
+function knifeLeave(i){const K=KN[i],p=XR.held[i];if(!K||!K.stuck||!p||p.id!=='knife')return false;const S=K.stuck;KN[i]=null;if(S.E.rag)S.E.rag.pin=null;
+  XR.held[i]=null;p.hand=-1;S.g.attach(p.m);p.rest=true;p.vel.set(0,0,0);p.stuckIn={E:S.E,g:S.g,cap:S.cap,entryL:S.entryL.clone()};vrHaptic(i,0.4,30);return true;}
+function knifeDrop(p){p.stuckIn=null;scene.attach(p.m);p.rest=false;p.vel.set(0,-0.5,0);}
+const _knRel=releaseProp;releaseProp=function(i){if(knifeLeave(i))return;_knRel(i);};
+const _knHold=holdProp;holdProp=function(p,i){const st=p.stuckIn;p.stuckIn=null;_knHold(p,i);
+  if(st&&p.id==='knife')KN[i]=knifeState(p,{E:st.E,cap:st.cap,g:st.g,entryL:st.entryL,rip:0,ripAcc:0,lastDepth:0.05,grind:0,pi:null});};
+const _knSave=writeSave;writeSave=function(){for(const p of PROPS)if(p.stuckIn)knifeDrop(p);_knSave();};
 
 // blood bits
 const DROPS=[];const dropG=new THREE.SphereGeometry(0.02,5,4);
@@ -1587,9 +1748,8 @@ function xrInput(dt){gunAim(dt);bodyStep(dt);armIK(0);armIK(1);armCross(dt);uppe
   if(press('y',bt(gl,5))){const hp=XR.held[XR.left];if(hp&&hp.gun)gunLight(hp);else{const m=PHONE.msgs[PHONE.msgs.length-1];vrToast(m?m.from+': '+m.text:'No messages.',5);}}
   if(press('b',bt(gr,5))){const hp=XR.held[XR.right];if(hp&&hp.gun)gunLight(hp);else toggleLight();}
   for(const [hi,hg,hn] of [[XR.left,gl,'xbtn'],[XR.right,gr,'abtn']]){if(hi<0)continue;if(press(hn,bt(hg,4))){const hp=XR.held[hi];if(hp&&hp.gun)dropMag(hp,hi);}}
-  // the switchblade cuts when you actually swing it
-  for(let i=0;i<2;i++){const p=XR.held[i];if(!p||p.id!=='knife')continue;const tip=p.m.localToWorld(new V3(0,0,-0.17)),v=XR.hv[i].length();
-    if(v>2.0&&swingCD<=0){for(const E of ENEMIES){if(E.dead)continue;const c=E.pos.clone();c.y+=E.T.cy;if(c.distanceTo(tip)<0.6||new V3(E.pos.x,tip.y,E.pos.z).distanceTo(tip)<0.4){const hv=XR.hv[i];hurtEnemy(E,20,{p:tip.clone(),d:hv.length()>0.5?hv.clone().normalize():null,knife:true,f:1.6});swingCD=0.35;vrHaptic(i,1,90);break;}}if(swingCD<=0&&v>3.2){swish();swingCD=0.18;}}}
+  // the knife: slicing, stabbing and ripping (see knifeStep)
+  knifeStep(dt);
   // poke buttons with a fingertip (keypad, light switch, recorder)
   for(const i of [XR.left,XR.right]){if(i<0||!XR.grip[i]||XR.held[i])continue;const tip=fingerTip(i);
     for(const b of KP.btns){const bp=b.m.getWorldPosition(new V3());const d=bp.distanceTo(tip);if(d<0.03){if(!b.down){b.down=true;kpPress(b.k);vrHaptic(i,0.4,30);}}else if(d>0.05)b.down=false;}
@@ -2001,7 +2161,14 @@ function knifeMesh(){const m=new THREE.Group(),K=GM.dark,
   gcyl(m,0.0052,0.004,K,0.0112,0.004,-0.031,12).rotation.set(0,0,Math.PI/2);gcyl(m,0.0035,0.003,K,0.0128,0.004,-0.031,10).rotation.set(0,0,Math.PI/2);
   gcyl(m,0.0026,0.024,GM.hole,0,0.006,0.058,8).rotation.set(0,0,Math.PI/2);
   const clip=gbox(m,0.0015,0.008,0.07,K,-0.011,0.004,0.025);clip.rotation.x=-0.06;gbox(m,0.002,0.006,0.008,K,-0.0105,0.006,0.058);
-  gmerge(m);return m;}
+  gmerge(m);
+  // blood on the blade: streaks that show as it gets used (both faces), each knife its own
+  const bt=cvTex(128,32,(x,w,h)=>{for(let k=0;k<46;k++){const y=h*(0.3+rnd()*0.7),x0=rnd()*w*0.9;x.strokeStyle=`rgba(${70+rnd()*50|0},0,0,${0.45+rnd()*0.5})`;x.lineWidth=0.6+rnd()*2.4;x.beginPath();x.moveTo(x0,y);x.lineTo(x0+8+rnd()*40,y+(rnd()-0.5)*3);x.stroke();}
+    for(let k=0;k<16;k++){x.fillStyle=`rgba(${60+rnd()*40|0},0,0,0.85)`;x.beginPath();x.arc(w*(0.45+rnd()*0.55),h*(0.45+rnd()*0.55),0.8+rnd()*2.6,0,6.3);x.fill();}});
+  bt.repeat.set(1/0.128,1/0.028);bt.offset.set(0.006/0.128,0.016/0.028);
+  const bm=new THREE.MeshStandardMaterial({map:bt,transparent:true,opacity:0,depthWrite:false,roughness:0.25,metalness:0.2,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1});
+  {const sh=new THREE.Shape();blade.forEach(([u,v],k)=>k?sh.lineTo(u,v):sh.moveTo(u,v));for(const sx of [-1,1]){const gg=new THREE.ShapeGeometry(sh);gg.rotateY(Math.PI/2);gg.translate(sx*0.00175,0,-0.05);m.add(new THREE.Mesh(gg,bm));}}
+  m.userData.bloodMat=bm;return m;}
 const _pm1=propMesh;
 propMesh=function(id,o){if(id==='knife')return knifeMesh();if(id==='pistol')return pistolMesh();if(id==='rifle')return rifleMesh();if(id==='pmag'||id==='rmag'){const g=new THREE.Group();g.add(magMesh(id));return g;}return _pm1(id,o);};
 // the state a gun carries around: its magazine, the chamber, the slide, cooling between shots, recoil springs, the light
