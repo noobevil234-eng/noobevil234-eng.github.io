@@ -417,7 +417,8 @@ const GAUZE_T=cvTex(128,128,(x,w,h)=>{x.fillStyle='#7a7260';x.fillRect(0,0,w,h);
   for(let i=0;i<6;i++){x.fillStyle=`rgba(${70+rnd()*40},10,5,${.25+rnd()*.35})`;x.beginPath();x.arc(rnd()*w,rnd()*h,6+rnd()*16,0,7);x.fill();}});
 const SKIN_T=cvTex(128,128,(x,w,h)=>{x.fillStyle='#7d776b';x.fillRect(0,0,w,h);grime(x,w,h,50,.35);for(let i=0;i<10;i++){x.strokeStyle='rgba(60,30,40,.4)';x.beginPath();x.moveTo(rnd()*w,rnd()*h);x.lineTo(rnd()*w,rnd()*h);x.stroke();}});
 // ---------- enemies: shared senses, pathfinding and attacks; each kind has its own body, numbers, sounds and animation ----------
-// Kinds: twitcher (everywhere), crawler (chapters 1-2), drowned (the flooded subway), hush (Ashgrove, blind), blot (the Abyss).
+// Kinds: twitcher (everywhere), crawler (chapters 1-2), drowned (the flooded subway), hush (Ashgrove, blind), blot (the Abyss),
+// the audience (faceless laughing crowds: Ashgrove's day room and the Abyss).
 const ETYPE={};
 const easeIO=x=>x*x*(3-2*x),easeO=x=>1-(1-x)*(1-x);
 function limbG(r0,r1,l,m){const g=new THREE.CylinderGeometry(r0,r1,l,8);g.translate(0,-l/2,0);return new THREE.Mesh(g,m);}
@@ -736,6 +737,153 @@ ETYPE.blot={hp:40,eye:1.7,cy:1.2,sight:24,sightK:1,hear:1,forget:99,walk:0,run:4
   onHurt(E){whisper(1.4);E.T.pose(E);},onDie(E){whisper(1.6);},
   anim(E,dt,c){if(c.dead){const D=E.deadT,k=easeIO(clamp(D/1.4,0,1));E.hips.scale.set(1+0.6*k,Math.max(0.02,1-k),1+0.6*k);E.hips.position.y=1.08*(1-k)+0.02;E.pud.scale.setScalar(0.01+1.3*k);
       for(const m of E.smoke){m.scale.setScalar(Math.max(0.01,1-k));}E.eyes.forEach(e=>e.visible=D<1.0);}}};
+
+// ===== the Audience =====
+// Ordinary-looking people in ordinary clothes, except their faces are blacked out, a flat censor block where a face should be.
+// Hallucinations. They come in a crowd and they laugh at you: doubled over, pointing, slapping their knees. They keep a ring
+// round you and creep in while you aren't looking at them; look at one and it backs off, laughing harder. Let one get right
+// up to you and it shoves you. They flicker, and when you look away they sometimes aren't quite where they were.
+// Kill one and the laughing stops dead. The rest freeze for 3 seconds, staring at the body. Then they break down: hands over
+// their faces, sobbing, tears running out from under the black, running round you in a panic, getting in your way. While
+// they cry they're solid and you can't walk through them. They don't stop until every one of them is dead.
+const AUD_TEAR=new THREE.MeshBasicMaterial({color:0x9fc8ff,transparent:true,opacity:0.85}),AUD_BLACK=new THREE.MeshBasicMaterial({color:0x000000,fog:false}),
+  AUD_GHOST=new THREE.MeshBasicMaterial({color:0x000000,fog:false,transparent:true,opacity:0.45,depthWrite:false});
+function audPan(p){const h=playerHead(new V3()),d=lookDir(),dx=p.x-h.x,dz=p.z-h.z,l=Math.hypot(dx,dz)||1;return clamp((dx*-d.z+dz*d.x)/l,-1,1);}
+function audOut(v,pan){const g=ac.createGain();g.gain.value=v;if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(master);}else g.connect(master);return g;}
+// a laugh: a run of "ha"s, each a breathy 'h' and an 'a' vowel (two formants), falling in pitch
+function laughSnd(v,f0,pan,n){if(!ac||v<0.01)return;const t=now();n=n||4+Math.floor(rnd()*4);const out=audOut(v,pan),per=0.15+rnd()*0.06;
+  const o=ac.createOscillator();o.type='sawtooth';const g=ac.createGain();g.gain.value=0.0001;
+  for(const [f,q,k] of [[780,5,1],[1240,6,0.7],[2600,4,0.25]]){const b=ac.createBiquadFilter();b.type='bandpass';b.frequency.value=f*(0.9+rnd()*0.2);b.Q.value=q;const bg=ac.createGain();bg.gain.value=k;o.connect(b);b.connect(bg);bg.connect(g);}g.connect(out);
+  const nb=ac.createBufferSource();nb.buffer=noiseBuf(n*per+0.3);const nf=ac.createBiquadFilter();nf.type='bandpass';nf.frequency.value=1700;nf.Q.value=0.8;const ng=ac.createGain();ng.gain.value=0.0001;nb.connect(nf);nf.connect(ng);ng.connect(out);
+  for(let i=0;i<n;i++){const s=t+i*per,fall=1-i*0.045;o.frequency.setValueAtTime(f0*1.25*fall,s);o.frequency.exponentialRampToValueAtTime(f0*0.92*fall,s+per*0.7);
+    g.gain.setValueAtTime(0.0001,s+0.018);g.gain.exponentialRampToValueAtTime(3.4,s+0.04);g.gain.exponentialRampToValueAtTime(0.0001,s+per*0.8);
+    ng.gain.setValueAtTime(0.0001,s);ng.gain.exponentialRampToValueAtTime(0.5,s+0.012);ng.gain.exponentialRampToValueAtTime(0.0001,s+0.05);}
+  o.start(t);o.stop(t+n*per+0.15);nb.start(t);nb.stop(t+n*per+0.15);}
+// sobbing: two or three caught breaths, a long wavering wail that sinks, then a ragged breath in
+function sobSnd(v,f0,pan){if(!ac||v<0.01)return;const t=now(),out=audOut(v,pan),o=ac.createOscillator();o.type='sawtooth';
+  const lfo=ac.createOscillator();lfo.frequency.value=5.5+rnd()*2;const lg=ac.createGain();lg.gain.value=f0*0.05;lfo.connect(lg);lg.connect(o.frequency);
+  const g=ac.createGain();g.gain.value=0.0001;for(const [f,q,k] of [[480,4,1],[900,5,0.6]]){const b=ac.createBiquadFilter();b.type='bandpass';b.frequency.value=f;b.Q.value=q;const bg=ac.createGain();bg.gain.value=k;o.connect(b);b.connect(bg);bg.connect(g);}g.connect(out);
+  const hic=2+Math.floor(rnd()*2);let s=t;
+  for(let i=0;i<hic;i++){o.frequency.setValueAtTime(f0*1.5,s);g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(0.8,s+0.02);g.gain.exponentialRampToValueAtTime(0.0001,s+0.09);s+=0.16;}
+  const wl=0.6+rnd()*0.5;o.frequency.setValueAtTime(f0*1.7,s);o.frequency.exponentialRampToValueAtTime(f0*1.05,s+wl);g.gain.setValueAtTime(0.0001,s);g.gain.exponentialRampToValueAtTime(0.75,s+0.08);g.gain.setValueAtTime(0.6,s+wl*0.7);g.gain.exponentialRampToValueAtTime(0.0001,s+wl);
+  o.start(t);o.stop(s+wl+0.1);lfo.start(t);lfo.stop(s+wl+0.1);
+  const nb=ac.createBufferSource();nb.buffer=noiseBuf(0.5);const nf=ac.createBiquadFilter();nf.type='bandpass';nf.Q.value=1.2;nf.frequency.setValueAtTime(900,s+wl+0.05);nf.frequency.linearRampToValueAtTime(2600,s+wl+0.4);
+  const ng=ac.createGain();ng.gain.setValueAtTime(0.0001,s+wl+0.05);ng.gain.exponentialRampToValueAtTime(0.35,s+wl+0.15);ng.gain.exponentialRampToValueAtTime(0.0001,s+wl+0.42);nb.connect(nf);nf.connect(ng);ng.connect(out);nb.start(s+wl+0.05);}
+function gaspSnd(v){if(!ac)return;nz(now(),0.4,2200,0.8,0.2*v,'highpass');nz(now()+0.05,0.3,900,1.5,0.1*v);}
+// a crowd of them: they wake together (when you come into their room), and grieve together
+function makeAudience(list,zone){const G={m:[],grief:false,fz:0,on:false,wakeT:0,zone,md:new V3(0,0,-1),pp:null,body:new V3()};
+  for(const [x,y,z,yaw] of list){const E=makeEnemy('audience',x,y,z,[],{yaw});E.grp=G;G.m.push(E);}return G;}
+// while they cry they're solid: push the player out of them (called from the player's movement)
+function audienceBlock(p){let hit=false;for(const E of ENEMIES){if(E.type!=='audience'||E.dead||!E.grp||!E.grp.grief||Math.abs(p.y-E.pos.y)>1)continue;
+    const dx=p.x-E.pos.x,dz=p.z-E.pos.z,dd=Math.hypot(dx,dz),R=0.56;if(dd>=R)continue;hit=true;
+    if(dd<1e-4){p.x+=Math.cos(E.yaw)*R;p.z-=Math.sin(E.yaw)*R;}else{p.x+=dx/dd*(R-dd);p.z+=dz/dd*(R-dd);}}return hit;}
+function audPush(v){const b=P.pos.clone();P.pos.x+=v.x;P.pos.z+=v.z;collide(P.pos,0.28,1.75);if(XR_ON()){rig.position.x+=P.pos.x-b.x;rig.position.z+=P.pos.z-b.z;}else rig.position.copy(P.pos);}
+// a spot near you that's in the same room and on your floor
+function audSpot(q){const gy=groundAt(q.x,q.z,P.pos.y+0.5);if(gy<=-50||Math.abs(gy-P.pos.y)>0.45)return false;q.y=gy;collide(q,0.26,1.8);
+  return los(new V3(P.pos.x,P.pos.y+1.0,P.pos.z),new V3(q.x,q.y+1.0,q.z));}
+ETYPE.audience={hp:30,eye:1.62,cy:1.15,sight:14,sightK:1,hear:1,forget:99,walk:1.4,run:3.0,reach:1.4,dmg:6,atkT:0.5,hitAt:0.25,alert:0,stride:2.3,stagT:0.35,rad:0.26,height:1.8,hitR:0.27,headAt:0.85,ink:true,
+  build(E){const g=E.g,pick=a=>a[Math.floor(rnd()*a.length)],M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r||0.85});
+    const skin=M(pick([0xc89c7c,0xa87454,0xe0b898,0x7a4e34,0xd4a888,0x5e3a26])),shirt=M(pick([0x2a2a2c,0x3e1216,0x121c30,0x1e2a14,0x4a3410,0x18181a,0x12261f,0x34162a,0x44200c])),
+      pants=M(pick([0x141c2a,0x1c1c1e,0x3a3226,0x222220,0x10131a])),hair=M(pick([0x1a120c,0x3a2414,0x0c0c0c,0x6a4a2a,0x8a7a5a,0x4a4a4a]),0.95),shoe=M(pick([0x161616,0x2a1e14,0xd0d0cc]),0.7);
+    const bx=(par,w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(box(w,h,d),m);o.position.set(x,y,z);par.add(o);return o;},hang=(par,w,l,d,m,y0)=>{const gm=box(w,l,d);gm.translate(0,-l/2-(y0||0),0);const o=new THREE.Mesh(gm,m);par.add(o);return o;};
+    const hips=new THREE.Group();hips.position.y=0.95;g.add(hips);bx(hips,0.32,0.16,0.19,pants,0,0,0);
+    const torso=new THREE.Group();torso.position.y=0.06;hips.add(torso);bx(torso,0.36,0.5,0.2,shirt,0,0.27,0);bx(torso,0.3,0.05,0.19,shirt,0,0.5,0);
+    const neck=new THREE.Group();neck.position.y=0.53;torso.add(neck);bx(neck,0.08,0.09,0.08,skin,0,0.03,0);
+    const head=new THREE.Group();head.position.y=0.07;neck.add(head);bx(head,0.19,0.23,0.2,skin,0,0.11,0);for(const s of [-1,1])bx(head,0.03,0.06,0.04,skin,s*0.105,0.1,0);
+    const long=rnd()<0.35;bx(head,0.205,0.06,0.215,hair,0,0.235,-0.005);bx(head,0.205,long?0.3:0.16,0.05,hair,0,long?0.1:0.16,-0.088);if(long)for(const s of [-1,1])bx(head,0.03,0.22,0.12,hair,s*0.1,0.12,-0.04);
+    // the face: blacked out. A flat black block, a little bigger than a face, that glitches now and then
+    const cen=bx(head,0.225,0.218,0.026,AUD_BLACK,0,0.106,0.108),ghost=bx(head,0.25,0.24,0.01,AUD_GHOST,0.02,0.11,0.124);ghost.visible=false;
+    const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.215,0.47,0);torso.add(sh);hang(sh,0.105,0.15,0.105,shirt);hang(sh,0.08,0.15,0.08,skin,0.14);
+      const el=new THREE.Group();el.position.y=-0.29;sh.add(el);hang(el,0.074,0.25,0.074,skin);const hand=new THREE.Group();hand.position.y=-0.25;el.add(hand);hang(hand,0.06,0.09,0.034,skin);return {s,sh,el,hand};});
+    const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.095,-0.03,0);hips.add(hp);hang(hp,0.135,0.44,0.145,pants);const kn=new THREE.Group();kn.position.y=-0.44;hp.add(kn);hang(kn,0.118,0.42,0.125,pants);
+      bx(kn,0.115,0.075,0.25,shoe,0,-0.445,0.045);return {hp,kn};});
+    g.scale.setScalar(0.9+rnd()*0.09);Object.assign(E,{hips,torso,neck,head,arms,legs,cen,ghost,jaw:null});},
+  init(E){Object.assign(E,{f0:105+rnd()*150,want:3.2,shoveCD:0,laughT:1+rnd()*2,lgT:0,laughW:0,look:E.yaw,hy:0,mood:'idle',pz:Math.floor(rnd()*3),pzT:2+rnd()*3,blinkT:0,glT:0,
+    tpT:0,tp:null,rt:null,runT:0,sobT:rnd()*1.5,atkA:0,wdir:1,crySp:2.4+rnd()*0.7,gigT:3+rnd()*5,homeYaw:E.yaw});},
+  reset(E){E.want=3.2;E.shoveCD=0;E.mood='idle';E.look=E.yaw=E.homeYaw;if(E.grp&&!E.grp.grief)E.grp.on=false;},
+  pre(E,dt,d,head,same){const T=E.T,G=E.grp;if(!G){E.g.position.copy(E.pos);T.anim(E,dt,{d});return true;}
+    const alive=G.m.filter(m=>!m.dead);
+    // once a frame, for the whole crowd
+    if(alive[0]===E){
+      if(!G.grief&&alive.length<G.m.length){G.grief=true;G.fz=3;const dm=G.m.filter(m=>m.dead);G.body.copy(dm[dm.length-1].pos);gaspSnd(Math.max(0.3,1-d/14));dread=Math.max(dread,0.7);}
+      else if(G.grief&&G.fz>0)G.fz-=dt;
+      if(G.pp){const v=P.pos.clone().sub(G.pp);v.y=0;if(v.lengthSq()>1e-7)G.md.lerp(v.normalize(),Math.min(1,dt*5)).normalize();}else{const ld=lookDir();G.md.set(ld.x,0,ld.z).normalize();}G.pp=P.pos.clone();
+      const z=G.zone;if(!G.on&&!G.grief&&(!z||(P.pos.x>z[0]&&P.pos.x<z[2]&&P.pos.z>z[1]&&P.pos.z<z[3]&&Math.abs(P.pos.y-z[4])<1.5))){G.on=true;G.wakeT=0.9;for(const m of alive)m.laughT=0.9+rnd()*0.35;}
+      if(G.on&&!G.grief&&(d>24||!same)&&!(z&&P.pos.x>z[0]&&P.pos.x<z[2]&&P.pos.z>z[1]&&P.pos.z<z[3]))G.on=false;   // you got away: they wander back
+      if(G.wakeT>0)G.wakeT-=dt;}
+    E.shoveCD-=dt;E.laughT-=dt;E.lgT-=dt;E.atkA-=dt;if(E.stag>0)E.stag-=dt;
+    const c=new V3(E.pos.x,E.pos.y+1.5,E.pos.z),to=c.clone().sub(head),dist=to.length(),seen=dist<30&&to.normalize().dot(lookDir())>0.7&&los(head,c),pan=audPan(E.pos);
+    let tgt=null,sp=0,face=null;
+    if(G.grief&&G.fz>0){   // the laughing stops. they stare at the body
+      E.mood='freeze';face=G.body;E.lgT=0;}
+    else if(G.grief){   // they fall apart: crying, running round you, in your way
+      E.mood='cry';E.runT-=dt;
+      if(E.runT<=0||!E.rt||Math.hypot(E.rt.x-E.pos.x,E.rt.z-E.pos.z)<0.45){E.runT=0.6+rnd()*0.9;const md=G.md,side=new V3(-md.z,0,md.x);
+        for(let k=0;k<6;k++){const q=P.pos.clone().addScaledVector(md,0.5+rnd()*1.7).addScaledVector(side,(rnd()-0.5)*2.8);if(rnd()<0.2)q.set(E.pos.x+(rnd()-0.5)*5,E.pos.y,E.pos.z+(rnd()-0.5)*5);if(audSpot(q)){E.rt=q;break;}}}
+      if(E.rt&&same){tgt=E.rt;sp=E.crySp;}
+      if((E.sobT-=dt)<=0){E.sobT=1.3+rnd()*1.3;if(d<16)sobSnd(0.32*(1-d/16),E.f0,pan);}
+      if(d<9&&rnd()<dt*5){const tp=E.cen.getWorldPosition(new V3());tp.y-=0.09;const m=new THREE.Mesh(dropG,AUD_TEAR);m.scale.setScalar(0.35);m.position.copy(tp).add(new V3((rnd()-0.5)*0.12,0,(rnd()-0.5)*0.05));scene.add(m);DROPS.push({m,v:new V3(0,-0.3,0),t:0.9});}}
+    else if(G.on){   // laughing at you, in a ring that tightens behind your back
+      E.mood='mock';face=P.pos;
+      E.want=seen?Math.min(3.4,E.want+0.8*dt):Math.max(0.85,E.want-0.28*dt);
+      if((E.tpT-=dt)<=0){E.tpT=0.25;let b=Math.atan2(E.pos.x-P.pos.x,E.pos.z-P.pos.z);
+        for(const o of alive){if(o===E)continue;const ob=Math.atan2(o.pos.x-P.pos.x,o.pos.z-P.pos.z),df=Math.atan2(Math.sin(b-ob),Math.cos(b-ob));if(Math.abs(df)<0.85)b+=(df>=0?1:-1)*(0.85-Math.abs(df))*0.6;}
+        E.tp=null;for(const r of [E.want,E.want*0.7,E.want*0.45]){const q=new V3(P.pos.x+Math.sin(b)*r,P.pos.y,P.pos.z+Math.cos(b)*r);if(audSpot(q)){E.tp=q;break;}}}
+      if(E.tp&&same&&Math.hypot(E.tp.x-E.pos.x,E.tp.z-E.pos.z)>0.3){tgt=E.tp;sp=d>6?T.run:T.walk;}
+      if(G.wakeT>0){sp=0;}
+      else if(E.laughT<=0){E.laughT=(seen?0.8:1.5)+rnd()*1.6;E.lgT=0.8+rnd()*0.5;if(d<18)laughSnd(0.26*(1-d/18),E.f0,pan);if(rnd()<0.3){E.pz=Math.floor(rnd()*3);}}
+      if((E.pzT-=dt)<=0){E.pzT=2.5+rnd()*3;E.pz=Math.floor(rnd()*3);}
+      // too close and you weren't watching: a shove
+      if(same&&d<T.reach&&E.shoveCD<=0&&E.stag<=0&&G.wakeT<=0){E.shoveCD=4;E.atkA=0.35;hurt(T.dmg);const pv=P.pos.clone().sub(E.pos);pv.y=0;if(pv.lengthSq()>1e-6)audPush(pv.setLength(0.35));laughSnd(0.5,E.f0,pan,6);E.want=2.2;}
+      // flickering: blinks out for a moment; behind your back it can skip to somewhere else
+      if(E.blinkT<=0&&rnd()<dt*0.15)E.blinkT=0.05+rnd()*0.1;
+      if(!seen&&rnd()<dt*0.06&&d<10){const b=Math.atan2(E.pos.x-P.pos.x,E.pos.z-P.pos.z)+(rnd()<0.5?-1:1)*(0.5+rnd()*0.7),q=new V3(P.pos.x+Math.sin(b)*E.want,P.pos.y,P.pos.z+Math.cos(b)*E.want);if(audSpot(q)){E.pos.copy(q);E.path=null;E.blinkT=0.08;}}}
+    else{   // waiting: standing where they stood, swaying, the odd quiet giggle
+      E.mood='idle';if(E.pos.distanceTo(E.home)>0.4){tgt=E.home;sp=T.walk;}else{E.yaw+=Math.atan2(Math.sin(E.homeYaw-E.yaw),Math.cos(E.homeYaw-E.yaw))*Math.min(1,dt*2);}
+      if((E.gigT-=dt)<=0){E.gigT=4+rnd()*6;if(d<11){laughSnd(0.12*(1-d/11),E.f0*1.1,pan,3);E.lgT=0.5;}}}
+    E.state=G.on&&!G.grief?'chase':'patrol';E.aware=G.on?2:0;
+    if(E.stag>0)sp=0;
+    const moved=tgt&&sp>0?enemyMove(E,tgt,sp,dt):false;
+    const gh=groundAt(E.pos.x,E.pos.z,E.pos.y+0.3);if(gh>-50)E.pos.y=gh;
+    const bl=1-Math.exp(-dt/0.15);E.speed+=((moved?sp:0)-E.speed)*bl;E.walk+=dt*E.speed*T.stride;
+    // which way the body faces: at you (or the body) while laughing or frozen; the way they run when crying
+    let fy=E.mood==='cry'||E.mood==='idle'?E.yaw:E.look;if(face){fy=Math.atan2(face.x-E.pos.x,face.z-E.pos.z);}
+    E.look+=Math.atan2(Math.sin(fy-E.look),Math.cos(fy-E.look))*Math.min(1,dt*(E.mood==='freeze'?2.5:6));
+    E.wdir=Math.cos(E.yaw-E.look)>=-0.2?1:-1;
+    const hy=face?Math.atan2(face.x-E.pos.x,face.z-E.pos.z)-E.look:0;E.hy=clamp(Math.atan2(Math.sin(hy),Math.cos(hy)),-1.1,1.1);
+    if(E.blinkT>0)E.blinkT-=dt;E.g.visible=E.blinkT<=0;
+    E.g.position.set(E.pos.x,E.pos.y,E.pos.z);E.g.rotation.y=E.look;T.anim(E,dt,{d});return true;},
+  onHurt(E){if(ac){const t=now();tone(t,E.f0*2.4,0.18,0.16,'sawtooth',E.f0*1.3);nz(t,0.12,2500,1,0.1);}E.laughT=Math.min(E.laughT,0.5);E.lgT=0;},
+  onDie(E){if(ac){const t=now();tone(t,E.f0*1.8,0.6,0.16,'sawtooth',E.f0*0.5);nz(t,0.7,3800,0.4,0.22);}E.g.visible=true;},
+  anim(E,dt,c){const t=E.t;
+    if(c.dead){const D=E.deadT,k=easeIO(clamp(D/0.5,0,1)),k2=easeIO(clamp((D-0.3)/0.6,0,1));
+      E.legs.forEach((L,i)=>{L.hp.rotation.set(-0.9*k*(1-k2)+(i?0.25:-0.1)*k2,0,(i?-1:1)*0.12*k2);L.kn.rotation.x=1.6*k*(1-0.6*k2);});
+      E.hips.position.set(0,0.95-0.45*k-0.38*k2,0.3*k2);E.hips.rotation.set(1.42*k2,0,0.15*k2);E.torso.rotation.set(0.3*k*(1-k2),0.2*k2,0);
+      E.arms.forEach((A,i)=>{A.sh.rotation.set(-0.4*(1-k2)-2.4*k2,0,(i?1:-1)*0.6*k2);A.el.rotation.x=-0.3;});E.head.rotation.set(0.6*k2,0.8*k2,0.3*k);
+      // it was never really there: a few seconds later it flickers out
+      if(D>4.5){E.g.visible=D<5.3&&rnd()<0.5;if(D<5.3&&rnd()<dt*20){const m=new THREE.Mesh(dropG,INK);m.position.copy(E.pos).add(new V3((rnd()-0.5)*0.6,0.2+rnd()*1.2,(rnd()-0.5)*0.6));scene.add(m);DROPS.push({m,v:new V3(0,0.4,0),t:0.6});}}
+      return;}
+    const mv=Math.min(1,E.speed/1.6),run=clamp((E.speed-1.8)/1.2,0,1),ph=E.walk*E.wdir,bl=1-Math.exp(-dt/0.12);
+    E.laughW+=((E.lgT>0?1:0)-E.laughW)*bl;const L=E.laughW,bounce=Math.max(0,Math.sin(t*19))*L,crying=E.mood==='cry'?1:0;
+    E.legs.forEach((Lg,i)=>{const p=ph+i*Math.PI;Lg.hp.rotation.set(Math.sin(p)*(0.45+0.3*run)*mv-0.25*crying*run,0,(i?-1:1)*0.03);Lg.kn.rotation.x=0.05+Math.max(0,Math.sin(p-0.9))*(0.6+0.7*run)*mv;});
+    let hipY=0.95-0.035*Math.abs(Math.cos(ph))*mv-0.05*run;
+    let tx=0.04+0.02*Math.sin(t*1.3),ty=0,tz=0,hx=0,hz=0.04*Math.sin(t*0.7);
+    const sw=i=>-Math.sin(ph+i*Math.PI)*(0.35+0.4*run)*mv;let A=[[0.05+sw(0),0.06,-0.15],[0.05+sw(1),-0.06,-0.15]];
+    if(E.mood==='mock'){ty=0.05*Math.sin(t*9)*L;
+      if(E.pz===0){tx=0.5+0.12*bounce;hx=-0.3-0.25*bounce;A=[[-0.75,0.25,-1.5],[-0.75,-0.25,-1.5]];hipY-=0.03;}   // doubled over, holding their stomach
+      else if(E.pz===1){tx=-0.1-0.05*bounce;hx=-0.35-0.3*bounce;A=[[-0.6,0.2,-1.4],[-1.45+0.05*bounce,-0.05,-0.05]];}   // pointing at you, head thrown back
+      else{tx=0.42+0.08*bounce;hx=-0.15-0.2*bounce;A=[[-0.6,0.2,-1.4],[-0.35+0.55*Math.max(0,Math.sin(t*11))*L,-0.12,-0.25]];hipY-=0.02;}   // slapping their knee
+      if(E.atkA>0)A=[[-1.45,0.1,-0.1],[-1.45,-0.1,-0.1]];}   // the shove
+    else if(E.mood==='freeze'){tx=0;hx=0.12;A=[[0.02,0.04,-0.05],[0.02,-0.04,-0.05]];}
+    else if(E.mood==='cry'){const sob=Math.max(0,Math.sin(t*7.5));tx=0.38+0.15*run+0.08*sob;tz=0.04*Math.sin(t*15);hx=0.45+0.1*sob;
+      A=[[-2.25,0.45,-2.1],[-2.25,-0.45,-2.1]];if(run>0.5&&Math.sin(t*0.8+E.f0)>0.3)A[1]=[-0.9+sw(1)*1.5,-0.3,-0.6];}   // hands over the (missing) face; one flails when they run
+    E.hips.position.y=hipY;
+    E.torso.rotation.x=spr(E,'tx',tx,dt,140,14);E.torso.rotation.y=spr(E,'ty',ty,dt,140,14);E.torso.rotation.z=tz;
+    E.arms.forEach((Ar,i)=>{const a=A[i],hard=E.atkA>0;Ar.sh.rotation.x=spr(E,'ax'+i,a[0],dt,hard?400:150,hard?24:14);Ar.sh.rotation.z=spr(E,'az'+i,a[1],dt,150,14);Ar.el.rotation.x=spr(E,'ae'+i,a[2],dt,150,14);});
+    E.head.rotation.x=spr(E,'hx',hx,dt,160,14);E.head.rotation.y=spr(E,'hy',E.hy,dt,90,12);E.head.rotation.z=hz;
+    // the censor block glitches: jumps, stretches, doubles
+    if(E.glT>0){E.glT-=dt;E.cen.position.set(0.014*(rnd()-0.5),0.106+0.014*(rnd()-0.5),0.108);E.cen.scale.set(1+0.35*rnd(),1+0.45*rnd(),1);E.ghost.visible=true;E.ghost.position.x=0.04*(rnd()-0.5);}
+    else{E.cen.position.set(0,0.106,0.108);E.cen.scale.set(1,1,1);E.ghost.visible=false;if(rnd()<dt*(crying?3:1.2))E.glT=0.07+rnd()*0.12;}}};
 
 // blood bits
 const DROPS=[];const dropG=new THREE.SphereGeometry(0.02,5,4);
@@ -1951,6 +2099,8 @@ CHAPTERS[3]={name:'Ashgrove',cardLines:['The service stairs come up behind the r
     makeTwitcher(30,0,8.5,[new V3(30,0,8.6),new V3(27.5,0,6.3),new V3(15,0,7.6),new V3(12.5,0,6.6)]);
     // patients who never left: blind, listening
     makeEnemy('hush',16,0,8.2,[],{yaw:Math.PI});makeEnemy('hush',12.6,0,1.9,[],{yaw:0.4});
+    // the audience: people with no faces, standing in front of the dead TV. They turn round when you come in, and laugh.
+    makeAudience([[27.8,0,9.6,0.2],[29.3,0,10.0,0],[30.7,0,10.0,0],[32.2,0,9.6,-0.2]],[26,5.5,34,12,0]);
     // ----- story -----
     trigger('c3_corr',10.5,0,3,34,5.5,()=>sms('UNKNOWN','they kept your file. they keep everything.'));
     trigger('c3_rec',22.2,0,0,30,3,()=>sms('UNKNOWN','go on. read what you wrote.'));
@@ -2034,6 +2184,8 @@ CHAPTERS[4]={name:'The Inner Abyss',cardLines:['The stairs keep going down long 
     makeTwitcher(11,0,-52,[new V3(11,0,-52),new V3(11,0,-39),new V3(-3,0,-39),new V3(-3,0,-52)]);
     // the ink: they only move when you're not looking
     makeEnemy('blot',4,0,-29,[]);makeEnemy('blot',12,0,-50.5,[]);
+    // a ring of faceless people among the doors, laughing at nothing until you step onto their island
+    makeAudience([[3.0,0,-15.0,2.42],[5.8,0,-14.8,-2.48],[2.6,0,-17.6,1.06],[6.4,0,-17.4,-1.19],[4.4,0,-19.0,0.00]],[-2,-22,10,-10,0]);
     // story
     trigger('c4_a',-2,0,-22,10,-10,()=>sms('UNKNOWN','every door you walked through. i built them all.'));
     trigger('c4_c',-6,0,-54,14,-37,()=>{stinger();dread=Math.max(dread,0.6);sms('THE MANUSCRIPT','yes. it was me texting you. i wrote every word of you: the rooms, the rain, the things in the dark. i even wrote the ending. come and read it.');});
@@ -2144,7 +2296,7 @@ function playStep(dt){let mx=0,my=0;
   const before=P.pos.clone();P.pos.add(_mv);P.vel.y-=9.8*dt;P.pos.y+=P.vel.y*dt;
   const gh=groundAt(P.pos.x,P.pos.z,P.pos.y+0.1);P.onGround=false;if(gh>-50&&P.pos.y<=gh+0.02){P.pos.y=gh;P.vel.y=0;P.onGround=true;}else if(gh>-50&&P.pos.y-gh<0.3&&P.vel.y<=0){P.pos.y=gh;P.vel.y=0;P.onGround=true;}
   if(P.pos.y<CH.killY){P.pos.copy(P.lastPos);P.vel.set(0,0,0);hurt(8);}
-  collide(P.pos,0.28,1.75);
+  collide(P.pos,0.28,1.75);if(audienceBlock(P.pos))collide(P.pos,0.28,1.75);   // crying Audience are solid
   if(XR_ON()){rig.position.x+=P.pos.x-head.x;rig.position.z+=P.pos.z-head.z;rig.position.y=P.pos.y;}else rig.position.copy(P.pos);
   if(P.onGround)P.lastPos.copy(P.pos);
   // footsteps make noise
