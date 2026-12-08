@@ -416,67 +416,327 @@ function navPath(N,from,to){const ci=p=>[clamp(Math.floor((p.x-N.x0)/NC),0,N.W-1
 const GAUZE_T=cvTex(128,128,(x,w,h)=>{x.fillStyle='#7a7260';x.fillRect(0,0,w,h);for(let i=0;i<40;i++){const v=rnd()<.5?0.45:1.6;x.strokeStyle=`rgba(${(80*v)|0},${(72*v)|0},${(55*v)|0},.4)`;x.lineWidth=2+rnd()*4;const y=rnd()*h;x.beginPath();x.moveTo(0,y);x.lineTo(w,y+(rnd()-0.5)*30);x.stroke();}
   for(let i=0;i<6;i++){x.fillStyle=`rgba(${70+rnd()*40},10,5,${.25+rnd()*.35})`;x.beginPath();x.arc(rnd()*w,rnd()*h,6+rnd()*16,0,7);x.fill();}});
 const SKIN_T=cvTex(128,128,(x,w,h)=>{x.fillStyle='#7d776b';x.fillRect(0,0,w,h);grime(x,w,h,50,.35);for(let i=0;i<10;i++){x.strokeStyle='rgba(60,30,40,.4)';x.beginPath();x.moveTo(rnd()*w,rnd()*h);x.lineTo(rnd()*w,rnd()*h);x.stroke();}});
-function makeTwitcher(x,y,z,patrol){const g=new THREE.Group(),sk=new THREE.MeshStandardMaterial({map:SKIN_T,roughness:.6}),gauze=new THREE.MeshStandardMaterial({map:GAUZE_T,roughness:1}),cloth=new THREE.MeshStandardMaterial({color:0x1c1b19,roughness:1});
-  const limb=(r0,r1,l,m)=>{const gg=new THREE.CylinderGeometry(r0,r1,l,8);gg.translate(0,-l/2,0);return new THREE.Mesh(gg,m);};
-  const hips=new THREE.Group();hips.position.y=1.0;g.add(hips);
-  const torso=new THREE.Group();hips.add(torso);const rib=new THREE.Mesh(new THREE.SphereGeometry(0.16,14,12),sk);rib.scale.set(1,1.6,0.7);rib.position.y=0.42;torso.add(rib);const bel=new THREE.Mesh(new THREE.SphereGeometry(0.1,12,10),sk);bel.scale.set(1,1.4,0.7);bel.position.y=0.12;torso.add(bel);
-  for(let i=0;i<5;i++){const rb=new THREE.Mesh(new THREE.TorusGeometry(0.15-i*0.006,0.011,4,14,Math.PI*0.9),sk);rb.position.set(0,0.3+i*0.055,0.035);rb.rotation.set(0.2,0,Math.PI*1.05);rb.scale.z=0.6;torso.add(rb);}
-  for(let i=0;i<7;i++){const sp=new THREE.Mesh(new THREE.SphereGeometry(0.022,6,5),sk);sp.position.set(0,0.05+i*0.09,-0.1);torso.add(sp);}   // spine bumps
-  const rag=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.17,0.25,10,1,true),cloth);rag.material.side=THREE.DoubleSide;rag.position.y=-0.02;torso.add(rag);
-  const neck=new THREE.Group();neck.position.y=0.66;torso.add(neck);neck.add(limb(0.04,0.05,-0.14,sk));
-  const head=new THREE.Group();head.position.y=0.16;neck.add(head);const hg=new THREE.SphereGeometry(0.13,16,14);{const pa=hg.attributes.position;for(let i=0;i<pa.count;i++){const k=1+0.08*Math.sin(pa.getX(i)*40+pa.getY(i)*30)*Math.sin(pa.getZ(i)*35);pa.setXYZ(i,pa.getX(i)*k*0.85,pa.getY(i)*k*1.3,pa.getZ(i)*k);}hg.computeVertexNormals();}const hd=new THREE.Mesh(hg,gauze);head.add(hd);
-  const holeG=new THREE.CircleGeometry(0.045,9);{const pa=holeG.attributes.position;for(let i=1;i<pa.count;i++){const k=0.7+rnd()*0.5;pa.setXY(i,pa.getX(i)*k,pa.getY(i)*k*1.3);}}const hole=new THREE.Mesh(holeG,new THREE.MeshBasicMaterial({color:0x050000}));hole.position.set(-0.025,0.01,0.112);hole.rotation.y=-0.15;head.add(hole);
-  const eye=new THREE.Mesh(new THREE.SphereGeometry(0.011,8,6),new THREE.MeshBasicMaterial({color:0xc8ccaa}));eye.position.set(-0.025,0.015,0.105);head.add(eye);
-  const jaw=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.02,0.02),new THREE.MeshBasicMaterial({color:0x200000}));jaw.position.set(0.01,-0.09,0.11);head.add(jaw);
-  for(let i=0;i<5;i++){const st=new THREE.Mesh(new THREE.PlaneGeometry(0.04,0.18),gauze);st.material.side=THREE.DoubleSide;st.position.set((rnd()-0.5)*0.15,-0.13,-0.05+rnd()*0.1);st.rotation.y=rnd()*3;head.add(st);}
-  const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.2,0.58,0);torso.add(sh);sh.add(limb(0.04,0.03,0.5,sk));const el=new THREE.Group();el.position.y=-0.5;sh.add(el);el.add(limb(0.03,0.022,0.5,sk));
-    const hand=new THREE.Group();hand.position.y=-0.5;el.add(hand);for(let f=0;f<4;f++){const fg=limb(0.007,0.004,0.16,sk);fg.position.x=(f-1.5)*0.015;fg.rotation.x=0.2;hand.add(fg);}return {sh,el};});
-  const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.1,0,0);hips.add(hp);hp.add(limb(0.06,0.045,0.5,cloth));const kn=new THREE.Group();kn.position.y=-0.5;hp.add(kn);kn.add(limb(0.045,0.035,0.5,sk));return {hp,kn};});
-  g.traverse(o=>{if(o.isMesh){o.castShadow=true;}});g.position.set(x,y,z);LVL.add(g);
-  const E={g,hips,torso,neck,head,arms,legs,pos:new V3(x,y,z),vel:new V3(),yaw:0,hp:60,state:'patrol',aware:0,patrol,pi:0,wait:0,walk:0,burst:0,freeze:0,atk:0,stag:0,lastSeen:new V3(),seenT:99,speed:0,dead:false,deadT:0,clickT:0,twT:0,tw:new V3()};
-  ENEMIES.push(E);return E;}
+// ---------- enemies: shared senses, pathfinding and attacks; each kind has its own body, numbers, sounds and animation ----------
+// Kinds: twitcher (everywhere), crawler (chapters 1-2), drowned (the flooded subway), hush (Ashgrove, blind), blot (the Abyss).
+const ETYPE={};
+const easeIO=x=>x*x*(3-2*x),easeO=x=>1-(1-x)*(1-x);
+function limbG(r0,r1,l,m){const g=new THREE.CylinderGeometry(r0,r1,l,8);g.translate(0,-l/2,0);return new THREE.Mesh(g,m);}
+// a soft spring toward a target: limbs lag and overshoot a little, so they look loose and heavy
+function spr(E,k,target,dt,stiff,damp){const s=E.sp[k]||(E.sp[k]={v:0,x:target});s.v+=((target-s.x)*(stiff||60)-s.v*(damp||9))*dt;s.x+=s.v*dt;return s.x;}
+function makeEnemy(type,x,y,z,patrol,o){const T=ETYPE[type],g=new THREE.Group();
+  const E={type,T,g,pos:new V3(x,y,z),home:new V3(x,y,z),vel:new V3(),yaw:(o&&o.yaw)||0,hp:T.hp,state:'patrol',aware:0,patrol:patrol&&patrol.length?patrol:[new V3(x,y,z)],pi:0,wait:0,walk:0,burst:0,freeze:0,
+    atk:0,stag:0,lastSeen:new V3(),seenT:99,speed:0,dead:false,deadT:0,clickT:0,twT:0,tw:new V3(),alertT:0,listenT:0,heard:new V3(),fleeT:0,chaseW:0,alertW:0,shakeT:0,sp:{},t:rnd()*10,poseT:0};
+  T.build(E);g.traverse(c=>{if(c.isMesh)c.castShadow=true;});g.position.set(x,y,z);g.rotation.y=E.yaw;LVL.add(g);if(T.init)T.init(E);ENEMIES.push(E);return E;}
+function makeTwitcher(x,y,z,patrol){return makeEnemy('twitcher',x,y,z,patrol);}
 const _ep=new V3(),_hp=new V3();
-function enemyStep(E,dt){if(E.dead){E.deadT+=dt;const k=Math.min(1,E.deadT*2);E.hips.rotation.x=-1.4*k;E.hips.position.y=1.0-0.75*k;return;}
-  const head=playerHead(_hp),d=Math.hypot(head.x-E.pos.x,head.z-E.pos.z),sameFloor=Math.abs(P.pos.y-E.pos.y)<1.5;
-  // senses: sight (cone, line of sight, much easier if your torch is on) and noise
-  _ep.set(E.pos.x,E.pos.y+1.65,E.pos.z);let sees=false;
-  if(sameFloor&&d<14){const fx=Math.sin(E.yaw),fz=Math.cos(E.yaw),dot=((head.x-E.pos.x)*fx+(head.z-E.pos.z)*fz)/Math.max(d,1e-3);if((dot>0.35||d<2.2)&&los(_ep,head))sees=true;}
-  if(sees){E.aware+=dt*(P.light?3.6:1.2)*(d<5?2:1);E.lastSeen.copy(P.pos);E.seenT=0;}else{E.aware-=dt*0.25;E.seenT+=dt;}
-  for(const n of NOISES){if(Math.abs(n.p.y-E.pos.y)<2&&n.p.distanceTo(E.pos)<n.r){E.aware+=0.5;E.lastSeen.copy(n.p);E.seenT=Math.min(E.seenT,1);}}
-  E.aware=clamp(E.aware,0,2);
-  if(E.state!=='chase'&&E.aware>=1){E.state='chase';shriek(1);stinger();dread=Math.max(dread,0.8);}
-  if(E.state==='chase'&&E.seenT>6&&E.aware<0.6){E.state='patrol';}
-  if(E.stag>0){E.stag-=dt;E.speed=0;}
-  // jerky movement: bursts of speed, sudden freezes
-  let tgt=null,sp=0;
-  if(E.state==='chase'){tgt=E.seenT<0.5?P.pos:E.lastSeen;E.burst-=dt;E.freeze-=dt;
-    if(E.freeze>0)sp=0;else if(E.burst>0)sp=6.5;else{sp=3.2;if(rnd()<dt*0.9)E.burst=0.2+rnd()*0.35;else if(rnd()<dt*0.5)E.freeze=0.15+rnd()*0.45;}
-    if(d<1.5&&sameFloor&&E.atk<=0&&E.stag<=0){E.atk=0.75;clicks(1);}}
-  else{const p=E.patrol[E.pi];tgt=p;if(E.pos.distanceTo(p)<0.4){E.wait-=dt;if(E.wait<=0){E.pi=(E.pi+1)%E.patrol.length;E.wait=2+rnd()*2;}}else sp=1.1;}
-  if(E.atk>0){const was=E.atk;E.atk-=dt;sp=0;if(was>0.4&&E.atk<=0.4){if(d<1.7&&sameFloor){hurt(15);}}}
-  if(E.stag>0)sp=0;
+// walk toward a target along the monster grid; returns true if it moved
+function enemyMove(E,tgt,sp,dt){const T=E.T,goal=tgt;
   if(tgt&&sp>0&&Math.abs(tgt.y-E.pos.y)<1.2){E.pathT=(E.pathT||0)-dt;if(E.pathT<=0||!E.path){E.pathT=0.4;E.path=navPath(navFor(E.pos.y),E.pos,tgt);E.pk=0;}
-    if(E.path&&E.path.length){while(E.pk<E.path.length-1&&Math.hypot(E.path[E.pk].x-E.pos.x,E.path[E.pk].z-E.pos.z)<0.35)E.pk++;const look=E.path[Math.min(E.pk+1,E.path.length-1)];if(los(new V3(E.pos.x,E.pos.y+0.6,E.pos.z),new V3(look.x,E.pos.y+0.6,look.z)))E.pk=Math.min(E.pk+1,E.path.length-1);tgt=E.path[E.pk];if(E.pk===E.path.length-1&&E.state==='chase'&&E.seenT<0.5)tgt=P.pos;}}
-  if(tgt&&sp>0){const dx=tgt.x-E.pos.x,dz=tgt.z-E.pos.z,dl=Math.hypot(dx,dz);if(dl>0.3){let ty=Math.atan2(dx,dz);
-      // feel around furniture: if the way ahead is blocked, try angles to the sides (keeps the last good side for a moment)
-      const clear=a=>{_ep.set(E.pos.x,E.pos.y+0.6,E.pos.z);const q=new V3(E.pos.x+Math.sin(a)*0.9,E.pos.y+0.6,E.pos.z+Math.cos(a)*0.9);return los(_ep,q);};
-      if(!clear(ty)){E.side=E.side||(rnd()<0.5?1:-1);let ok=false;for(const k of [0.5,0.9,1.3,1.8]){if(clear(ty+k*E.side)){ty+=k*E.side;ok=true;break;}if(clear(ty-k*E.side)){E.side=-E.side;ty+=k*E.side;ok=true;break;}}}else if(rnd()<dt*0.5)E.side=0;let dy=ty-E.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.yaw+=dy*Math.min(1,dt*8);
-      const nx=E.pos.x+Math.sin(E.yaw)*sp*dt,nz=E.pos.z+Math.cos(E.yaw)*sp*dt;_ep.set(nx,E.pos.y,nz);collide(_ep,0.3,1.8);E.pos.x=_ep.x;E.pos.z=_ep.z;}}
-  else if(E.state==='chase'&&d<4){const ty=Math.atan2(head.x-E.pos.x,head.z-E.pos.z);let dy=ty-E.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.yaw+=dy*Math.min(1,dt*6);}
+    if(E.path&&E.path.length){while(E.pk<E.path.length-1&&Math.hypot(E.path[E.pk].x-E.pos.x,E.path[E.pk].z-E.pos.z)<0.35)E.pk++;const look=E.path[Math.min(E.pk+1,E.path.length-1)];if(los(new V3(E.pos.x,E.pos.y+0.6,E.pos.z),new V3(look.x,E.pos.y+0.6,look.z)))E.pk=Math.min(E.pk+1,E.path.length-1);tgt=E.path[E.pk];if(E.pk===E.path.length-1)tgt=(E.state==='chase'&&E.seenT<0.5&&!E.fleeT)?P.pos:goal;}}   // the last step goes to the real spot, not the middle of a grid square
+  if(!tgt||sp<=0)return false;const dx=tgt.x-E.pos.x,dz=tgt.z-E.pos.z,dl=Math.hypot(dx,dz);if(dl<=0.3)return false;let ty=Math.atan2(dx,dz);
+  // feel around furniture: if the way ahead is blocked, try angles to the sides (keeps the last good side for a moment)
+  const clear=a=>{_ep.set(E.pos.x,E.pos.y+0.6,E.pos.z);const q=new V3(E.pos.x+Math.sin(a)*0.9,E.pos.y+0.6,E.pos.z+Math.cos(a)*0.9);return los(_ep,q);};
+  if(!clear(ty)){E.side=E.side||(rnd()<0.5?1:-1);for(const k of [0.5,0.9,1.3,1.8]){if(clear(ty+k*E.side)){ty+=k*E.side;break;}if(clear(ty-k*E.side)){E.side=-E.side;ty+=k*E.side;break;}}}else if(rnd()<dt*0.5)E.side=0;
+  let dy=ty-E.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.yaw+=dy*Math.min(1,dt*(T.turn||8));
+  const nx=E.pos.x+Math.sin(E.yaw)*sp*dt,nz=E.pos.z+Math.cos(E.yaw)*sp*dt;_ep.set(nx,E.pos.y,nz);collide(_ep,T.rad||0.3,1.8);E.pos.x=_ep.x;E.pos.z=_ep.z;return true;}
+function faceToward(E,p,dt,k){const ty=Math.atan2(p.x-E.pos.x,p.z-E.pos.z);let dy=ty-E.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.yaw+=dy*Math.min(1,dt*(k||6));}
+function enemyStep(E,dt){const T=E.T;E.t+=dt;
+  if(E.dead){E.deadT+=dt;E.g.position.set(E.pos.x,E.pos.y+(E.subY||0),E.pos.z);E.g.rotation.y=E.yaw;T.anim(E,dt,{dead:true,d:99});return;}
+  const head=playerHead(_hp),d=Math.hypot(head.x-E.pos.x,head.z-E.pos.z),sameFloor=Math.abs(P.pos.y-E.pos.y)<1.5;
+  if(T.pre&&T.pre(E,dt,d,head,sameFloor))return;   // its own special states (under the water, frozen while watched...)
+  // senses: sight (a cone, line of sight, much easier if your torch is on), sound, and (for some) feeling you close by
+  _ep.set(E.pos.x,E.pos.y+T.eye,E.pos.z);let sees=false;
+  if(!T.blind&&sameFloor&&d<T.sight){const fx=Math.sin(E.yaw),fz=Math.cos(E.yaw),dot=((head.x-E.pos.x)*fx+(head.z-E.pos.z)*fz)/Math.max(d,1e-3);if((dot>0.35||d<2.2)&&los(_ep,head))sees=true;}
+  if(sees){E.aware+=dt*(P.light?3.6:1.2)*(d<5?2:1)*T.sightK;E.lastSeen.copy(P.pos);E.seenT=0;}else{E.aware-=dt*0.25;E.seenT+=dt;}
+  for(const n of NOISES){if(Math.abs(n.p.y-E.pos.y)<2&&n.p.distanceTo(E.pos)<n.r*T.hear){E.aware+=0.5;E.lastSeen.copy(n.p);E.seenT=Math.min(E.seenT,1);E.heard.copy(n.p);
+      E.listenT=Math.max(E.listenT,E.state==='chase'?(T.blind?0.35:0):1.1);}}
+  if(T.feel&&sameFloor&&d<T.feel){E.aware+=dt*2;E.lastSeen.copy(P.pos);E.seenT=Math.min(E.seenT,0.3);}
+  E.aware=clamp(E.aware,0,2);
+  if(E.state!=='chase'&&E.aware>=1){E.state='chase';E.alertT=T.alert||0;E.listenT=0;if(T.onAlert)T.onAlert(E);dread=Math.max(dread,0.8);}
+  if(E.state==='chase'&&E.seenT>T.forget&&E.aware<0.6){E.state='patrol';if(T.onLose)T.onLose(E);}
+  if(E.stag>0)E.stag-=dt;if(E.alertT>0)E.alertT-=dt;if(E.listenT>0)E.listenT-=dt;
+  // where to go and how fast
+  let tgt=null,sp=0;
+  if(E.fleeT>0){E.fleeT-=dt;const away=E.pos.clone().sub(P.pos);away.y=0;away.setLength(3);tgt=E.pos.clone().add(away);sp=T.flee||3;}
+  else if(E.state==='chase'){tgt=E.seenT<0.5?P.pos:E.lastSeen;sp=T.chaseSpeed?T.chaseSpeed(E,dt,d):T.run;
+    if(d<T.reach&&sameFloor&&E.atk<=0&&E.stag<=0&&E.alertT<=0){E.atk=T.atkT;if(T.onAttack)T.onAttack(E);}}
+  else{const p=E.patrol[E.pi];tgt=p;if(E.pos.distanceTo(p)<0.4){E.wait-=dt;if(E.wait<=0){E.pi=(E.pi+1)%E.patrol.length;E.wait=2+rnd()*2;}}else sp=T.walk;}
+  if(E.listenT>0&&!E.fleeT)sp=0;
+  if(E.atk>0){const was=E.atk;E.atk-=dt;sp=T.atkMove||0;faceToward(E,P.pos,dt,10);if(was>T.hitAt&&E.atk<=T.hitAt){if(d<T.reach+0.3&&sameFloor){hurt(T.dmg);if(T.onHit)T.onHit(E);}}}
+  if(E.stag>0||E.alertT>0)sp=0;
+  if(!enemyMove(E,tgt,sp,dt)&&E.state==='chase'&&d<4)faceToward(E,head,dt,6);
+  if(E.alertT>0||E.listenT>0&&E.state!=='chase')faceToward(E,E.state==='chase'?P.pos:E.heard,dt,4);
   const gh=groundAt(E.pos.x,E.pos.z,E.pos.y+0.3);if(gh>-50)E.pos.y=gh;
-  const bl=1-Math.exp(-dt/0.15);E.speed+=(sp-E.speed)*bl;E.walk+=dt*E.speed*2.2;E.atkW=(E.atkW||0)+((E.atk>0?1:0)-(E.atkW||0))*bl;E.chaseW=(E.chaseW||0)+((E.state==='chase'?1:0)-(E.chaseW||0))*bl;
-  // animation: twitching head, crooked walk, long arms swing; attack is a fast double slash
-  E.g.position.copy(E.pos);E.g.rotation.y=E.yaw;const w=E.walk,mv=Math.min(1,E.speed/3);
-  E.legs.forEach((L,i)=>{const ph=w+i*Math.PI;L.hp.rotation.x=Math.sin(ph)*0.6*mv;L.kn.rotation.x=Math.max(0,Math.sin(ph+1))*0.9*mv+0.15;});
-  E.hips.position.y=1.0-0.06*Math.abs(Math.sin(w))*mv;E.torso.rotation.x=0.25+0.15*mv+0.2*E.chaseW+0.35*E.atkW;E.torso.rotation.z=0.08*Math.sin(w*0.5);
-  E.twT-=dt;if(E.twT<=0){E.twT=0.06+rnd()*(E.state==='chase'?0.25:0.8);E.tw.set((rnd()-0.5)*1.1,(rnd()-0.5)*1.4,(rnd()-0.5)*1.6);if(rnd()<0.3&&d<12)clicks(0.4);}
-  E.head.rotation.x+=(E.tw.x-E.head.rotation.x)*Math.min(1,dt*30);E.head.rotation.y+=(E.tw.y-E.head.rotation.y)*Math.min(1,dt*30);E.head.rotation.z+=(E.tw.z-E.head.rotation.z)*Math.min(1,dt*30);
-  const at=E.atk>0?Math.sin((1-E.atk/0.75)*Math.PI*2):0;
-  E.arms.forEach((A,i)=>{A.sh.rotation.x=-Math.sin(w+i*Math.PI)*0.4*mv*(1-E.atkW)-(0.1+E.atkW*(1.5+at*0.9))-0.5*E.chaseW;A.sh.rotation.z=(i?-1:1)*(0.12+0.05*Math.sin(performance.now()/90+i));A.el.rotation.x=-0.3-0.6*E.atkW;});
-  if(E.stag>0){E.torso.rotation.x=-0.3;E.head.rotation.x=-0.6;}
-  if(d<9&&E.state==='chase'){E.clickT-=dt;if(E.clickT<=0){E.clickT=0.4+rnd()*0.6;clicks(1-d/9);}}}
-function hurtEnemy(E,dmg){if(E.dead)return;E.hp-=dmg;E.aware=2;E.state='chase';E.stag=0.6;E.atk=0;hitSnd();shriek(0.7);blood(E.pos.clone().add(new V3(0,1.3,0)));
-  if(E.hp<=0){E.dead=true;P.kills++;shriek(1.2);}}
+  const bl=1-Math.exp(-dt/0.15);E.speed+=(sp-E.speed)*bl;E.walk+=dt*E.speed*T.stride;
+  E.g.position.set(E.pos.x,E.pos.y+(E.subY||0),E.pos.z);E.g.rotation.y=E.yaw;
+  T.anim(E,dt,{d});if(T.sound)T.sound(E,dt,d);}
+function hurtEnemy(E,dmg){if(E.dead)return;if(E.T.immune&&E.T.immune(E))return;E.hp-=dmg;E.aware=2;E.state='chase';E.stag=E.T.stagT||0.6;E.atk=0;E.alertT=0;E.listenT=0;hitSnd();if(E.T.onHurt)E.T.onHurt(E);else shriek(0.7);
+  const bp=E.pos.clone().add(new V3(0,E.T.cy+0.1,0));if(E.T.ink)inkSplash(bp);else blood(bp);
+  if(E.hp<=0){E.dead=true;E.deadT=0;P.kills++;if(E.T.onDie)E.T.onDie(E);else shriek(1.2);}}
+function resetEnemy(E){E.pos.copy(E.patrol[0]);E.state='patrol';E.aware=0;E.hp=E.T.hp;E.atk=0;E.path=null;E.alertT=E.listenT=E.fleeT=E.stag=0;if(E.T.reset)E.T.reset(E);}
+// --- sounds for the new kinds (all generated)
+function gurgle(v){if(!ac)return;const t=now();nz(t,0.9,260,0.8,0.22*v,'lowpass');tone(t,78,0.8,0.08*v,'sine',52);tone(t+0.25,64,0.6,0.06*v,'triangle',48);}
+function moan(v){if(!ac)return;const t=now(),f=120+rnd()*40;tone(t,f,0.9,0.07*v,'triangle',f*0.82);nz(t,0.7,500,1.2,0.05*v);}
+function skitter(v){if(!ac)return;const t=now();for(let i=0;i<5;i++)nz(t+i*0.035,0.025,3500+rnd()*2500,9,0.13*v);}
+function hiss(v){if(!ac)return;nz(now(),0.6,5200,1.2,0.16*v);}
+function whisper(v){if(!ac)return;const t=now();for(let i=0;i<3;i++)nz(t+i*0.11,0.16,1900+rnd()*1500,4,0.07*v);}
+function splashBig(p){if(ac){nz(now(),0.9,600,0.6,0.45);nz(now()+0.05,0.5,2400,1.2,0.2);}noise(p,8);for(let i=0;i<10;i++)drip(p.clone().add(new V3((rnd()-0.5)*0.4,0.3+rnd()*0.4,(rnd()-0.5)*0.4)),2.5);}
+const WATER_DROP=new THREE.MeshStandardMaterial({color:0x9ab4be,roughness:0.1,metalness:0.3,transparent:true,opacity:0.7}),INK=new THREE.MeshBasicMaterial({color:0x020203});
+function drip(p,up){const m=new THREE.Mesh(dropG,WATER_DROP);m.position.copy(p);m.scale.setScalar(0.6);scene.add(m);DROPS.push({m,v:new V3((rnd()-0.5)*0.6*(up||0.3),(up||0)*rnd(),(rnd()-0.5)*0.6*(up||0.3)),t:1.2});}
+function inkSplash(p){for(let i=0;i<16;i++){const m=new THREE.Mesh(dropG,INK);m.position.copy(p);scene.add(m);DROPS.push({m,v:new V3((rnd()-0.5)*3,rnd()*2.5,(rnd()-0.5)*3),t:2.2});}}
+
+// ===== the Twitcher =====
+// Tall, starved, joints bent the wrong way, head wrapped in dirty gauze with one torn hole, arms too long; it jerks and freezes.
+// Animation: a crooked walk with knees that fold on the swing and a bobbing, waddling body; loose, heavy arms on springs;
+// a scream when it spots you (rears up, arms flung out, head shaking); it cocks its head to listen; a wound-up two-handed
+// slash; a stagger when you cut it; and a death where the knees buckle and it pitches forward, then twitches.
+ETYPE.twitcher={hp:60,eye:1.65,cy:1.25,sight:14,sightK:1,hear:1,forget:6,walk:1.1,reach:1.5,dmg:15,atkT:0.75,hitAt:0.4,alert:0.7,stride:2.2,
+  build(E){const g=E.g,sk=new THREE.MeshStandardMaterial({map:SKIN_T,roughness:.6}),gauze=new THREE.MeshStandardMaterial({map:GAUZE_T,roughness:1}),cloth=new THREE.MeshStandardMaterial({color:0x1c1b19,roughness:1});
+    const hips=new THREE.Group();hips.position.y=1.0;g.add(hips);
+    const torso=new THREE.Group();hips.add(torso);const rib=new THREE.Mesh(new THREE.SphereGeometry(0.16,14,12),sk);rib.scale.set(1,1.6,0.7);rib.position.y=0.42;torso.add(rib);const bel=new THREE.Mesh(new THREE.SphereGeometry(0.1,12,10),sk);bel.scale.set(1,1.4,0.7);bel.position.y=0.12;torso.add(bel);
+    for(let i=0;i<5;i++){const rb=new THREE.Mesh(new THREE.TorusGeometry(0.15-i*0.006,0.011,4,14,Math.PI*0.9),sk);rb.position.set(0,0.3+i*0.055,0.035);rb.rotation.set(0.2,0,Math.PI*1.05);rb.scale.z=0.6;torso.add(rb);}
+    for(let i=0;i<7;i++){const sp=new THREE.Mesh(new THREE.SphereGeometry(0.022,6,5),sk);sp.position.set(0,0.05+i*0.09,-0.1);torso.add(sp);}   // spine bumps
+    const rag=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.17,0.25,10,1,true),cloth);rag.material.side=THREE.DoubleSide;rag.position.y=-0.02;torso.add(rag);
+    const neck=new THREE.Group();neck.position.y=0.66;torso.add(neck);neck.add(limbG(0.04,0.05,-0.14,sk));
+    const head=new THREE.Group();head.position.y=0.16;neck.add(head);const hg=new THREE.SphereGeometry(0.13,16,14);{const pa=hg.attributes.position;for(let i=0;i<pa.count;i++){const k=1+0.08*Math.sin(pa.getX(i)*40+pa.getY(i)*30)*Math.sin(pa.getZ(i)*35);pa.setXYZ(i,pa.getX(i)*k*0.85,pa.getY(i)*k*1.3,pa.getZ(i)*k);}hg.computeVertexNormals();}head.add(new THREE.Mesh(hg,gauze));
+    const holeG=new THREE.CircleGeometry(0.045,9);{const pa=holeG.attributes.position;for(let i=1;i<pa.count;i++){const k=0.7+rnd()*0.5;pa.setXY(i,pa.getX(i)*k,pa.getY(i)*k*1.3);}}const hole=new THREE.Mesh(holeG,new THREE.MeshBasicMaterial({color:0x050000}));hole.position.set(-0.025,0.01,0.112);hole.rotation.y=-0.15;head.add(hole);
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(0.011,8,6),new THREE.MeshBasicMaterial({color:0xc8ccaa}));eye.position.set(-0.025,0.015,0.105);head.add(eye);
+    const jaw=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.02,0.02),new THREE.MeshBasicMaterial({color:0x200000}));jaw.position.set(0.01,-0.09,0.11);head.add(jaw);
+    for(let i=0;i<5;i++){const st=new THREE.Mesh(new THREE.PlaneGeometry(0.04,0.18),gauze);st.material.side=THREE.DoubleSide;st.position.set((rnd()-0.5)*0.15,-0.13,-0.05+rnd()*0.1);st.rotation.y=rnd()*3;head.add(st);}
+    const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.2,0.58,0);torso.add(sh);sh.add(limbG(0.04,0.03,0.5,sk));const el=new THREE.Group();el.position.y=-0.5;sh.add(el);el.add(limbG(0.03,0.022,0.5,sk));
+      const hand=new THREE.Group();hand.position.y=-0.5;el.add(hand);for(let f=0;f<4;f++){const fg=limbG(0.007,0.004,0.16,sk);fg.position.x=(f-1.5)*0.015;fg.rotation.x=0.2;hand.add(fg);}return {s,sh,el,hand};});
+    const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.1,0,0);hips.add(hp);hp.add(limbG(0.06,0.045,0.5,cloth));const kn=new THREE.Group();kn.position.y=-0.5;hp.add(kn);kn.add(limbG(0.045,0.035,0.5,sk));return {hp,kn};});
+    Object.assign(E,{hips,torso,neck,head,arms,legs,jaw});},
+  chaseSpeed(E,dt){E.burst-=dt;E.freeze-=dt;if(E.freeze>0)return 0;if(E.burst>0)return 6.5;if(rnd()<dt*0.9)E.burst=0.2+rnd()*0.35;else if(rnd()<dt*0.5)E.freeze=0.15+rnd()*0.45;return 3.2;},
+  onAlert(E){shriek(1);stinger();},onAttack(E){clicks(1);},
+  sound(E,dt,d){if(d<9&&E.state==='chase'){E.clickT-=dt;if(E.clickT<=0){E.clickT=0.4+rnd()*0.6;clicks(1-d/9);}}},
+  anim(E,dt,c){const t=E.t,T=E.T;
+    if(c.dead){const D=E.deadT,k1=easeIO(clamp(D/0.45,0,1)),k2=easeIO(clamp((D-0.35)/0.75,0,1));
+      E.legs.forEach((L,i)=>{L.hp.rotation.set(-1.0*k1*(1-k2)+(i?0.35:-0.15)*k2,0,(i?-1:1)*0.15*k2);L.kn.rotation.x=0.14+1.5*k1*(1-0.7*k2);});
+      E.hips.position.set(0,1.0-0.45*k1-0.42*k2,0.32*k2);E.hips.rotation.set(1.45*k2,0,0.2*k2);E.torso.rotation.set(0.35*k1*(1-k2)+0.05,0.3*k2,0);
+      E.arms.forEach((A,i)=>{const o=i?1:-1;A.sh.rotation.set(-0.3*(1-k2)-2.3*k2,0,o*(0.2+0.9*k2));A.el.rotation.x=spr(E,'de'+i,-0.3,dt,80,6);});
+      E.head.rotation.set(0.9*k2,0.7*k2,0.5*k1);E.jaw.position.y=-0.11;
+      if(D>1.2&&D<14&&rnd()<dt*0.5){const s=E.sp['de'+(rnd()<0.5?0:1)];if(s)s.v-=16;}   // a limb still jerks now and then
+      return;}
+    const bl=1-Math.exp(-dt/0.15);E.chaseW+=((E.state==='chase'?1:0)-E.chaseW)*bl;E.alertW+=((E.alertT>0?1:0)-E.alertW)*(1-Math.exp(-dt/0.07));
+    const mv=Math.min(1,E.speed/2.2),run=clamp((E.speed-1.6)/2.5,0,1),ph=E.walk,al=E.alertW,stag=E.stag>0?Math.min(1,E.stag/0.3):0;
+    const q=E.atk>0?1-E.atk/T.atkT:-1,wind=q>=0&&q<0.45,s1=q>=0.45&&q<0.62,s2=q>=0.62&&q<0.82;
+    // legs: hips swing, knees fold on the forward swing; the body bobs and waddles
+    E.legs.forEach((L,i)=>{const p=ph+i*Math.PI;L.hp.rotation.set(Math.sin(p)*(0.42+0.3*run)*mv-0.25*stag+(s1||s2?-0.35:0)*(i?0:1),0,(i?-1:1)*0.04);L.kn.rotation.x=0.14+Math.max(0,Math.sin(p-0.9))*(0.75+0.8*run)*mv+0.3*stag+(wind?0.25:0);});
+    E.hips.position.set(Math.sin(ph)*0.03*mv,1.0-0.05*Math.abs(Math.cos(ph))*mv-0.07*run-0.06*stag-(wind?0.06:0),0);E.hips.rotation.set(0,0,Math.sin(ph)*0.07*mv);
+    // torso: hunched, leaning into the run, rearing back to scream, twisting into the slashes
+    const breathe=Math.sin(t*1.6)*0.035*(1-mv);
+    E.torso.rotation.x=spr(E,'tx',0.22+0.12*mv+0.3*run+0.12*E.chaseW+breathe-0.6*al-(wind?0.2:0)+(s1||s2?0.5:0)-0.6*stag,dt,s1||s2?260:90,s1||s2?20:12);
+    E.torso.rotation.y=spr(E,'ty',-Math.sin(ph)*0.14*mv+(wind?0.5:s1?-0.55:s2?0.45:0),dt,160,16);
+    E.torso.rotation.z=0.06*Math.sin(ph*0.5)+0.05*Math.sin(t*0.7);
+    // arms on springs: swinging loose, wide on the run, flung out to scream, then the slash (right arm, then left)
+    E.arms.forEach((A,i)=>{const o=i?1:-1,sw=-Math.sin(ph+i*Math.PI)*(0.35+0.35*run)*mv;let tx=sw-0.1-0.4*E.chaseW+0.45*run,tz=o*(0.1+0.05*Math.sin(t*1.1+i)+0.25*run),te=-0.25-0.35*E.chaseW;
+      tx+=-1.2*al;tz+=o*1.2*al;
+      if(wind){tx=i?-2.8:-0.6;tz=i?0.5:-0.3;te=-1.1;}else if(s1){tx=i?0.5:-2.4;tz=i?-0.35:-0.4;te=i?-0.2:-1.0;}else if(s2){tx=i?0.3:0.55;tz=i?-0.2:0.3;te=-0.2;}
+      if(stag){tx=0.6;tz=o*0.7;}
+      const hard=q>=0;A.sh.rotation.x=spr(E,'ax'+i,tx,dt,hard?380:55,hard?22:8);A.sh.rotation.z=spr(E,'az'+i,tz,dt,hard?300:45,hard?20:7);A.el.rotation.x=spr(E,'ae'+i,te,dt,120,10);
+      A.hand.rotation.x=0.2+0.45*Math.max(0,Math.sin(t*7+i*2))*E.chaseW+(wind?0.8:0);});
+    // the head: sharp twitches; still and cocked when it listens; shaking when it screams or hunts
+    E.twT-=dt;if(E.twT<=0){E.twT=0.06+rnd()*(E.state==='chase'?0.25:0.9);E.tw.set((rnd()-0.5)*1.1,(rnd()-0.5)*1.4,(rnd()-0.5)*1.6);if(rnd()<0.3&&c.d<12)clicks(0.4);}
+    if(E.state==='chase'&&E.shakeT<=0&&rnd()<dt*0.25)E.shakeT=0.35;if(E.shakeT>0)E.shakeT-=dt;
+    let hx=E.tw.x,hy=E.tw.y,hz=E.tw.z;
+    if(E.listenT>0&&E.state!=='chase'){const a=Math.atan2(E.heard.x-E.pos.x,E.heard.z-E.pos.z)-E.yaw;hy=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-1.1,1.1);hz=0.75;hx=0.15;}
+    if(al>0.3){hx=-0.7;hy=Math.sin(t*38)*0.5;hz=Math.sin(t*31)*0.35;}if(E.shakeT>0)hy+=Math.sin(t*55)*0.6;if(stag)hx=-0.9;
+    const hk=Math.min(1,dt*30);E.head.rotation.x+=(hx-E.head.rotation.x)*hk;E.head.rotation.y+=(hy-E.head.rotation.y)*hk;E.head.rotation.z+=(hz-E.head.rotation.z)*hk;
+    E.jaw.position.y=-0.09-0.035*Math.max(al,q>=0?1:0,E.chaseW*Math.max(0,Math.sin(t*9)))*1;}};
+
+// ===== the Crawler =====
+// Pale and long-limbed, on all fours with its back arched and its head turned upside down. It skitters in bursts,
+// rears up and pounces, bites, then scuttles off and comes back. When it dies it flips onto its back, legs curling.
+ETYPE.crawler={hp:35,eye:0.55,cy:0.5,sight:12,sightK:1,hear:1.2,forget:7,walk:0.9,reach:1.25,dmg:10,atkT:0.6,hitAt:0.28,alert:0.45,stride:3.4,atkMove:3.2,flee:3.6,rad:0.32,stagT:0.4,
+  build(E){const g=E.g,sk=new THREE.MeshStandardMaterial({map:SKIN_T,color:0xe0d6cc,roughness:0.5}),dk=new THREE.MeshBasicMaterial({color:0x080202});
+    const body=new THREE.Group();body.position.y=0.55;g.add(body);
+    const back=new THREE.Mesh(new THREE.SphereGeometry(0.2,14,10),sk);back.scale.set(0.85,0.7,1.9);body.add(back);
+    for(let i=0;i<7;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(0.026,6,5),sk);s.position.set(0,0.135,-0.32+i*0.1);body.add(s);}   // the ridge of its spine
+    for(let i=0;i<4;i++){const rb=new THREE.Mesh(new THREE.TorusGeometry(0.16,0.011,4,12,Math.PI),sk);rb.position.set(0,0.0,0.02+i*0.07);rb.scale.y=0.85;body.add(rb);}
+    const neck=new THREE.Group();neck.position.set(0,0.02,0.36);body.add(neck);const nk=limbG(0.045,0.04,0.2,sk);nk.rotation.x=-1.2;neck.add(nk);
+    const head=new THREE.Group();head.position.set(0,-0.05,0.18);neck.add(head);
+    const hg=new THREE.SphereGeometry(0.11,14,12);hg.scale(0.9,1.12,1);head.add(new THREE.Mesh(hg,sk));
+    const mouth=new THREE.Mesh(new THREE.CircleGeometry(0.05,12),dk);mouth.position.set(0,0.035,0.105);mouth.scale.set(0.8,1.3,1);head.add(mouth);   // upside down: the mouth is above the eyes
+    for(const s of [-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(0.013,8,6),new THREE.MeshBasicMaterial({color:0xe8e8d8}));e.position.set(s*0.035,-0.04,0.1);head.add(e);}
+    for(let i=0;i<5;i++){const tth=new THREE.Mesh(box(0.008,0.02,0.006),colMat(0xd8d0b0));tth.position.set(-0.024+i*0.012,0.005,0.108);head.add(tth);}
+    head.rotation.z=Math.PI;
+    const limbs=[[1,0.27],[-1,0.27],[1,-0.3],[-1,-0.3]].map(([s,z],i)=>{const sh=new THREE.Group();sh.position.set(s*0.13,0,z);body.add(sh);sh.add(limbG(0.036,0.028,0.4,sk));
+      const el=new THREE.Group();el.position.y=-0.4;sh.add(el);el.add(limbG(0.028,0.018,0.72,sk));const hand=new THREE.Group();hand.position.y=-0.72;el.add(hand);
+      for(let f=0;f<3;f++){const fg=limbG(0.006,0.004,0.12,sk);fg.position.x=(f-1)*0.014;fg.rotation.x=1.2;hand.add(fg);}return {s,sh,el,hand,front:z>0,ph:(i===0||i===3)?0:Math.PI};});
+    Object.assign(E,{body,neck,head,jaw:mouth,limbs});},
+  chaseSpeed(E,dt){E.burst-=dt;E.freeze-=dt;if(E.freeze>0)return 0;if(E.burst>0)return 5.4;if(rnd()<dt*1.6){E.burst=0.3+rnd()*0.4;skitter(0.8);}else if(rnd()<dt*0.9)E.freeze=0.2+rnd()*0.35;return 2.4;},
+  onAlert(E){hiss(1);stinger();},onAttack(E){hiss(0.7);},onHit(E){E.fleeT=1.4;skitter(1);},onHurt(E){hiss(1);skitter(1);},onDie(E){hiss(1.2);},
+  sound(E,dt,d){if(E.speed>2&&d<12&&(E.clickT-=dt)<=0){E.clickT=0.25+rnd()*0.25;skitter(0.6*(1-d/12));}},
+  anim(E,dt,c){const t=E.t,T=E.T;
+    if(c.dead){const D=E.deadT,k=easeIO(clamp(D/0.6,0,1)),hop=Math.sin(clamp(D/0.6,0,1)*Math.PI)*0.3;
+      E.body.position.y=0.55+hop-0.3*k;E.body.rotation.set(0,0,Math.PI*k);
+      E.limbs.forEach((L,i)=>{const tw=D>1&&D<14?spr(E,'dl'+i,0,dt,40,4):0;L.sh.rotation.set(0,0,L.s*(2.2-1.0*k)+tw);L.el.rotation.z=-L.s*(1.95+0.7*k);});
+      if(D>1&&D<14&&rnd()<dt*1.2){const s=E.sp['dl'+Math.floor(rnd()*4)];if(s)s.v+=10*(rnd()<0.5?1:-1);}E.jaw.scale.y=1.6;return;}
+    const bl=1-Math.exp(-dt/0.12);E.chaseW+=((E.state==='chase'?1:0)-E.chaseW)*bl;E.alertW+=((E.alertT>0?1:0)-E.alertW)*(1-Math.exp(-dt/0.07));
+    const mv=Math.min(1,E.speed/1.5),ph=E.walk,al=E.alertW,stag=E.stag>0?Math.min(1,E.stag/0.25):0,q=E.atk>0?1-E.atk/T.atkT:-1,rear=q>=0&&q<0.45,pounce=q>=0.45&&q<0.8,back=E.fleeT>0;
+    // body: bobs and rolls with the gait; rears up to hiss or to pounce
+    const ry=0.035*Math.sin(2*ph)*mv+0.22*Math.max(al,rear?1:0),rx=-0.75*Math.max(al,rear?1:0)+(pounce?0.35:0)+0.25*stag;
+    E.body.position.y=spr(E,'by',0.55+ry,dt,120,12);E.body.rotation.set(spr(E,'bx',rx,dt,140,13),Math.sin(ph)*0.1*mv,Math.sin(ph)*0.08*mv);
+    // legs in diagonal pairs, lifting on the forward swing; the front ones reach out when it rears
+    E.limbs.forEach(L=>{const p=ph+L.ph,lift=Math.max(0,Math.cos(p))*0.35*mv;let sy=-L.s*Math.sin(p)*0.55*mv*(back?-1:1),sz=L.s*(2.2+lift),ez=-L.s*(1.95-lift*0.6);
+      if(L.front&&(al>0.3||rear)){sy=-L.s*1.0;sz=L.s*2.7;ez=-L.s*1.2;}if(L.front&&pounce){sy=-L.s*0.7;sz=L.s*2.3;ez=-L.s*1.6;}
+      L.sh.rotation.set(0,spr(E,'ly'+L.ph+L.s+L.front,sy,dt,200,16),sz);L.el.rotation.z=ez;L.hand.rotation.x=1.2+0.3*Math.sin(t*9+L.s);});
+    // the upside-down head jerks; the mouth gapes when it hisses or bites
+    E.twT-=dt;if(E.twT<=0){E.twT=0.05+rnd()*(E.state==='chase'?0.2:0.7);E.tw.set((rnd()-0.5)*0.8,(rnd()-0.5)*1.2,(rnd()-0.5)*0.9);}
+    let hx=E.tw.x,hy=E.tw.y,hz=E.tw.z;if(E.listenT>0&&E.state!=='chase'){hz=0.6;hx=0;}if(al>0.3||rear){hx=-0.5;hy=Math.sin(t*40)*0.3;}if(pounce)hx=0.4;
+    const hk=Math.min(1,dt*28);E.head.rotation.x+=(hx-E.head.rotation.x)*hk;E.head.rotation.y+=(hy-E.head.rotation.y)*hk;E.head.rotation.z+=(Math.PI+hz-E.head.rotation.z)*hk;
+    E.jaw.scale.y=1.3+1.4*Math.max(al,q>=0?1:0);}};
+
+// ===== the Drowned =====
+// Something that went into the water and never came out. It lies under the surface of the flooded tracks (only ripples
+// give it away) and rises when it hears a splash. Bloated, heavy, dragging one leg, arms reaching; it grabs and bites.
+// If it loses you it wades back and sinks out of sight again.
+ETYPE.drowned={hp:80,eye:1.45,cy:1.1,sight:6,sightK:0.8,hear:1.35,forget:10,walk:0.75,reach:1.3,dmg:20,atkT:1.0,hitAt:0.35,alert:0.7,stride:1.9,atkMove:0.9,stagT:0.5,
+  build(E){const g=E.g,sk=new THREE.MeshStandardMaterial({map:SKIN_T,color:0x9fb6ac,roughness:0.25,metalness:0.12}),hair=new THREE.MeshStandardMaterial({color:0x0b0c0b,roughness:0.35,side:THREE.DoubleSide}),
+      cl=new THREE.MeshStandardMaterial({color:0x20282a,roughness:0.5,side:THREE.DoubleSide}),dk=new THREE.MeshBasicMaterial({color:0x070505});
+    const hips=new THREE.Group();hips.position.y=0.95;g.add(hips);const torso=new THREE.Group();hips.add(torso);
+    const belly=new THREE.Mesh(new THREE.SphereGeometry(0.2,14,12),sk);belly.scale.set(1.3,1.2,1.1);belly.position.y=0.14;torso.add(belly);
+    const chest=new THREE.Mesh(new THREE.SphereGeometry(0.17,14,12),sk);chest.scale.set(1.2,1.1,0.9);chest.position.y=0.44;torso.add(chest);
+    // a torn, sodden shirt clinging to it: a short open tube hugging the belly, hem in rags, and strips hanging off
+    const cg=new THREE.CylinderGeometry(0.205,0.255,0.42,14,2,true);{const pa=cg.attributes.position;for(let i=0;i<pa.count;i++){if(pa.getY(i)<-0.2)pa.setY(i,pa.getY(i)-rnd()*0.14);const a=Math.atan2(pa.getZ(i),pa.getX(i));if(Math.sin(a*3)>0.7&&pa.getY(i)>0.2)pa.setY(i,pa.getY(i)-0.08);}cg.computeVertexNormals();}
+    const coat=new THREE.Mesh(cg,cl);coat.position.y=0.2;coat.scale.set(1.08,1,0.92);torso.add(coat);
+    for(let i=0;i<5;i++){const a=rnd()*6.3,rg=new THREE.Mesh(new THREE.PlaneGeometry(0.06,0.22+rnd()*0.15),cl);rg.position.set(Math.cos(a)*0.27,-0.1,Math.sin(a)*0.23);rg.rotation.y=-a+Math.PI/2;torso.add(rg);}
+    const neck=new THREE.Group();neck.position.y=0.6;torso.add(neck);neck.add(limbG(0.05,0.06,-0.12,sk));
+    const head=new THREE.Group();head.position.y=0.14;neck.add(head);const hg=new THREE.SphereGeometry(0.12,14,12);hg.scale(0.95,1.08,1);head.add(new THREE.Mesh(hg,sk));
+    const jaw=new THREE.Mesh(new THREE.CircleGeometry(0.035,10),dk);jaw.position.set(0,-0.055,0.112);jaw.scale.set(1,0.8,1);head.add(jaw);
+    for(const s of [-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(0.016,8,6),new THREE.MeshBasicMaterial({color:0xcfd8d0}));e.position.set(s*0.04,0.02,0.1);head.add(e);}
+    const hairs=[];for(let i=0;i<14;i++){const a=-1.4+i*0.2,h=new THREE.Mesh(new THREE.PlaneGeometry(0.06,0.5+rnd()*0.2),hair);const hg2=new THREE.Group();hg2.position.set(Math.sin(a)*0.11,0.08,Math.cos(a)*0.08+0.03);hg2.rotation.y=a;head.add(hg2);h.position.y=-0.28;hg2.add(h);hairs.push(hg2);}
+    const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.24,0.5,0);torso.add(sh);sh.add(limbG(0.055,0.045,0.5,sk));const el=new THREE.Group();el.position.y=-0.5;sh.add(el);el.add(limbG(0.045,0.032,0.48,sk));
+      const hand=new THREE.Group();hand.position.y=-0.48;el.add(hand);for(let f=0;f<4;f++){const fg=limbG(0.009,0.006,0.14,sk);fg.position.x=(f-1.5)*0.017;fg.rotation.x=0.3;hand.add(fg);}return {s,sh,el,hand};});
+    const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.12,0,0);hips.add(hp);hp.add(limbG(0.075,0.058,0.48,cl));const kn=new THREE.Group();kn.position.y=-0.48;hp.add(kn);kn.add(limbG(0.058,0.042,0.48,sk));return {hp,kn};});
+    Object.assign(E,{hips,torso,neck,head,jaw,arms,legs,hairs});},
+  init(E){const w=inWater(E.pos.clone().add(new V3(0,0.05,0)));E.waterY=w?w.y:null;E.sub=!!w;E.subY=E.sub?-2.4:0;
+    E.rip=new THREE.Mesh(new THREE.RingGeometry(0.28,0.34,24),new THREE.MeshBasicMaterial({color:0xd8e8f0,transparent:true,opacity:0.3,depthWrite:false,fog:true}));E.rip.rotation.x=-Math.PI/2;E.rip.visible=E.sub;LVL.add(E.rip);},
+  reset(E){E.pos.copy(E.home);E.sub=E.waterY!=null;E.subY=E.sub?-2.4:0;E.riseT=E.sinkT=0;},
+  immune(E){return E.sub;},
+  pre(E,dt,d,head,same){const T=E.T;
+    if(E.sub){E.subY=-2.4;E.g.position.set(E.pos.x,E.pos.y-2.4,E.pos.z);E.rip.visible=true;E.rip.position.set(E.pos.x,E.waterY+0.012,E.pos.z);const k=(E.t*0.55)%1;E.rip.scale.setScalar(0.5+k*1.8);E.rip.material.opacity=0.32*(1-k);
+      if((E.clickT-=dt)<=0){E.clickT=2+rnd()*3;if(ac&&d<10)nz(now(),0.25,300+rnd()*200,3,0.06*(1-d/10));}   // bubbles
+      let wake=same&&d<1.7;for(const n of NOISES)if(Math.abs(n.p.y-E.pos.y)<2&&n.p.distanceTo(E.pos)<n.r*T.hear){wake=true;E.lastSeen.copy(n.p);}
+      if(wake){E.sub=false;E.riseT=1.8;E.state='chase';E.aware=2;E.seenT=0;if(d<1.7)E.lastSeen.copy(P.pos);E.rip.visible=false;splashBig(new V3(E.pos.x,E.waterY,E.pos.z));gurgle(1.2);stinger();dread=Math.max(dread,0.8);}
+      return true;}
+    if(E.riseT>0){E.riseT-=dt;const k=clamp(1-E.riseT/1.8,0,1);E.subY=-2.4*(1-easeO(k));faceToward(E,E.lastSeen,dt,3);E.g.position.set(E.pos.x,E.pos.y+E.subY,E.pos.z);E.g.rotation.y=E.yaw;
+      if(rnd()<dt*12)drip(E.pos.clone().add(new V3((rnd()-0.5)*0.4,1.0+E.subY+rnd()*0.8,(rnd()-0.5)*0.4)));T.anim(E,dt,{rise:k,d});if(E.riseT<=0)E.alertT=0.5;return true;}
+    if(E.sinkT>0){E.sinkT-=dt;const k=clamp(1-E.sinkT/1.6,0,1);E.subY=-2.4*easeIO(k);E.g.position.set(E.pos.x,E.pos.y+E.subY,E.pos.z);T.anim(E,dt,{rise:1-k,d});if(E.sinkT<=0){E.sub=true;}return true;}
+    // lost you: wade back to where it lay, and go under
+    if(E.state==='patrol'&&E.waterY!=null&&E.pos.distanceTo(E.home)<0.5){E.sinkT=1.6;gurgle(0.6);return true;}
+    if(rnd()<dt*6&&E.waterY==null)drip(E.pos.clone().add(new V3((rnd()-0.5)*0.4,0.6+rnd()*0.9,(rnd()-0.5)*0.4)));
+    return false;},
+  chaseSpeed(E,dt,d){E.burst-=dt;if(E.burst>0)return 2.9;if(d<3.5&&rnd()<dt*0.8){E.burst=0.5;gurgle(0.8);}return 1.5;},
+  onAlert(E){gurgle(1);},onAttack(E){gurgle(1.1);},onHurt(E){gurgle(0.9);},onDie(E){gurgle(1.3);if(E.waterY!=null)splashBig(new V3(E.pos.x,E.waterY,E.pos.z));},
+  sound(E,dt,d){if((E.clickT-=dt)<=0){E.clickT=2+rnd()*2.5;if(d<14)gurgle(0.5*(1-d/14));}
+    if(E.speed>0.3&&inWater(E.pos.clone().add(new V3(0,0.05,0)))){E.stepT=(E.stepT||0)-dt*E.speed;if(E.stepT<=0){E.stepT=0.8;if(ac)nz(now(),0.3,650,0.7,0.18*Math.max(0.1,1-d/12));}}},
+  anim(E,dt,c){const t=E.t,T=E.T;
+    E.hairs.forEach((h,i)=>{h.rotation.x=spr(E,'h'+i,0.15+0.25*Math.min(1,E.speed)+0.1*Math.sin(t*1.3+i),dt,25,4);});
+    if(c.dead){const D=E.deadT,k=easeIO(clamp(D/1.0,0,1)),k2=easeIO(clamp((D-1.2)/2.5,0,1));
+      E.hips.rotation.set(-1.4*k,0,0.2*k);E.hips.position.set(0,0.95-0.75*k,-0.3*k);E.torso.rotation.set(-0.2*k,0,0);E.legs.forEach((L,i)=>{L.hp.rotation.x=(i?0.6:0.2)*k;L.kn.rotation.x=0.4*k;});
+      E.arms.forEach((A,i)=>{A.sh.rotation.set(-2.8*k,0,(i?1:-1)*0.9*k);A.el.rotation.x=-0.2;});E.head.rotation.set(-0.5*k,0.6*k,0);
+      if(E.waterY!=null)E.subY=-1.1*k2;if(E.rip)E.rip.visible=false;return;}
+    const bl=1-Math.exp(-dt/0.2);E.chaseW+=((E.state==='chase'?1:0)-E.chaseW)*bl;E.alertW+=((E.alertT>0?1:0)-E.alertW)*(1-Math.exp(-dt/0.1));
+    const mv=Math.min(1,E.speed/1.2),ph=E.walk,al=E.alertW,stag=E.stag>0?Math.min(1,E.stag/0.3):0,q=E.atk>0?1-E.atk/T.atkT:-1,reach=q>=0&&q<0.5,grab=q>=0.5&&q<0.85,rise=c.rise;
+    // a heavy lurch: the left leg steps, the right one drags behind, twisted; the whole body rolls with it
+    const L0=E.legs[0],L1=E.legs[1];L0.hp.rotation.set(Math.sin(ph)*0.4*mv,0,0.05);L0.kn.rotation.x=0.1+Math.max(0,Math.sin(ph-0.8))*0.7*mv;
+    L1.hp.rotation.set(Math.sin(ph+Math.PI)*0.14*mv+0.12,0.4,-0.05);L1.kn.rotation.x=0.06;
+    E.hips.position.set(Math.sin(ph)*0.07*mv,0.95-0.05*Math.abs(Math.cos(ph))*mv-0.04,0);E.hips.rotation.set(0,Math.sin(ph)*0.12*mv,Math.sin(ph)*0.15*mv+0.05);
+    let tx=0.3+0.1*mv+0.08*Math.sin(t*0.9)-0.5*al+(grab?0.55:reach?0.2:0)-0.5*stag;if(rise!=null)tx=-0.55*(1-rise)+0.3*rise;
+    E.torso.rotation.set(spr(E,'tx',tx,dt,60,9),Math.sin(ph)*0.1*mv,0.12+0.06*Math.sin(ph)*mv);
+    // arms reach out in front, swaying; up out of the water as it rises; closing in to grab
+    E.arms.forEach((A,i)=>{const o=i?1:-1;let ax=-1.25+0.15*Math.sin(t*0.8+i*1.7)-0.35*E.chaseW,az=o*0.15,ae=-0.35;
+      if(al>0.3){ax=-2.0;az=o*0.6;}if(reach){ax=-1.6;az=o*0.55;ae=-0.15;}if(grab){ax=-1.35;az=-o*0.35;ae=-0.6;}if(stag){ax=-0.4;az=o*0.5;}
+      if(rise!=null){ax=-2.7+1.4*rise;az=o*0.3;ae=-0.2;}
+      A.sh.rotation.x=spr(E,'ax'+i,ax,dt,grab||reach?200:35,grab||reach?16:6);A.sh.rotation.z=spr(E,'az'+i,az,dt,grab?220:40,grab?16:6);A.el.rotation.x=spr(E,'ae'+i,ae,dt,60,8);A.hand.rotation.x=0.3+(grab?0.9:0.15*Math.sin(t*2+i));});
+    // the head lolls; it tips back to gasp when it rises, and lunges in to bite
+    let hx=0.25+0.08*Math.sin(t*0.6),hz=0.45+0.15*Math.sin(t*0.7),hy=0.1*Math.sin(t*0.4);if(al>0.3){hx=-0.6;hz=0.2;}if(grab){hx=0.5;hz=0.1;}if(rise!=null){hx=-0.7*(1-rise);}if(E.listenT>0&&E.state!=='chase'){hz=0.2;hx=0;}
+    E.head.rotation.set(spr(E,'hx',hx,dt,40,7),spr(E,'hy',hy,dt,40,7),spr(E,'hz',hz,dt,30,5));
+    E.jaw.scale.y=0.8+1.6*Math.max(al,grab?1:0,0.3*Math.max(0,Math.sin(t*1.1)));}};
+
+// ===== the Hush =====
+// A patient in a straitjacket, eyes stitched shut. It can't see you at all: it hunts by sound, and can feel you breathing
+// if you get right up close. Still, it rocks and mutters. When it hears something it freezes, head cocked, then comes
+// at you in frantic hops and drives its head into you. Walk slowly and it may never know you were there.
+ETYPE.hush={hp:55,eye:1.6,cy:1.2,blind:true,sight:0,sightK:0,hear:1.7,feel:2.4,forget:5,walk:0.6,reach:1.3,dmg:18,atkT:0.65,hitAt:0.25,alert:0.55,stride:2.6,atkMove:3.8,stagT:0.5,
+  build(E){const g=E.g,jk=new THREE.MeshStandardMaterial({color:0xb9b4a3,roughness:0.95}),st=colMat(0x4a3a2a),bk=MAT.metal,sk=new THREE.MeshStandardMaterial({map:SKIN_T,color:0xd0c4b8,roughness:0.7}),tr=colMat(0x7e7f7a),dk=new THREE.MeshBasicMaterial({color:0x0a0404});
+    const hips=new THREE.Group();hips.position.y=0.95;g.add(hips);const torso=new THREE.Group();hips.add(torso);
+    const jg=box(0.36,0.64,0.26);jg.translate(0,0.33,0);{const pa=jg.attributes.position;for(let i=0;i<pa.count;i++){const y=pa.getY(i);pa.setX(i,pa.getX(i)*(0.86+0.24*(y/0.65)));}jg.computeVertexNormals();}torso.add(new THREE.Mesh(jg,jk));
+    for(const s of [-1,1]){const sl=new THREE.Mesh(new THREE.CylinderGeometry(0.058,0.058,0.5,8),jk);sl.rotation.z=Math.PI/2+s*0.22;sl.position.set(0,0.33+s*0.045,0.16);torso.add(sl);}   // arms wrapped round, crossing the chest
+    for(const y of [0.16,0.45]){const b=new THREE.Mesh(box(0.42,0.045,0.31),st);b.position.y=y;torso.add(b);const bu=new THREE.Mesh(box(0.045,0.055,0.02),bk);bu.position.set(0.1,y,0.16);torso.add(bu);}
+    const straps=[-1,1].map(s=>{const sg=new THREE.Group();sg.position.set(s*0.23,0.3,0.05);torso.add(sg);const m=new THREE.Mesh(box(0.035,0.4,0.01),st);m.position.y=-0.2;sg.add(m);return sg;});
+    const neck=new THREE.Group();neck.position.y=0.66;torso.add(neck);neck.add(limbG(0.045,0.055,-0.12,sk));
+    const head=new THREE.Group();head.position.y=0.13;neck.add(head);const hg=new THREE.SphereGeometry(0.115,16,12);hg.scale(0.92,1.12,1);head.add(new THREE.Mesh(hg,sk));
+    for(const s of [-1,1]){const ln=new THREE.Mesh(box(0.045,0.006,0.008),dk);ln.position.set(s*0.04,0.02,0.104);head.add(ln);for(let k=0;k<3;k++){const sc=new THREE.Mesh(box(0.004,0.022,0.006),dk);sc.position.set(s*0.04-0.015+k*0.015,0.02,0.106);head.add(sc);}}   // eyes stitched shut
+    const jaw=new THREE.Mesh(new THREE.CircleGeometry(0.03,10),dk);jaw.position.set(0,-0.05,0.108);head.add(jaw);
+    const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.1,0,0);hips.add(hp);hp.add(limbG(0.065,0.052,0.47,tr));const kn=new THREE.Group();kn.position.y=-0.47;hp.add(kn);kn.add(limbG(0.052,0.042,0.43,tr));
+      const ft=new THREE.Mesh(box(0.08,0.05,0.2),sk);ft.position.set(0,-0.45,0.05);kn.add(ft);return {hp,kn};});
+    Object.assign(E,{hips,torso,neck,head,jaw,legs,straps});},
+  chaseSpeed(E,dt){return 3.5;},
+  onAlert(E){moan(1.3);hiss(0.5);},onAttack(E){moan(1);},onHurt(E){moan(1.2);},onDie(E){moan(1.4);},
+  sound(E,dt,d){if((E.clickT-=dt)<=0){E.clickT=E.state==='chase'?0.9+rnd():2.5+rnd()*3;if(d<13)moan((E.state==='chase'?0.9:0.45)*(1-d/13));}
+    if(E.listenT>0&&!E.inhaled){E.inhaled=true;if(ac&&d<12)nz(now(),0.35,1200,0.8,0.1);}else if(E.listenT<=0)E.inhaled=false;},
+  anim(E,dt,c){const t=E.t,T=E.T;
+    if(c.dead){const D=E.deadT,k1=easeIO(clamp(D/0.5,0,1)),k2=easeIO(clamp((D-0.6)/0.8,0,1)),rk=D<8?Math.sin(t*2.4)*0.12*(1-D/8):0;
+      E.legs.forEach(L=>{L.hp.rotation.set(-1.4*k1,0,0);L.kn.rotation.x=2.2*k1;});E.hips.position.set(0.25*k2,0.95-0.5*k1-0.25*k2,0);E.hips.rotation.set(0,0,1.45*k2);
+      E.torso.rotation.set(0.35*k1+rk,0,0);E.head.rotation.set(0.4,0,0.3*k2);return;}
+    const bl=1-Math.exp(-dt/0.12);E.chaseW+=((E.state==='chase'?1:0)-E.chaseW)*bl;E.alertW+=((E.alertT>0?1:0)-E.alertW)*(1-Math.exp(-dt/0.07));
+    const mv=Math.min(1,E.speed/0.9),run=clamp((E.speed-1)/2.3,0,1),ph=E.walk,al=E.alertW,stag=E.stag>0?Math.min(1,E.stag/0.3):0,listen=E.listenT>0,
+      q=E.atk>0?1-E.atk/T.atkT:-1,rear=q>=0&&q<0.4,slam=q>=0.4&&q<0.75,rock=Math.sin(t*2.4);
+    // a dragging shuffle when it wanders; a frantic two-footed hop when it hunts
+    E.legs.forEach((L,i)=>{const alt=Math.sin(ph+i*Math.PI)*0.28*mv*(1-run),hop=Math.sin(ph)*0.45*run;L.hp.rotation.set(alt+hop-0.15*run+(rear?-0.3:0),0,0);
+      L.kn.rotation.x=0.1+Math.max(0,Math.sin(ph+i*Math.PI-0.8))*0.3*mv*(1-run)+(0.25+0.55*Math.max(0,-Math.sin(ph)))*run+(rear?0.5:0);});
+    E.hips.position.set(0,0.95+0.13*Math.abs(Math.sin(ph))*run-0.03*mv*(1-run)-(rear?0.08:0),0);E.hips.rotation.set(0,0,Math.sin(ph)*0.05*mv*(1-run));
+    // rocking when still; hunched when it moves; perfectly still when it listens; rearing back, then slamming forward
+    let tx=0.12+0.22*rock*(1-mv)*(listen?0:1)+0.25*mv*(1-run)+0.45*run+(listen?0.05:0)-0.35*al-0.5*stag;if(rear)tx=-0.6;if(slam)tx=1.0;
+    E.torso.rotation.set(spr(E,'tx',tx,dt,slam||rear?320:110,slam||rear?20:12),0,0.05*Math.sin(t*1.3)*(listen?0:1));
+    E.straps.forEach((s,i)=>{s.rotation.x=spr(E,'s'+i,0.25*mv+0.4*run+(slam?0.8:0),dt,18,3);s.rotation.z=spr(E,'z'+i,(i?-1:1)*(0.1+0.2*Math.sin(ph+i)*mv),dt,18,3);});
+    // the head: nodding with the rocking, muttering; cocked toward a sound; shaking when it hunts
+    let hx=0.12*rock*(1-mv),hy=0,hz=0;if(listen){const a=Math.atan2(E.heard.x-E.pos.x,E.heard.z-E.pos.z)-E.yaw;hy=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-1.1,1.1);hz=0.65;hx=0.05;}
+    else if(E.state==='chase'){hx=0.3+0.15*Math.sin(t*17);hy=0.25*Math.sin(t*13);}if(al>0.3){hx=-0.5;hy=Math.sin(t*36)*0.45;}if(slam)hx=0.55;if(stag)hx=-0.8;
+    const hk=Math.min(1,dt*(listen?6:22));E.head.rotation.x+=(hx-E.head.rotation.x)*hk;E.head.rotation.y+=(hy-E.head.rotation.y)*hk;E.head.rotation.z+=(hz-E.head.rotation.z)*hk;
+    E.jaw.scale.set(1,listen?0.4:0.7+0.9*Math.max(0,Math.sin(t*(E.state==='chase'?11:6)))+(al>0.3||slam?1.2:0),1);}};
+
+// ===== the Blot =====
+// A figure of wet ink with two pinprick eyes. It only moves when you aren't looking at it: turn round and it's closer,
+// caught in a new pose. Look at it and it freezes mid-step. If it reaches you unseen it strikes and splashes away,
+// back to where it waits. Your knife still cuts it, if you can stand to keep watching.
+ETYPE.blot={hp:40,eye:1.7,cy:1.2,sight:24,sightK:1,hear:1,forget:99,walk:0,run:4.2,reach:1.1,dmg:22,atkT:0.3,hitAt:0.1,alert:0,stride:2.4,stagT:0.3,ink:true,
+  build(E){const g=E.g,ink=new THREE.MeshStandardMaterial({color:0x040305,roughness:0.15,metalness:0.4}),smk=new THREE.MeshBasicMaterial({color:0x020202,transparent:true,opacity:0.32,depthWrite:false});
+    const hips=new THREE.Group();hips.position.y=1.08;g.add(hips);const torso=new THREE.Group();hips.add(torso);
+    const tg=new THREE.CylinderGeometry(0.11,0.15,0.72,10);tg.translate(0,0.36,0);torso.add(new THREE.Mesh(tg,ink));const sh=new THREE.Mesh(new THREE.SphereGeometry(0.15,10,8),ink);sh.scale.set(1.5,0.6,0.8);sh.position.y=0.68;torso.add(sh);
+    const neck=new THREE.Group();neck.position.y=0.75;torso.add(neck);neck.add(limbG(0.035,0.045,-0.16,ink));
+    const head=new THREE.Group();head.position.y=0.2;neck.add(head);const hg=new THREE.SphereGeometry(0.11,12,10);hg.scale(0.85,1.5,1);head.add(new THREE.Mesh(hg,ink));
+    const eyes=[-1,1].map(s=>{const e=new THREE.Mesh(new THREE.SphereGeometry(0.009,8,6),new THREE.MeshBasicMaterial({color:0xffffff,fog:false}));e.position.set(s*0.032,0.03,0.095);head.add(e);return e;});
+    const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*0.2,0.66,0);torso.add(a);a.add(limbG(0.03,0.022,0.62,ink));const el=new THREE.Group();el.position.y=-0.62;a.add(el);el.add(limbG(0.022,0.014,0.62,ink));
+      const hand=new THREE.Group();hand.position.y=-0.62;el.add(hand);for(let f=0;f<4;f++){const fg=limbG(0.005,0.002,0.22,ink);fg.position.x=(f-1.5)*0.012;fg.rotation.x=0.15;hand.add(fg);}return {sh:a,el,hand};});
+    const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.08,0,0);hips.add(hp);hp.add(limbG(0.04,0.03,0.55,ink));const kn=new THREE.Group();kn.position.y=-0.55;hp.add(kn);kn.add(limbG(0.03,0.016,0.53,ink));return {hp,kn};});
+    const smoke=[];for(let i=0;i<7;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(0.16+rnd()*0.1,8,6),smk);m.userData.o=new V3((rnd()-0.5)*0.2,0.3+rnd()*1.5,(rnd()-0.5)*0.15);g.add(m);smoke.push(m);}
+    const pud=new THREE.Mesh(new THREE.CircleGeometry(0.5,20),new THREE.MeshBasicMaterial({color:0x020203,transparent:true,opacity:0.9,depthWrite:false}));pud.rotation.x=-Math.PI/2;pud.position.y=0.01;pud.scale.setScalar(0.01);g.add(pud);
+    Object.assign(E,{hips,torso,neck,head,arms,legs,smoke,eyes,pud,jaw:null});E.T.pose(E);},
+  // a new held pose: each one is a frame of stop-motion you only ever catch after it's happened
+  pose(E){const r=()=>rnd()*2-1,k=rnd();E.torso.rotation.set(0.2+0.4*k+0.2*r(),0.4*r(),0.25*r());E.hips.position.y=1.08-0.25*k;
+    E.arms.forEach((A,i)=>{const o=i?1:-1;A.sh.rotation.set(-0.6-1.6*rnd(),0,o*(0.2+0.6*rnd()));A.el.rotation.x=-0.2-1.2*rnd();A.hand.rotation.x=0.2+0.8*rnd();});
+    E.legs.forEach((L,i)=>{L.hp.rotation.x=(i?1:-1)*(0.2+0.5*rnd())*(rnd()<0.5?1:-1)-0.4*k;L.kn.rotation.x=0.2+0.9*rnd()+0.6*k;});
+    E.head.rotation.set(0.6*r(),0.9*r(),1.1*r());for(const m of E.smoke){m.position.copy(m.userData.o).add(new V3(r()*0.08,r()*0.08,r()*0.08));m.scale.setScalar(0.8+rnd()*0.5);}},
+  reset(E){E.pos.copy(E.home);E.cool=0;},
+  pre(E,dt,d,head,same){const T=E.T;E.cool=(E.cool||0)-dt;E.state='chase';E.aware=2;
+    const c=new V3(E.pos.x,E.pos.y+1.25,E.pos.z),to=c.clone().sub(head),dist=to.length(),seen=dist<40&&to.normalize().dot(lookDir())>0.5&&los(head,c);
+    if(E.stag>0)E.stag-=dt;
+    if(seen){if(!E.wasSeen&&dist<5&&(E.scareT=(E.scareT||0))<=0){stinger();E.scareT=6;}E.wasSeen=true;E.speed=0;E.scareT-=dt;return true;}   // you're looking: it doesn't move at all
+    E.wasSeen=false;E.scareT=(E.scareT||0)-dt;
+    if(same&&d<T.reach&&E.cool<=0){hurt(T.dmg);E.cool=3.5;inkSplash(c);whisper(1.2);E.pos.copy(E.home);E.path=null;E.g.position.copy(E.pos);return true;}   // it strikes, and splashes back to where it waits
+    if(same&&d<26&&E.cool<=0&&E.stag<=0){E.lastSeen.copy(P.pos);E.seenT=0;enemyMove(E,P.pos,T.run,dt);const gh=groundAt(E.pos.x,E.pos.z,E.pos.y+0.3);if(gh>-50)E.pos.y=gh;}
+    if((E.poseT-=dt)<=0){E.poseT=0.13;T.pose(E);}
+    E.g.position.copy(E.pos);E.g.rotation.y=E.yaw;if((E.clickT-=dt)<=0){E.clickT=1.2+rnd()*2;if(d<10)whisper(0.7*(1-d/10));}
+    if(rnd()<dt*3&&d<15){const m=new THREE.Mesh(dropG,INK);m.position.copy(c).add(new V3((rnd()-0.5)*0.3,(rnd()-0.5)*0.8,(rnd()-0.5)*0.3));scene.add(m);DROPS.push({m,v:new V3(),t:1.5});}
+    return true;},
+  onHurt(E){whisper(1.4);E.T.pose(E);},onDie(E){whisper(1.6);},
+  anim(E,dt,c){if(c.dead){const D=E.deadT,k=easeIO(clamp(D/1.4,0,1));E.hips.scale.set(1+0.6*k,Math.max(0.02,1-k),1+0.6*k);E.hips.position.y=1.08*(1-k)+0.02;E.pud.scale.setScalar(0.01+1.3*k);
+      for(const m of E.smoke){m.scale.setScalar(Math.max(0.01,1-k));}E.eyes.forEach(e=>e.visible=D<1.0);}}};
+
 // blood bits
 const DROPS=[];const dropG=new THREE.SphereGeometry(0.02,5,4);
 function blood(p){for(let i=0;i<14;i++){const m=new THREE.Mesh(dropG,MAT.blood);m.position.copy(p);scene.add(m);DROPS.push({m,v:new V3((rnd()-0.5)*3,rnd()*2.5,(rnd()-0.5)*3),t:2});}}
@@ -485,7 +745,7 @@ function dropStep(dt){for(let i=DROPS.length-1;i>=0;i--){const D=DROPS[i];D.v.y-
 // ---------- combat: the switchblade ----------
 let swingT=0,swingCD=0;
 function swing(){if(swingCD>0)return;swingCD=0.45;swingT=0.3;swish();const head=playerHead(_hp),f=lookDir();
-  for(const E of ENEMIES){if(E.dead)continue;const c=E.pos.clone();c.y+=1.2;const to=c.sub(head);const d=to.length();if(d<1.9&&to.normalize().dot(f)>0.5){hurtEnemy(E,20);vrHaptic(XR.right,0.9,80);}}}
+  for(const E of ENEMIES){if(E.dead)continue;const c=E.pos.clone();c.y+=E.T.cy;const to=c.sub(head);const d=to.length();if(d<1.9&&to.normalize().dot(f)>0.5){hurtEnemy(E,20);vrHaptic(XR.right,0.9,80);}}}
 function hurt(n){if(P.dead||state!=='play')return;n*=1-0.35*Math.min(DRUG.k,1);P.hp-=n;P.hurtT=0.6;hurtFlash(1);hitSnd();vrHaptic(XR.left,1,150);vrHaptic(XR.right,1,150);
   if(n>=4){addScratch(Math.random()<0.5?0:1);if(n>=12&&Math.random()<0.6)addScratch(Math.random()<0.5?0:1);}if(P.hp<=0)die();}
 // ---------- claw scratches on your forearms from Twitcher hits ----------
@@ -899,7 +1159,7 @@ function xrInput(dt){bodyStep(dt);armIK(0);armIK(1);armCross(dt);upperArms();han
   if(press('b',bt(gr,5)))toggleLight();
   // the switchblade cuts when you actually swing it
   for(let i=0;i<2;i++){const p=XR.held[i];if(!p||p.id!=='knife')continue;const tip=p.m.localToWorld(new V3(0,0,-0.17)),v=XR.hv[i].length();
-    if(v>2.0&&swingCD<=0){for(const E of ENEMIES){if(E.dead)continue;const c=E.pos.clone();c.y+=1.25;if(c.distanceTo(tip)<0.6||new V3(E.pos.x,tip.y,E.pos.z).distanceTo(tip)<0.4){hurtEnemy(E,20);swingCD=0.35;vrHaptic(i,1,90);break;}}if(swingCD<=0&&v>3.2){swish();swingCD=0.18;}}}
+    if(v>2.0&&swingCD<=0){for(const E of ENEMIES){if(E.dead)continue;const c=E.pos.clone();c.y+=E.T.cy;if(c.distanceTo(tip)<0.6||new V3(E.pos.x,tip.y,E.pos.z).distanceTo(tip)<0.4){hurtEnemy(E,20);swingCD=0.35;vrHaptic(i,1,90);break;}}if(swingCD<=0&&v>3.2){swish();swingCD=0.18;}}}
   // poke buttons with a fingertip (keypad, light switch, recorder)
   for(const i of [XR.left,XR.right]){if(i<0||!XR.grip[i]||XR.held[i])continue;const tip=fingerTip(i);
     for(const b of KP.btns){const bp=b.m.getWorldPosition(new V3());const d=bp.distanceTo(tip);if(d<0.03){if(!b.down){b.down=true;kpPress(b.k);vrHaptic(i,0.4,30);}}else if(d>0.05)b.down=false;}
@@ -1010,7 +1270,9 @@ function setupStory(){
   trigger('save',17,L0,6,22.4,10,()=>sms('UNKNOWN','rest. i\'ll keep writing.'));
   EXIT.try=()=>{if(!P.flags.ch1_stair_open)return;endChapter();};EXIT.door.locked=true;
   // the first Twitcher, behind the dryers
-  makeTwitcher(21.4,L2,6.3,[new V3(19.5,L2,6.2),new V3(16,L2,3.2),new V3(19.8,L2,2.5),new V3(15,L2,6)]);}
+  makeTwitcher(21.4,L2,6.3,[new V3(19.5,L2,6.2),new V3(16,L2,3.2),new V3(19.8,L2,2.5),new V3(15,L2,6)]);
+  // something crawls around in 4A, among the junk
+  makeEnemy('crawler',4,L4,13.4,[new V3(4,L4,13.4),new V3(1.5,L4,11.5),new V3(6.8,L4,11.2)]);}
 function endChapter(){goChapter(2);}
 function die(){P.dead=true;state='dead';stinger();document.exitPointerLock&&document.exitPointerLock();$('#ctitle').textContent='YOU DIED';$('#ctext').textContent=save0()?'The tape rewinds.':'The page tears. It starts again.';$('#cbtn').textContent=save0()?'LOAD LAST TAPE':'TRY AGAIN';$('#card').style.display='flex';
   vrToast('YOU DIED. Pull the trigger to try again.',60);}
@@ -1036,7 +1298,7 @@ function loadGame(s){P.flags=Object.assign({},s.flags);P.memories=s.mem;const ch
 function restart(){unSway();clearScratches();DRUG.k=0;DRUG.hold=0;if(!XR_ON()){location.reload();return;}const s=save0();
   if(s&&(s.ch||1)===CH.n){P.pos.set(...s.pos);P.hp=s.hp;P.battery=Math.max(s.bat,P.battery);}else{P.pos.copy(CH.spawn);P.hp=100;}
   P.hp=Math.max(P.hp,60);P.vel.set(0,0,0);P.dead=false;P.hurtT=0;
-  for(const E of ENEMIES){if(E.dead)continue;E.pos.copy(E.patrol[0]);E.state='patrol';E.aware=0;E.hp=60;E.atk=0;E.path=null;}
+  for(const E of ENEMIES){if(E.dead)continue;resetEnemy(E);}
   const head=playerHead(new V3());rig.position.x+=P.pos.x-head.x;rig.position.z+=P.pos.z-head.z;rig.position.y=P.pos.y;
   $('#card').style.display='none';state='play';VRT.m.visible=false;vrToast(s?'The tape rewinds.':'The page tears. It starts again.',4);P.vel.set(0,0,0);P.lastPos.copy(P.pos);}
 
@@ -1275,6 +1537,9 @@ CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spa
     // ----- the things in the dark -----
     makeTwitcher(12,0,-6,[new V3(12,0,-6),new V3(12,0,2),new V3(21,0,2),new V3(9.5,0,-4.5)]);
     makeTwitcher(20,-7.0,36,[new V3(14,-7.0,36),new V3(25.5,-7.0,36),new V3(8,YT,36),new V3(18,-7.0,36)]);
+    // under the bus on the street; and two things lying under the floodwater, waiting for a splash
+    makeEnemy('crawler',27,0,12.4,[new V3(27,0,12.4),new V3(26,0,7.5),new V3(28.5,0,3.5),new V3(34,0,9)]);
+    makeEnemy('drowned',8.6,YT,35.3,[]);makeEnemy('drowned',10.4,YT,37.2,[],{yaw:-1.2});
     // ----- story -----
     trigger('c2_court',8,0,-8,16,-0.4,()=>sms('UNKNOWN','a phone is ringing. it\'s been ringing for years.'));
     trigger('c2_street',24,0,0,36,13,()=>sms('UNKNOWN','the street goes nowhere. it never did. go under.'));
@@ -1370,6 +1635,8 @@ CHAPTERS[3]={name:'Ashgrove',cardLines:['The service stairs come up behind the r
     // ----- the things in the dark -----
     makeTwitcher(32,0,4.25,[new V3(12,0,4.25),new V3(32,0,4.25),new V3(25,0,1.6),new V3(16,0,4.3)]);
     makeTwitcher(30,0,8.5,[new V3(30,0,8.6),new V3(27.5,0,6.3),new V3(15,0,7.6),new V3(12.5,0,6.6)]);
+    // patients who never left: blind, listening
+    makeEnemy('hush',16,0,8.2,[],{yaw:Math.PI});makeEnemy('hush',12.6,0,1.9,[],{yaw:0.4});
     // ----- story -----
     trigger('c3_corr',10.5,0,3,34,5.5,()=>sms('UNKNOWN','they kept your file. they keep everything.'));
     trigger('c3_rec',22.2,0,0,30,3,()=>sms('UNKNOWN','go on. read what you wrote.'));
@@ -1452,6 +1719,8 @@ CHAPTERS[4]={name:'The Inner Abyss',cardLines:['The stairs keep going down long 
     makeTwitcher(4,0,-18,[new V3(1,0,-12.5),new V3(7,0,-19),new V3(4,0,-16),new V3(1,0,-20)]);
     makeTwitcher(-2,0,-40,[new V3(-3,0,-39),new V3(-3,0,-52),new V3(11,0,-52),new V3(11,0,-39)]);
     makeTwitcher(11,0,-52,[new V3(11,0,-52),new V3(11,0,-39),new V3(-3,0,-39),new V3(-3,0,-52)]);
+    // the ink: they only move when you're not looking
+    makeEnemy('blot',4,0,-29,[]);makeEnemy('blot',12,0,-50.5,[]);
     // story
     trigger('c4_a',-2,0,-22,10,-10,()=>sms('UNKNOWN','every door you walked through. i built them all.'));
     trigger('c4_c',-6,0,-54,14,-37,()=>{stinger();dread=Math.max(dread,0.6);sms('THE MANUSCRIPT','yes. it was me texting you. i wrote every word of you: the rooms, the rain, the things in the dark. i even wrote the ending. come and read it.');});
