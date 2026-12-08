@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 23 · LEAN + WRITE · KNIFE GRIP</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 24 · 2 NEW CHAPTERS · BOSS: YOU</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -275,7 +275,12 @@ function collide(p,r,h){const y0=p.y+0.35,y1=p.y+h;for(let it=0;it<2;it++){for(c
 function solidPush(p,r){let hit=null;for(const w of WALLS){if(p.x<w.x0-r||p.x>w.x1+r||p.y<w.y0-r||p.y>w.y1+r||p.z<w.z0-r||p.z>w.z1+r)continue;
     const c=[[p.x-(w.x0-r),-1,0,0],[(w.x1+r)-p.x,1,0,0],[p.y-(w.y0-r),0,-1,0],[(w.y1+r)-p.y,0,1,0],[p.z-(w.z0-r),0,0,-1],[(w.z1+r)-p.z,0,0,1]];let m=c[0];for(const q of c)if(q[0]<m[0])m=q;
     p.x+=m[1]*m[0];p.y+=m[2]*m[0];p.z+=m[3]*m[0];hit=hit||{x:0,y:0,z:0};hit.x=m[1];hit.y=m[2];hit.z=m[3];}return hit;}
-function los(a,b){const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;for(const w of WALLS){if(w.ghost)continue;let t0=0,t1=1;for(const [o,d,lo,hi] of [[a.x,dx,w.x0,w.x1],[a.y,dy,w.y0,w.y1],[a.z,dz,w.z0,w.z1]]){if(Math.abs(d)<1e-6){if(o<lo||o>hi){t0=2;break;}continue;}let u=(lo-o)/d,v=(hi-o)/d;if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)break;}if(t0<=t1&&t0<1&&t1>0)return false;}return true;}
+// closed (or half-open) doors block sight too: the segment against each door panel, in the door's own frame
+function losDoors(a,b){for(const d of doorColliders()){const c=Math.cos(d.a),s=Math.sin(d.a),ax=a.x-d.cx,az=a.z-d.cz,bx=b.x-d.cx,bz=b.z-d.cz;
+    const P0=[ax*c-az*s,a.y,ax*s+az*c],P1=[bx*c-bz*s,b.y,bx*s+bz*c],lo=[-d.hw,d.y0,-d.hd-0.02],hi=[d.hw,d.y1,d.hd+0.02];let t0=0,t1=1,miss=false;
+    for(let k=0;k<3;k++){const o=P0[k],dd=P1[k]-o;if(Math.abs(dd)<1e-6){if(o<lo[k]||o>hi[k]){miss=true;break;}continue;}let u=(lo[k]-o)/dd,v=(hi[k]-o)/dd;if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1){miss=true;break;}}
+    if(!miss&&t0<1&&t1>0)return false;}return true;}
+function los(a,b){if(!losDoors(a,b))return false;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;for(const w of WALLS){if(w.ghost)continue;let t0=0,t1=1;for(const [o,d,lo,hi] of [[a.x,dx,w.x0,w.x1],[a.y,dy,w.y0,w.y1],[a.z,dz,w.z0,w.z1]]){if(Math.abs(d)<1e-6){if(o<lo||o>hi){t0=2;break;}continue;}let u=(lo-o)/d,v=(hi-o)/d;if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)break;}if(t0<=t1&&t0<1&&t1>0)return false;}return true;}
 
 // flat-screen leftovers (the game is VR only now)
 const cycleItem=()=>{},useItem=()=>{},paintInv=()=>{};
@@ -453,7 +458,7 @@ function enemyStep(E,dt){const T=E.T;E.t+=dt;if(E.wounds||E.fount)goreTick(E,dt)
   if(sees){E.aware+=dt*(P.light||P.gunLight?3.6:1.2)*(d<5?2:1)*T.sightK;E.lastSeen.copy(P.pos);E.seenT=0;}else{E.aware-=dt*0.25;E.seenT+=dt;}
   for(const n of NOISES){if(Math.abs(n.p.y-E.pos.y)<2&&n.p.distanceTo(E.pos)<n.r*T.hear){E.aware+=0.5;E.lastSeen.copy(n.p);E.seenT=Math.min(E.seenT,1);E.heard.copy(n.p);
       E.listenT=Math.max(E.listenT,E.state==='chase'?(T.blind?0.35:0):1.1);}}
-  if(T.feel&&sameFloor&&d<T.feel){E.aware+=dt*2;E.lastSeen.copy(P.pos);E.seenT=Math.min(E.seenT,0.3);}
+  if(T.feel&&sameFloor&&d<T.feel&&los(_ep,head)){E.aware+=dt*2;E.lastSeen.copy(P.pos);E.seenT=Math.min(E.seenT,0.3);}
   E.aware=clamp(E.aware,0,2);
   if(E.state!=='chase'&&E.aware>=1){E.state='chase';E.alertT=T.alert||0;E.listenT=0;if(T.onAlert)T.onAlert(E);dread=Math.max(dread,0.8);}
   if(E.state==='chase'&&E.seenT>T.forget&&E.aware<0.6){E.state='patrol';if(T.onLose)T.onLose(E);}
@@ -462,17 +467,24 @@ function enemyStep(E,dt){const T=E.T;E.t+=dt;if(E.wounds||E.fount)goreTick(E,dt)
   let tgt=null,sp=0;
   if(E.fleeT>0){E.fleeT-=dt;const away=E.pos.clone().sub(P.pos);away.y=0;away.setLength(3);tgt=E.pos.clone().add(away);sp=T.flee||3;}
   else if(E.state==='chase'){tgt=E.seenT<0.5?P.pos:E.lastSeen;sp=T.chaseSpeed?T.chaseSpeed(E,dt,d):T.run;
-    if(d<T.reach&&sameFloor&&E.atk<=0&&E.stag<=0&&E.alertT<=0){E.atk=T.atkT;if(T.onAttack)T.onAttack(E);}}
+    if(d<T.reach&&sameFloor&&E.atk<=0&&E.stag<=0&&E.alertT<=0&&E.seenT<=0.35){E.atk=T.atkT;if(T.onAttack)T.onAttack(E);}}
   else{const p=E.patrol[E.pi];tgt=p;if(E.pos.distanceTo(p)<0.4){E.wait-=dt;if(E.wait<=0){E.pi=(E.pi+1)%E.patrol.length;E.wait=2+rnd()*2;}}else sp=T.walk;}
   if(E.listenT>0&&!E.fleeT)sp=0;
-  if(E.atk>0){const was=E.atk;E.atk-=dt;sp=T.atkMove||0;faceToward(E,P.pos,dt,10);if(was>T.hitAt&&E.atk<=T.hitAt){if(d<T.reach+0.3&&sameFloor){hurt(T.dmg);if(T.onHit)T.onHit(E);}}}
+  if(E.atk>0){const was=E.atk;E.atk-=dt;sp=T.atkMove||0;faceToward(E,P.pos,dt,10);if(was>T.hitAt&&E.atk<=T.hitAt){if(d<T.reach+0.3&&sameFloor&&los(_ep.set(E.pos.x,E.pos.y+T.eye*0.8,E.pos.z),head)){hurt(T.dmg);if(T.onHit)T.onHit(E);}}}
   if(E.stag>0||E.alertT>0)sp=0;
   if(!enemyMove(E,tgt,sp,dt)&&E.state==='chase'&&d<4)faceToward(E,head,dt,6);
   if(E.alertT>0||E.listenT>0&&E.state!=='chase')faceToward(E,E.state==='chase'?P.pos:E.heard,dt,4);
   const gh=groundAt(E.pos.x,E.pos.z,E.pos.y+0.3);if(gh>-50)E.pos.y=gh;
   const bl=1-Math.exp(-dt/0.15);E.speed+=(sp-E.speed)*bl;E.walk+=dt*E.speed*T.stride;
+  enemyKeepOut(E);
   E.g.position.set(E.pos.x,E.pos.y+(E.subY||0),E.pos.z);E.g.rotation.y=E.yaw;
   T.anim(E,dt,{d});if(T.sound)T.sound(E,dt,d);}
+// keep the whole body out of the walls, not just its middle: the head and reaching arms (or a crawler's long body) poke out
+// in front of it, so a point ahead of it gets pushed out of walls and closed doors too, and the body moves with it
+const _kOut=new V3(),_kOut0=new V3();
+function enemyKeepOut(E){const T=E.T,f=T.front!=null?T.front:0.3;if(f<=0)return;
+  for(let k=0;k<2;k++){_kOut.set(E.pos.x+Math.sin(E.yaw)*f,E.pos.y,E.pos.z+Math.cos(E.yaw)*f);_kOut0.copy(_kOut);collide(_kOut,0.2,1.8);const dx=_kOut.x-_kOut0.x,dz=_kOut.z-_kOut0.z;if(Math.abs(dx)+Math.abs(dz)<1e-5)break;E.pos.x+=dx;E.pos.z+=dz;}
+  collide(E.pos,T.rad||0.3,1.8);}
 // hit = {p: where, d: which way, head, rifle, knife, f: how hard it shoves}; all optional
 function hurtEnemy(E,dmg,hit){if(E.dead)return;if(E.T.immune&&E.T.immune(E))return;E.hp-=dmg;E.aware=2;E.state='chase';E.stag=E.T.stagT||0.6;E.atk=0;E.alertT=0;E.listenT=0;hitSnd();if(E.T.onHurt)E.T.onHurt(E);else shriek(0.7);
   hit=goreHitInfo(E,hit);const lethal=E.hp<=0;goreHit(E,hit,dmg,lethal);
@@ -552,7 +564,7 @@ ETYPE.twitcher={hp:60,eye:1.65,cy:1.25,sight:14,sightK:1,hear:1,forget:6,walk:1.
 // ===== the Crawler =====
 // Pale and long-limbed, on all fours with its back arched and its head turned upside down. It skitters in bursts,
 // rears up and pounces, bites, then scuttles off and comes back. When it dies it flips onto its back, legs curling.
-ETYPE.crawler={hp:35,eye:0.55,cy:0.5,height:0.85,hitR:0.5,sight:12,sightK:1,hear:1.2,forget:7,walk:0.9,reach:1.25,dmg:10,atkT:0.6,hitAt:0.28,alert:0.45,stride:3.4,atkMove:3.2,flee:3.6,rad:0.32,stagT:0.4,
+ETYPE.crawler={front:0.45,hp:35,eye:0.55,cy:0.5,height:0.85,hitR:0.5,sight:12,sightK:1,hear:1.2,forget:7,walk:0.9,reach:1.25,dmg:10,atkT:0.6,hitAt:0.28,alert:0.45,stride:3.4,atkMove:3.2,flee:3.6,rad:0.32,stagT:0.4,
   build(E){const g=E.g,sk=new THREE.MeshStandardMaterial({map:SKIN_T,color:0xe0d6cc,roughness:0.5}),dk=new THREE.MeshBasicMaterial({color:0x080202});
     const body=new THREE.Group();body.position.y=0.55;g.add(body);
     const back=new THREE.Mesh(new THREE.SphereGeometry(0.2,14,10),sk);back.scale.set(0.85,0.7,1.9);body.add(back);
@@ -1263,7 +1275,7 @@ function knifeLag(K,i,dt){const R=Math.min(0.92,K.resN),L=K.lag;K.res=R;
 function knifeDrag(K,E,R){const m=K.dc;if(!E.dead){E.pos.x+=m.x*R*0.22;E.pos.z+=m.z*R*0.22;collide(E.pos,E.T.rad||0.3,1.8);}
   else if(E.rag){const P=E.rag.P;E.rag.sleep=false;E.rag.still=0;for(const q of P){const w=Math.exp(-q.p.distanceToSquared(K.tip)/0.05);if(w>0.05)q.o.addScaledVector(m,-0.35*R*w);}}}
 const SEVER_AT={neck:[0.45,0.3],farm:[0.24,0.2],uarm:[0.32,0.26],shin:[null,0.26],thigh:[null,0.4]};
-function knifeCutAdd(E,cap,len,v){const th=SEVER_AT[cap.kind];if(!th)return;if(cap.kind==='neck'&&E.headGone)return;const lim=th[E.dead?1:0];if(lim==null)return;
+function knifeCutAdd(E,cap,len,v){if(E.T.noSever)return;const th=SEVER_AT[cap.kind];if(!th)return;if(cap.kind==='neck'&&E.headGone)return;const lim=th[E.dead?1:0];if(lim==null)return;
   const c=E.cutLen||(E.cutLen={}),key=cap.kind+cap.a;c[key]=(c[key]||0)+len;
   if(c[key]>=lim&&goreSever(E,cap,v)){for(const K of KN)if(K&&K.stuck&&K.stuck.E===E&&(K.stuck.cap.k===cap.k||!goreSeen(K.stuck.g,E.g))){K.stuck=null;if(E.rag)E.rag.pin=null;}
     if(cap.kind==='neck'){E.headGone=true;if(!E.dead)hurtEnemy(E,999,{p:cap.A.clone(),d:new V3(0,1,0),knife:true,noGore:true,f:0.5});}}}
@@ -1554,6 +1566,170 @@ function thBlood(E,S,dt,stuck,k){const R=S.R,col=bloodCol(E.T),wp=S.w.getWorldPo
 // a streak of it down the front (or over the arms, if they're in the way)
 function thStain(E,S){const w=S.w.getWorldPosition(new V3()),f=new V3(Math.sin(E.yaw),0,Math.cos(E.yaw)),l=new V3(f.z,0,-f.x),o=w.clone().addScaledVector(f,0.45).addScaledVector(l,(rnd()-0.5)*0.1);o.y-=0.05+S.stain*0.09;
   const mh=enemyMeshHit(E,o,f.clone().negate(),0.8);if(mh)goreWound(E,mh.first,0.028+rnd()*0.012,false,new V3(0,-1,0),true);}
+
+// ---------- the last fight: you ----------
+// Out of the Manuscript steps someone in your clothes, your gloves, your walk, with static where your face should be.
+// It knows what you're about to do: it sidesteps when you aim at it, and when you circle it, it circles the other way,
+// like a mirror. Three phases, by how hurt it is:
+//  1 (full to 2/3): a knife. It stalks you, circles, then winds up and lunges (step aside).
+//  2 (2/3 to 1/3): it takes out a pistol (yours) and keeps its distance, firing bursts: get behind a pillar. It still
+//     lunges if you get close.
+//  3 (last third): it comes apart into static. It blinks out and steps back in behind you, lunges faster, and sends
+//     echoes of itself at you (anything kills an echo).
+// It has a lot of health: everything you've got works (guns, the knife). Beat it and the book is yours to write.
+const BOSS_LINES={start:"you came all this way to finish it. let me.",p2:"you always reach for something to make it stop.",p3:"if you kill me, who's left to write it?",
+  hurt:["that's what you always do.","you can't even look at me.","go on. you've wanted to for years.","i'm the one who kept you alive."],die:"...then write it yourself."};
+const _bs1=new V3(),_bs2=new V3(),_bs3=new V3(),_bsQ=new THREE.Quaternion();
+let BOSS_FACE=null;
+// the face: a little square of TV static, shared by it and its echoes
+function bossFace(){if(!BOSS_FACE){BOSS_FACE=staticTex();BOSS_FACE.draw(1);}return BOSS_FACE;}
+// you, more or less: a hoodie with the hood up, jeans, trainers, the fingerless gloves you can see on your own hands
+function buildYou(E,ghost){const g=E.g,M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r||0.85});
+  const ghostM=ghost?new THREE.MeshBasicMaterial({color:0x9aa0a8,transparent:true,opacity:0.42,depthWrite:false,fog:true}):null,G=m=>ghostM||m;
+  const hood=G(M(0x23262b)),jeans=G(M(0x2c3a4e)),skin=G(M(0xc8a088)),shoe=G(M(0x1a1a1a,0.7)),glove=G(LP_GLOVE),face=new THREE.MeshBasicMaterial({map:bossFace().t,fog:true,transparent:!!ghost,opacity:ghost?0.6:1});
+  const bx=(par,w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(box(w,h,d),m);o.position.set(x,y,z);par.add(o);return o;},hang=(par,w,l,d,m,y0)=>{const gm=box(w,l,d);gm.translate(0,-l/2-(y0||0),0);const o=new THREE.Mesh(gm,m);par.add(o);return o;};
+  const hips=new THREE.Group();hips.position.y=0.95;g.add(hips);bx(hips,0.33,0.17,0.2,jeans,0,0,0);
+  const torso=new THREE.Group();torso.position.y=0.06;hips.add(torso);bx(torso,0.38,0.52,0.23,hood,0,0.27,0);bx(torso,0.3,0.07,0.2,hood,0,0.52,0);
+  bx(torso,0.22,0.09,0.03,G(M(0x1b1d21)),0,0.17,0.12);   // the pocket
+  for(const s of [-1,1])bx(torso,0.012,0.18,0.012,G(M(0x8a8a8a)),s*0.05,0.4,0.12);   // drawstrings
+  const neck=new THREE.Group();neck.position.y=0.53;torso.add(neck);bx(neck,0.08,0.09,0.08,skin,0,0.03,0);
+  const head=new THREE.Group();head.position.y=0.07;neck.add(head);bx(head,0.18,0.22,0.19,skin,0,0.11,0);
+  const fc=bx(head,0.15,0.17,0.01,face,0,0.11,0.1);fc.renderOrder=1;
+  // the hood, up: round the back, the sides and over the top
+  bx(head,0.24,0.05,0.25,hood,0,0.245,-0.005);bx(head,0.24,0.27,0.05,hood,0,0.11,-0.11);for(const s of [-1,1])bx(head,0.04,0.27,0.23,hood,s*0.12,0.11,0.005);
+  const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.215,0.47,0);torso.add(sh);hang(sh,0.11,0.29,0.11,hood);
+    const el=new THREE.Group();el.position.y=-0.29;sh.add(el);hang(el,0.095,0.24,0.095,hood);hang(el,0.075,0.03,0.075,skin,0.22);
+    const hand=new THREE.Group();hand.position.y=-0.25;el.add(hand);hang(hand,0.07,0.06,0.04,glove);hang(hand,0.06,0.04,0.035,skin,0.06);return {s,sh,el,hand};});
+  const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.095,-0.03,0);hips.add(hp);hang(hp,0.14,0.44,0.15,jeans);const kn=new THREE.Group();kn.position.y=-0.44;hp.add(kn);hang(kn,0.12,0.42,0.13,jeans);
+    bx(kn,0.12,0.08,0.27,shoe,0,-0.445,0.05);bx(kn,0.125,0.02,0.275,G(M(0xd8d8d0)),0,-0.48,0.05);return {hp,kn};});
+  Object.assign(E,{hips,torso,neck,head,arms,legs,face:fc,jaw:null});}
+ETYPE.double={hp:900,eye:1.62,cy:1.15,height:1.85,hitR:0.28,headAt:0.85,sight:99,sightK:3,hear:3,forget:999,walk:1.4,run:3.2,reach:1.3,dmg:16,atkT:0.6,hitAt:0.3,alert:0,stride:2.4,stagT:0.25,rad:0.3,front:0.25,
+  noThroat:true,noSever:true,bloodC:0x2a0408,
+  build(E){buildYou(E,false);
+    // its knife (right hand, blade forward) and the pistol it takes out later
+    const kn=knifeMesh();kn.rotation.set(Math.PI,0,0);kn.position.set(0,-0.05,0.01);kn.scale.setScalar(1.1);E.arms[0].hand.add(kn);E.knife=kn;
+    const gn=pistolMesh();gn.rotation.set(-Math.PI/2,0,0);gn.position.set(0,-0.06,0.02);gn.visible=false;E.arms[0].hand.add(gn);E.gun=gn;E.flash=muzzleFX(gn,GUN.pistol.muzzle.clone());
+    // a health bar that floats over it
+    const cv=document.createElement('canvas');cv.width=512;cv.height=64;const tx=new THREE.CanvasTexture(cv);
+    const bar=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.1125),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,fog:false}));bar.renderOrder=5;bar.visible=false;LVL.add(bar);E.bar={m:bar,cv,tx,shown:-1};},
+  init(E){E.bs={phase:'wait',t:0,ph:1,cd:{lunge:1.5,shoot:2,dodge:0,blink:4,echo:6,talk:6},lunge:null,shot:null,dodge:null,blink:0,stun:0,circ:1,circT:3,pp:null,pv:new V3(),stuck:0,unstick:0,lastHp:E.T.hp,dmg:[],echoes:[]};E.g.visible=false;E.subY=-2;},
+  reset(E){bossClear(E);E.hp=E.T.hp;E.T.init(E);E.pos.copy(E.home);E.g.position.copy(E.pos);},
+  immune(E){const B=E.bs;return !B||B.phase!=='fight'||B.blink>0;},
+  pre(E,dt,d,head){return bossStep(E,dt,d,head);},
+  onHurt(E){if(ac){const t=now();tone(t,220+rnd()*80,0.12,0.08,'square',90);nz(t,0.12,2600,1,0.08);}const B=E.bs;if(B)B.flick=0.15;},
+  onDie(E){bossDie(E);},
+  anim(E,dt,c){bossAnim(E,dt,c);}};
+// echoes: see-through copies made of static. One hit and they're gone
+ETYPE.echo={hp:1,noRag:true,noThroat:true,noSever:true,eye:1.62,cy:1.15,height:1.85,hitR:0.28,headAt:0.85,sight:99,sightK:3,hear:3,forget:999,walk:2.6,run:2.6,reach:1.1,dmg:7,atkT:0.5,hitAt:0.25,alert:0,stride:2.6,stagT:0,rad:0.26,front:0.2,bloodC:0x9aa0a8,
+  build(E){buildYou(E,true);},init(E){E.ec={t:0,hit:false,lunge:null};},
+  pre(E,dt,d,head){echoStep(E,dt,d,head);return true;},
+  onHurt(){},onDie(E){echoPop(E);},anim(E,dt,c){if(c.dead){E.g.visible=false;return;}bossAnim(E,dt,c);}};
+function bossSay(line){sms('YOU',line);}
+function bossClear(E){const B=E.bs;if(B)for(const e of B.echoes)if(!e.dead){e.dead=true;e.deadT=99;e.g.visible=false;}if(E.bar)E.bar.m.visible=false;}
+function bossStart(E){const B=E.bs;if(B.phase!=='wait')return;B.phase='intro';B.t=0;E.g.visible=true;E.subY=-2;dread=1;stinger();bossSay(BOSS_LINES.start);
+  if(ac){const t=now();tone(t,55,3,0.3,'sawtooth',40);nz(t,3,400,0.6,0.2,'lowpass');}}
+// how the fight's going: 1, 2 or 3
+function bossPhase(E){const k=E.hp/E.T.hp;return k>0.66?1:k>0.33?2:3;}
+function bossBar(E){const b=E.bar;if(!b)return;const k=Math.max(0,E.hp/E.T.hp),q=Math.round(k*200);b.m.visible=E.bs.phase==='fight'&&!E.dead&&E.bs.blink<=0;
+  if(q!==b.shown){b.shown=q;const x=b.cv.getContext('2d');x.clearRect(0,0,512,64);x.fillStyle='rgba(0,0,0,0.6)';x.fillRect(0,18,512,30);x.fillStyle='#5a0a0a';x.fillRect(4,22,504,22);x.fillStyle='#d8d8d0';x.fillRect(4,22,504*k,22);
+    x.fillStyle='#fff';x.font='bold 16px "Courier New",monospace';x.textAlign='center';x.fillText('Y O U',256,14);for(const m of [0.33,0.66]){x.fillStyle='#000';x.fillRect(4+504*m,20,3,26);}b.tx.needsUpdate=true;}
+  if(b.m.visible){E.head.getWorldPosition(b.m.position);b.m.position.y+=0.42;camera.getWorldQuaternion(b.m.quaternion);}}
+// a free spot near p, on this floor, that you can see (for blinking behind you and for echoes)
+function bossSpot(p,ang,dist){for(let k=0;k<10;k++){const a=ang+(k%2?1:-1)*Math.ceil(k/2)*0.5,q=new V3(P.pos.x+Math.sin(a)*dist,P.pos.y,P.pos.z+Math.cos(a)*dist),q0=q.clone();
+    const gy=groundAt(q.x,q.z,P.pos.y+0.6);if(gy<=-50||Math.abs(gy-P.pos.y)>0.4)continue;q.y=gy;collide(q,0.3,1.8);if(q.distanceTo(q0)>0.05)continue;if(!los(new V3(P.pos.x,P.pos.y+1,P.pos.z),new V3(q.x,q.y+1,q.z)))continue;return q;}return null;}
+function bossMove(E,v,dt){const ox=E.pos.x,oz=E.pos.z;E.pos.x+=v.x*dt;E.pos.z+=v.z*dt;collide(E.pos,E.T.rad,1.8);const gh=groundAt(E.pos.x,E.pos.z,E.pos.y+0.3);if(gh>-50)E.pos.y=gh;
+  const want=Math.hypot(v.x,v.z)*dt,got=Math.hypot(E.pos.x-ox,E.pos.z-oz);E.speed+=((dt>0?got/dt:0)-E.speed)*Math.min(1,dt*10);return want<1e-4?1:got/want;}
+function bossStep(E,dt,d,head){const B=E.bs,T=E.T;
+  if(E.face&&(B.ft=(B.ft||0)-dt)<=0){B.ft=0.07;bossFace().draw(B.flick>0?1:0.75);}if(B.flick>0)B.flick-=dt;
+  if(B.phase==='wait'){E.g.visible=false;bossBar(E);return true;}
+  if(B.phase==='intro'){B.t+=dt;E.g.visible=true;E.subY=-2*(1-easeO(Math.min(1,B.t/2.6)));faceToward(E,P.pos,dt,3);E.speed=0;
+    if(rnd()<dt*20)goreDrop(new V3(E.pos.x+(rnd()-0.5)*0.6,E.pos.y+0.05,E.pos.z+(rnd()-0.5)*0.6),new V3((rnd()-0.5)*0.5,1+rnd(),(rnd()-0.5)*0.5),0.006,new THREE.Color(0xbdb39a),0);
+    if(B.t>3){B.phase='fight';E.subY=0;E.aware=2;E.state='chase';}bossPose(E,dt);return true;}
+  // ---------------- the fight ----------------
+  const ph=bossPhase(E);if(ph!==B.ph){B.ph=ph;if(ph===2){bossSay(BOSS_LINES.p2);E.gun.visible=true;E.knife.visible=false;B.cd.shoot=0.8;}if(ph===3){bossSay(BOSS_LINES.p3);E.gun.visible=false;E.knife.visible=true;B.cd.blink=1;B.cd.echo=2;}stinger();B.stun=0.8;B.lunge=null;B.shot=null;}
+  for(const k in B.cd)B.cd[k]-=dt;
+  // it reels when it takes a lot quickly
+  const lost=B.lastHp-E.hp;B.lastHp=E.hp;if(lost>0){B.dmg.push([B.t,lost]);if(rnd()<0.12&&B.cd.talk<=0){B.cd.talk=7;bossSay(BOSS_LINES.hurt[Math.floor(rnd()*BOSS_LINES.hurt.length)]);}}
+  B.t+=dt;B.dmg=B.dmg.filter(q=>B.t-q[0]<0.8);if(B.dmg.reduce((a,q)=>a+q[1],0)>70&&B.stun<=0){B.stun=0.55;B.dmg=[];B.lunge=null;B.shot=null;}
+  // your movement, seen from it: it mirrors the way you circle
+  const pv=B.pv;if(B.pp){pv.set((P.pos.x-B.pp.x)/Math.max(dt,1e-3),0,(P.pos.z-B.pp.z)/Math.max(dt,1e-3));}else B.pp=new V3();B.pp.copy(P.pos);
+  const to=_bs1.set(P.pos.x-E.pos.x,0,P.pos.z-E.pos.z),dist=Math.max(0.01,to.length());to.divideScalar(dist);const side=_bs2.set(-to.z,0,to.x),pLat=pv.dot(side);
+  const eye=new V3(E.pos.x,E.pos.y+1.55,E.pos.z),see=los(eye,head);
+  // blinking (phase 3): gone in static, back in behind you
+  if(B.blink>0){B.blink-=dt;E.g.visible=rnd()<0.15;if(B.blink<=0){const f=lookDir(),q=bossSpot(P.pos,Math.atan2(-f.x,-f.z)+Math.PI*0+(rnd()-0.5),2.6)||bossSpot(P.pos,rnd()*6.3,3);
+      if(q){E.pos.copy(q);E.yaw=Math.atan2(P.pos.x-q.x,P.pos.z-q.z);}E.g.visible=true;bossStatic(E,1);B.cd.lunge=Math.min(B.cd.lunge,0.25);}
+    bossPose(E,dt);bossBar(E);return true;}
+  if(B.stun>0){B.stun-=dt;E.speed*=0.8;faceToward(E,P.pos,dt,3);bossPose(E,dt);bossBar(E);return true;}
+  // sidestep when you aim at it
+  if(!B.dodge&&!B.lunge&&B.cd.dodge<=0)for(const p of XR.held){if(!p||!p.gun)continue;p.m.updateWorldMatrix(true,false);const o=p.m.localToWorld(p.gun.def.muzzle.clone()),dd=new V3(0,0,-1).applyQuaternion(p.m.getWorldQuaternion(_bsQ)),c=new V3(E.pos.x,E.pos.y+1.2,E.pos.z).sub(o),L=c.length();
+    if(L<22&&dd.dot(c)/L>Math.cos(0.1)&&rnd()<(ph===3?0.9:0.65)){B.dodge={t:0.32,v:side.clone().multiplyScalar((rnd()<0.5?1:-1)*6.5)};B.cd.dodge=ph===3?1.0:1.7;whooshB();}break;}
+  if(B.dodge){B.dodge.t-=dt;bossMove(E,B.dodge.v,dt);faceToward(E,P.pos,dt,10);if(B.dodge.t<=0)B.dodge=null;bossPose(E,dt);bossBar(E);return true;}
+  // the lunge: wind up (you see it coming), dash at where you were, slash
+  if(B.lunge){const L=B.lunge;L.t+=dt;
+    if(L.t<L.wind){faceToward(E,P.pos,dt,8);E.speed*=0.85;L.dir.set(P.pos.x-E.pos.x,0,P.pos.z-E.pos.z).normalize();}
+    else if(L.t<L.wind+0.32){bossMove(E,_bs3.copy(L.dir).multiplyScalar(ph===3?8:7),dt);if(!L.hit){const hd=Math.hypot(head.x-E.pos.x,head.z-E.pos.z);if(hd<1.05&&los(eye,head)){L.hit=true;hurt(T.dmg);audPush(L.dir.clone().setLength(0.35));slashB();}}}
+    else if(L.t>L.wind+0.75)B.lunge=null;
+    bossPose(E,dt);bossBar(E);return true;}
+  // a burst from the pistol
+  if(B.shot){const S=B.shot;S.t+=dt;faceToward(E,P.pos,dt,10);E.speed*=0.85;if(S.t>=S.next&&S.n>0){S.n--;S.next=S.t+0.24;bossShoot(E,head,dist);}if(S.n<=0&&S.t>S.next+0.3)B.shot=null;bossPose(E,dt);bossBar(E);return true;}
+  // decide
+  if(ph===3&&B.cd.blink<=0){B.cd.blink=5+rnd()*2;B.blink=0.45;bossStatic(E,0.6);bossPose(E,dt);bossBar(E);return true;}
+  if(ph===3&&B.cd.echo<=0){B.cd.echo=7+rnd()*2;const n=B.echoes.filter(e=>!e.dead).length;for(let k=0;k<Math.min(2,3-n);k++)bossEcho(E);}
+  if(B.cd.lunge<=0&&see&&dist<(ph===3?3.6:3.0)){B.lunge={t:0,wind:ph===3?0.28:0.42,dir:to.clone(),hit:false};B.cd.lunge=ph===3?1.3+rnd()*0.7:1.8+rnd()*0.8;windB();bossPose(E,dt);bossBar(E);return true;}
+  if(ph===2&&B.cd.shoot<=0&&see&&dist>2.2){B.shot={t:0,n:3,next:0.4};B.cd.shoot=2.2+rnd()*1.0;bossPose(E,dt);bossBar(E);return true;}
+  // move: keep its distance, circle the opposite way to you
+  if((B.circT-=dt)<=0){B.circT=2.5+rnd()*2.5;B.circ=rnd()<0.5?1:-1;}
+  const want=ph===2?6:2.2,rad=(dist-want)*1.6,sp=ph===3?3.4:2.6,mv=_bs3.copy(to).multiplyScalar(clamp(rad,-sp,sp)).addScaledVector(side,clamp(-pLat*0.9+B.circ*1.1,-sp,sp));
+  if(!see)mv.copy(to).multiplyScalar(sp);   // you're hiding: come and find you
+  if(B.unstick>0){B.unstick-=dt;mv.addScaledVector(side,B.circ*3);}
+  const got=bossMove(E,mv,dt);if(got<0.3&&mv.lengthSq()>0.5){B.stuck+=dt;if(B.stuck>0.4){B.stuck=0;B.unstick=0.7;B.circ=-B.circ;}}else B.stuck=Math.max(0,B.stuck-dt);
+  faceToward(E,P.pos,dt,8);bossPose(E,dt);bossBar(E);return true;}
+function bossPose(E,dt){enemyKeepOut(E);E.g.position.set(E.pos.x,E.pos.y+(E.subY||0),E.pos.z);E.g.rotation.y=E.yaw;E.walk+=dt*E.speed*E.T.stride;E.T.anim(E,dt,{d:9});}
+// sounds and flashes
+function whooshB(){if(ac)nz(now(),0.25,900,0.6,0.16);}
+function windB(){if(!ac)return;const t=now();nz(t,0.35,3800,1.4,0.1);tone(t,90,0.35,0.12,'sawtooth',60);}
+function slashB(){if(!ac)return;const t=now();nz(t,0.12,2600,2.2,0.2);tone(t,140,0.1,0.15,'sine',60);}
+function bossStatic(E,k){if(ac){nz(now(),0.4,3000,0.5,0.14*k);}for(let i=0;i<14*k;i++)goreDrop(new V3(E.pos.x+(rnd()-0.5)*0.5,E.pos.y+0.3+rnd()*1.5,E.pos.z+(rnd()-0.5)*0.5),new V3((rnd()-0.5)*2,rnd()*1.5,(rnd()-0.5)*2),0.004,new THREE.Color(rnd()<0.5?0xd8d8d0:0x101010),0);}
+// a shot: from its muzzle at your head, more likely to miss if you're moving or far away
+function bossShoot(E,head,dist){E.g.updateMatrixWorld(true);const o=E.gun.localToWorld(GUN.pistol.muzzle.clone()),pv=E.bs.pv,mv=Math.hypot(pv.x,pv.z);
+  const hitP=clamp(0.6-mv*0.17-(dist>8?0.15:0),0.12,0.6),hit=rnd()<hitP&&los(o,head);
+  const aim=head.clone().add(new V3((rnd()-0.5)*(hit?0.1:1.4),(rnd()-0.5)*(hit?0.1:0.9)-0.1,(rnd()-0.5)*(hit?0.1:1.4))),d=aim.sub(o).normalize(),w=rayWalls(o,d,60);
+  const end=hit?head.clone():o.clone().addScaledVector(d,w.t);if(!hit&&w.n)bulletHole(end,new V3(w.n.x,w.n.y,w.n.z));
+  gunshotSnd(false);E.flash.visible=true;setTimeout(()=>{E.flash.visible=false;},50);noise(o,12);
+  // a streak of light where the bullet went
+  const g=new THREE.BufferGeometry().setFromPoints([o,end]),ln=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xffe0a0,transparent:true,opacity:0.8,fog:false}));LVL.add(ln);setTimeout(()=>{LVL.remove(ln);g.dispose();},60);
+  if(hit){hurt(9);vrHaptic(XR.left,1,80);vrHaptic(XR.right,1,80);}}
+function bossEcho(E){const q=bossSpot(P.pos,rnd()*6.3,4.5);if(!q)return;const e=makeEnemy('echo',q.x,q.y,q.z,[],{yaw:Math.atan2(P.pos.x-q.x,P.pos.z-q.z)});e.state='chase';e.aware=2;E.bs.echoes.push(e);bossStatic(e,0.6);}
+function echoStep(E,dt,d,head){const C=E.ec;C.t+=dt;if(E.face&&rnd()<0.3)E.face.visible=rnd()<0.85;
+  const to=new V3(P.pos.x-E.pos.x,0,P.pos.z-E.pos.z),dist=to.length();to.normalize();
+  if(C.lunge){C.lunge.t+=dt;if(C.lunge.t>0.3&&C.lunge.t<0.6){bossMove(E,to.clone().multiplyScalar(6),dt);if(!C.hit&&Math.hypot(head.x-E.pos.x,head.z-E.pos.z)<1.0){C.hit=true;hurt(E.T.dmg);slashB();}}if(C.lunge.t>0.9){C.lunge=null;if(C.hit){hurtEnemy(E,9,{noGore:true});return;}}}
+  else{if(dist<2.2)C.lunge={t:0};else bossMove(E,to.clone().multiplyScalar(E.T.run),dt);}
+  faceToward(E,P.pos,dt,8);enemyKeepOut(E);E.g.position.set(E.pos.x,E.pos.y,E.pos.z);E.g.rotation.y=E.yaw;E.walk+=dt*E.speed*E.T.stride;E.T.anim(E,dt,{d});
+  if(C.t>14)hurtEnemy(E,9,{noGore:true});}   // they don't last
+function echoPop(E){E.g.visible=false;bossStatic(E,1);if(ac)nz(now(),0.3,5000,0.8,0.12);}
+function bossDie(E){const B=E.bs;bossClear(E);bossSay(BOSS_LINES.die);bossStatic(E,1.5);E.knife.visible=E.gun.visible=false;P.flags.c4_boss_won=true;dread=0;
+  if(ac){const t=now();tone(t,300,2.5,0.2,'sawtooth',40);nz(t,2.5,1200,0.5,0.25);}
+  setTimeout(()=>{if(state==='play')sms('','The pen is free. The last page is waiting.',true);},3500);setTimeout(()=>{if(state==='play'&&CH.n===4)writeSave();},5000);}
+// ---- how it moves: the walk, the knife held low, the wind-up and the slash, the pistol pointed at you, the flinch
+function bossAnim(E,dt,c){if(c.dead){if(!E.rag)E.g.visible=false;return;}
+  const B=E.bs||{},mv=Math.min(1,E.speed/2.5),ph=E.walk;
+  E.legs.forEach((L,i)=>{const p=ph+i*Math.PI;L.hp.rotation.set(Math.sin(p)*0.55*mv,0,0);L.kn.rotation.set(0.1+Math.max(0,Math.sin(p-0.9))*1.0*mv,0,0);});
+  const lu=B.lunge,lk=lu?(lu.t<lu.wind?lu.t/lu.wind:1):0,dash=lu&&lu.t>=lu.wind&&lu.t<lu.wind+0.32,crouch=lu&&lu.t<lu.wind?0.12*lk:0;
+  E.hips.position.set(0,0.95-0.03*Math.abs(Math.cos(ph))*mv-crouch,0);
+  const dg=B.dodge?(B.dodge.v.dot(new V3(Math.cos(E.yaw),0,-Math.sin(E.yaw)))>0?-1:1):0;
+  E.torso.rotation.set(spr(E,'bTx',0.08+0.15*mv+(dash?0.45:0)+(lu&&!dash&&lu.t<lu.wind?0.25:0)-(B.stun>0?0.35:0),dt,160,14),spr(E,'bTy',dash?-0.5:lu&&lu.t<lu.wind?0.45:0,dt,200,16),spr(E,'bTz',dg*0.35,dt,120,12));
+  E.g.updateMatrixWorld(true);const hd=E.torso.worldToLocal(playerHead(new V3()));
+  // the head watches you, always
+  const ly=Math.atan2(hd.x,hd.z),lp=Math.atan2(hd.y-0.6,Math.hypot(hd.x,hd.z));E.head.rotation.set(spr(E,'bHx',clamp(-lp,-0.6,0.6)+(B.stun>0?-0.4:0),dt,200,15),spr(E,'bHy',clamp(ly,-1,1),dt,200,15),(B.flick>0?(rnd()-0.5)*0.6:0));
+  // arms (two-bone IK in the torso's space)
+  const arm=(i,tgt,pole)=>{const A=E.arms[i],L1=Math.abs(A.el.position.y),L2=Math.abs(A.hand.position.y),be=thIK(A.sh.position,tgt,L1,L2,pole,-1,_bsQ);A.sh.quaternion.copy(_bsQ);A.el.rotation.set(be,0,0);};
+  const sw=Math.sin(ph)*0.08*mv;let R,Lh;
+  if(B.shot||(B.ph===2&&!lu&&B.phase==='fight')){const dir=hd.clone().sub(E.arms[0].sh.position).normalize();R=E.arms[0].sh.position.clone().addScaledVector(dir,B.shot?0.52:0.35);if(!B.shot)R.y-=0.2;Lh=R.clone().add(new V3(0.07,-0.04,-0.04));}
+  else if(lu){if(lu.t<lu.wind)R=new V3(-0.32,0.62,-0.12);else{const k=clamp((lu.t-lu.wind)/0.3,0,1);R=new V3(-0.35+0.65*k,0.55-0.45*k,0.38);}Lh=new V3(0.28,0.2,0.25);}
+  else{R=new V3(-0.16,0.12+sw,0.34);Lh=new V3(0.2,0.2-sw,0.24);}
+  if(B.stun>0){R=new V3(-0.3,0.1,0.15);Lh=new V3(0.3,0.1,0.15);}
+  arm(0,R,new V3(-0.6,-0.7,-0.4));arm(1,Lh,new V3(0.6,-0.7,-0.4));
+  for(const A of E.arms)A.hand.rotation.set(-0.6,0,0);}
 
 // blood bits
 const DROPS=[];const dropG=new THREE.SphereGeometry(0.02,5,4);
@@ -2158,7 +2334,7 @@ function showCard(title,sub,lines,secs){const x=CARD.cv.getContext('2d');x.clear
   x.font='26px "Courier New",monospace';x.fillStyle='#9aa4aa';let y=300;for(const l of (lines||[]))for(const ln of wrap(l,52)){x.fillText(ln,512,y);y+=36;}CARD.tex.needsUpdate=true;CARD.T=CARD.t=secs||6;}
 function goChapter(n){if(state==='trans')return;state='trans';FADE.to=1;stinger();
   setTimeout(()=>{try{loadChapter(n);P.hp=Math.max(P.hp,70);writeSave();}catch(e){showErr(e);}
-    setTimeout(()=>{FADE.to=0;state='play';const C=CHAPTERS[n];showCard(n<5?'CHAPTER '+n:'EPILOGUE',C.name,C.cardLines||[],7);if(C.intro)C.intro();},400);},1300);}
+    setTimeout(()=>{FADE.to=0;state='play';const C=CHAPTERS[n];showCard(n!==5?'CHAPTER '+(CHNUM[n]||n):'EPILOGUE',C.name,C.cardLines||[],7);if(C.intro)C.intro();},400);},1300);}
 // ---------- rain (outdoors): streaks that fall around you, and the hiss of it ----------
 const RAIN={g:null,pos:null,n:900,snd:null};
 function rainStep(dt){if(!RAIN.g){const pos=new Float32Array(RAIN.n*6);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
@@ -2260,12 +2436,12 @@ function memToast(){vrToast('Memory found ('+P.memories+'/4)',4);}
 //  - Let go of the pistol by your right hip to holster it; let go of the rifle behind your right shoulder to sling it on your back.
 // Your hands close round the gun: a firing grip with your finger on the trigger, your other hand on the slide or the handguard.
 // Gunshots are LOUD: everything within about 30 m hears them. Ammo is scarce. Headshots do double damage.
-const GUN={pistol:{kind:'p',cap:12,dmg:26,rate:0.12,auto:false,travel:0.035,kick:0.2,yaw:0.05,climb:0,tilt:-0.39,gc:new V3(0,-0.0285,0.014),hu:0.016,
+const GUN={pistol:{kind:'p',cap:17,dmg:26,rate:0.12,auto:false,travel:0.035,kick:0.2,yaw:0.05,climb:0,tilt:-0.39,gc:new V3(0,-0.0285,0.014),hu:0.016,
     muzzle:new V3(0,0.0366,-0.137),well:new V3(0,-0.08,0.035),rack:[new V3(0,0.04,0.0),new V3(0,0.04,0.055)],light:new V3(0,-0.007,-0.134),port:new V3(0.014,0.04,-0.012),name:'pistol'},
   rifle:{kind:'r',cap:30,dmg:19,rate:0.085,auto:true,travel:0.07,kick:0.07,yaw:0.025,climb:0.04,tilt:-0.3,gc:new V3(0,-0.03,0.006),hu:0.008,
     muzzle:new V3(0,0.083,-0.678),well:new V3(0,-0.012,-0.135),rack:[new V3(0,0.1,0.02),new V3(0,0.1,0.06)],fore:[new V3(0,0.083,-0.21),new V3(0,0.083,-0.44)],
     light:new V3(0.034,0.083,-0.542),port:new V3(0.021,0.084,-0.115),sight:new V3(0,0.15,-0.026),sightR:0.0145,name:'rifle'}};
-const MAGOF={pmag:'p',rmag:'r'},MAGCAP={pmag:12,rmag:30};
+const MAGOF={pmag:'p',rmag:'r'},MAGCAP={pmag:17,rmag:30};
 HOLD.pistol={p:[0,0,0],r:[0,0,0]};HOLD.rifle={p:[0,0,0],r:[0,0,0]};HOLD.pmag={p:[0,0,-0.04],r:[-0.4,0,0]};HOLD.rmag={p:[0,0,-0.05],r:[-0.4,0,0]};
 // materials: a stippled polymer grip, brushed steel, flat dark earth magazines, glass, the light's lens, the green night-sight dots
 const GM=(()=>{const st=cvTex(64,64,(x,w,h)=>{x.fillStyle='#1d1e20';x.fillRect(0,0,w,h);for(let i=0;i<500;i++){const v=rnd()<0.5?10:34;x.fillStyle=`rgb(${v},${v},${v+2})`;x.fillRect(rnd()*w,rnd()*h,1.5,1.5);}},[3,3]);
@@ -2754,7 +2930,7 @@ CHAPTERS[3]={name:'Ashgrove',cardLines:['The service stairs come up behind the r
     makeDoor(12,0,5.5,'x',1,{ajar:0.6});makeDoor(22.5,0,5.5,'x',1,{});makeDoor(27,0,5.5,'x',1,{ajar:-0.5});
     KEYPAD.door=makeDoor(34,0,3.75,'z',1,{locked:true,metal:true});
     buildKeypad(33.8,1.25,5.15,-Math.PI/2,'0612',()=>{P.flags.c3_open=true;sms('UNKNOWN','you remembered your own number. i\'m almost proud of you.');});
-    EXIT.door=makeDoor(37.75,-3,15,'x',1,{locked:true,front:true,metal:true});EXIT.try=()=>goChapter(4);
+    EXIT.door=makeDoor(37.75,-3,15,'x',1,{locked:true,front:true,metal:true});EXIT.try=()=>goChapter(6);
     // ----- entrance hall -----
     block(5,0,0.6,8.5,1.05,1.6,MAT.wood);mesh(new THREE.SphereGeometry(0.04,10,6,0,6.3,0,1.6),MAT.metal,7.6,1.05,1.0);
     block(1,0,6.9,4,0.45,7.6,MAT.wood);block(5.5,0,6.9,8.5,0.45,7.6,MAT.wood);
@@ -2841,7 +3017,7 @@ function c4write(){if(C4.written)return;
 // writing: wherever the nib touches the last page it leaves ink (and you feel it scratch). Write enough and it's your
 // ending, if you remember enough to write it differently; if not, the pen is dry
 function c4ink(x){x.strokeStyle='#14102a';x.lineCap='round';x.lineWidth=3.2;for(const s of (C4.ink||[])){x.beginPath();x.moveTo(s[0],s[1]);x.lineTo(s[2],s[3]);x.stroke();}}
-function c4pen(i,p,dt){const st=C4.pst||(C4.pst=[null,null]),L=C4.book.worldToLocal(p.m.localToWorld(new V3(0,0,-0.09)));
+function c4pen(i,p,dt){if(!P.flags.c4_boss_won){if(C4.boss&&C4.boss.bs&&C4.boss.bs.phase==='wait')bossStart(C4.boss);return;}const st=C4.pst||(C4.pst=[null,null]),L=C4.book.worldToLocal(p.m.localToWorld(new V3(0,0,-0.09)));
   if(!(L.z<0.018&&L.z>-0.04&&L.x>0.03&&L.x<0.72&&Math.abs(L.y)<0.355)){st[i]=null;return;}   // the right-hand page only
   if(P.memories<3){st[i]=null;c4write();if(rnd()<dt*6)vrHaptic(i,0.15,20);return;}
   const cx=(L.x+0.75)/1.5*1024,cy=(1-(L.y+0.375)/0.75)*512,was=st[i];st[i]=[cx,cy];if(!was)return;const d=Math.hypot(cx-was[0],cy-was[1]);if(d<1.5||d>80)return;
@@ -2880,6 +3056,11 @@ CHAPTERS[4]={name:'The Inner Abyss',cardLines:['The stairs keep going down long 
     C4.book=mesh(new THREE.PlaneGeometry(1.5,0.75),new THREE.MeshBasicMaterial({map:C4.bookTex,fog:false,side:THREE.DoubleSide}),4.5,1.32,-45.55);C4.book.rotation.x=-1.0;
     mesh(box(1.58,0.8,0.05),colMat(0x3a1a10),4.5,1.29,-45.57).rotation.x=-1.0;
     C4.pen=pickup('pen',5.1,1.08,-45.0,'pen',()=>sms('THE MANUSCRIPT','careful. that\'s mine.'));
+    // the last fight: it steps out of the Manuscript when you set foot on the island. Broken pillars to hide behind, and
+    // a pistol, magazines and morphine left at the edge
+    C4.boss=makeEnemy('double',4.5,0,-43.2,[],{yaw:0});
+    for(const [x,z] of [[-1,-41],[10,-41],[-1,-50.5],[10,-50.5],[4.5,-40.2]]){block(x-0.5,0,z-0.5,x+0.5,2.2+rnd()*0.6,z+0.5,MAT.dark);mesh(box(1.1,0.25,1.1),MAT.conc,x,0.12,z);}
+    pickup('pistol',2.6,0.02,-37.2,'pistol');pickup('pmag',3.0,0.02,-37.0,'magazine');pickup('pmag',3.3,0.02,-37.3,'magazine');pickup('morphine',6.0,0.02,-37.1,'morphine');pickup('morphine',6.4,0.02,-37.4,'morphine');
     pointLight(4.5,3.2,-44.5,0xff4030,1.3,12);pointLight(4.5,1.8,-44.0,0xffe8c8,0.5,3);
     // the Manuscript: a towering shape of torn pages with a blank page for a face
     const fig=new THREE.Group();fig.position.set(4.5,0,-50);LVL.add(fig);C4.fig=fig;const PM=new THREE.MeshStandardMaterial({color:0xcfc6aa,roughness:1,side:THREE.DoubleSide}),IM=new THREE.MeshBasicMaterial({color:0x0a0505});
@@ -2911,6 +3092,8 @@ CHAPTERS[4]={name:'The Inner Abyss',cardLines:['The stairs keep going down long 
       // the Manuscript breathes, turns toward you, and shreds away if you write your own ending
       if(C4.fig){const f=C4.fig;f.scale.y=1+0.02*Math.sin(t*0.8);f.rotation.y=Math.atan2(P.pos.x-f.position.x,P.pos.z-f.position.z)*0.3;f.userData.arm1.rotation.z=0.15*Math.sin(t*0.6);f.userData['arm-1'].rotation.z=-0.15*Math.sin(t*0.6+1);
         if(C4.burn){C4.burn+=dt*0.25;f.scale.setScalar(Math.max(0.01,1-(C4.burn-1)*0.7));f.position.y=(C4.burn-1)*3;if(C4.burn>2.4){f.visible=false;}}}
+      // it comes for you as soon as you're on the island
+      if(C4.boss&&!P.flags.c4_boss_won&&!C4.boss.dead&&C4.boss.bs&&C4.boss.bs.phase==='wait'&&state==='play'&&P.pos.z<-38.3&&P.pos.x>-6&&P.pos.x<14){writeSave();bossStart(C4.boss);}
       // write on the last page with the pen
       if(!C4.written)for(let i=0;i<2;i++){const p=XR.held[i];if(p&&p.id==='pen')c4pen(i,p,dt);}};
     CH.useHeld=(p,i)=>{if(p.id!=='pen')return false;vrToast('Write on the last page of the book (the right-hand page) with the pen.',5);return true;};
@@ -2959,9 +3142,204 @@ CHAPTERS[5]={get name(){return MORNING()?'Morning':'Static';},get cardLines(){re
     CH.step=dt=>{if((C5.g-=dt)<=0){C5.g=4+rnd()*6;if(ac){const f=1400+rnd()*500;tone(now(),f,0.35,0.05,'sine',f*0.6);tone(now()+0.4,f*0.9,0.3,0.04,'sine',f*0.55);}}
       if((C5.w-=dt)<=0){C5.w=2.2+rnd()*1.5;if(ac)nz(now(),1.6,500,0.5,0.07,'lowpass');}glint.material.opacity=0.28+0.1*Math.sin(performance.now()/700);};}};
 const C5={g:3,w:1};
+// ================= two more chapters between Ashgrove and the Abyss =================
+// Order of play: 1 Apartment, 2 Rain, 3 Ashgrove, 6 Under Ashgrove, 7 Lindell Primary, 4 The Inner Abyss, 5 Epilogue.
+// (Internal numbers stay as they were so old saves still load; CHNUM is the number shown on the title cards.)
+const CHNUM={1:1,2:2,3:3,6:4,7:5,4:6};
+// new things to carry: a key and a pair of bolt cutters
+HOLD.key={p:[0,-0.005,-0.035],r:[-0.4,0,0]};HOLD.cutters={p:[0,-0.01,-0.12],r:[-0.3,0,0]};
+const _propMesh7=propMesh;
+propMesh=function(id,o){
+  if(id==='key'){const m=new THREE.Group(),br=colMat(0xb89040,{metalness:0.8,roughness:0.3});const bow=new THREE.Mesh(new THREE.TorusGeometry(0.012,0.004,6,14),br);bow.position.z=0.02;bow.rotation.y=Math.PI/2;m.add(bow);
+    const sh=new THREE.Mesh(box(0.004,0.006,0.045),br);sh.position.z=-0.012;m.add(sh);for(const z of [-0.03,-0.022]){const q=new THREE.Mesh(box(0.004,0.008,0.004),br);q.position.set(0,-0.005,z);m.add(q);};
+    const tag=new THREE.Mesh(box(0.002,0.03,0.045),colMat(o&&o.tagCol||0xc83020));tag.position.set(0,-0.012,0.05);m.add(tag);m.traverse(c=>{if(c.isMesh)c.castShadow=true;});return m;}
+  if(id==='cutters'){const m=new THREE.Group(),st=colMat(0x3a3c40,{metalness:0.7,roughness:0.4}),rd=colMat(0xb02018,{roughness:0.6});
+    for(const s of [-1,1]){const h=new THREE.Mesh(box(0.018,0.018,0.42),rd);h.position.set(s*0.025,0,0.12);h.rotation.y=s*0.06;m.add(h);const j=new THREE.Mesh(box(0.014,0.02,0.11),st);j.position.set(s*0.008,0,-0.13);j.rotation.y=-s*0.12;m.add(j);}
+    {const q=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.014,0.03,10),st);q.position.set(0,0,-0.07);m.add(q);};m.traverse(c=>{if(c.isMesh)c.castShadow=true;});return m;}
+  return _propMesh7(id,o);};
+// carrying it: in a hand or in the bag
+function carrying(id){return PROPS.some(p=>p.id===id&&(p.hand>=0||p.slot>=0));}
+function useUp(id){const p=PROPS.find(q=>q.id===id&&(q.hand>=0||q.slot>=0));if(p){if(p.hand>=0){XR.held[p.hand]=null;p.hand=-1;}if(p.slot>=0){SLOTS[p.slot].prop=null;p.slot=-1;}consumeProp(p);}}
+function heldNear(id,pt,r){for(let i=0;i<2;i++){const p=XR.held[i];if(p&&p.id===id&&p.m.getWorldPosition(new V3()).distanceTo(pt)<r)return i;}return -1;}
+// a lever on a wall (grab it to pull it)
+function lever(x,y,z,ry,label,act){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;LVL.add(g);
+  const plate=new THREE.Mesh(box(0.22,0.34,0.04),MAT.metal);g.add(plate);const arm=new THREE.Group();arm.position.z=0.03;g.add(arm);const h=new THREE.Mesh(box(0.03,0.2,0.03),MAT.dark);h.position.y=0.1;arm.add(h);
+  const kn=new THREE.Mesh(new THREE.SphereGeometry(0.03,8,6),colMat(0xb02018));kn.position.y=0.2;arm.add(kn);arm.rotation.x=0.6;
+  const L={g,arm,on:false};addInter({get pos(){return kn.getWorldPosition(new V3());},r:0.35,label,act:()=>{if(L.on)return;L.on=true;arm.rotation.x=-0.6;click();tone(now(),80,0.4,0.2,'square',40);act();}});return L;}
+
+// ---------- CHAPTER "4": Under Ashgrove ----------
+// The stairs from Ward B come out in the hospital's basement: the morgue, the laundry, the records archive, the pump room,
+// the boiler room. The only way on is the service lift at the far end, and it's dead. It needs power (a fuse in the
+// electrical room and the pump room breaker), and a key, which is locked in the archive. The archive code is on a toe tag.
+PAPERS.tag={lines:['TOE TAG','Drawer 3. Name: (blank)','Effects: 1 key, service lift.','Effects held in ARCHIVE.','Archive door code: 0311','(the 11th of March. you know that date.)']};
+PAPERS.hale2={lines:['Dr. Hale. Session 4, patient 0612:','Asked them to draw the voice.','They drew themselves. Same clothes, no face.','"It knows what I\'m going to do before I do it."','I said: then do something it wouldn\'t.']};
+PAPERS.staff={lines:['STAFF NOTICE','The lift only runs with BOTH breakers on.','Electrical room fuse keeps blowing: spares in the laundry.','Pump room breaker is the big red lever.','DO NOT go down after midnight.']};
+const C6={panel:null,panelTex:null,lights:[],box:new V3(23.75,1.3,-3.5)};
+function c6panel(){if(!C6.panelTex)return;const f=P.flags,x=C6.panelTex.image.getContext('2d');x.fillStyle='#050807';x.fillRect(0,0,256,128);x.font='bold 20px "Courier New",monospace';x.textAlign='left';
+  const row=(y,t,ok)=>{x.fillStyle=ok?'#40ff80':'#ff4030';x.fillText((ok?'■ ':'□ ')+t,14,y);};row(34,'FUSE  (ELEC)',f.c6_pw1);row(64,'PUMPS (PUMP RM)',f.c6_pw2);row(94,'KEY',f.c6_key);
+  x.fillStyle='#ccc';x.font='14px "Courier New",monospace';x.fillText(f.c6_pw1&&f.c6_pw2&&f.c6_key?'READY':'SERVICE LIFT',14,118);C6.panelTex.needsUpdate=true;}
+function c6power(){if(P.flags.c6_pw1&&P.flags.c6_pw2){for(const l of C6.lights)l.intensity=l.userData.on;sms('UNKNOWN','the lights. now they can see you too.');}c6panel();}
+CHAPTERS[6]={name:'Under Ashgrove',cardLines:['The stairs come out under the hospital. Somewhere a pump is dripping.'],spawn:new V3(2.5,0,3),yaw:-Math.PI/2,nav:{x0:-1,z0:-7,w:46,h:21},
+  env:{bg:0x0b0d0d,fog:0x0d1010,fogD:0.036,sky:0x2a3230,ground:0x080808,hemi:0.42,amb:0x161b1a,ambI:1.25},
+  intro(){setTimeout(()=>{if(CH.n===6)sms('UNKNOWN','the basement. they kept the ones nobody came for down here.');},5000);},
+  build(){const W=xmat('subtile'),C=MAT.conc,T=MAT.tile;
+    // ----- rooms -----
+    room(0,0,6,6,0,C);room(6,1.5,44,4.5,0,C);
+    room(6,4.5,16,13,0,T);room(16,4.5,24,13,0,T);room(24,4.5,34,13,0,MAT.floor);room(34,4.5,44,13,0,C);
+    room(6,-6,17,1.5,0,C);room(17,-6,24,1.5,0,C);room(24,-6,34,1.5,0,MAT.floor);room(34,-6,44,1.5,0,C);
+    // ----- walls -----
+    wallX(0,0,6,0,[],2.8,C);wallX(6,0,6,0,[],2.8,C);wallZ(0,0,6,0,[],2.8,C);wallZ(6,0,6,0,[[2.5,3.5]],2.8,W);
+    wallX(4.5,6,44,0,[[10,11],[19,20],[28,29],[38,39]],2.8,W);wallX(1.5,6,44,0,[[11,12],[20,21],[28,29],[38,39]],2.8,W);
+    wallZ(6,4.5,13,0,[],2.8,W);wallZ(16,4.5,13,0,[],2.8,W);wallZ(24,4.5,13,0,[],2.8,W);wallZ(34,4.5,13,0,[],2.8,W);wallX(13,6,44,0,[],2.8,W);
+    wallZ(6,-6,1.5,0,[],2.8,C);wallZ(17,-6,1.5,0,[],2.8,W);wallZ(24,-6,1.5,0,[],2.8,W);wallZ(34,-6,1.5,0,[],2.8,W);wallX(-6,6,44,0,[[38.5,39.5]],2.8,C);wallZ(44,-6,13,0,[],2.8,C);
+    // ----- doors -----
+    makeDoor(6,0,2.5,'z',1,{ajar:0.3});makeDoor(10,0,4.5,'x',1,{});makeDoor(19,0,4.5,'x',1,{ajar:0.4});makeDoor(38,0,4.5,'x',1,{metal:true});
+    makeDoor(11,0,1.5,'x',1,{ajar:-0.4});makeDoor(20,0,1.5,'x',1,{metal:true});makeDoor(28,0,1.5,'x',1,{ajar:0.5});makeDoor(38,0,1.5,'x',1,{});
+    KEYPAD.door=makeDoor(28,0,4.5,'x',1,{locked:true,metal:true});buildKeypad(27.6,1.25,4.4,Math.PI,'0311',()=>{sms('UNKNOWN','the eleventh of march. you remembered that one all on your own.');});
+    EXIT.door=makeDoor(38.5,0,-6,'x',1,{locked:true,front:true,metal:true});
+    EXIT.try=()=>{const f=P.flags;if(!f.c6_key&&carrying('key')){useUp('key');f.c6_key=true;click();c6panel();}
+      if(!f.c6_pw1||!f.c6_pw2){sms('','The lift is dead. The panel says it needs power: '+(!f.c6_pw1?'a fuse in the electrical room':'')+(!f.c6_pw1&&!f.c6_pw2?' and ':'')+(!f.c6_pw2?'the pump room breaker':'')+'.',true);return;}
+      if(!f.c6_key){sms('','There\'s a keyhole under the button. It won\'t move without the key.',true);return;}
+      tone(now(),180,1.2,0.15,'sawtooth',90);goChapter(7);};
+    // ----- the landing -----
+    sign(['B','BASEMENT'],0.6,0.4,0.08,1.9,3,Math.PI/2,'#d8d0a0','#2a2418');pointLight(3,2.2,3,0xffb070,0.5,6);
+    // ----- the morgue: steel tables, the drawer wall, a toe tag -----
+    block(6.3,0,12.1,15.7,2.3,13,MAT.metal);for(let i=0;i<6;i++)for(let j=0;j<3;j++){mesh(box(1.3,0.6,0.02),MAT.dark,7.0+i*1.55,0.45+j*0.72,12.09);mesh(box(0.18,0.04,0.04),MAT.metal,7.0+i*1.55,0.6+j*0.72,12.06);}
+    for(const x of [8.5,12.5]){block(x-1,0,7,x+1,0.85,8,MAT.metal);block(x-0.8,0.85,7.1,x+0.8,1.05,7.9,MAT.white,false);mesh(new THREE.SphereGeometry(0.13,10,8),MAT.white,x-0.75,1.05,7.5);}
+    pickup('note',9.2,1.06,7.5,'toe tag',()=>sms('UNKNOWN','drawer three is empty. it\'s been waiting a long time.'),{key:'tag'});
+    tubeLight(11,2.78,9,'flicker',0xd0fff0,0.7,8);
+    makeEnemy('crawler',13,0,10.5,[new V3(13,0,10.5),new V3(8,0,10),new V3(11,0,6)],{yaw:Math.PI});
+    // ----- laundry: machines, carts, the spare fuses -----
+    for(let i=0;i<4;i++){block(16.3+i*1.0,0,12.0,17.1+i*1.0,1.0,12.85,MAT.white);mesh(new THREE.CircleGeometry(0.25,16),MAT.dark,16.7+i*1.0,0.6,11.99).rotation.y=Math.PI;}
+    block(21.5,0,12.3,23.8,1.9,12.85,MAT.wood);block(17,0,6,18.2,0.9,7.2,MAT.fabric);block(20.5,0,8,21.7,0.9,9.2,MAT.fabric);
+    pickup('fuse',22.6,1.92,12.55,'fuse',()=>sms('','A spare fuse. The electrical room is across the corridor.',true));pickup('morphine',17.4,0.92,6.5,'morphine');
+    pointLight(20,2.3,9,0xffd8a0,0.45,6);
+    // ----- the archive (locked): shelves, a desk, the lift key -----
+    for(let r=0;r<3;r++)block(25,0,7+r*1.8,31,2.2,7.5+r*1.8,MAT.wood);block(31.5,0,10.5,33.6,0.8,12.6,MAT.wood);
+    pickup('key',32.4,0.82,11.6,'lift key',()=>sms('UNKNOWN','that opens the way down. are you sure you want it?'),{tagCol:0x20a040});
+    pickup('note',32.9,0.82,11.0,'session notes',()=>sms('UNKNOWN','he never met me. he only met you pretending to be fine.'),{key:'hale2'});
+    pointLight(32.5,2.0,11.5,0xffc070,0.55,5);makeEnemy('hush',28,0,12.2,[],{yaw:Math.PI});
+    // ----- the pump room: pumps, pipes, the big red breaker -----
+    for(const [x,z] of [[36.5,8],[40,8],[36.5,11],[40,11]]){mesh(new THREE.CylinderGeometry(0.55,0.6,1.3,14),MAT.metal,x,0.65,z);WALLS.push({x0:x-0.6,y0:0,z0:z-0.6,x1:x+0.6,y1:1.3,z1:z+0.6});mesh(new THREE.CylinderGeometry(0.09,0.09,1.5,8),MAT.dark,x,2.0,z);}
+    block(34.2,2.3,6,43.8,2.45,6.3,MAT.dark,false);
+    C6.lev=lever(43.9,1.3,9.5,-Math.PI/2,'Pump breaker',()=>{P.flags.c6_pw2=true;noise(new V3(39,0,9),26);sms('','The pumps cough and start up, loud enough to wake everything down here.',true);c6power();});
+    makeEnemy('drowned',41,0,6,[new V3(41,0,6),new V3(36,0,9.5),new V3(42,0,12)],{yaw:0});tubeLight(39,2.78,9.5,'dead');pointLight(39,2.0,7,0xff3020,0.35,6);
+    // ----- the boiler room: dark, a battery for your phone -----
+    mesh(new THREE.CylinderGeometry(1.4,1.4,2.4,18),colMat(0x3a2a22,{metalness:0.4,roughness:0.6}),11,1.2,-3);WALLS.push({x0:9.6,y0:0,z0:-4.4,x1:12.4,y1:2.4,z1:-1.6});
+    pointLight(11,0.6,-1.4,0xff6020,0.6,4);pickup('battery',15.8,0.02,-5.4,'AA battery');pickup('morphine',7.0,0.02,-5.4,'morphine');makeEnemy('blot',8.2,0,-1,[],{yaw:0});
+    // ----- electrical room: the fuse box -----
+    mesh(box(0.1,0.6,0.45),MAT.metal,23.9,1.3,-3.5);C6.led=mesh(new THREE.SphereGeometry(0.025,8,6),new THREE.MeshBasicMaterial({color:0xff2010}),23.84,1.55,-3.3);
+    C6.fuseIn=mesh(new THREE.CylinderGeometry(0.011,0.011,0.07,10),new THREE.MeshStandardMaterial({color:0xcfe6ff,transparent:true,opacity:0.6}),23.82,1.25,-3.5);C6.fuseIn.visible=false;
+    addInter({pos:C6.box.clone(),r:0.35,label:'Fuse box',act:()=>{if(!P.flags.c6_pw1)sms('','The fuse is blown. There are spares in the laundry.',true);}});
+    for(let i=0;i<5;i++)mesh(box(0.05,0.05,2.5),MAT.dark,23.85,2.2-i*0.15,-2.5);pointLight(20.5,2.2,-2,0x80a8ff,0.4,5);
+    // ----- staff room: somewhere to rest (a recorder) -----
+    block(26,0,-3.5,30,0.78,-2,MAT.wood);makeRecorder(28,0.83,-2.75);pickup('tape',27,0.8,-2.6,'cassette tape');pickup('tape',29,0.8,-2.9,'cassette tape');
+    pickup('note',26.5,0.8,-2.4,'staff notice',null,{key:'staff'});pointLight(28,2.2,-2.8,0xffb070,0.8,6);block(31.5,0,-5.8,33.8,1.9,-5.2,MAT.metal);
+    // ----- lift lobby -----
+    sign(['SERVICE LIFT'],1.2,0.3,39,2.45,-5.88,0,'#e8e0d0','#3a1010');
+    C6.panelTex=new THREE.CanvasTexture(document.createElement('canvas'));C6.panelTex.image.width=256;C6.panelTex.image.height=128;
+    C6.panel=mesh(new THREE.PlaneGeometry(0.5,0.25),new THREE.MeshBasicMaterial({map:C6.panelTex,fog:true}),40.2,1.4,-5.88);c6panel();pointLight(39,2.2,-4.5,0x80a8ff,0.4,5);
+    // ----- corridor lights: off until the power's back -----
+    for(const x of [9,15,21,27,33,39,43]){const tl=tubeLight(x,2.78,3,x===27||x===39?'flicker':'dead',0xd0fff0,0.9,8);}
+    for(const x of [12,24,36]){const l=pointLight(x,2.5,3,0xd8f0ff,0,9);l.userData.on=0.9;C6.lights.push(l);}
+    detailRooms();
+    // ----- the things down here -----
+    makeTwitcher(30,0,3,[new V3(8,0,3),new V3(42,0,3),new V3(39,0,-2),new V3(30,0,3)]);
+    makeTwitcher(14,0,-1,[new V3(14,0,-1),new V3(8,0,0.5),new V3(15,0,3),new V3(22,0,-3)]);
+    // ----- story -----
+    trigger('c6_corr',8,0,1.5,44,4.5,()=>sms('UNKNOWN','long corridor. you hate long corridors. i remember for you.'));
+    trigger('c6_morg',6.2,0,4.6,16,13,()=>sms('UNKNOWN','you used to think about this room. who\'d come. who wouldn\'t.'));
+    trigger('c6_lobby',34.2,0,-6,44,1.4,()=>sms('UNKNOWN','the lift goes down further than the building does. you\'ll see.'));
+    CH.step=dt=>{if(!P.flags.c6_pw1){const i=heldNear('fuse',C6.box,0.32);if(i>=0){const p=XR.held[i];consumeProp(p);XR.held[i]=null;vrHaptic(i,0.8,120);P.flags.c6_pw1=true;C6.fuseIn.visible=true;C6.led.material.color.setHex(0x30ff60);click();
+          tone(now(),60,1.4,0.22,'sawtooth',62);sms('UNKNOWN','one down.');noise(C6.box,12);c6power();}}};
+    CH.useHeld=(p,i)=>{if(p.id==='fuse'){vrToast('Hold the fuse up to the fuse box in the electrical room.',4);return true;}if(p.id==='key'){vrToast('Grab the lift door with the key in your other hand (or in your bag).',4);return true;}return false;};
+    CH.restore=()=>{if(P.flags.c6_pw1){C6.fuseIn.visible=true;C6.led.material.color.setHex(0x30ff60);}if(P.flags.c6_pw2&&C6.lev){C6.lev.on=true;C6.lev.arm.rotation.x=-0.6;}c6power();};}};
+LOOT[6]=[[1.5,0.5],[17.6,0.92,6.9],[21.1,0.92,8.6],[13.2,1.06,7.4],[31.8,0.82,11.2],[27.4,0.8,-3.2],[15.5,0.02,-0.5],[42.5,0.02,-5],[3.5,0.02,1],[22,0.02,-5.5]];
+
+// ---------- CHAPTER "5": Lindell Primary ----------
+// The lift opens into your old primary school, at night. Your classroom is still there: 4B, your desk, and the first
+// notebook you ever wrote in: the very first page of the Manuscript. The way down is through the gym (the Audience are
+// sitting on the bleachers, waiting for the show) to the basement door, which is chained. Bolt cutters are in the
+// janitor's closet; the janitor's key is in the nurse's office.
+PAPERS.kid={lines:['THE MANUSCRIPT','by me, age 9','','"there is a voice that writes what i do.','if i am good it writes nice things.','if i am bad it writes the end."','','(a gold star from Mrs. Okafor: "what a story!")']};
+PAPERS.okafor={lines:['Note to parents, from Mrs. Okafor (Year 4):','Your child is bright and very imaginative,','but seems to be carrying something heavy.','They told me a voice "won\'t let them stop writing".','Could we talk? Nobody came.']};
+PAPERS.janitor={lines:['JANITOR','Closet key is with the nurse (she keeps losing hers).','Basement door is CHAINED. Bolt cutters in the closet.','Do not let the kids in the gym after dark.','They are NOT kids.']};
+const C7={notebook:null};
+CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school corridor. It smells of floor polish and wet coats.'],spawn:new V3(2.5,0,5),yaw:-Math.PI/2,nav:{x0:-1,z0:-11,w:44,h:27},
+  env:{bg:0x0e0f14,fog:0x101219,fogD:0.032,sky:0x30364a,ground:0x0a0a0c,hemi:0.5,amb:0x1a1c26,ambI:1.3},
+  intro(){setTimeout(()=>{if(CH.n===7)sms('UNKNOWN','lindell primary. this is where we met. you were nine.');},5000);},
+  build(){const F=xmat('check'),W=xmat('asyl'),PL=xmat('plank');
+    // ----- rooms -----
+    room(0,0,8,10,0,F);room(8,3.5,40,6.5,0,F);
+    room(8,6.5,16,14,0,F);room(16,6.5,24,14,0,F);room(24,6.5,34,14,0,PL);room(34,6.5,40,14,0,MAT.tile);
+    room(8,-4,12,3.5,0,MAT.conc);room(12,-4,20,3.5,0,F);room(20,-4,26,3.5,0,MAT.tile);room(26,-10,40,3.5,0,PL,5.2);
+    // ----- walls -----
+    wallX(0,0,8,0,[],2.8,W);wallX(10,0,8,0,[],2.8,W);wallZ(0,0,10,0,[[4.5,5.5]],2.8,W);wallZ(8,0,10,0,[[4.5,5.5]],2.8,W);
+    wallX(6.5,8,40,0,[[11,12],[19,20],[28,29],[36,37]],2.8,W);wallX(14,8,40,0,[],2.8,W);for(const x of [16,24,34])wallZ(x,6.5,14,0,[],2.8,W);wallZ(40,-10,14,0,[],5.2,W);
+    wallX(3.5,8,26,0,[[9.5,10.5],[15.5,16.5],[22.5,23.5]],2.8,W);wallX(3.5,26,40,0,[[31,33]],5.2,W);wallZ(8,-4,3.5,0,[],2.8,W);wallZ(12,-4,3.5,0,[],2.8,W);wallZ(20,-4,3.5,0,[],2.8,W);wallZ(26,-10,3.5,0,[],5.2,W);
+    wallX(-4,8,26,0,[],2.8,W);wallX(-10,26,40,0,[[33,34]],5.2,W);
+    // ----- doors -----
+    makeDoor(0,0,4.5,'z',1,{locked:true,msg:'The front doors are chained from outside.'});makeDoor(8,0,4.5,'z',1,{ajar:0.8});
+    makeDoor(11,0,6.5,'x',1,{});makeDoor(19,0,6.5,'x',1,{ajar:0.5});makeDoor(28,0,6.5,'x',1,{});makeDoor(36,0,6.5,'x',1,{ajar:-0.4});
+    C7.jan=makeDoor(9.5,0,3.5,'x',1,{locked:true,msg:'JANITOR. Locked. The key isn\'t in it.'});makeDoor(15.5,0,3.5,'x',1,{});makeDoor(22.5,0,3.5,'x',1,{ajar:0.3});
+    EXIT.door=makeDoor(33,0,-10,'x',1,{locked:true,front:true,metal:true});
+    EXIT.try=()=>{if(!P.flags.c7_cut){if(carrying('cutters')){P.flags.c7_cut=true;C7.chain.visible=false;nz(now(),0.2,2600,2,0.3);tone(now(),900,0.08,0.2,'square',300);sms('','The chain snaps and slithers to the floor.',true);noise(new V3(33.5,0,-9.5),20);}
+        else{sms('','The basement door is chained shut. You\'d need something to cut it.',true);return;}}goChapter(4);};
+    // ----- entrance hall -----
+    sign(['LINDELL PRIMARY','"every story matters"'],2.0,0.55,4,2.1,9.9,Math.PI,'#f0e8c0','#1e3a6a');for(let i=0;i<8;i++)mesh(box(0.2,0.04,0.05),colMat([0xc83020,0x2060c0,0x30a040,0xe0b020][i%4]),1+i*0.5,1.2,9.95);
+    block(5.5,0,0.3,7.7,0.95,1.3,MAT.wood);pointLight(4,2.2,5,0xffd8a0,0.5,7);
+    // ----- corridor: lockers, kids' drawings, flickering lights -----
+    for(let x=8.5;x<39.5;x+=0.6){if([11,19,28,36].some(g=>x>g-0.6&&x<g+1.1))continue;block(x,0,6.05,x+0.55,1.7,6.45,colMat([0x3a5a8a,0x8a3a3a,0x3a7a4a][Math.floor(x)%3]));}
+    for(let i=0;i<10;i++){const p=mesh(new THREE.PlaneGeometry(0.3,0.22),new THREE.MeshStandardMaterial({map:signTex(['☺',''],'#203060','#f0ead0',64,48),roughness:0.9}),9+i*3,1.7,3.62);}
+    for(const x of [11,19,27,35])tubeLight(x,2.78,5,x===19||x===35?'flicker':x===27?'dead':'on',0xfff0d8,0.8,8);
+    // ----- 4A -----
+    const desks=(x0,z0,n,m)=>{for(let i=0;i<n;i++)for(let j=0;j<m;j++){block(x0+i*1.4,0,z0+j*1.3,x0+i*1.4+0.7,0.7,z0+j*1.3+0.5,MAT.wood);block(x0+i*1.4+0.15,0,z0+j*1.3+0.65,x0+i*1.4+0.55,0.42,z0+j*1.3+0.95,MAT.metal);}};
+    desks(9,8,5,3);block(9,0,12.8,15.5,0.9,13.6,MAT.wood);pickup('morphine',12,0.92,13.2,'morphine');pointLight(12,2.3,10,0x9ab0ff,0.35,6);
+    // ----- 4B: your class. Your desk, and the notebook -----
+    desks(17,8,5,3);mesh(box(5.5,1.4,0.04),colMat(0x1a2a20),20,1.6,13.9).receiveShadow=false;
+    sign(['4B','Mrs. Okafor'],0.6,0.3,19.5,2.3,6.58,0,'#202020','#e8e0c0');
+    C7.notebook=pickup('note',17.35,0.71,8.25,'old notebook',()=>{sms('UNKNOWN','your first page. the first time you let me hold the pen.');stinger();},{key:'kid'});
+    pickup('note',22,0.92,13.3,'note to parents',()=>sms('UNKNOWN','nobody came. i did. i always do.'),{key:'okafor'});block(19.5,0,12.8,23.5,0.9,13.6,MAT.wood);
+    pointLight(17.6,1.6,8.4,0xffe0a0,0.7,3.5);
+    // ----- library: shelves, a reading corner, the recorder -----
+    for(let r=0;r<3;r++)block(25,0,8+r*1.9,30.5,2.0,8.5+r*1.9,MAT.wood);block(31,0,12.6,33.8,1.9,13.8,MAT.wood);
+    block(31.5,0,8,33.5,0.75,10,MAT.wood);makeRecorder(32.5,0.8,9);pickup('tape',32,0.78,8.6,'cassette tape');pickup('tape',33,0.78,9.5,'cassette tape');pickup('battery',31.8,0.78,9.6,'AA battery');
+    pointLight(32.5,2.2,9.2,0xffb070,0.8,6);makeEnemy('crawler',27,0,13,[new V3(27,0,13),new V3(31,0,7.5),new V3(26,0,7.2)],{yaw:0});
+    // ----- nurse's office: the janitor's key -----
+    block(34.3,0,11.5,36.3,0.55,13.7,MAT.white);block(38.2,0,12.5,39.8,1.4,13.8,MAT.white);
+    pickup('key',39,1.42,13.1,'janitor\'s key',()=>sms('UNKNOWN','the nurse used to give you a plaster and send you back. every time.'),{tagCol:0x2060c0});pickup('morphine',38.6,1.42,13.3,'morphine');
+    pointLight(37,2.2,10,0xd0f0ff,0.45,5);
+    // ----- janitor's closet: bolt cutters -----
+    block(8.2,0,-3.8,11.8,1.9,-3.2,MAT.metal);pickup('cutters',10,0.02,-1.5,'bolt cutters',()=>sms('UNKNOWN','the basement. you never went down there. you were told not to.'));
+    pickup('note',8.6,1.92,-3.5,'janitor\'s note',null,{key:'janitor'});pointLight(10,2.1,-1,0xffd890,0.4,4);
+    // ----- principal's office -----
+    block(14,0,-1.5,18,0.8,-0.5,MAT.wood);block(12.2,0,-3.8,13.6,1.9,-2.4,MAT.wood);pointLight(16,2.2,-1,0xffc890,0.5,5);
+    makeEnemy('hush',16,0,1.5,[],{yaw:Math.PI});
+    // ----- toilets -----
+    for(let i=0;i<3;i++){block(20.2,0,-3.8+i*1.3,21.6,1.8,-3.75+i*1.3,MAT.white);}pointLight(23,2.2,0,0xc0ffe0,0.3,5);pickup('morphine',25.4,0.02,-3.6,'morphine');
+    // ----- the gym: high ceiling, bleachers, the Audience waiting for the show -----
+    for(let s=0;s<4;s++)block(26.2,0,-9.8+s*0,30-s*0.9,0.4+s*0.45,3.2,PL);
+    for(const x of [30,36])pointLight(x,4.6,-3,0xfff0d0,0.5,10);mesh(new THREE.TorusGeometry(0.23,0.02,6,16),colMat(0xd05020),39.3,3.05,-3).rotation.y=Math.PI/2;mesh(box(0.05,1.0,1.4),MAT.white,39.9,3.4,-3);
+    sign(['GO LINDELL!'],2.5,0.5,33,3.6,3.42,Math.PI,'#f0e0a0','#1e3a6a');
+    C7.chain=new THREE.Group();C7.chain.position.set(33.5,1.05,-9.88);LVL.add(C7.chain);for(let i=0;i<9;i++){const l=new THREE.Mesh(new THREE.TorusGeometry(0.04,0.01,6,10),MAT.metal);l.position.set(-0.4+i*0.1,Math.sin(i*0.7)*0.05,0.02);l.rotation.y=i%2?Math.PI/2:0;C7.chain.add(l);}
+    sign(['BASEMENT','NO PUPILS'],0.8,0.35,33.5,2.4,-9.88,0,'#e8e0d0','#3a1010');
+    makeAudience([[31.2,0,-6.5,Math.PI/2],[31.2,0,-4.5,Math.PI/2],[31.2,0,-2.5,Math.PI/2],[31.2,0,-8.3,Math.PI/2]],[26,-10,40,3.5,0]);
+    detailRooms();
+    // ----- the night staff -----
+    makeTwitcher(24,0,5,[new V3(10,0,5),new V3(38,0,5),new V3(30,0,5)]);
+    makeTwitcher(14,0,10,[new V3(14,0,10),new V3(10,0,8),new V3(11.5,0,5),new V3(15,0,12)]);
+    // ----- story -----
+    trigger('c7_corr',8.2,0,3.5,40,6.5,()=>sms('UNKNOWN','you ran down this corridor every morning so you wouldn\'t be late. i liked you then.'));
+    trigger('c7_4b',16.2,0,6.6,24,14,()=>sms('UNKNOWN','fourth desk from the door. still yours.'));
+    trigger('c7_gym',26.2,0,-10,40,3.4,()=>sms('UNKNOWN','assembly. everyone\'s here. they came to watch.'));
+    CH.step=dt=>{if(C7.jan&&C7.jan.locked){const i=heldNear('key',C7.jan.knob.getWorldPosition(new V3()),0.35);if(i>=0){C7.jan.locked=false;C7.jan.msg=null;const p=XR.held[i];consumeProp(p);XR.held[i]=null;click();vrHaptic(i,0.6,80);sms('','The key turns. The closet opens.',true);P.flags.c7_jan=true;}}};
+    CH.useHeld=(p,i)=>{if(p.id==='key'){vrToast('Hold the key to the janitor\'s closet door handle (south side of the corridor).',4);return true;}if(p.id==='cutters'){vrToast('Grab the chained basement door in the gym while you carry these.',4);return true;}return false;};
+    CH.restore=()=>{if(P.flags.c7_jan&&C7.jan){C7.jan.locked=false;C7.jan.msg=null;}if(P.flags.c7_cut)C7.chain.visible=false;};}};
+LOOT[7]=[[1.5,0.55],[12,0.72,9.2],[20.4,0.72,10.5],[26,0.02,11],[35,0.57,12],[16,0.82,-1],[24,0.02,-1],[38,0.02,-8],[6,0.97,0.8],[31,0.02,5]];
+
 // ---------- the title screen knows where your last tape is ----------
-$('#title .sub').textContent='A VR HORROR IN FIVE CHAPTERS';
-(()=>{const s=save0();if(s&&(s.ch||1)>1)$('#bcont').textContent='CONTINUE: '+((s.ch||1)<5?'CHAPTER '+s.ch:'EPILOGUE');})();
+$('#title .sub').textContent='A VR HORROR IN SEVEN CHAPTERS';
+(()=>{const s=save0();if(s&&(s.ch||1)>1)$('#bcont').textContent='CONTINUE: '+((s.ch||1)!==5?'CHAPTER '+(CHNUM[s.ch||1]||s.ch):'EPILOGUE');})();
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
