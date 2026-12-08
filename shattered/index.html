@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 27 · CLASSROOMS · THE TEACHER</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 28 · ENDLESS CHEST MAGS</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2111,6 +2111,19 @@ function releaseProp(i){const p=XR.held[i];if(!p)return;XR.held[i]=null;p.hand=-
   if(p.id==='phone')p.retT=0.75;   // a dropped phone finds its way back to your chest
   scene.add(p.m);p.m.position.copy(wp);p.m.quaternion.copy(wq);p.vel.copy(XR.hv[i]||new V3()).multiplyScalar(1.1);p.rest=false;p.spin=new V3((rnd()-0.5)*8,(rnd()-0.5)*8,(rnd()-0.5)*8).multiplyScalar(Math.min(1,p.vel.length()/3));}
 function dockPhone(p){p.chest=true;p.slot=-1;p.hand=-1;p.retT=0;p.rest=true;scene.add(p.m);p.m.scale.setScalar(1);if(PHONE.held&&!P.light&&P.battery>0){P.light=true;click();}tone(now(),700,0.05,0.12,'triangle');}
+// ---------- endless magazines: two pouches on the front of your chest (pistol on the left, rifle on the right). Reach to one
+// and grab: you pull out a full magazine, and another is already there. Every chapter.
+const MAGRIG={g:null,pts:{pmag:new V3(),rmag:new V3()},vis:{},loose:[]};
+function magRigStep(yaw){if(!MAGRIG.g){const g=new THREE.Group();scene.add(g);MAGRIG.g=g;const pm=colMat(0x1c1e1a,{roughness:0.95});
+    for(const [id,x] of [['pmag',-0.085],['rmag',0.085]]){const p=new THREE.Group();p.position.x=x;g.add(p);const pouch=new THREE.Mesh(box(id==='pmag'?0.045:0.07,0.11,0.035),pm);p.add(pouch);
+      const mg=magMesh(id);mg.scale.setScalar(id==='pmag'?0.9:0.62);mg.position.set(0,0.07,0);if(id==='rmag')mg.rotation.y=Math.PI/2;p.add(mg);MAGRIG.vis[id]=p;}}
+  const g=MAGRIG.g;g.position.copy(CHEST.w).add(new V3(0,-0.17,0.02).applyAxisAngle(new V3(0,1,0),yaw));g.rotation.set(0,yaw,0);g.updateMatrixWorld(true);
+  for(const id in MAGRIG.vis)MAGRIG.vis[id].getWorldPosition(MAGRIG.pts[id]);g.visible=XR_ON()||state==='play';
+  // don't let pulled-out magazines pile up on the floor: the oldest loose ones go
+  if((MAGRIG.ct=(MAGRIG.ct||0)-1)<=0){MAGRIG.ct=120;MAGRIG.loose=MAGRIG.loose.filter(p=>PROPS.includes(p));let free=MAGRIG.loose.filter(p=>p.hand<0&&p.slot<0);while(free.length>10){const p=free.shift();MAGRIG.loose.splice(MAGRIG.loose.indexOf(p),1);consumeProp(p);}}}
+function magRigGrab(i,h){let best=null,bd=0.12;for(const id in MAGRIG.pts){const d=MAGRIG.pts[id].distanceTo(h);if(d<bd){bd=d;best=id;}}if(!best)return false;
+  const p=pickup(best,h.x,h.y,h.z,best==='pmag'?'magazine':'rifle magazine');magAmmo(p,MAGCAP[best]);p.taken=true;holdProp(p,i);MAGRIG.loose.push(p);
+  tone(now(),900,0.03,0.08,'square');nz(now(),0.08,2000,2,0.1);vrHaptic(i,0.5,40);return true;}
 function bagSound(inn){nz(now(),0.12,inn?600:900,1.5,0.18);tone(now()+0.03,inn?240:320,0.06,0.08,'triangle');}
 function propsStep(dt){
   // the bag and chest mount ride along with your body: they turn when you turn, not every time you look around
@@ -2121,6 +2134,7 @@ function propsStep(dt){
   if(BODY.on)BAG.g.position.copy(toWorld(BODY.bagL));else BAG.g.position.set(head.x,hipY,head.z).add(new V3(-0.25,0,-0.03).applyAxisAngle(UPV,yaw));BAG.g.rotation.set(0,yaw,0.1);BAG.open.copy(BAG.g.localToWorld(new V3(0,0.09,0)));
   if(BODY.on)CHEST.w.copy(toWorld(BODY.chestL));   // on the front of your t-shirt
   else CHEST.w.set(head.x,head.y-Math.max(0.28,(head.y-P.pos.y)*0.18),head.z).add(new V3(0,0,-0.15).applyAxisAngle(UPV,yaw));
+  magRigStep(yaw);
   let nearBag=false,nearChest=false;for(let i=0;i<2;i++){const p=XR.held[i];if(!p||!XR.grip[i])continue;const gp=XR.grip[i].getWorldPosition(new V3());if(gp.distanceTo(BAG.open)<0.32)nearBag=true;if(p.id==='phone'&&gp.distanceTo(CHEST.w)<0.32)nearChest=true;}
   BAG.glow.visible=nearBag;CHEST.mark.visible=nearChest;CHEST.mark.position.copy(CHEST.w);CHEST.mark.rotation.set(0,yaw,0);
   BAG.g.updateMatrixWorld(true);
@@ -2243,6 +2257,8 @@ function handGrab(i){const g=XR.grip[i];if(!g||XR.held[i])return;const h=g.getWo
   if(gunGrabTry(i,h))return;
   // 1) reach into the bag: take the item nearest your hand
   if(h.distanceTo(BAG.open)<0.24){let bs=null,bd=9;for(const s of SLOTS){if(!s.prop)continue;const d=s.w.distanceTo(h);if(d<bd){bd=d;bs=s;}}if(bs){holdProp(bs.prop,i);bagSound(false);return;}}
+  // a magazine from the pouches on your chest (there's always another)
+  if(magRigGrab(i,h))return;
   // the phone clipped on your chest
   {const ph=PROPS.find(q=>q.chest);if(ph&&h.distanceTo(CHEST.w)<0.2){holdProp(ph,i);return;}}
   // 2) something lying around
