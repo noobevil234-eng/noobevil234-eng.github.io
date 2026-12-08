@@ -1443,9 +1443,9 @@ function memToast(){vrToast('Memory found ('+P.memories+'/4)',4);}
 //  - Let go of the pistol by your right hip to holster it; let go of the rifle behind your right shoulder to sling it on your back.
 // Your hands close round the gun: a firing grip with your finger on the trigger, your other hand on the slide or the handguard.
 // Gunshots are LOUD: everything within about 30 m hears them. Ammo is scarce. Headshots do double damage.
-const GUN={pistol:{kind:'p',cap:12,dmg:26,rate:0.12,auto:false,travel:0.035,kick:0.2,yaw:0.05,climb:0,tilt:-0.22,gc:new V3(0,-0.03,0.012),
-    muzzle:new V3(0,0.054,-0.142),well:new V3(0,-0.09,0.024),rack:[new V3(0,0.06,-0.02),new V3(0,0.06,0.065)],light:new V3(0,0.017,-0.126),port:new V3(0.016,0.062,-0.022),name:'pistol'},
-  rifle:{kind:'r',cap:30,dmg:19,rate:0.085,auto:true,travel:0.07,kick:0.07,yaw:0.025,climb:0.04,tilt:-0.3,gc:new V3(0,-0.03,0.006),
+const GUN={pistol:{kind:'p',cap:12,dmg:26,rate:0.12,auto:false,travel:0.035,kick:0.2,yaw:0.05,climb:0,tilt:-0.39,gc:new V3(0,-0.0285,0.014),hu:0.016,
+    muzzle:new V3(0,0.0366,-0.137),well:new V3(0,-0.08,0.035),rack:[new V3(0,0.04,0.0),new V3(0,0.04,0.055)],light:new V3(0,-0.007,-0.134),port:new V3(0.014,0.04,-0.012),name:'pistol'},
+  rifle:{kind:'r',cap:30,dmg:19,rate:0.085,auto:true,travel:0.07,kick:0.07,yaw:0.025,climb:0.04,tilt:-0.3,gc:new V3(0,-0.03,0.006),hu:0.008,
     muzzle:new V3(0,0.083,-0.678),well:new V3(0,-0.012,-0.135),rack:[new V3(0,0.1,0.02),new V3(0,0.1,0.06)],fore:[new V3(0,0.083,-0.21),new V3(0,0.083,-0.44)],
     light:new V3(0.034,0.083,-0.542),port:new V3(0.021,0.084,-0.115),sight:new V3(0,0.15,-0.026),sightR:0.0145,name:'rifle'}};
 const MAGOF={pmag:'p',rmag:'r'},MAGCAP={pmag:12,rmag:30};
@@ -1453,7 +1453,10 @@ HOLD.pistol={p:[0,0,0],r:[0,0,0]};HOLD.rifle={p:[0,0,0],r:[0,0,0]};HOLD.pmag={p:
 // materials: a stippled polymer grip, brushed steel, flat dark earth magazines, glass, the light's lens, the green night-sight dots
 const GM=(()=>{const st=cvTex(64,64,(x,w,h)=>{x.fillStyle='#1d1e20';x.fillRect(0,0,w,h);for(let i=0;i<500;i++){const v=rnd()<0.5?10:34;x.fillStyle=`rgb(${v},${v},${v+2})`;x.fillRect(rnd()*w,rnd()*h,1.5,1.5);}},[3,3]);
   const sl=cvTex(64,64,(x,w,h)=>{x.fillStyle='#2e3034';x.fillRect(0,0,w,h);for(let i=0;i<300;i++){x.fillStyle=`rgba(255,255,255,${rnd()*0.05})`;x.fillRect(rnd()*w,rnd()*h,3,1);}});
-  return {poly:colMat(0x1b1c1e,{roughness:0.55}),grip:new THREE.MeshStandardMaterial({map:st,roughness:0.9}),slide:new THREE.MeshStandardMaterial({map:sl,color:0xb8bcc4,metalness:0.75,roughness:0.32}),
+  const sq=cvTex(64,64,(x,w,h)=>{x.fillStyle='#232427';x.fillRect(0,0,w,h);for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle='#060607';x.fillRect(i*8+1.5,j*8+1.5,5,5);x.fillStyle='#1d1e21';x.fillRect(i*8+1.5,j*8+1.5,5,1.2);}},[1.8,3.2]);
+  const fr=cvTex(64,64,(x,w,h)=>{x.fillStyle='#1f2023';x.fillRect(0,0,w,h);for(let i=0;i<700;i++){const v=rnd()<0.5?12:52;x.fillStyle=`rgb(${v},${v},${v+3})`;x.fillRect(rnd()*w,rnd()*h,1,1);}},[3,3]);
+  return {poly:colMat(0x1b1c1e,{roughness:0.55}),grip:new THREE.MeshStandardMaterial({map:st,roughness:0.9}),pgrip:new THREE.MeshStandardMaterial({map:sq,roughness:0.85}),frame:new THREE.MeshStandardMaterial({map:fr,roughness:0.8}),
+    orange:colMat(0xff6a1a,{roughness:0.6}),slide:new THREE.MeshStandardMaterial({map:sl,color:0x8a8e96,metalness:0.6,roughness:0.38}),
     steel:colMat(0x3a3c40,{metalness:0.8,roughness:0.3}),dark:colMat(0x0c0d0e,{metalness:0.4,roughness:0.55}),brass:colMat(0xc89a3a,{metalness:0.85,roughness:0.3}),
     rec:colMat(0x232427,{metalness:0.55,roughness:0.42}),mag:colMat(0x141516,{roughness:0.78}),mag2:colMat(0x1e1f21,{roughness:0.7}),tube:new THREE.MeshStandardMaterial({color:0x0c0d0e,metalness:0.4,roughness:0.55,side:THREE.DoubleSide}),
     glass:new THREE.MeshStandardMaterial({color:0x223344,transparent:true,opacity:0.22,roughness:0.05,metalness:0.2,depthWrite:false}),
@@ -1474,35 +1477,40 @@ function gmerge(par){par.updateMatrixWorld(true);const inv=new THREE.Matrix4().c
     for(const m of ms)m.parent.remove(m);const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(P,3));G.setAttribute('normal',new THREE.BufferAttribute(N,3));G.setAttribute('uv',new THREE.BufferAttribute(U,2));G.setIndex(new THREE.BufferAttribute(I,1));G.computeBoundingSphere();par.add(new THREE.Mesh(G,mat));}}
 // magazines: the top round shows while there's ammo in it
 function magMesh(id){const g=new THREE.Group();let top;
-  if(id==='pmag'){gbox(g,0.021,0.104,0.031,GM.steel,0,0,0);gbox(g,0.022,0.09,0.004,GM.dark,0,-0.004,0.016);gbox(g,0.026,0.013,0.038,GM.poly,0,-0.057,0.003);
-    for(let k=0;k<3;k++){const w=gdisc(g,0.0018,GM.hole,0.0107,-0.03+k*0.022,0,true);w.rotation.y=Math.PI/2;}top=gcyl(g,0.0045,0.02,GM.brass,0,0.054,0);}
+  if(id==='pmag'){gbox(g,0.022,0.098,0.031,GM.mag,0,-0.003,0);gbox(g,0.019,0.01,0.028,GM.mag2,0,0.049,-0.0005);gbox(g,0.0226,0.012,0.006,GM.mag2,0,0.022,-0.0135);
+    gbox(g,0.016,0.004,0.025,GM.orange,0,0.0532,0);gbox(g,0.027,0.009,0.041,GM.mag,0,-0.056,-0.002,0.33);gbox(g,0.0272,0.003,0.03,GM.mag2,0,-0.0605,0.002,0.33);
+    top=gcyl(g,0.0045,0.019,GM.brass,0,0.0575,0);}
   else{// a 30-round PMAG: straight at the top, curving forward, the waffle panels low down, a wide base plate
     const lo=new THREE.Group();lo.position.set(0,-0.05,-0.009);lo.rotation.x=0.22;g.add(lo);
     gbox(g,0.024,0.08,0.064,GM.mag,0,0.025,0);gbox(lo,0.024,0.082,0.062,GM.mag,0,0,0);gbox(g,0.0256,0.007,0.066,GM.mag2,0,0.052,0);gbox(g,0.0254,0.03,0.05,GM.mag2,0,0.02,0.002);
     for(const y of [0.016,-0.012])for(const z of [-0.015,0.015])gbox(lo,0.0258,0.022,0.024,GM.mag2,0,y,z);gbox(lo,0.03,0.013,0.068,GM.poly,0,-0.046,0.002);
     top=gcyl(g,0.0055,0.03,GM.brass,0,0.067,0);}
   top.userData.keep=true;gmerge(g);g.userData.top=top;return g;}
-function pistolMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(body);
-  // frame: textured grip with its backstrap, beavertail and finger grooves; magwell flare
-  gbox(body,0.03,0.112,0.045,GM.grip,0,-0.03,0.012,-0.22);gbox(body,0.026,0.075,0.008,GM.poly,0,-0.024,0.037,-0.22);gbox(body,0.028,0.012,0.03,GM.poly,0,0.021,0.042,0.3);
-  for(let k=0;k<3;k++)gbox(body,0.031,0.006,0.008,GM.poly,0,-0.012-k*0.022,-0.012+k*0.005,-0.22);gbox(body,0.034,0.016,0.052,GM.poly,0,-0.086,0.026,-0.22);
-  // under the slide: dust cover, accessory rail, trigger guard, trigger (with its safety blade), slide stop, takedown pins
-  gbox(body,0.029,0.022,0.12,GM.poly,0,0.031,-0.075);for(let k=0;k<3;k++)gbox(body,0.024,0.005,0.007,GM.dark,0,0.0195,-0.088-k*0.014);
-  gbox(body,0.012,0.006,0.05,GM.poly,0,-0.013,-0.034);gbox(body,0.012,0.03,0.006,GM.poly,0,0.002,-0.058,0.2);
-  gbox(body,0.006,0.02,0.006,GM.steel,0,0.006,-0.03,0.3);gbox(body,0.0025,0.012,0.003,GM.dark,0,0.003,-0.034,0.3);
-  gbox(body,0.003,0.006,0.016,GM.steel,-0.0158,0.043,-0.03);for(const sx of [-1,1])gbox(body,0.003,0.008,0.008,GM.dark,sx*0.0158,0.02,-0.007);
-  // the slide (it moves): rounded top, front and rear serrations, ejection port, extractor, sights with glowing dots
+function pistolMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(body);const F=GM.frame,K=GM.dark,T=GUN.pistol.tilt;
+  // frame: the part under the slide (out to the front of the dust cover), a long beavertail, the textured patch above the trigger guard, rail slots
+  gbox(body,0.027,0.019,0.177,F,0,0.0135,-0.038);gbox(body,0.022,0.007,0.017,F,0,0.0172,0.0565,0.12);gbox(body,0.0276,0.0085,0.034,GM.pgrip,0,0.0178,-0.0735);
+  for(let k=0;k<2;k++)gbox(body,0.0272,0.0016,0.004,K,0,0.0042,-0.1-k*0.013);
+  // grip: raked like the photo, covered in raised squares, a flared magwell at the bottom, magazine release on both sides
+  gbox(body,0.031,0.09,0.052,GM.pgrip,0,-0.0265,0.0135,T);gbox(body,0.029,0.032,0.024,GM.pgrip,0,0.002,0.034,T);gbox(body,0.035,0.014,0.06,F,0,-0.077,0.034,T);
+  for(const sx of [-1,1])gbox(body,0.003,0.009,0.011,K,sx*0.0165,-0.0114,-0.0078,T);
+  // a square-fronted trigger guard and a flat-faced trigger with its safety blade
+  gbox(body,0.012,0.005,0.054,F,0,-0.0242,-0.047);gbox(body,0.012,0.0304,0.006,F,0,-0.0116,-0.0716);
+  gbox(body,0.006,0.026,0.005,K,0,-0.009,-0.0378,0.4);gbox(body,0.0025,0.014,0.003,GM.steel,0,-0.006,-0.0398,0.4);
+  // controls on both sides: slide stop lever, takedown lever
+  for(const sx of [-1,1]){gbox(body,0.003,0.005,0.018,K,sx*0.0145,0.0205,-0.007);gbox(body,0.003,0.006,0.004,K,sx*0.0143,0.0132,-0.0488);}
+  // the slide (it moves): bevelled top, narrower nose, deep serrations front and back, ejection port with the barrel showing, sights with glowing dots
   const slide=new THREE.Group();body.add(slide);
-  gbox(slide,0.0285,0.027,0.188,GM.slide,0,0.054,-0.043);gbox(slide,0.022,0.009,0.186,GM.slide,0,0.071,-0.043);gbox(slide,0.0287,0.034,0.004,GM.dark,0,0.058,0.0515);
-  for(let k=0;k<7;k++)for(const sx of [-1,1])gbox(slide,0.0018,0.022,0.0022,GM.dark,sx*0.0143,0.056,0.022+k*0.0042);
-  for(let k=0;k<4;k++)for(const sx of [-1,1])gbox(slide,0.0018,0.018,0.0022,GM.dark,sx*0.0143,0.056,-0.118+k*0.0045);
-  gbox(slide,0.0025,0.015,0.034,GM.dark,0.0138,0.063,-0.022);gbox(slide,0.0025,0.004,0.014,GM.steel,0.0146,0.066,-0.002);
-  gbox(slide,0.0035,0.007,0.005,GM.dark,0,0.0785,-0.128);gdisc(slide,0.0013,GM.trit,0,0.0795,-0.1252,true);
-  for(const sx of [-1,1]){gbox(slide,0.005,0.008,0.005,GM.dark,sx*0.0055,0.079,0.045);gdisc(slide,0.0013,GM.trit,sx*0.0055,0.0795,0.0476,true);}
-  // the end of the barrel and the guide rod; a light under the rail
-  gcyl(body,0.0058,0.006,GM.steel,0,0.054,-0.138);gdisc(body,0.0042,GM.hole,0,0.054,-0.1412);gcyl(body,0.0034,0.006,GM.steel,0,0.034,-0.138);
-  const lt=new THREE.Group();lt.position.set(0,0.008,-0.098);body.add(lt);gcyl(lt,0.0115,0.052,GM.poly,0,0,0,10);gbox(lt,0.02,0.008,0.03,GM.poly,0,0.009,0.01);const lens=gdisc(lt,0.0095,GM.lens.clone(),0,0,-0.0262);
-  const mag=magMesh('pmag');mag.position.set(0,-0.033,0.016);mag.rotation.x=-0.22;body.add(mag);
+  gbox(slide,0.026,0.019,0.185,GM.slide,0,0.0325,-0.0413);gbox(slide,0.02,0.0045,0.183,GM.slide,0,0.0442,-0.0413);gbox(slide,0.0222,0.0165,0.006,GM.slide,0,0.034,-0.1365);
+  gbox(slide,0.0262,0.02,0.003,K,0,0.0335,0.0505);
+  for(let k=0;k<6;k++)for(const sx of [-1,1])gbox(slide,0.0018,0.017,0.0024,K,sx*0.0131,0.0335,0.0366-k*0.0058);
+  for(let k=0;k<7;k++)for(const sx of [-1,1])gbox(slide,0.0018,0.017,0.0024,K,sx*0.0131,0.0335,-0.086-k*0.006);
+  gbox(slide,0.0024,0.0072,0.036,K,0.0127,0.0378,-0.012);gbox(slide,0.0016,0.0042,0.026,GM.steel,0.0133,0.0382,-0.016);gbox(slide,0.002,0.005,0.006,GM.steel,0.0136,0.0378,0.0085);
+  gbox(slide,0.016,0.003,0.008,K,0,0.0478,0.042);for(const sx of [-1,1]){gbox(slide,0.005,0.006,0.008,K,sx*0.0055,0.0495,0.042);gdisc(slide,0.0013,GM.trit,sx*0.0055,0.0498,0.0461,true);}
+  gbox(slide,0.0035,0.0065,0.005,K,0,0.0497,-0.1295);gdisc(slide,0.0013,GM.trit,0,0.0502,-0.1269,true);
+  // the end of the barrel and the guide rod (they stay put when the slide locks back); a light on the rail
+  gcyl(body,0.0056,0.006,GM.steel,0,0.0366,-0.1335);gdisc(body,0.0042,GM.hole,0,0.0366,-0.1366);gcyl(body,0.003,0.006,GM.steel,0,0.0245,-0.1335);
+  const lt=new THREE.Group();lt.position.set(0,-0.007,-0.106);body.add(lt);gcyl(lt,0.0115,0.052,GM.poly,0,0,0,10);gbox(lt,0.02,0.007,0.03,GM.poly,0,0.0095,0.006);const lens=gdisc(lt,0.0095,GM.lens.clone(),0,0,-0.0262);
+  const mag=magMesh('pmag');mag.position.set(0,-0.0346,0.0081);mag.rotation.x=T;body.add(mag);
   for(const o of [slide,lt,mag])o.userData.keep=true;gmerge(body);gmerge(slide);gmerge(lt);
   m.userData={body,slide,mag,lens,muzzleFX:muzzleFX(m,GUN.pistol.muzzle)};return m;}
 function rifleMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(body);const R=GM.rec,K=GM.dark,PL=GM.mag;
@@ -1641,10 +1649,10 @@ function handInGun(s,palm,back,fingers){const z=fingers.clone().normalize().nega
 const MAINHOLD={};
 function mainHold(id,s){const k=id+s;if(MAINHOLD[k])return MAINHOLD[k];const D=GUN[id],X=new V3(1,0,0),U=new V3(0,1,0).applyAxisAngle(X,D.tilt),Bk=new V3().crossVectors(X,U);
   // palm flat on the outside of the grip, set back so the fingers wrap round the front; the index finger level with the trigger
-  return MAINHOLD[k]=handInGun(s,D.gc.clone().addScaledVector(X,0.031*s).addScaledVector(Bk,0.02).addScaledVector(U,0.008),X.clone().multiplyScalar(s),Bk.clone().negate());}
+  return MAINHOLD[k]=handInGun(s,D.gc.clone().addScaledVector(X,0.031*s).addScaledVector(Bk,0.02).addScaledVector(U,D.hu),X.clone().multiplyScalar(s),Bk.clone().negate());}
 function offHold(p,s,g){const D=p.gun.def,sl=p.gun.slide*D.travel;
   if(g.part==='fore')return handInGun(s,new V3(s*0.022,0.04,g.z),new V3(0.3*s,-1,0),new V3(-s,0.2,0));            // under the handguard, fingers round the far side
-  if(D.kind==='p')return handInGun(s,new V3(s*0.016,0.093,0.03+sl),new V3(0.3*s,1,0),new V3(-s,-0.4,0));             // overhand on the back of the slide
+  if(D.kind==='p')return handInGun(s,new V3(s*0.015,0.064,0.024+sl),new V3(0.3*s,1,0),new V3(-s,-0.4,0));             // overhand on the back of the slide
   return handInGun(s,new V3(s*0.018,0.124,0.075+sl),new V3(0.3*s,1,0.25),new V3(-s,-0.3,-0.2));}                       // fingers hooked over the charging handle
 // the thumb on the gun hand wraps behind the grip and lies along the far side of the frame: [x curl, y swing] per bone
 const GRIPTH=[[-1.3,-0.4],[0.9,0],[0.2,0]];
