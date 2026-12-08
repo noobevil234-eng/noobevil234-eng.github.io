@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). v2: bag, chest torch, trigger doors, finger hands, lighting.
+# Shattered Static Quest app (Bubblewrap). Build for Update 22: knife grip, throat stabs, knife weight, gore + ragdolls, the Audience, guns.
