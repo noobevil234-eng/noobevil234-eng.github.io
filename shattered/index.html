@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 20 · KNIFE WEIGHT · SLICE, STAB, RIP</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 21 · THROAT STABS · KNIFE WEIGHT</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -442,7 +442,8 @@ function enemyMove(E,tgt,sp,dt){const T=E.T,goal=tgt;
   const nx=E.pos.x+Math.sin(E.yaw)*sp*dt,nz=E.pos.z+Math.cos(E.yaw)*sp*dt;_ep.set(nx,E.pos.y,nz);collide(_ep,T.rad||0.3,1.8);E.pos.x=_ep.x;E.pos.z=_ep.z;return true;}
 function faceToward(E,p,dt,k){const ty=Math.atan2(p.x-E.pos.x,p.z-E.pos.z);let dy=ty-E.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.yaw+=dy*Math.min(1,dt*(k||6));}
 function enemyStep(E,dt){const T=E.T;E.t+=dt;if(E.wounds||E.fount)goreTick(E,dt);
-  if(E.dead){E.deadT+=dt;if(E.rag){ragStep(E,dt);return;}E.g.position.set(E.pos.x,E.pos.y+(E.subY||0),E.pos.z);E.g.rotation.y=E.yaw;T.anim(E,dt,{dead:true,d:99});return;}
+  if(E.dead){E.deadT+=dt;if(E.rag){ragStep(E,dt);if(E.throat)throatDead(E,dt);return;}E.g.position.set(E.pos.x,E.pos.y+(E.subY||0),E.pos.z);E.g.rotation.y=E.yaw;T.anim(E,dt,{dead:true,d:99});return;}
+  if(E.throat&&throatStep(E,dt))return;   // stabbed in the throat: dying on its feet
   if(E.pinned){E.pinned=false;E.g.position.set(E.pos.x+(rnd()-0.5)*0.006,E.pos.y+(E.subY||0),E.pos.z+(rnd()-0.5)*0.006);E.g.rotation.y=E.yaw;return;}   // held on a blade: stuck, shaking
   const head=playerHead(_hp),d=Math.hypot(head.x-E.pos.x,head.z-E.pos.z),sameFloor=Math.abs(P.pos.y-E.pos.y)<1.5;
   if(T.pre&&T.pre(E,dt,d,head,sameFloor))return;   // its own special states (under the water, frozen while watched...)
@@ -1256,12 +1257,13 @@ function knifeCutAdd(E,cap,len,v){const th=SEVER_AT[cap.kind];if(!th)return;if(c
   const c=E.cutLen||(E.cutLen={}),key=cap.kind+cap.a;c[key]=(c[key]||0)+len;
   if(c[key]>=lim&&goreSever(E,cap,v)){for(const K of KN)if(K&&K.stuck&&K.stuck.E===E&&(K.stuck.cap.k===cap.k||!goreSeen(K.stuck.g,E.g))){K.stuck=null;if(E.rag)E.rag.pin=null;}
     if(cap.kind==='neck'){E.headGone=true;if(!E.dead)hurtEnemy(E,999,{p:cap.A.clone(),d:new V3(0,1,0),knife:true,noGore:true,f:0.5});}}}
-function knifeStab(K,i,E,cap,axis,ax,mh,entry){const col=bloodCol(E.T);cap.g.updateMatrixWorld(true);
+function knifeStab(K,i,E,cap,axis,ax,mh,entry){const col=bloodCol(E.T),thr=E.dead?null:throatCap(E,entry);if(thr)cap=thr;cap.g.updateMatrixWorld(true);   // in the throat: see throat.js
   const d0=K.tip.clone().sub(entry).dot(axis);K.stuck={E,cap,g:cap.g,entryL:cap.g.worldToLocal(entry.clone()),rip:0,ripAcc:0,lastDepth:d0,dLock:d0,grind:0,pi:null};
   if(mh)goreWound(E,mh.first,0.02,true);
   goreSpray(entry,axis.clone().negate().add(new V3(0,0.3,0)).normalize(),12,1.6,0.35,col,0.003,0.009,0.4);goreMist(entry,axis.clone().multiplyScalar(-0.3),col,0.18);
   goreSnd('stab',1.1,entry);vrHaptic(i,1,90);K.p.blood=Math.min(1,(K.p.blood||0)+0.35);
-  if(!E.dead)hurtEnemy(E,(22+10*Math.min(2,ax-1.3))*(cap.kind==='head'?2:cap.kind==='neck'?1.5:1),{p:entry,d:axis.clone(),knife:true,noGore:true,stab:true,f:1.2});
+  if(!E.dead&&thr)throatStart(E,entry,axis);
+  else if(!E.dead)hurtEnemy(E,(22+10*Math.min(2,ax-1.3))*(cap.kind==='head'?2:cap.kind==='neck'?1.5:1),{p:entry,d:axis.clone(),knife:true,noGore:true,stab:true,f:1.2});
   else if(E.rag){E.rag.sleep=false;E.rag.still=0;for(const q of E.rag.P)q.o.addScaledVector(axis,-0.8*Math.exp(-q.p.distanceToSquared(entry)/0.05)/60);}
   knifeCutAdd(E,cap,0.05,K.vt);}
 // the point has touched them, moving point-first: find where it'll go in, and land the stab once it's through
@@ -1274,10 +1276,10 @@ function knifePendStep(K,i,dt){const S=K.pend;S.t-=dt;const E=S.E;if(S.t<=0||E.r
     if(!en){const t=entry.clone().sub(K.base).dot(axis);en=K.base.clone().addScaledVector(axis,Math.min(t,K.tip.clone().sub(K.base).length()-0.015));}knifeStab(K,i,E,S.cap,axis,Math.max(S.ax,K.vt.dot(axis)),mh||S.mh,en);return true;}if(dt>0&&K.vt.dot(axis)<0.2){K.pend=null;}return false;}
 function knifeOut(K,i,torn,entry,axis){const S=K.stuck;K.stuck=null;K.cd=0.25;if(!S)return;const E=S.E;if(E.rag)E.rag.pin=null;if(!entry||!axis)return;const col=bloodCol(E.T);
   goreSpray(entry,axis.clone().negate().add(new V3(0,0.25,0)).normalize(),torn?26:16,torn?2.6:2.0,0.35,col,0.003,0.01,0.45);goreMist(entry,axis.clone().multiplyScalar(-0.4),col,0.22);
-  goreSnd(torn?'rip':'pull',1.1,entry);if(i!=null)vrHaptic(i,0.9,60);const mh=enemyMeshHit(E,entry.clone().addScaledVector(axis,-0.3),axis,0.5);if(mh)goreWound(E,mh.first,torn?0.035:0.026,true);}
+  goreSnd(torn?'rip':'pull',1.1,entry);if(E.throat&&!E.dead)throatGush(E,entry,axis);if(i!=null)vrHaptic(i,0.9,60);const mh=enemyMeshHit(E,entry.clone().addScaledVector(axis,-0.3),axis,0.5);if(mh)goreWound(E,mh.first,torn?0.035:0.026,true);}
 function knifeRip(K,i,E,S,a,b,axis,mv,col){S.rip+=mv;const dir=b.clone().sub(a);if(dir.lengthSq()<1e-10)return;dir.normalize();
   S.ripAcc+=mv;if(S.ripAcc>0.02){S.ripAcc=0;const mh=enemyMeshHit(E,b.clone().addScaledVector(axis,-0.3),axis,0.5);if(mh)goreWound(E,mh.first,0.013,false,dir,true);}
-  if(!E.dead)hurtEnemy(E,mv*90,{p:b.clone(),d:dir,knife:true,noGore:true,stab:true,f:0.4});
+  if(!E.dead)hurtEnemy(E,mv*90,{p:b.clone(),d:dir,knife:true,noGore:true,stab:true,held:true,f:0.4});
   goreSpray(b,dir.clone().sub(axis).normalize(),Math.max(1,Math.round(mv*120)),1.6,0.35,col,0.003,0.009,0.45);
   if(K.ripT<=0){K.ripT=0.12;goreSnd('rip',1,b);}vrHaptic(i,Math.min(1,0.4+mv*20),25);K.p.blood=Math.min(1,(K.p.blood||0)+mv*0.8);knifeCutAdd(E,S.cap,mv,K.vt);}
 // while the blade is in someone
@@ -1299,7 +1301,7 @@ function knifeHeld(K,i,dt){const S=K.stuck,E=S.E;kRes(K,S.cap,0.18);
       if(S.rip>0.45||lat>0.16){knifeOut(K,i,true,ne,axis);return;}}}   // torn right through
   // working it in and out
   const dd=Math.abs(depth-S.lastDepth);S.lastDepth=depth;
-  if(dd>0.003&&(S.grind+=dd)>0.04){S.grind=0;if(!E.dead)hurtEnemy(E,4,{p:entry,d:axis,knife:true,noGore:true,stab:true,f:0.3});goreSpray(entry,axis.clone().negate(),4,1.0,0.4,col,0.003,0.007,0.4);goreSnd('rip',0.4,entry);}
+  if(dd>0.003&&(S.grind+=dd)>0.04){S.grind=0;if(!E.dead)hurtEnemy(E,4,{p:entry,d:axis,knife:true,noGore:true,stab:true,held:true,f:0.3});goreSpray(entry,axis.clone().negate(),4,1.0,0.4,col,0.003,0.007,0.4);goreSnd('rip',0.4,entry);}
   if((K.hapT-=dt)<=0){K.hapT=0.05;vrHaptic(i,Math.min(1,0.15+lat*6+dd*30),30);}
   if(rnd()<dt*4)goreDrop(entry,new V3((rnd()-0.5)*0.2,-0.3,(rnd()-0.5)*0.2),0.004+rnd()*0.003,col,0.7);}
 function knifeSliceStart(K,i,E,cap,rd,vperp,vp){const col=bloodCol(E.T),dir=vperp.clone().normalize(),surf=knifeSurf(E,cap,rd),key=E.kid+':'+cap.k,S={last:null,len:0,dmg:0};K.strokes.set(key,S);if(K.resN<=0)K.lag.addScaledVector(dir,-Math.min(0.012,0.004*vp)*(KRES[cap.kind]||0.5));kRes(K,cap,0);
@@ -1350,6 +1352,198 @@ const _knRel=releaseProp;releaseProp=function(i){if(knifeLeave(i))return;_knRel(
 const _knHold=holdProp;holdProp=function(p,i){const st=p.stuckIn;p.stuckIn=null;_knHold(p,i);
   if(st&&p.id==='knife')KN[i]=knifeState(p,{E:st.E,cap:st.cap,g:st.g,entryL:st.entryL,rip:0,ripAcc:0,lastDepth:0.05,grind:0,pi:null});};
 const _knSave=writeSave;writeSave=function(){for(const p of PROPS)if(p.stuckIn)knifeDrop(p);_knSave();};
+
+// ---------- a knife in the throat ----------
+// Put the point into the front or side of someone's neck and they don't just drop. Both hands fly up and clamp over the
+// hole, and with every heartbeat blood spews out between their fingers (straight out, whenever a hand comes away). They
+// gag and gurgle, suck at the air, cough blood up. Then they stagger off on legs that have stopped working: the feet
+// cross over, one catches behind the other ankle and they lurch, throw a hand out for balance, stutter-step, catch
+// themselves... until the legs tangle for good and they pitch over, hands still at the throat, kick a little and bleed out.
+// Hold the knife in and they hang on it, clawing at it. Let go and they stagger about with it sticking out of their neck.
+// Anything else that hits them finishes them. People only: twitchers, the drowned, the audience, and the hush (its arms are
+// strapped down, so it just thrashes).
+const _th1=new V3(),_th2=new V3(),_th3=new V3(),_th4=new V3(),_th5=new V3(),_th6=new V3(),_thJ=new V3(),_thF=new V3(),_thX=new V3(),_thY=new V3(),_thZ=new V3(),_thPo=new V3(),_thR=new V3(),
+  _thQ=new THREE.Quaternion(),_thQ2=new THREE.Quaternion(),_thQh=new THREE.Quaternion(),_thQp=new THREE.Quaternion(),_thM=new THREE.Matrix4(),_thM2=new THREE.Matrix4(),
+  _ikU=new V3(),_ikP=new V3(),_ikD=new V3(),_ikJ=new V3(),_ikL=new V3(),_ikX=new V3(),_ikY=new V3(),_ikZ=new V3(),_ikM=new THREE.Matrix4();
+// Two-bone IK. The upper bone sits at S (in its parent's space) and both bones lie along their local -y; the lower one is
+// hinged on its local x. Puts the end on T with the middle joint pointing toward `pole`. sgn -1: the lower part folds
+// forward (elbows); +1: it folds back (knees). Writes the upper bone's rotation into q and returns the hinge angle.
+function thIK(S,T,L1,L2,pole,sgn,q){_ikU.subVectors(T,S);let d=_ikU.length();if(d<1e-5){_ikU.set(0,-1,0);d=1e-5;}else _ikU.divideScalar(d);d=clamp(d,Math.abs(L1-L2)+1e-3,L1+L2-1e-4);
+  _ikP.copy(pole).addScaledVector(_ikU,-pole.dot(_ikU));if(_ikP.lengthSq()<1e-8){_ikP.set(0,0,1).addScaledVector(_ikU,-_ikU.z);if(_ikP.lengthSq()<1e-8)_ikP.set(1,0,0);}_ikP.normalize();
+  const ca=clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1),sa=Math.sqrt(1-ca*ca);
+  _ikD.copy(_ikU).multiplyScalar(ca).addScaledVector(_ikP,sa);_ikJ.copy(_ikD).multiplyScalar(L1);
+  _ikL.copy(_ikU).multiplyScalar(d).sub(_ikJ).divideScalar(L2);const cb=clamp(_ikD.dot(_ikL),-1,1);
+  _ikY.copy(_ikD).negate();_ikZ.copy(_ikL).addScaledVector(_ikD,-cb);if(_ikZ.lengthSq()<1e-8)_ikZ.copy(_ikP).negate();_ikZ.normalize();if(sgn>0)_ikZ.negate();
+  _ikX.crossVectors(_ikY,_ikZ).normalize();_ikZ.crossVectors(_ikX,_ikY);_ikM.makeBasis(_ikX,_ikY,_ikZ);q.setFromRotationMatrix(_ikM);return sgn*Math.acos(cb);}
+function thSnd(kind,v,p){if(!ac)return;v*=p?goreVol(p):1;if(v<0.02)return;const t=now();
+  if(kind==='choke'){nz(t,0.45,420,0.8,0.3*v,'lowpass');for(let i=0;i<8;i++)nz(t+0.04+i*0.045+rnd()*0.02,0.035,450+rnd()*800,6,0.13*v);tone(t,170,0.35,0.07*v,'triangle',90);}
+  else if(kind==='gurgle'){const n=4+Math.floor(rnd()*5);for(let i=0;i<n;i++)nz(t+i*(0.035+rnd()*0.05),0.03+rnd()*0.03,350+rnd()*700,5+rnd()*4,0.11*v);nz(t,0.35,240,0.7,0.08*v,'lowpass');}
+  else if(kind==='rasp'){nz(t,0.34,1600+rnd()*600,1.3,0.09*v);nz(t+0.04,0.28,650,1,0.06*v);for(let i=0;i<4;i++)nz(t+0.1+i*0.05,0.03,550+rnd()*600,6,0.08*v);}   // a wet, sucking gasp
+  else if(kind==='cough'){nz(t,0.1,950,1,0.2*v);nz(t+0.015,0.2,320,0.8,0.18*v,'lowpass');for(let i=0;i<5;i++)nz(t+0.05+i*0.03,0.025,700+rnd()*900,6,0.1*v);}
+  else if(kind==='scuff'){nz(t,0.11,480+rnd()*250,0.9,0.07*v,'lowpass');}}
+function throatable(E){return !E.dead&&!E.throat&&!E.headGone&&!E.T.ink&&!E.T.noThroat&&!E.body&&E.hips&&E.torso&&E.neck&&E.head&&E.legs&&E.legs.length===2;}
+// did the blade go in at the throat? (the front or side of the neck, up under the jaw; not the back of it)
+function throatCap(E,entry){if(!throatable(E))return null;const caps=bodyCaps(E);if(!caps)return null;const nc=caps.find(c=>c.kind==='neck');if(!nc)return null;
+  const ab=_th1.subVectors(nc.B,nc.A),l2=ab.lengthSq()||1e-6,s=_th2.subVectors(entry,nc.A).dot(ab)/l2;if(s<-0.45)return null;
+  if(s>1){const hb=thRig(E).hb,hl=E.head.worldToLocal(_th5.copy(entry));if(hb.isEmpty()||hl.y>hb.min.y+0.42*(hb.max.y-hb.min.y))return null;}   // up under the jaw counts; the face above it does not
+  const off=_th3.copy(nc.A).addScaledVector(ab,clamp(s,0,1)).sub(entry).negate();if(off.length()>nc.r+0.09)return null;
+  off.y=0;if(off.lengthSq()>1e-4&&off.normalize().dot(_th4.set(Math.sin(E.yaw),0,Math.cos(E.yaw)))<-0.35)return null;return nc;}
+// sizes of its body, worked out once
+function thRig(E){if(E.thRig)return E.thRig;const L=E.legs[0],kb=ragBox(L.kn),Lt=Math.abs(L.kn.position.y),Ls=kb.isEmpty()?Lt:Math.max(0.2,-kb.min.y-0.01),hb=ragBox(E.head);
+  return E.thRig={Lt,Ls,hb,hy:Lt+Ls-0.01-L.hp.position.y,mouth:hb.isEmpty()?new V3(0,0,0.1):new V3(0,hb.min.y+0.28*(hb.max.y-hb.min.y),hb.max.z),
+    arms:E.arms&&E.arms.length===2?E.arms.map(A=>({A,o:Math.sign(A.sh.position.x)||1,L1:Math.abs(A.el.position.y),L2:Math.abs(A.hand.position.y)})):null,legs:E.legs.map(L=>({L,o:Math.sign(L.hp.position.x)||1}))};}
+function throatStart(E,entry,axis){const T=E.T,col=bloodCol(T),R=thRig(E);E.g.updateMatrixWorld(true);
+  // a marker on the neck at the hole, pointing out of it: the blood comes from here
+  const w=new THREE.Object3D();E.neck.add(w);const lp=E.neck.worldToLocal(entry.clone());w.position.copy(lp);_th1.set(lp.x,0,lp.z);if(_th1.lengthSq()<1e-6)_th1.set(0,0,1);
+  w.quaternion.setFromUnitVectors(_th2.set(0,0,1),_th1.normalize());w.updateMatrixWorld(true);
+  const away=Math.atan2(E.pos.x-P.pos.x,E.pos.z-P.pos.z);
+  const S=E.throat={t:0,life:5.2+rnd()*1.8,w,R,beat:0.08,pulse:0,pk:0,head:away+(rnd()-0.5)*0.8,turn:(rnd()-0.5)*1.4,drift:0,v:new V3(),freed:false,rel:0,
+    feet:[],next:0,swings:0,trip:null,tripN:0,nextTrip:1.1+rnd()*0.6,rec:0,fall:null,gw:[0,0],flail:[0,0],reach:0,reachT:2.2+rnd()*2,reachArm:0,gasp:0,gaspT:0.35,cough:0,coughT:1.4+rnd(),
+    hj:new V3(),hjT:0,dribT:0,stain:0,dead:false,post:0,q0:null,e0:null,
+    b:{tx:E.torso.rotation.x,ty:E.torso.rotation.y,tz:E.torso.rotation.z,nx:E.neck.rotation.x,hx:E.head.rotation.x,hy:E.head.rotation.y,hz:E.head.rotation.z,hip:E.hips.position.clone(),hr:E.hips.rotation.clone()}};   // its pose when stabbed: held while it's on the blade
+  if(R.arms){S.q0=R.arms.map(a=>({sh:a.A.sh.quaternion.clone(),h:a.A.hand.quaternion.clone()}));S.e0=R.arms.map(a=>a.A.el.rotation.x);}
+  for(const [k,v] of [['thTx',E.torso.rotation.x],['thTy',E.torso.rotation.y],['thTz',E.torso.rotation.z],['thNx',E.neck.rotation.x],['thHx',E.head.rotation.x],['thHy',E.head.rotation.y],['thHz',E.head.rotation.z],
+    ['thHipX',E.hips.position.x],['thHipY',E.hips.position.y],['thHipZ',E.hips.position.z]])E.sp[k]={v:0,x:v};
+  for(const l of R.legs){const p=l.L.kn.localToWorld(new V3(0,-R.Ls,0)),g=groundAt(p.x,p.z,E.pos.y+0.4);p.y=g>-50?g:E.pos.y;S.feet.push({p,from:p.clone(),to:p.clone(),sw:-1,dur:0.4,lift:0.04});}
+  E.hp=1;E.atk=0;E.stag=0;E.alertT=0;E.listenT=0;E.fleeT=0;E.state='dying';E.aware=2;E.speed=0;E.burst=0;E.freeze=0;E.g.rotation.order='YXZ';
+  const n=_th1.set(0,0,1).transformDirection(w.matrixWorld).clone();
+  goreSpray(entry,n.clone().add(_th2.set(0,0.2,0)).normalize(),20,2.6,0.25,col,0.003,0.01,0.5);goreMist(entry,n.clone().multiplyScalar(0.5),col,0.3);
+  thSnd('choke',1.2,entry);dread=Math.max(dread,0.5);}
+// the knife comes out of the throat: it really comes out now
+function throatGush(E,entry,axis){const col=bloodCol(E.T),n=axis.clone().negate().add(_th1.set(0,0.15,0)).normalize();goreSpray(entry,n,30,3.0,0.22,col,0.003,0.011,0.55);goreMist(entry,n.clone().multiplyScalar(0.7),col,0.35);
+  thSnd('choke',1,entry);if(E.throat)E.throat.beat=Math.min(E.throat.beat,0.06);}
+// ripping and working the knife while it's in the throat: it tears the hole wider (and they bleed out faster) but it isn't what kills them
+function throatTear(E,dmg,hit){const S=E.throat;S.life=Math.max(S.t+0.8,S.life-dmg*0.03);
+  if(hit&&hit.p){const n=hit.d?hit.d.clone().negate():new V3(0,0,1);goreSpray(hit.p,n.add(_th1.set(0,0.2,0)).normalize(),Math.min(14,4+Math.round(dmg)),2.0,0.3,bloodCol(E.T),0.003,0.009,0.45);}
+  if(rnd()<0.35)thSnd('gurgle',0.8,hit&&hit.p||E.pos);}
+const _thHurt=hurtEnemy;hurtEnemy=function(E,dmg,hit){if(E&&E.throat&&!E.dead&&!E.throat.dead&&hit&&hit.held){throatTear(E,dmg,hit);return;}_thHurt(E,dmg,hit);};
+const _thReset=resetEnemy;resetEnemy=function(E){if(E.throat&&!E.dead){if(E.throat.w.parent)E.throat.w.parent.remove(E.throat.w);E.throat=null;E.g.rotation.set(0,E.yaw,0);E.neck.rotation.set(0,0,0);}_thReset(E);};
+function thTripW(S){const T=S.trip;if(!T)return 0;const x=T.t/T.dur;return (x<0.2?easeO(x/0.2):1-easeIO(clamp((x-0.2)/0.8,0,1)))*T.sev;}
+// a stumble: the next step hooks behind the other ankle, and the body is thrown forward and to one side
+function thTrip(E,S,sev){const side=rnd()<0.5?1:-1;S.trip={t:0,dur:0.8+0.3*rnd(),sev,side,leg:S.next,stepped:false};S.tripN++;
+  S.v.addScaledVector(_th1.set(Math.sin(E.yaw),0,Math.cos(E.yaw)),0.8*sev).addScaledVector(_th2.set(Math.cos(E.yaw),0,-Math.sin(E.yaw)),side*0.45*sev);
+  if(S.R.arms){const i=S.R.arms.findIndex(a=>a.o===side);if(i>=0)S.flail[i]=0.5+0.35*rnd();}   // that hand comes off the throat and flails out
+  S.rec=0.75;thSnd(rnd()<0.5?'rasp':'gurgle',0.8,E.head.getWorldPosition(_th4));}
+// the end: the feet tangle and it goes over (mostly forwards), hands still at its throat
+function thFall(E,S){const a=rnd()<0.72?(rnd()-0.5)*0.8:(rnd()<0.5?1:-1)*(1.1+rnd()*0.3);S.fall={t:0,ang:0.04,w:0.7+rnd()*0.4,px:Math.cos(a),pz:Math.sin(a)};
+  for(const f of S.feet)if(f.sw>=0){f.sw=-1;const g=groundAt(f.p.x,f.p.z,f.p.y+0.4);f.p.y=g>-50?g:E.pos.y;}
+  S.flail=[0,0];S.reach=0;thSnd('rasp',0.9,E.head.getWorldPosition(_th4));}
+function throatDie(E,fallen){const S=E.throat;S.dead=true;E.hp=0;E.dead=true;E.deadT=0;E.speed=0;P.kills++;if(E.T.onDie)E.T.onDie(E);
+  E.g.updateMatrixWorld(true);goreKill(E,null);
+  if(E.rag&&fallen&&S.fall){const F=S.fall,y=E.yaw,ax=_th1.set(Math.cos(y)*F.px+Math.sin(y)*F.pz,0,-Math.sin(y)*F.px+Math.cos(y)*F.pz).multiplyScalar(F.w);   // it keeps falling the way it was going
+    for(const q of E.rag.P){const v=_th3.crossVectors(ax,_th2.subVectors(q.p,E.pos)).add(S.v);q.o.copy(q.p).addScaledVector(v,-1/60);}}
+  if(!E.rag)E.g.rotation.set(0,E.yaw,0);
+  thSnd('gurgle',1,E.head.getWorldPosition(_th4));}
+// on the floor: the hands stay at the throat a moment, the legs kick, it gurgles; the throat pumps out the last of it
+function throatDead(E,dt){const S=E.throat;if(!S)return;
+  if(!S.dead){S.dead=true;S.quick=true;}   // finished off by something else: no clutching, no kicking
+  if(!S.fount){S.fount=true;if(S.w.parent&&goreSeen(S.w.parent,E.g)){(E.founts||(E.founts=[])).push({st:S.w,t:3.4,next:0.15,small:true});E.fount=true;}}
+  const R=E.rag;if(!R||S.post>4)return;S.post+=dt;const sp=R.sp;if(sp.kind!=='human')return;const Q=R.P;
+  if(S.post<2.2&&!S.quick){const k=1-S.post/2.2,c=_th1.copy(Q[sp.che].p).lerp(Q[sp.nt].p,0.6);if(!R.pin)for(const a of sp.arms)Q[a.h].p.lerp(c,0.03*k);R.sleep=false;R.still=0;
+    S.kickT=(S.kickT||0.2)-dt;if(S.kickT<=0){S.kickT=0.22+rnd()*0.35;const g=sp.legs[Math.floor(rnd()*sp.legs.length)];if(g)Q[g.ft].o.add(_th2.set((rnd()-0.5)*1.4,rnd()*0.5,(rnd()-0.5)*1.4).multiplyScalar(k/60));}
+    S.gurgT=(S.gurgT||0.4)-dt;if(S.gurgT<=0){S.gurgT=0.5+rnd()*0.5;thSnd('gurgle',0.7*k,Q[sp.nt].p);}}
+  if(!S.pool2&&S.post>2.4){S.pool2=true;gorePool(Q[sp.che].p,bloodCol(E.T),0.75+rnd()*0.3);}
+  if(!S.exh&&S.post>2.6){S.exh=true;goreSnd('exhale',0.9,Q[sp.nt].p);}}
+// ---- every frame while it's dying on its feet
+function throatStep(E,dt){const S=E.throat,T=E.T,R=S.R;if(S.dead)return false;
+  const pinned=!!E.pinned;E.pinned=false;let stuck=pinned;if(!stuck)for(const p of PROPS)if(p.stuckIn&&p.stuckIn.E===E){stuck=true;break;}
+  S.t+=dt*(pinned?0.35:1);const k=clamp(S.t/S.life,0,1);
+  if(!pinned&&!S.freed){S.freed=true;S.rel=0;const aw=Math.atan2(E.pos.x-P.pos.x,E.pos.z-P.pos.z);S.v.set(Math.sin(aw),0,Math.cos(aw)).multiplyScalar(0.6);S.head=aw+(rnd()-0.5)*0.8;}   // off the blade: it reels back
+  if(S.freed)S.rel+=dt;
+  if(S.trip){S.trip.t+=dt;if(S.trip.t>S.trip.dur)S.trip=null;}if(S.rec>0)S.rec-=dt;if(S.reach>0)S.reach-=dt;
+  // getting about: a sluggish, drunken lurch. It isn't steering any more
+  if(S.fall){const F=S.fall;F.t+=dt;F.w+=11*Math.sin(F.ang+0.12)*dt;F.ang+=F.w*dt;S.v.multiplyScalar(Math.exp(-dt*3));if(F.ang>0.62||F.t>1.2){throatDie(E,true);return true;}}
+  else if(pinned){S.v.multiplyScalar(Math.exp(-dt*10));if(S.t>=S.life){throatDie(E,false);return true;}}   // dies hanging on the blade
+  else{if(S.t>=S.life&&!S.trip)thFall(E,S);
+    S.turn+=(rnd()-0.5)*dt*7;S.turn*=Math.exp(-dt*0.7);S.turn=clamp(S.turn,-1.5,1.5);S.head+=S.turn*dt;S.drift+=(rnd()-0.5)*dt*3.5;S.drift*=Math.exp(-dt*0.6);S.drift=clamp(S.drift,-0.7,0.7);
+    const sp=(0.5+0.2*Math.sin(S.t*1.3))*(1-0.45*k)*(S.rel<0.6?0.6:1)*(S.rec>0?1.6:1);
+    _th1.set(Math.sin(S.head)+Math.cos(S.head)*S.drift,0,Math.cos(S.head)-Math.sin(S.head)*S.drift).multiplyScalar(sp);if(!S.trip||S.trip.t>0.3)S.v.lerp(_th1,Math.min(1,dt*2));
+    S.nextTrip-=dt;if(S.nextTrip<=0&&!S.trip&&S.rel>0.8&&!S.fall){thTrip(E,S,0.5+rnd()*0.4+0.3*k);S.nextTrip=0.9+rnd()*1.3-0.45*k;}
+    S.reachT-=dt;if(S.reachT<=0){S.reachT=2.5+rnd()*2.5;if(R.arms&&!S.trip&&!S.fall&&Math.hypot(P.pos.x-E.pos.x,P.pos.z-E.pos.z)<3.2){S.reach=0.9+rnd()*0.4;S.reachArm=rnd()<0.5?0:1;}}}   // a bloody hand held out to you
+  if(!S.fall){const ox=E.pos.x,oz=E.pos.z,mv=Math.hypot(S.v.x,S.v.z)*dt;E.pos.x+=S.v.x*dt;E.pos.z+=S.v.z*dt;collide(E.pos,T.rad||0.3,1.8);
+    if(!pinned&&mv>0.002&&Math.hypot(E.pos.x-ox,E.pos.z-oz)<mv*0.4){S.head+=(1.4+rnd())*(rnd()<0.5?1:-1);S.v.multiplyScalar(0.25);if(!S.trip&&S.rel>0.5)thTrip(E,S,0.6);}   // walked into something
+    const gh=groundAt(E.pos.x,E.pos.z,E.pos.y+0.3);if(gh>-50)E.pos.y=gh;
+    const vl=Math.hypot(S.v.x,S.v.z);if(!pinned&&vl>0.2){let dy=Math.atan2(S.v.x,S.v.z)-E.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.yaw+=dy*Math.min(1,dt*(S.rel<0.7?0.5:1.6));}}
+  const fa=S.fall?S.fall.ang:0;E.g.position.set(E.pos.x,E.pos.y+(E.subY||0),E.pos.z);E.g.rotation.set(S.fall?fa*S.fall.px:0,E.yaw,S.fall?fa*S.fall.pz:0);E.g.updateMatrixWorld(true);
+  thFeet(E,S,dt,pinned,k);thPose(E,S,dt,pinned,stuck,k);E.g.updateMatrixWorld(true);thBlood(E,S,dt,stuck,k);return true;}
+// the feet: each stays planted until it steps; they land near the middle or across it, so the legs scissor and cross
+function thFeet(E,S,dt,pinned,k){const R=S.R,F=S.feet,sc=E.g.scale.x,y=E.yaw,fx=Math.sin(y),fz=Math.cos(y),lx=Math.cos(y),lz=-Math.sin(y);let sw=false;
+  for(const f of F){if(f.sw<0)continue;f.sw+=dt/f.dur;if(f.sw>=1){f.sw=-1;f.p.copy(f.to);S.swings++;if(rnd()<0.6)thSnd('scuff',0.7,f.p);}else{sw=true;f.p.lerpVectors(f.from,f.to,easeIO(f.sw));f.p.y+=Math.sin(Math.PI*f.sw)*f.lift;}}
+  if(sw||S.fall)return;
+  const tripNow=S.trip&&!S.trip.stepped;let j=-1;
+  if(tripNow)j=S.trip.leg;
+  else{const vx=S.v.x*0.18,vz=S.v.z*0.18,need=F.map((f,i)=>{const o=R.legs[i].o*0.1*sc;return Math.hypot(f.p.x-(E.pos.x+lx*o+vx),f.p.z-(E.pos.z+lz*o+vz));});
+    const th=pinned?0.2:Math.hypot(S.v.x,S.v.z)>0.15?0.07:0.16;j=S.next;if(need[1-j]>need[j]+0.1)j=1-j;if(need[j]<th&&need[1-j]<th*1.5)j=-1;}
+  if(j<0)return;
+  const f=F[j],o=R.legs[j].o,oth=F[1-j],dur=tripNow?0.22:S.rec>0?0.2:(0.36+0.1*k)*(0.85+rnd()*0.3),vl=Math.hypot(S.v.x,S.v.z),ax=vl>0.05?S.v.x/vl:fx,az=vl>0.05?S.v.z/vl:fz;
+  if(tripNow){f.to.set(oth.p.x-fx*0.075*sc-lx*o*0.045*sc,0,oth.p.z-fz*0.075*sc-lz*o*0.045*sc);S.trip.stepped=true;}   // hooks behind the other ankle
+  else{const cross=0.03+rnd()*0.12+0.08*k,side=o*(0.1-cross)*sc,ahead=(S.rec>0?0.2:0.1)*sc*Math.min(1,vl/0.4+0.2);
+    f.to.set(E.pos.x+S.v.x*dur*1.1+ax*ahead+lx*side,0,E.pos.z+S.v.z*dur*1.1+az*ahead+lz*side);
+    const dx=f.to.x-E.pos.x,dz=f.to.z-E.pos.z,dl=Math.hypot(dx,dz),mx=0.42*sc;if(dl>mx){f.to.x=E.pos.x+dx*mx/dl;f.to.z=E.pos.z+dz*mx/dl;}}
+  const g=groundAt(f.to.x,f.to.z,E.pos.y+0.4);f.to.y=g>-50?g:E.pos.y;f.from.copy(f.p);f.sw=0;f.dur=dur;f.lift=(tripNow?0.012:(0.055-0.03*k)*(S.rec>0?1.3:1))*sc;S.next=1-j;}
+// the pose: everything from the feet up, every frame
+function thPose(E,S,dt,pinned,stuck,k){const R=S.R,t=S.t,tw=thTripW(S),ts=S.trip?S.trip.side:0,shk=S.freed&&S.rel<0.5?1-S.rel/0.5:0,B=S.b,tr=()=>(rnd()-0.5)*0.03,fl=S.fall?clamp(S.fall.ang/0.6,0,1):0;
+  // gasping: the head snaps back, the jaw gapes, a wet sucking breath. Coughing: it doubles over and brings blood up
+  if(!S.fall){S.gaspT-=dt;if(S.gaspT<=0){S.gaspT=0.8+rnd()*0.9+0.6*k;S.gasp=0.45;thSnd(rnd()<0.55?'rasp':'gurgle',1-0.45*k,E.head.getWorldPosition(_th4));}
+    S.coughT-=dt;if(S.coughT<=0&&S.gasp<=0){S.coughT=1.6+rnd()*1.6;S.cough=0.35;thCough(E,S);}}
+  if(S.gasp>0)S.gasp-=dt;if(S.cough>0)S.cough-=dt;
+  const gp=S.gasp>0?Math.sin(Math.PI*(1-S.gasp/0.45)):0,cg=S.cough>0?Math.sin(Math.PI*(1-S.cough/0.35)):0;
+  // hips between the feet, over the one it's standing on; the knees give as it weakens, and when it stumbles
+  const F=S.feet,a=E.g.worldToLocal(_th1.copy(F[0].p)),b=E.g.worldToLocal(_th2.copy(F[1].p)),st=F[0].sw>=0?b:F[1].sw>=0?a:null,swp=F[0].sw>=0?F[0].sw:F[1].sw>=0?F[1].sw:-1;
+  const bob=swp>=0?Math.sin(Math.PI*swp):0,mx=(a.x+b.x)/2,mz=(a.z+b.z)/2,sx=st?st.x:mx;
+  const drop=0.035+0.06*k+0.2*tw+0.1*shk+(pinned?0.08:0)+0.03*bob+0.16*fl;
+  if(pinned){E.hips.position.set(spr(E,'thHipX',B.hip.x,dt,80,12),spr(E,'thHipY',B.hip.y-0.01,dt,140,15),spr(E,'thHipZ',B.hip.z,dt,80,12));E.hips.rotation.copy(B.hr);}
+  else{E.hips.position.set(spr(E,'thHipX',clamp(mx*0.5+(sx-mx)*0.35,-0.12,0.12),dt,80,12),spr(E,'thHipY',R.hy-drop,dt,140,15),spr(E,'thHipZ',clamp(mz*0.6,-0.15,0.15)+0.02,dt,80,12));
+    E.hips.rotation.set(0.06+0.1*tw,0.12*Math.sin(t*1.1),clamp(-(sx-mx)*0.8,-0.14,0.14)+ts*0.15*tw);}
+  // hunched over its throat, swaying; thrown about when it stumbles
+  E.torso.rotation.x=spr(E,'thTx',pinned?B.tx+tr():0.36+0.16*k+0.32*tw-0.5*shk-0.32*gp+0.35*cg+0.25*fl,dt,90,11);
+  E.torso.rotation.z=spr(E,'thTz',pinned?B.tz+tr():0.13*Math.sin(t*1.7)+0.07*Math.sin(t*2.9+1)+ts*0.3*tw+(sx-mx)*0.6,dt,60,9);
+  E.torso.rotation.y=spr(E,'thTy',pinned?B.ty+tr():0.15*Math.sin(t*0.9)-ts*0.25*tw,dt,60,9);
+  S.hjT-=dt;if(S.hjT<=0){S.hjT=0.07+rnd()*0.35;const m=1-0.5*k;S.hj.set((rnd()-0.5)*0.5*m,(rnd()-0.5)*0.9*m,(rnd()-0.5)*0.7*m);}   // the head jerks, then lolls
+  E.neck.rotation.x=spr(E,'thNx',pinned?B.nx+tr():0.22-0.55*gp+0.3*cg-0.25*shk+0.2*k,dt,140,12);
+  E.head.rotation.set(spr(E,'thHx',pinned?B.hx-0.3*gp+tr():0.15+S.hj.x-0.4*gp+0.25*cg+0.2*k,dt,180,13),spr(E,'thHy',pinned?B.hy+S.hj.y*0.3:S.hj.y,dt,180,13),spr(E,'thHz',pinned?B.hz+S.hj.z*0.3:S.hj.z+0.3*Math.sin(t*0.7)*k,dt,120,10));
+  const jo=Math.max(gp,cg,0.3+0.25*Math.sin(t*7)*Math.sin(t*2.3));if(E.jaw){if(E.type==='twitcher')E.jaw.position.y=-0.09-0.04*jo;else E.jaw.scale.y=0.9+1.6*jo;}
+  // legs: each foot where it's planted (or swinging); solve hip and knee
+  E.hips.updateMatrix();_thM.copy(E.hips.matrix).invert();_thQ2.copy(E.hips.quaternion).invert();
+  for(let j=0;j<2;j++){const l=R.legs[j],L=l.L,tg=E.g.worldToLocal(_th3.copy(F[j].p)).applyMatrix4(_thM),pole=_th4.set(l.o*0.12,0,1).applyQuaternion(_thQ2);
+    L.kn.rotation.set(thIK(L.hp.position,tg,R.Lt,R.Ls,pole,1,_thQ),0,0);L.hp.quaternion.copy(_thQ);}
+  if(!R.arms)return;
+  // arms: both hands clamped over the hole, one over the other, shaking. Off it to flail for balance, or to reach for you
+  E.neck.updateMatrix();const wp=_th1.copy(S.w.position).applyMatrix4(E.neck.matrix),n=_th2.set(0,0,1).applyQuaternion(S.w.quaternion).applyQuaternion(E.neck.quaternion).normalize();
+  const up=_th3.set(0,1,0).addScaledVector(n,-n.y);if(up.lengthSq()<1e-4)up.set(0,0,-1);up.normalize();const sd=_th4.crossVectors(up,n).normalize(),plug=pinned?0.085:stuck?0.07:0.03,bi=t<0.28?easeO(t/0.28):1;
+  for(let i=0;i<2;i++){const a=R.arms[i],A=a.A,o=a.o,Ln=a.L1+a.L2;if(S.flail[i]>0)S.flail[i]-=dt;const rch=S.reach>0&&S.reachArm===i,off=(S.flail[i]>0||rch)&&!S.fall;
+    S.gw[i]+=((off?0:1)-S.gw[i])*Math.min(1,dt*(off?6:8));const gw=easeIO(clamp(S.gw[i],0,1));
+    const tg=_th5.copy(wp).addScaledVector(n,plug).addScaledVector(sd,o*0.045).addScaledVector(up,i?0:-0.04);tg.x+=(rnd()-0.5)*0.008;tg.y+=(rnd()-0.5)*0.008;tg.z+=(rnd()-0.5)*0.008;
+    if(gw<0.999){const fr=_th6;
+      if(rch){E.torso.updateMatrixWorld(true);E.torso.worldToLocal(playerHead(_thR));fr.copy(_thR).sub(A.sh.position);fr.y-=0.25;fr.normalize().multiplyScalar(Ln*0.88).add(A.sh.position);}
+      else{fr.set(o*0.62,-0.22,0.38).multiplyScalar(Ln*0.82).add(A.sh.position);fr.y+=Math.sin(t*9+i*2)*0.06;}
+      tg.lerp(fr,1-gw);}
+    _thPo.set(o*0.6,-0.7,0.55).lerp(_thJ.set(o*0.25,-0.5,-0.8),1-gw).normalize();   // elbows down, out and forward, so the forearms come up in front of the chest
+    const be=thIK(A.sh.position,tg,a.L1,a.L2,_thPo,-1,_thQ);A.sh.quaternion.copy(S.q0[i].sh).slerp(_thQ,bi);A.el.rotation.set(S.e0[i]+(be-S.e0[i])*bi,0,0);
+    // the hand: palm on the hole, fingers wrapped round the side of the neck
+    _thF.copy(sd).multiplyScalar(-o*0.85).addScaledVector(n,-0.45).addScaledVector(up,0.12).normalize();_thY.copy(_thF).negate();_thZ.copy(n).addScaledVector(_thY,-n.dot(_thY)).normalize();_thX.crossVectors(_thY,_thZ);
+    _thM2.makeBasis(_thX,_thY,_thZ);_thQh.setFromRotationMatrix(_thM2);_thQp.copy(A.sh.quaternion).multiply(A.el.quaternion).invert().multiply(_thQh);
+    A.hand.quaternion.identity().slerp(_thQp,gw);if(bi<1)A.hand.quaternion.copy(_thQ.copy(S.q0[i].h).slerp(A.hand.quaternion,bi));}}
+function thCough(E,S){const col=bloodCol(E.T);E.head.updateMatrixWorld(true);const m=E.jaw?E.jaw.getWorldPosition(new V3()):E.head.localToWorld(S.R.mouth.clone()),d=new V3(0,-0.3,1).transformDirection(E.head.matrixWorld);
+  goreSpray(m,d,8,1.3,0.3,col,0.002,0.006,0.4);goreMist(m,d.clone().multiplyScalar(0.5),col,0.12);thSnd('cough',0.9,m);}
+// the blood: it pumps with the heartbeat (slowing as it goes), squeezed out between the fingers, straight out when a hand
+// comes away, held back by a knife left in; and in between it runs off the hands and down the front
+function thBlood(E,S,dt,stuck,k){const R=S.R,col=bloodCol(E.T),wp=S.w.getWorldPosition(_th1),n=_th2.set(0,0,1).transformDirection(S.w.matrixWorld);
+  const up=_th3.set(0,1,0).addScaledVector(n,-n.y);if(up.lengthSq()<1e-4)up.set(0,0,-1);up.normalize();const sd=_th4.crossVectors(up,n).normalize();
+  const cov=R.arms?(clamp(S.gw[0],0,1)+clamp(S.gw[1],0,1))/2:0,str=(1-0.6*k)*(stuck?0.3:1);
+  S.beat-=dt;if(S.beat<=0){S.beat=(0.92+rnd()*0.16)/(1.9-0.9*k);S.pulse=0.2;S.pk=0;}
+  if(S.pulse>0){S.pulse-=dt;const amp=Math.sin(Math.PI*clamp(1-S.pulse/0.2,0,1))*str;
+    if(cov<0.75){const sp=(1.7+1.5*amp)*(1-cov*0.6)*(stuck?0.5:1);for(let q=0;q<3;q++)goreDrop(_th5.copy(wp).addScaledVector(n,0.01),_th6.copy(n).multiplyScalar(sp*(0.85+rnd()*0.3)).addScaledVector(up,sp*(0.18+rnd()*0.17)).addScaledVector(sd,(rnd()-0.5)*0.2),0.003+rnd()*0.004*amp+0.001,col,rnd()<0.5?1:0);}
+    if(cov>0.2){const sp=(1.2+1.3*amp)*cov*(stuck?0.6:1);for(const s of [-1,1]){if(rnd()<0.25)continue;_th6.copy(n).multiplyScalar(0.55).addScaledVector(sd,s*0.8).addScaledVector(up,-0.15+(rnd()-0.5)*0.3);
+        goreDrop(_th5.copy(wp).addScaledVector(n,0.04).addScaledVector(sd,s*0.05),_th6.multiplyScalar(sp*(0.8+rnd()*0.4)),0.003+rnd()*0.003,col,rnd()<0.45?1:0);}
+      if(rnd()<0.5)goreDrop(_th5.copy(wp).addScaledVector(n,0.05).addScaledVector(up,-0.05),_th6.copy(n).multiplyScalar(0.5*sp).addScaledVector(up,-0.6),0.003+rnd()*0.003,col,1);}
+    if(!S.pk){S.pk=1;if(cov<0.75&&!stuck)goreSnd('spurt',0.9*str,wp);if(rnd()<0.4)goreMist(wp,_th6.copy(n).multiplyScalar(0.4),col,0.12+0.1*(1-cov));}}
+  S.dribT-=dt;if(S.dribT<=0){S.dribT=0.045+0.05*k;let src=wp;if(R.arms&&rnd()<0.6)src=R.arms[rnd()<0.5?0:1].A.hand.getWorldPosition(_th5);
+    goreDrop(_th6.copy(src).add(_thJ.set((rnd()-0.5)*0.04,-0.03,(rnd()-0.5)*0.04)),_thJ.set((rnd()-0.5)*0.2,-0.3,(rnd()-0.5)*0.2),0.003+rnd()*0.0035,col,rnd()<0.75?1:0);}
+  if(S.stain<5&&S.t>0.3+S.stain*0.5){S.stain++;thStain(E,S);}}
+// a streak of it down the front (or over the arms, if they're in the way)
+function thStain(E,S){const w=S.w.getWorldPosition(new V3()),f=new V3(Math.sin(E.yaw),0,Math.cos(E.yaw)),l=new V3(f.z,0,-f.x),o=w.clone().addScaledVector(f,0.45).addScaledVector(l,(rnd()-0.5)*0.1);o.y-=0.05+S.stain*0.09;
+  const mh=enemyMeshHit(E,o,f.clone().negate(),0.8);if(mh)goreWound(E,mh.first,0.028+rnd()*0.012,false,new V3(0,-1,0),true);}
 
 // blood bits
 const DROPS=[];const dropG=new THREE.SphereGeometry(0.02,5,4);
