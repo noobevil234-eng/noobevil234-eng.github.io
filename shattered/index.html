@@ -39,7 +39,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
 <div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
-<div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: jab the needle into your other forearm, hold the thumbstick down to push the plunger<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
+<div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
 Left stick: move (click it to run) · Right stick: turn<br>Grip: grab / use / open doors · Left trigger: phone torch<br>Right trigger: use item · Swing your hand to stab · B: switch item · A: close notes</div></div>
 <div id="hud"></div><div id="cross"></div><div id="prompt"></div><div id="sms"></div><div id="stat"></div><div id="inv"></div>
@@ -67,7 +67,9 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.
 // slate blue-grey ambient + light fog: rooms, walls and doorways stay faintly readable without the torch
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x14171d);scene.fog=new THREE.FogExp2(0x14171d,0.025);
 const rig=new THREE.Group();scene.add(rig);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.02,80);rig.add(camera);camera.position.y=1.6;
+// the camera sits in its own group (EYE) inside the rig, so effects like the overdose sway can tilt only what you see
+const EYE=new THREE.Group();rig.add(EYE);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.02,80);EYE.add(camera);camera.position.y=1.6;
 scene.add(new THREE.HemisphereLight(0x2c3446,0x0b0a09,0.5));scene.add(new THREE.AmbientLight(0x1a1e26,1.4));
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
 
@@ -368,13 +370,15 @@ const FOG_HIGH=new THREE.Color(0x3a2616),HEMI_HIGH=new THREE.Color(0x5a3a28);
 const OD_AT=1.3;
 function odAmt(){return clamp((DRUG.k-OD_AT)/0.3,0,1);}
 function worldScale(){if(DRUG.k>OD_AT)return 1-0.5*Math.min(1,0.3+odAmt());return 1-0.22*Math.min(DRUG.k,1);}
-const SWAY={q:new THREE.Quaternion(),t:0,piv:new V3()};
-function unSway(){if(SWAY.q.w>0.99999)return;const inv=SWAY.q.clone().invert();rig.position.sub(SWAY.piv).applyQuaternion(inv).add(SWAY.piv);rig.quaternion.premultiply(inv);SWAY.q.identity();}
+// The sway only rocks your vision: it tilts the EYE group around your eyes. Your body (the rig), turning, walking and
+// hands are never touched, so snap and smooth turning always go the right way.
+const SWAY={t:0};
+function unSway(){EYE.position.set(0,0,0);EYE.quaternion.identity();}
 function applySway(dt){const a=odAmt();if(a<=0)return;SWAY.t+=dt;const t=SWAY.t;
   const roll=a*(0.09*Math.sin(t*0.7)+0.03*Math.sin(t*1.9)),pitch=a*(0.05*Math.sin(t*0.53+1)+0.02*Math.sin(t*1.3));
-  const head=playerHead(new V3()),f=lookDir();f.y=0;f.normalize();const side=new V3(-f.z,0,f.x);
-  SWAY.q.setFromAxisAngle(f,roll).multiply(new THREE.Quaternion().setFromAxisAngle(side,pitch));SWAY.piv.copy(head);
-  rig.position.sub(head).applyQuaternion(SWAY.q).add(head);rig.quaternion.premultiply(SWAY.q);}
+  const h=camera.position,f=new V3(0,0,-1).applyQuaternion(camera.quaternion);f.y=0;if(f.lengthSq()<1e-6)f.set(0,0,-1);f.normalize();const side=new V3(-f.z,0,f.x);
+  EYE.quaternion.setFromAxisAngle(f,roll).multiply(new THREE.Quaternion().setFromAxisAngle(side,pitch));
+  EYE.position.copy(h).sub(h.clone().applyQuaternion(EYE.quaternion));}   // pivot on your eyes, so your head stays put
 function drugAdd(a){DRUG.k=Math.min(2.2,DRUG.k+a);DRUG.hold=Math.max(DRUG.hold,22+8*DRUG.k);
   if(DRUG.k>OD_AT&&!DRUG.warned){DRUG.warned=true;sms('','Too much. Everything is slowing down...',true);}}
 function drugStep(dt){if(DRUG.hold>0)DRUG.hold-=dt;else DRUG.k=Math.max(0,DRUG.k-dt/40);if(DRUG.k<OD_AT-0.1)DRUG.warned=false;
@@ -724,31 +728,50 @@ function propsStep(dt){
     if(p.m.position.y<-20){p.m.position.copy(P.pos).add(new V3(0,0.5,0));}}}
 // flick the orange cap off the needle (trigger), it falls to the floor
 function popCap(p){const u=p.m.userData;u.capOn=false;const w=u.cap.getWorldPosition(new V3());p.m.remove(u.cap);const c=pickup('cap',w.x,w.y,w.z,'cap');c.m.add(u.cap);u.cap.position.set(0,0,0);c.vel.set((rnd()-0.5),1.2,(rnd()-0.5));c.rest=false;c.taken=true;tone(now(),1800,0.03,0.08,'square');vrHaptic(p.hand,0.4,30);}
-// jabbing: the needle has to go into the other forearm quickly. Then hold the thumbstick down (on the syringe hand) to inject.
+// Injecting: bring the uncapped needle to your other forearm. A quick jab sinks it in straight away; just pressing it
+// against the skin slides it in after a moment. A faint ring on the arm shows where it'll go. Then hold the trigger
+// (or push down the thumbstick) on the syringe hand to press the plunger.
 const INJ={p:null,hand:-1,arm:-1,at:new V3(),lastHeal:0};
-function forearmDist(armHand,pt){const g=XR.grip[armHand];if(!g)return 9;const a=g.localToWorld(new V3(0,-0.012,0.06)),b=g.localToWorld(new V3(0,-0.035,0.28));
-  const ab=b.clone().sub(a),t=clamp(pt.clone().sub(a).dot(ab)/ab.lengthSq(),0,1);return a.add(ab.multiplyScalar(t)).distanceTo(pt);}
-function syringeStep(dt,stickDown){
+const INJ_TOUCH=0.045,INJ_PRESS=0.35;   // how close the tip counts as on the skin (forearm centre line to tip), and how long a slow press takes
+const INJ_MARK=(()=>{const m=new THREE.Mesh(new THREE.RingGeometry(0.0055,0.0085,20),new THREE.MeshBasicMaterial({color:0xffc890,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false,side:THREE.DoubleSide}));
+  m.renderOrder=998;m.visible=false;scene.add(m);return m;})();
+function forearmPt(armHand,pt){const g=XR.grip[armHand];if(!g)return null;const a=g.localToWorld(new V3(0,-0.012,0.06)),b=g.localToWorld(new V3(0,-0.035,0.28));
+  const ab=b.clone().sub(a),t=clamp(pt.clone().sub(a).dot(ab)/ab.lengthSq(),0,1);return a.add(ab.multiplyScalar(t));}
+function forearmDist(armHand,pt){const c=forearmPt(armHand,pt);return c?c.distanceTo(pt):9;}
+function sinkNeedle(p,i,arm,tip){const u=p.m.userData;INJ.p=p;INJ.hand=i;INJ.arm=arm;INJ.at.copy(XR.grip[arm].worldToLocal(tip.clone()));u.touch=true;u.press=0;
+  P.hp=Math.max(1,P.hp-1);vrHaptic(i,1,80);vrHaptic(arm,1,160);tone(now(),140,0.08,0.2,'sawtooth',60);
+  if(!u.firstJab){u.firstJab=true;vrToast('Hold the trigger to press the plunger.',3);}}
+function syringeStep(dt,stickDown,trigDown){let mark=null;
   for(let i=0;i<2;i++){const p=XR.held[i];if(!p||p.id!=='morphine')continue;const u=p.m.userData,arm=i===XR.left?XR.right:XR.left;if(arm<0)continue;
     const tip=p.m.localToWorld(new V3(0,0,SY_TIP)),d=forearmDist(arm,tip);
-    if(INJ.p!==p){ // not in yet: a fast jab sinks the needle in, a slow touch just bumps the skin
-      if(!u.capOn&&d<0.035&&!u.wasNear){const rel=XR.hv[i].clone().sub(XR.hv[arm]).length();
-        if(rel>0.55){INJ.p=p;INJ.hand=i;INJ.arm=arm;INJ.at.copy(XR.grip[arm].worldToLocal(tip.clone()));P.hp=Math.max(1,P.hp-1);vrHaptic(i,1,80);vrHaptic(arm,1,160);tone(now(),140,0.08,0.2,'sawtooth',60);
-          if(!u.firstJab){u.firstJab=true;vrToast('Push down the thumbstick to press the plunger.',3);}}
-        else{vrHaptic(i,0.2,20);vrHaptic(arm,0.2,20);}}
-      u.wasNear=d<0.05;continue;}
-    // in the arm: pulling away or twisting too far rips it out
-    const anchor=XR.grip[arm].localToWorld(INJ.at.clone());if(tip.distanceTo(anchor)>0.05||d>0.06){INJ.p=null;u.wasNear=true;vrHaptic(arm,0.7,60);blood(anchor);continue;}
-    if(stickDown[i]&&u.dose>0){const step=Math.min(u.dose,dt/1.6);setSyrDose(p.m,u.dose-step);P.hp=Math.min(100,P.hp+45*step);drugAdd(step);vrHaptic(i,0.25,dt*1000);vrHaptic(arm,0.15,dt*1000);
+    const rel=XR.hv[i].clone().sub(XR.hv[arm]).length();u.peak=Math.max(rel,(u.peak||0)-dt*3);   // remembers a quick jab for a moment
+    if(INJ.p!==p){
+      if(u.capOn||u.dose<=0.01){u.touch=false;continue;}
+      if(d<0.15)mark={arm,tip,d,press:u.touch?(u.press||0)/INJ_PRESS:0};
+      if(d<INJ_TOUCH){
+        if(!u.touch){u.touch=true;u.press=0;if(u.peak>0.3){sinkNeedle(p,i,arm,tip);continue;}vrHaptic(i,0.25,25);vrHaptic(arm,0.25,25);}
+        u.press+=dt;vrHaptic(i,0.1+0.3*Math.min(1,u.press/INJ_PRESS),dt*1000);   // pressing in: a building push
+        if(u.press>=INJ_PRESS)sinkNeedle(p,i,arm,tip);}
+      else if(d>INJ_TOUCH+0.012){u.touch=false;u.press=0;}
+      continue;}
+    // in the arm: only pulling right away rips it out
+    const anchor=XR.grip[arm].localToWorld(INJ.at.clone());if(tip.distanceTo(anchor)>0.075||d>0.085){INJ.p=null;u.touch=true;u.press=0;vrHaptic(arm,0.7,60);blood(anchor);continue;}
+    if((stickDown[i]||(trigDown&&trigDown[i]))&&u.dose>0){const step=Math.min(u.dose,dt/1.6);setSyrDose(p.m,u.dose-step);P.hp=Math.min(100,P.hp+45*step);drugAdd(step);vrHaptic(i,0.25,dt*1000);vrHaptic(arm,0.15,dt*1000);
       if((INJ.lastHeal+=dt)>0.25){INJ.lastHeal=0;tone(now(),90+rnd()*20,0.2,0.03,'sine');}
       if(u.dose<=0.01){setSyrDose(p.m,0);P.morph++;injectFx();vrHaptic(arm,1,250);sms('','The pain goes quiet. Everything else gets louder.',true);}}}
-  if(INJ.p&&(INJ.p.hand<0||XR.held[INJ.hand]!==INJ.p))INJ.p=null;}
+  if(INJ.p&&(INJ.p.hand<0||XR.held[INJ.hand]!==INJ.p))INJ.p=null;
+  // the guide ring sits on the skin of the other forearm, facing the needle, and tightens as you press in
+  if(mark){const c=forearmPt(mark.arm,mark.tip),n=mark.tip.clone().sub(c);if(n.lengthSq()<1e-8)n.set(0,1,0);n.normalize();
+    INJ_MARK.position.copy(c).addScaledVector(n,0.033);INJ_MARK.lookAt(mark.tip);INJ_MARK.scale.setScalar(1-0.55*Math.min(1,mark.press));
+    INJ_MARK.material.opacity=0.25+0.5*clamp(1-(mark.d-INJ_TOUCH)/0.1,0,1)+0.15*Math.sin(performance.now()/180);INJ_MARK.visible=true;}
+  else INJ_MARK.visible=false;}
 function consumeProp(p){if(p.hand>=0)XR.held[p.hand]=null;if(p.slot>=0)SLOTS[p.slot].prop=null;p.m.parent&&p.m.parent.remove(p.m);const k=PROPS.indexOf(p);if(k>=0)PROPS.splice(k,1);}
 // trigger with something in your hand
 function useHeld(i){const p=XR.held[i];if(!p)return;const other=XR.grip[i===XR.left?XR.right:XR.left];const op=other?other.getWorldPosition(new V3()):null;
   if(p.id==='phone')return toggleLight();
   if(p.id==='morphine'){const u=p.m.userData;if(u.capOn){popCap(p);return;}
-    vrToast(u.dose<=0.01?'It\'s empty.':'Jab the needle into your other forearm, then push down the thumbstick to press the plunger.',4);return;}
+    if(INJ.p===p)return;   // in your arm: holding the trigger presses the plunger
+    vrToast(u.dose<=0.01?'It\'s empty.':'Touch or jab the needle into your other forearm, then hold the trigger to press the plunger.',4);return;}
   if(p.id==='battery'){const ph=PROPS.find(q=>q.id==='phone'&&q.hand>=0);if(ph&&ph.m.getWorldPosition(new V3()).distanceTo(p.m.getWorldPosition(new V3()))<0.2){P.battery=Math.min(100,P.battery+60);consumeProp(p);click();tick();vrHaptic(i,0.7,60);sms('','Phone battery: '+Math.round(P.battery)+'%',true);}
     else vrToast('Hold your phone in your other hand and touch the battery to it.',4);return;}}
 
@@ -775,7 +798,8 @@ function xrInput(dt){armCross(dt);handPose(0,dt);handPose(1,dt);doorPointStep();
   for(let i=0;i<2;i++){const g=XR.grip[i];if(!g)continue;const h=g.getWorldPosition(new V3());if(XR.lastP[i])XR.hv[i].copy(h).sub(XR.lastP[i]).multiplyScalar(1/Math.max(dt,1e-3));XR.lastP[i]=h;}
   for(const [i,g,n] of [[XR.left,gl,'l'],[XR.right,gr,'r']]){if(i<0)continue;const gp=bt(g,1);const was=XR.prev['g'+n];XR.prev['g'+n]=gp;
     if(gp&&!was)handGrab(i);if(!gp&&was)handRelease(i);if(press('t'+n,bt(g,0)))handTrigger(i);}
-  syringeStep(dt,stickDown);
+  const trigDown=[false,false];if(XR.left>=0)trigDown[XR.left]=bt(gl,0);if(XR.right>=0)trigDown[XR.right]=bt(gr,0);
+  syringeStep(dt,stickDown,trigDown);
   if(press('y',bt(gl,5))){const m=PHONE.msgs[PHONE.msgs.length-1];vrToast(m?m.from+': '+m.text:'No messages.',5);}
   if(press('b',bt(gr,5)))toggleLight();
   // the switchblade cuts when you actually swing it
