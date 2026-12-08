@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 17 · HANDS GRIP THE GUNS · NEW AR + PISTOL · THE AUDIENCE</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 18 · GORE + RAGDOLLS · THE AUDIENCE</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -441,8 +441,8 @@ function enemyMove(E,tgt,sp,dt){const T=E.T,goal=tgt;
   let dy=ty-E.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.yaw+=dy*Math.min(1,dt*(T.turn||8));
   const nx=E.pos.x+Math.sin(E.yaw)*sp*dt,nz=E.pos.z+Math.cos(E.yaw)*sp*dt;_ep.set(nx,E.pos.y,nz);collide(_ep,T.rad||0.3,1.8);E.pos.x=_ep.x;E.pos.z=_ep.z;return true;}
 function faceToward(E,p,dt,k){const ty=Math.atan2(p.x-E.pos.x,p.z-E.pos.z);let dy=ty-E.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.yaw+=dy*Math.min(1,dt*(k||6));}
-function enemyStep(E,dt){const T=E.T;E.t+=dt;
-  if(E.dead){E.deadT+=dt;E.g.position.set(E.pos.x,E.pos.y+(E.subY||0),E.pos.z);E.g.rotation.y=E.yaw;T.anim(E,dt,{dead:true,d:99});return;}
+function enemyStep(E,dt){const T=E.T;E.t+=dt;if(E.wounds||E.fount)goreTick(E,dt);
+  if(E.dead){E.deadT+=dt;if(E.rag){ragStep(E,dt);return;}E.g.position.set(E.pos.x,E.pos.y+(E.subY||0),E.pos.z);E.g.rotation.y=E.yaw;T.anim(E,dt,{dead:true,d:99});return;}
   const head=playerHead(_hp),d=Math.hypot(head.x-E.pos.x,head.z-E.pos.z),sameFloor=Math.abs(P.pos.y-E.pos.y)<1.5;
   if(T.pre&&T.pre(E,dt,d,head,sameFloor))return;   // its own special states (under the water, frozen while watched...)
   // senses: sight (a cone, line of sight, much easier if your torch is on), sound, and (for some) feeling you close by
@@ -471,9 +471,10 @@ function enemyStep(E,dt){const T=E.T;E.t+=dt;
   const bl=1-Math.exp(-dt/0.15);E.speed+=(sp-E.speed)*bl;E.walk+=dt*E.speed*T.stride;
   E.g.position.set(E.pos.x,E.pos.y+(E.subY||0),E.pos.z);E.g.rotation.y=E.yaw;
   T.anim(E,dt,{d});if(T.sound)T.sound(E,dt,d);}
-function hurtEnemy(E,dmg){if(E.dead)return;if(E.T.immune&&E.T.immune(E))return;E.hp-=dmg;E.aware=2;E.state='chase';E.stag=E.T.stagT||0.6;E.atk=0;E.alertT=0;E.listenT=0;hitSnd();if(E.T.onHurt)E.T.onHurt(E);else shriek(0.7);
-  const bp=E.pos.clone().add(new V3(0,E.T.cy+0.1,0));if(E.T.ink)inkSplash(bp);else blood(bp);
-  if(E.hp<=0){E.dead=true;E.deadT=0;P.kills++;if(E.T.onDie)E.T.onDie(E);else shriek(1.2);}}
+// hit = {p: where, d: which way, head, rifle, knife, f: how hard it shoves}; all optional
+function hurtEnemy(E,dmg,hit){if(E.dead)return;if(E.T.immune&&E.T.immune(E))return;E.hp-=dmg;E.aware=2;E.state='chase';E.stag=E.T.stagT||0.6;E.atk=0;E.alertT=0;E.listenT=0;hitSnd();if(E.T.onHurt)E.T.onHurt(E);else shriek(0.7);
+  hit=goreHitInfo(E,hit);const lethal=E.hp<=0;goreHit(E,hit,dmg,lethal);
+  if(lethal){E.dead=true;E.deadT=0;P.kills++;if(E.T.onDie)E.T.onDie(E);else shriek(1.2);goreKill(E,hit);}}
 function resetEnemy(E){E.pos.copy(E.patrol[0]);E.state='patrol';E.aware=0;E.hp=E.T.hp;E.atk=0;E.path=null;E.alertT=E.listenT=E.fleeT=E.stag=0;if(E.T.reset)E.T.reset(E);}
 // --- sounds for the new kinds (all generated)
 function gurgle(v){if(!ac)return;const t=now();nz(t,0.9,260,0.8,0.22*v,'lowpass');tone(t,78,0.8,0.08*v,'sine',52);tone(t+0.25,64,0.6,0.06*v,'triangle',48);}
@@ -549,7 +550,7 @@ ETYPE.twitcher={hp:60,eye:1.65,cy:1.25,sight:14,sightK:1,hear:1,forget:6,walk:1.
 // ===== the Crawler =====
 // Pale and long-limbed, on all fours with its back arched and its head turned upside down. It skitters in bursts,
 // rears up and pounces, bites, then scuttles off and comes back. When it dies it flips onto its back, legs curling.
-ETYPE.crawler={hp:35,eye:0.55,cy:0.5,sight:12,sightK:1,hear:1.2,forget:7,walk:0.9,reach:1.25,dmg:10,atkT:0.6,hitAt:0.28,alert:0.45,stride:3.4,atkMove:3.2,flee:3.6,rad:0.32,stagT:0.4,
+ETYPE.crawler={hp:35,eye:0.55,cy:0.5,height:0.85,hitR:0.5,sight:12,sightK:1,hear:1.2,forget:7,walk:0.9,reach:1.25,dmg:10,atkT:0.6,hitAt:0.28,alert:0.45,stride:3.4,atkMove:3.2,flee:3.6,rad:0.32,stagT:0.4,
   build(E){const g=E.g,sk=new THREE.MeshStandardMaterial({map:SKIN_T,color:0xe0d6cc,roughness:0.5}),dk=new THREE.MeshBasicMaterial({color:0x080202});
     const body=new THREE.Group();body.position.y=0.55;g.add(body);
     const back=new THREE.Mesh(new THREE.SphereGeometry(0.2,14,10),sk);back.scale.set(0.85,0.7,1.9);body.add(back);
@@ -593,7 +594,7 @@ ETYPE.crawler={hp:35,eye:0.55,cy:0.5,sight:12,sightK:1,hear:1.2,forget:7,walk:0.
 // Something that went into the water and never came out. It lies under the surface of the flooded tracks (only ripples
 // give it away) and rises when it hears a splash. Bloated, heavy, dragging one leg, arms reaching; it grabs and bites.
 // If it loses you it wades back and sinks out of sight again.
-ETYPE.drowned={hp:80,eye:1.45,cy:1.1,sight:6,sightK:0.8,hear:1.35,forget:10,walk:0.75,reach:1.3,dmg:20,atkT:1.0,hitAt:0.35,alert:0.7,stride:1.9,atkMove:0.9,stagT:0.5,
+ETYPE.drowned={hp:80,bloodC:0x240a06,eye:1.45,cy:1.1,sight:6,sightK:0.8,hear:1.35,forget:10,walk:0.75,reach:1.3,dmg:20,atkT:1.0,hitAt:0.35,alert:0.7,stride:1.9,atkMove:0.9,stagT:0.5,
   build(E){const g=E.g,sk=new THREE.MeshStandardMaterial({map:SKIN_T,color:0x9fb6ac,roughness:0.25,metalness:0.12}),hair=new THREE.MeshStandardMaterial({color:0x0b0c0b,roughness:0.35,side:THREE.DoubleSide}),
       cl=new THREE.MeshStandardMaterial({color:0x20282a,roughness:0.5,side:THREE.DoubleSide}),dk=new THREE.MeshBasicMaterial({color:0x070505});
     const hips=new THREE.Group();hips.position.y=0.95;g.add(hips);const torso=new THREE.Group();hips.add(torso);
@@ -704,7 +705,7 @@ ETYPE.hush={hp:55,eye:1.6,cy:1.2,blind:true,sight:0,sightK:0,hear:1.7,feel:2.4,f
 // A figure of wet ink with two pinprick eyes. It only moves when you aren't looking at it: turn round and it's closer,
 // caught in a new pose. Look at it and it freezes mid-step. If it reaches you unseen it strikes and splashes away,
 // back to where it waits. Your knife still cuts it, if you can stand to keep watching.
-ETYPE.blot={hp:40,eye:1.7,cy:1.2,sight:24,sightK:1,hear:1,forget:99,walk:0,run:4.2,reach:1.1,dmg:22,atkT:0.3,hitAt:0.1,alert:0,stride:2.4,stagT:0.3,ink:true,
+ETYPE.blot={hp:40,noRag:true,bloodC:0x030304,eye:1.7,cy:1.2,sight:24,sightK:1,hear:1,forget:99,walk:0,run:4.2,reach:1.1,dmg:22,atkT:0.3,hitAt:0.1,alert:0,stride:2.4,stagT:0.3,ink:true,
   build(E){const g=E.g,ink=new THREE.MeshStandardMaterial({color:0x040305,roughness:0.15,metalness:0.4}),smk=new THREE.MeshBasicMaterial({color:0x020202,transparent:true,opacity:0.32,depthWrite:false});
     const hips=new THREE.Group();hips.position.y=1.08;g.add(hips);const torso=new THREE.Group();hips.add(torso);
     const tg=new THREE.CylinderGeometry(0.11,0.15,0.72,10);tg.translate(0,0.36,0);torso.add(new THREE.Mesh(tg,ink));const sh=new THREE.Mesh(new THREE.SphereGeometry(0.15,10,8),ink);sh.scale.set(1.5,0.6,0.8);sh.position.y=0.68;torso.add(sh);
@@ -743,6 +744,7 @@ ETYPE.blot={hp:40,eye:1.7,cy:1.2,sight:24,sightK:1,hear:1,forget:99,walk:0,run:4
 // Hallucinations. They come in a crowd and they laugh at you: doubled over, pointing, slapping their knees. They keep a ring
 // round you and creep in while you aren't looking at them; look at one and it backs off, laughing harder. Let one get right
 // up to you and it shoves you. They flicker, and when you look away they sometimes aren't quite where they were.
+// They bleed like anyone else, and their bodies flicker out a few seconds after they fall; the blood stays.
 // Kill one and the laughing stops dead. The rest freeze for 3 seconds, staring at the body. Then they break down: hands over
 // their faces, sobbing, tears running out from under the black, running round you in a panic, getting in your way. While
 // they cry they're solid and you can't walk through them. They don't stop until every one of them is dead.
@@ -781,7 +783,7 @@ function audPush(v){const b=P.pos.clone();P.pos.x+=v.x;P.pos.z+=v.z;collide(P.po
 // a spot near you that's in the same room and on your floor
 function audSpot(q){const gy=groundAt(q.x,q.z,P.pos.y+0.5);if(gy<=-50||Math.abs(gy-P.pos.y)>0.45)return false;q.y=gy;collide(q,0.26,1.8);
   return los(new V3(P.pos.x,P.pos.y+1.0,P.pos.z),new V3(q.x,q.y+1.0,q.z));}
-ETYPE.audience={hp:30,eye:1.62,cy:1.15,sight:14,sightK:1,hear:1,forget:99,walk:1.4,run:3.0,reach:1.4,dmg:6,atkT:0.5,hitAt:0.25,alert:0,stride:2.3,stagT:0.35,rad:0.26,height:1.8,hitR:0.27,headAt:0.85,ink:true,
+ETYPE.audience={hp:30,eye:1.62,cy:1.15,sight:14,sightK:1,hear:1,forget:99,walk:1.4,run:3.0,reach:1.4,dmg:6,atkT:0.5,hitAt:0.25,alert:0,stride:2.3,stagT:0.35,rad:0.26,height:1.8,hitR:0.27,headAt:0.85,vanish:11,
   build(E){const g=E.g,pick=a=>a[Math.floor(rnd()*a.length)],M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r||0.85});
     const skin=M(pick([0xc89c7c,0xa87454,0xe0b898,0x7a4e34,0xd4a888,0x5e3a26])),shirt=M(pick([0x2a2a2c,0x3e1216,0x121c30,0x1e2a14,0x4a3410,0x18181a,0x12261f,0x34162a,0x44200c])),
       pants=M(pick([0x141c2a,0x1c1c1e,0x3a3226,0x222220,0x10131a])),hair=M(pick([0x1a120c,0x3a2414,0x0c0c0c,0x6a4a2a,0x8a7a5a,0x4a4a4a]),0.95),shoe=M(pick([0x161616,0x2a1e14,0xd0d0cc]),0.7);
@@ -885,6 +887,282 @@ ETYPE.audience={hp:30,eye:1.62,cy:1.15,sight:14,sightK:1,hear:1,forget:99,walk:1
     if(E.glT>0){E.glT-=dt;E.cen.position.set(0.014*(rnd()-0.5),0.106+0.014*(rnd()-0.5),0.108);E.cen.scale.set(1+0.35*rnd(),1+0.45*rnd(),1);E.ghost.visible=true;E.ghost.position.x=0.04*(rnd()-0.5);}
     else{E.cen.position.set(0,0.106,0.108);E.cen.scale.set(1,1,1);E.ghost.visible=false;if(rnd()<dt*(crying?3:1.2))E.glT=0.07+rnd()*0.12;}}};
 
+// ---------- gore and ragdolls ----------
+// Blood sprays out of entry and exit wounds, mists, drips, splashes up whatever is behind and runs down the walls, and
+// pools under the dead. Wounds stay on the body where the bullets went in, and keep bleeding. A headshot kill takes the
+// head apart (skin, bone and brain fly) and the neck pumps blood in time with a heart that hasn't caught up yet.
+// The dead fall as ragdolls: weighted joints that bend the right way, sliding down walls and folding over furniture. A
+// headshot kill locks rigid for 4 seconds (arms straight, shaking) and goes over like a plank, then goes limp.
+// Shoot a body and it jerks. All the drops are one draw call and all the splats are another.
+const GORE_UP=new V3(0,1,0),GORE_RED=0x3a0000,GORE_INK=0x030304,_goV1=new V3(),_goV2=new V3(),_goQ1=new THREE.Quaternion(),_goM4=new THREE.Matrix4();
+function bloodCol(T){return new THREE.Color(T&&T.bloodC!=null?T.bloodC:GORE_RED);}
+function goreVol(p){const h=playerHead(_goV1);return clamp(1-h.distanceTo(p)/16,0,1);}
+function goreSnd(kind,v,p){if(!ac)return;v*=p?goreVol(p):1;if(v<0.02)return;const t=now();
+  if(kind==='hit'){nz(t,0.14,650,0.9,0.26*v,'lowpass');tone(t,150,0.1,0.12*v,'sine',55);nz(t+0.01,0.06,2400,2,0.07*v);}
+  else if(kind==='crunch'){for(let i=0;i<5;i++)nz(t+i*0.016,0.03,2400+rnd()*2600,6,0.2*v);nz(t,0.4,850,0.7,0.42*v,'lowpass');tone(t,95,0.3,0.28*v,'sine',38);nz(t+0.05,0.5,1600,1.2,0.12*v);}
+  else if(kind==='spurt'){nz(t,0.17,480+rnd()*220,1.5,0.11*v);}
+  else if(kind==='splat'){nz(t,0.08,1000+rnd()*700,1.5,0.09*v);}
+  else if(kind==='thud'){tone(t,68,0.24,0.26*v,'sine',36);nz(t,0.2,300,0.8,0.2*v,'lowpass');}
+  else if(kind==='exhale'){nz(t,0.9,420,0.9,0.08*v,'lowpass');tone(t,95,0.7,0.035*v,'triangle',70);}}
+// ----- the splat atlas: 16 shapes drawn white on transparent; the blood's colour comes from the vertex colour -----
+// 0-5 round splats with spikes and spatter, 6-9 directional (pointing +u), 10-11 drop clusters, 12 a run down a wall, 13-15 pools
+const GORE_TEX=(()=>{const S=512,C=128,cv=document.createElement('canvas');cv.width=cv.height=S;const x=cv.getContext('2d');
+  const blob=(cx,cy,r,n,j,sx,sy)=>{x.beginPath();const ph=rnd()*6.28;for(let i=0;i<=n;i++){const a=i/n*6.2832,rr=r*(1+j*(Math.sin(a*3+ph)*0.5+(rnd()-0.5)));const px=cx+Math.cos(a)*rr*(sx||1),py=cy+Math.sin(a)*rr*(sy||1);i?x.lineTo(px,py):x.moveTo(px,py);}x.closePath();x.fill();};
+  const dot=(cx,cy,r)=>{x.beginPath();x.arc(cx,cy,Math.max(0.8,r),0,6.2832);x.fill();};
+  for(let c=0;c<16;c++){const ox=(c%4)*C,oy=Math.floor(c/4)*C,cx=ox+C/2,cy=oy+C/2;x.save();x.beginPath();x.rect(ox+5,oy+5,C-10,C-10);x.clip();
+    const g=x.createRadialGradient(cx,cy,2,cx,cy,C*0.55);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(0.6,'rgba(240,240,240,0.97)');g.addColorStop(1,'rgba(190,190,190,0.95)');x.fillStyle=g;x.strokeStyle='rgba(235,235,235,0.92)';
+    if(c<6){const r=C*(0.12+rnd()*0.06);blob(cx,cy,r,28,0.35);
+      const ns=7+Math.floor(rnd()*9);for(let i=0;i<ns;i++){const a=rnd()*6.2832,l=r*(1.3+rnd()*1.4),w=r*(0.07+rnd()*0.12);x.beginPath();x.moveTo(cx+Math.cos(a+1.57)*w,cy+Math.sin(a+1.57)*w);x.lineTo(cx+Math.cos(a)*l,cy+Math.sin(a)*l);x.lineTo(cx+Math.cos(a-1.57)*w,cy+Math.sin(a-1.57)*w);x.fill();dot(cx+Math.cos(a)*l,cy+Math.sin(a)*l,w*0.9);}
+      for(let i=0;i<16;i++){const a=rnd()*6.2832,dd=r*(1.4+rnd()*1.7);dot(cx+Math.cos(a)*dd,cy+Math.sin(a)*dd,1+rnd()*r*0.13);}}
+    else if(c<10){blob(cx-C*0.14,cy,C*0.11,24,0.25,1.5,0.8);for(let i=0;i<10;i++){const px=cx-C*0.03+i*C*0.042+rnd()*4,py=cy+(rnd()-0.5)*C*0.14*(i/10+0.3);dot(px,py,C*0.04*(1-i/11)*(0.6+rnd()*0.6));}
+      for(let i=0;i<6;i++){x.beginPath();const py=cy+(rnd()-0.5)*C*0.16;x.moveTo(cx-C*0.06,py);x.lineTo(cx+C*0.36+rnd()*8,py+(rnd()-0.5)*8);x.lineWidth=1+rnd()*2.5;x.stroke();}}
+    else if(c<12){for(let i=0;i<10;i++)dot(cx+(rnd()-0.5)*C*0.62,cy+(rnd()-0.5)*C*0.62,2+rnd()*C*0.055);dot(cx,cy,C*0.08);}
+    else if(c===12){x.beginPath();x.moveTo(ox+10,cy-7);x.lineTo(ox+C-34,cy-11);x.lineTo(ox+C-34,cy+11);x.lineTo(ox+10,cy+7);x.closePath();x.fill();dot(ox+C-30,cy,17);}
+    else{for(let i=0;i<5;i++)blob(cx+(rnd()-0.5)*C*0.22,cy+(rnd()-0.5)*C*0.22,C*(0.17+rnd()*0.1),32,0.22);}
+    x.restore();}
+  const t=new THREE.CanvasTexture(cv);t.anisotropy=MAXANISO;return t;})();
+const GCELL={round:()=>Math.floor(rnd()*6),dir:()=>6+Math.floor(rnd()*4),drop:()=>10+Math.floor(rnd()*2),run:12,pool:()=>13+Math.floor(rnd()*3)};
+// ----- every splat in one dynamic mesh: a ring of quads, the oldest goes first -----
+const GDEC=(()=>{const N=440,pos=new Float32Array(N*12),nor=new Float32Array(N*12),uv=new Float32Array(N*8),col=new Float32Array(N*12),idx=new Uint16Array(N*6);
+  for(let i=0;i<N;i++)idx.set([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3],i*6);
+  const g=new THREE.BufferGeometry(),A=(a,n)=>{const b=new THREE.BufferAttribute(a,n);b.setUsage(THREE.DynamicDrawUsage);return b;};
+  g.setAttribute('position',A(pos,3));g.setAttribute('normal',A(nor,3));g.setAttribute('uv',A(uv,2));g.setAttribute('color',A(col,3));g.setIndex(new THREE.BufferAttribute(idx,1));g.boundingSphere=new THREE.Sphere(new V3(),1e4);
+  const mat=new THREE.MeshStandardMaterial({map:GORE_TEX,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,roughness:0.28,metalness:0.05,side:THREE.DoubleSide});
+  const m=new THREE.Mesh(g,mat);m.frustumCulled=false;m.renderOrder=3;m.receiveShadow=true;scene.add(m);return {N,g,pos,nor,uv,col,k:0,dirty:false};})();
+const _goDu=new V3(),_goDv=new V3(),_goDc=new V3(),_goQC=[[-1,-1],[1,-1],[1,1],[-1,1]];
+function goreQuad(i,c,n,u,su,sv,cell,col,sh){const D=GDEC;_goDv.crossVectors(n,u);const u0=(cell%4)*0.25,v1=1-Math.floor(cell/4)*0.25,UV=[[u0,v1-0.25],[u0+0.25,v1-0.25],[u0+0.25,v1],[u0,v1]];
+  for(let k=0;k<4;k++){const o=(i*4+k)*3,a=_goQC[k][0]*su,b=_goQC[k][1]*sv;D.pos[o]=c.x+u.x*a+_goDv.x*b;D.pos[o+1]=c.y+u.y*a+_goDv.y*b;D.pos[o+2]=c.z+u.z*a+_goDv.z*b;
+    D.nor[o]=n.x;D.nor[o+1]=n.y;D.nor[o+2]=n.z;D.col[o]=col.r*sh;D.col[o+1]=col.g*sh;D.col[o+2]=col.b*sh;D.uv[(i*4+k)*2]=UV[k][0];D.uv[(i*4+k)*2+1]=UV[k][1];}D.dirty=true;}
+// a splat on a surface (normal n): pointing along dir if given, stretched that way
+function goreDecal(p,n,size,cell,col,dir,stretch){const D=GDEC,i=D.k;D.k=(i+1)%D.N;
+  if(dir)_goDu.copy(dir).addScaledVector(n,-dir.dot(n));if(!dir||_goDu.lengthSq()<1e-6){_goDu.set(Math.abs(n.y)<0.9?0:1,Math.abs(n.y)<0.9?1:0,0).cross(n).applyAxisAngle(n,rnd()*6.283);}_goDu.normalize();
+  _goDc.copy(p).addScaledVector(n,0.003+rnd()*0.004);goreQuad(i,_goDc,n,_goDu,size*(stretch||1),size,cell,col,0.72+rnd()*0.32);return i;}
+// blood that hits a wall runs down it
+const GRUNS=[];
+function goreRuns(p,n,col,k){if(Math.abs(n.y)>0.4)return;const down=new V3(0,-1,0).addScaledVector(n,n.y).normalize(),side=new V3().crossVectors(n,down);
+  for(let j=0;j<k;j++){const top=p.clone().addScaledVector(side,(rnd()-0.5)*0.25).addScaledVector(down,rnd()*0.06).addScaledVector(n,0.004);const i=GDEC.k;GDEC.k=(i+1)%GDEC.N;
+    GRUNS.push({i,top,n:n.clone(),u:down,len:0.01,max:0.12+rnd()*0.5,sp:0.05+rnd()*0.1,w:0.003+rnd()*0.004,col,sh:0.75+rnd()*0.25});}}
+// ----- blood drops: one instanced mesh; each drop flies, stretches with speed, and may leave a splat where it lands -----
+const GDROP=(()=>{const N=520,m=new THREE.InstancedMesh(new THREE.SphereGeometry(1,6,4),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.22,metalness:0.1}),N);
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;const Z=new THREE.Matrix4().makeScale(0,0,0),c=new THREE.Color(),P=[];
+  for(let i=0;i<N;i++){m.setMatrixAt(i,Z);m.setColorAt(i,c);P.push({i,on:false,p:new V3(),v:new V3(),s:0.01,t:0,c:new THREE.Color(),dec:0});}
+  m.instanceColor.setUsage(THREE.DynamicDrawUsage);scene.add(m);return {N,m,P,k:0,Z,was:false};})();
+function goreDrop(p,v,s,col,dec){const D=GDROP;let q=null;for(let k=0;k<D.N;k++){const j=(D.k+k)%D.N;if(!D.P[j].on){q=D.P[j];break;}}if(!q)q=D.P[D.k];D.k=(q.i+1)%D.N;
+  q.on=true;q.p.copy(p);q.v.copy(v);q.s=s;q.t=3;q.c.copy(col);q.dec=dec;D.m.setColorAt(q.i,col);}
+function goreSpray(p,dir,n,speed,spread,col,smin,smax,decP){for(let i=0;i<n;i++){const v=dir.clone().multiplyScalar(speed*(0.35+rnd()*0.85)).add(new V3(rnd()-0.5,rnd()-0.5,rnd()-0.5).multiplyScalar(2*spread*speed));
+    goreDrop(p.clone().add(new V3((rnd()-0.5)*0.03,(rnd()-0.5)*0.03,(rnd()-0.5)*0.03)),v,smin+rnd()*(smax-smin),col,rnd()<(decP==null?0.35:decP)?1:0);}}
+const _goM=new THREE.Matrix4(),_goS=new V3(),_goVn=new V3(),_goN=new V3();
+function dropsStep(dt){const D=GDROP;let any=false;
+  for(const q of D.P){if(!q.on)continue;any=true;q.t-=dt;q.v.y-=9.8*dt;q.v.multiplyScalar(1-dt*0.5);const ox=q.p.x,oy=q.p.y,oz=q.p.z;q.p.addScaledVector(q.v,dt);
+    let hit=null;const gy=groundAt(q.p.x,q.p.z,oy+0.05);
+    if(gy>-50&&q.p.y<=gy+0.002){q.p.y=gy;hit=GORE_UP;}
+    else for(const w of WALLS){if(w.ghost||q.p.x<=w.x0||q.p.x>=w.x1||q.p.y<=w.y0||q.p.y>=w.y1||q.p.z<=w.z0||q.p.z>=w.z1)continue;
+      if(oy>=w.y1){_goN.set(0,1,0);q.p.y=w.y1;}else if(ox<=w.x0){_goN.set(-1,0,0);q.p.x=w.x0;}else if(ox>=w.x1){_goN.set(1,0,0);q.p.x=w.x1;}else if(oz<=w.z0){_goN.set(0,0,-1);q.p.z=w.z0;}else if(oz>=w.z1){_goN.set(0,0,1);q.p.z=w.z1;}else if(oy<=w.y0){_goN.set(0,-1,0);q.p.y=w.y0;}else{_goN.set(0,0,0);}
+      hit=_goN.lengthSq()?_goN:null;if(!hit)q.t=0;break;}
+    if(hit||q.t<=0||q.p.y<-60){
+      if(hit&&q.dec){const sp=q.v.length(),flat=Math.hypot(q.v.x,q.v.z);const dirSplat=hit===GORE_UP?flat>1.4:sp>2.5;
+        goreDecal(q.p,hit,q.s*(4+rnd()*5)*(1+Math.min(1.4,sp*0.09)),dirSplat?GCELL.dir():q.s<0.006?GCELL.drop():GCELL.round(),q.c,q.v,dirSplat?1+Math.min(1.8,(hit===GORE_UP?flat:sp)*0.22):1);
+        if(hit!==GORE_UP&&q.s>0.008&&rnd()<0.25)goreRuns(q.p,hit,q.c,1);}
+      q.on=false;D.m.setMatrixAt(q.i,D.Z);continue;}
+    const sp=q.v.length();_goVn.copy(q.v).divideScalar(sp||1);_goQ1.setFromUnitVectors(GORE_UP,sp>0.01?_goVn:GORE_UP);_goS.set(q.s,q.s*(1+Math.min(3,sp*0.35)),q.s);_goM.compose(q.p,_goQ1,_goS);D.m.setMatrixAt(q.i,_goM);}
+  if(any||D.was){D.m.instanceMatrix.needsUpdate=true;D.m.instanceColor.needsUpdate=true;}D.was=any;}
+// ----- a red mist -----
+const GMIST=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d'),g=x.createRadialGradient(32,32,2,32,32,32);g.addColorStop(0,'rgba(255,255,255,0.9)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
+  const tex=new THREE.CanvasTexture(cv),L=[];for(let i=0;i<14;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:0x500000,transparent:true,opacity:0,depthWrite:false}));s.visible=false;scene.add(s);L.push({s,t:1,T:1,v:new V3(),g:0.3});}return {L,k:0};})();
+function goreMist(p,v,col,size){const M=GMIST,q=M.L[M.k];M.k=(M.k+1)%M.L.length;q.s.visible=true;q.s.position.copy(p);q.s.material.color.copy(col).multiplyScalar(1.3);q.t=0;q.T=0.8+rnd()*0.7;q.v.copy(v);q.g=size||0.35;q.s.scale.setScalar(0.05);}
+// ----- pieces: gibs that fly, bounce, leave a mark and settle -----
+const GIB_G=new THREE.IcosahedronGeometry(1,0),GIB_M={bone:new THREE.MeshStandardMaterial({color:0xcfc6ae,roughness:0.55}),flesh:new THREE.MeshStandardMaterial({color:0x420505,roughness:0.3}),brain:new THREE.MeshStandardMaterial({color:0x8c4e50,roughness:0.4})};
+const GIBS=[];
+function goreGib(p,v,s,mat,col,flat){const m=new THREE.Mesh(GIB_G,mat);m.position.copy(p);if(flat)m.scale.set(s*1.5,s*0.25,s*1.1);else m.scale.set(s*(0.7+rnd()*0.6),s*(0.5+rnd()*0.5),s*(0.7+rnd()*0.6));m.rotation.set(rnd()*6,rnd()*6,rnd()*6);LVL.add(m);
+  GIBS.push({m,v:v.clone(),w:new V3((rnd()-0.5)*22,(rnd()-0.5)*22,(rnd()-0.5)*22),s,rest:false,col,splat:0,trail:0.5+rnd()*0.4});if(GIBS.length>80){const o=GIBS.shift();o.m.parent&&o.m.parent.remove(o.m);}}
+function gibsStep(dt){for(const G of GIBS){if(G.rest)continue;const m=G.m;G.v.y-=9.8*dt;m.position.addScaledVector(G.v,dt);m.rotation.x+=G.w.x*dt;m.rotation.y+=G.w.y*dt;m.rotation.z+=G.w.z*dt;
+    if(G.trail>0){G.trail-=dt;if(rnd()<dt*14)goreDrop(m.position,G.v.clone().multiplyScalar(0.2),0.003+rnd()*0.003,G.col,rnd()<0.5?1:0);}
+    const pd=solidPush(m.position,G.s*0.6);if(pd){const n=new V3(pd.x,pd.y,pd.z);const vn=G.v.dot(n);if(vn<0)G.v.addScaledVector(n,-1.35*vn);G.v.multiplyScalar(0.6);if(G.splat<3&&Math.abs(vn)>1){G.splat++;goreDecal(m.position.clone().addScaledVector(n,-G.s*0.6),n,0.04+rnd()*0.05,GCELL.round(),G.col);goreSnd('splat',0.8,m.position);}}
+    const gy=groundAt(m.position.x,m.position.z,m.position.y+0.1);
+    if(gy>-50&&m.position.y-G.s*0.45<=gy){m.position.y=gy+G.s*0.45;if(Math.abs(G.v.y)>0.9){if(G.splat<3){G.splat++;goreDecal(new V3(m.position.x,gy,m.position.z),GORE_UP,0.04+rnd()*0.06,GCELL.round(),G.col);goreSnd('splat',0.9,m.position);}G.v.y*=-0.28;G.v.x*=0.55;G.v.z*=0.55;G.w.multiplyScalar(0.6);}
+      else{G.v.set(0,0,0);G.rest=true;}}
+    if(m.position.y<-60)G.rest=true;}}
+// ----- pools spreading under the dead -----
+const POOLS=[],POOL_GEO={},POOL_MAT={};
+function gorePool(p,col,size){const gy=groundAt(p.x,p.z,p.y+0.3);if(gy<=-50)return;const key=col.getHex(),mat=POOL_MAT[key]||(POOL_MAT[key]=new THREE.MeshStandardMaterial({map:GORE_TEX,color:col.clone().multiplyScalar(0.85),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,roughness:0.1,metalness:0.12}));
+  const c=GCELL.pool(),geo=POOL_GEO[c]||(POOL_GEO[c]=(()=>{const g=new THREE.PlaneGeometry(1,1),u0=(c%4)*0.25,v1=1-Math.floor(c/4)*0.25,uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,u0+uv.getX(i)*0.25,v1-0.25+uv.getY(i)*0.25);return g;})());
+  const m=new THREE.Mesh(geo,mat);m.rotation.set(-Math.PI/2,0,rnd()*6.28);m.position.set(p.x,gy+0.003,p.z);m.scale.setScalar(0.02);m.renderOrder=2;m.receiveShadow=true;LVL.add(m);
+  POOLS.push({m,t:0,T:12+rnd()*8,S:size*2});if(POOLS.length>16){const o=POOLS.shift();o.m.parent&&o.m.parent.remove(o.m);}}
+// ----- wounds: a dark hole on the body part that was hit, that keeps bleeding for a while -----
+const WOUND_TEX=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d'),g=x.createRadialGradient(32,32,1,32,32,30);
+  g.addColorStop(0,'rgba(6,0,0,1)');g.addColorStop(0.3,'rgba(24,0,0,1)');g.addColorStop(0.55,'rgba(80,5,5,0.97)');g.addColorStop(0.85,'rgba(70,4,4,0.6)');g.addColorStop(1,'rgba(60,0,0,0)');x.fillStyle=g;
+  x.beginPath();for(let i=0;i<=22;i++){const a=i/22*6.283,r=27*(0.72+rnd()*0.32);i?x.lineTo(32+Math.cos(a)*r,32+Math.sin(a)*r):x.moveTo(32+Math.cos(a)*r,32+Math.sin(a)*r);}x.fill();return new THREE.CanvasTexture(cv);})();
+const WOUND_G=new THREE.CircleGeometry(1,10),WOUND_M=new THREE.MeshStandardMaterial({map:WOUND_TEX,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,roughness:0.3}),
+  WOUND_INK=new THREE.MeshStandardMaterial({map:WOUND_TEX,color:0x202020,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,roughness:0.2});
+function goreWound(E,h,r,big,along){if(!h||!h.face||!h.object.parent)return;const obj=h.object,n=h.face.normal.clone().transformDirection(obj.matrixWorld);
+  const m=new THREE.Mesh(WOUND_G,E.T.bloodC===GORE_INK?WOUND_INK:WOUND_M);m.position.copy(h.point).addScaledVector(n,0.003);m.lookAt(m.position.clone().add(n));
+  if(along){const a=along.clone().addScaledVector(n,-along.dot(n));if(a.lengthSq()>1e-6){a.normalize();const x=new V3(1,0,0).applyQuaternion(m.quaternion);m.rotateZ(Math.atan2(a.clone().cross(x).dot(n)*-1,a.dot(x)));m.scale.set(r*2.6,r*0.45,1);}else m.scale.set(r,r,1);}else m.scale.set(r,r,1);
+  scene.add(m);obj.parent.attach(m);(E.wounds||(E.wounds=[])).push({m,t:big?8:5,L:big?8:5,big});if(E.wounds.length>12){const o=E.wounds.shift();o.m.parent&&o.m.parent.remove(o.m);}}
+// what part of the body a shot actually went through (front and back), and whether it was the head
+const _goRc=new THREE.Raycaster();
+function goreSeen(o,root){for(let q=o;q&&q!==root;q=q.parent)if(!q.visible)return false;return true;}
+function enemyMeshHit(E,o,d,maxT){_goRc.set(o,d);_goRc.near=0;_goRc.far=maxT;E.g.updateMatrixWorld(true);const hs=_goRc.intersectObject(E.g,true);let first=null,last=null;
+  for(const h of hs){if(!h.object.isMesh||h.object.material===AUD_GHOST||!goreSeen(h.object,E.g)||h.object.material===WOUND_M||h.object.material===WOUND_INK)continue;if(!first)first=h;last=h;}
+  if(!first)return null;let head=false;if(E.head)for(let q=first.object;q;q=q.parent)if(q===E.head){head=true;break;}return {first,last,head};}
+// blood thrown out of the back of a wound lands on whatever is behind
+function goreBackSpatter(p,d,col,size){const w=rayWalls(p,d,2.6);let t=w.t,n=w.n?new V3(w.n.x,w.n.y,w.n.z):null;
+  if(d.y<-0.03){const gy=groundAt(p.x,p.z,p.y);if(gy>-50){const tf=(gy-p.y)/d.y;if(tf>0&&tf<t){t=tf;n=GORE_UP.clone();}}}
+  if(!n||t>=2.6)return;const q=p.clone().addScaledVector(d,t),col2=col,sz=size*(1+t*0.3);
+  goreDecal(q,n,sz,Math.abs(n.y)>0.5?GCELL.round():GCELL.dir(),col2,d,Math.abs(n.y)>0.5?1+rnd()*0.4:1.3+rnd()*0.6);
+  goreDecal(q.clone().add(new V3((rnd()-0.5)*0.2,(rnd()-0.5)*0.2,(rnd()-0.5)*0.2).projectOnPlane(n)),n,sz*0.45,GCELL.drop(),col2);
+  goreRuns(q,n,col2,sz>0.3?3:1+Math.floor(rnd()*2));}
+// ----- a hit on someone alive (or a body): spray in and out, a wound, the splash behind, and a jolt -----
+function goreHitInfo(E,hit){hit=hit||{};const h=playerHead(new V3());if(!hit.p)hit.p=new V3(E.pos.x,E.pos.y+(E.T.cy||1),E.pos.z);
+  if(!hit.d){hit.d=hit.p.clone().sub(h);hit.d.y*=0.3;if(hit.d.lengthSq()<1e-6)hit.d.set(0,0,1);hit.d.normalize();}if(!hit.o)hit.o=h;return hit;}
+function goreHit(E,hit,dmg,lethal){const T=E.T,col=bloodCol(T),d=hit.d,k=Math.min(2.2,dmg/22)*(lethal?1.4:1);let pin=hit.p,pout=null;
+  if(hit.mh){pin=hit.mh.first.point;if(hit.mh.last!==hit.mh.first&&hit.mh.last.distance-hit.mh.first.distance>0.04)pout=hit.mh.last.point;}
+  if(hit.knife){const side=new V3().crossVectors(d,GORE_UP);if(side.lengthSq()<1e-6)side.set(1,0,0);side.normalize();
+    goreSpray(pin,side.clone().add(new V3(0,0.5,0)).normalize(),14,2.2,0.45,col,0.003,0.009,0.4);goreSpray(pin,side.clone().negate().add(new V3(0,0.4,0)).normalize(),8,1.6,0.4,col,0.003,0.008,0.3);
+    const mk=enemyMeshHit(E,pin.clone().addScaledVector(d,-0.5),d,1.3);if(mk)goreWound(E,mk.first,0.03,true,side);}
+  else{goreSpray(pin,d.clone().negate().add(new V3(0,0.3,0)).normalize(),Math.round(5*k),1.4,0.35,col,0.003,0.007,0.25);
+    const ex=pout||pin.clone().addScaledVector(d,0.15);goreSpray(ex,d,Math.round(16*k),3.6,0.22,col,0.003,0.011,0.45);goreMist(ex,d.clone().multiplyScalar(0.8),col,0.25+0.1*k);
+    if(hit.mh){goreWound(E,hit.mh.first,hit.rifle?0.016:0.02,false);if(pout)goreWound(E,hit.mh.last,0.03+0.012*k,true);}
+    goreBackSpatter(ex,d,col,(lethal?0.36:0.22)*(0.8+0.4*rnd()));}
+  goreSnd('hit',1,pin);
+  if(!E.dead&&!lethal){const fl=new V3(d.x,0,d.z);if(fl.lengthSq()>1e-6){E.pos.addScaledVector(fl.normalize(),0.035*k);collide(E.pos,T.rad||0.3,1.8);}E.yaw+=(rnd()-0.5)*0.2;
+    for(const key of ['tx','bx','hx','ty','hy']){const s=E.sp&&E.sp[key];if(s)s.v+=(key==='tx'||key==='bx'?-1:(rnd()<0.5?-1:1))*(5+5*rnd())*Math.min(1.5,k);}}}
+// ----- a headshot kill: the head comes apart -----
+function goreHead(E,hit){if(!E.head||E.headGone)return;E.headGone=true;const col=bloodCol(E.T),d=hit.d||new V3(0,0,1);E.g.updateMatrixWorld(true);
+  const hb=ragBox(E.head),hc=E.head.localToWorld(hb.isEmpty()?new V3():hb.getCenter(new V3()));let skin=null;for(const c of E.head.children)if(c.isMesh&&c.material&&c.material.isMeshStandardMaterial){skin=c.material;break;}
+  E.head.visible=false;
+  if(E.neck){const st=new THREE.Group();st.position.copy(E.head.position);const dir=E.head.position.lengthSq()>1e-6?E.head.position.clone().normalize():new V3(0,1,0);st.quaternion.setFromUnitVectors(new V3(0,0,1),dir);E.neck.add(st);
+    const fl=new THREE.Mesh(new THREE.CircleGeometry(0.05,10),GIB_M.flesh);st.add(fl);const bn=new THREE.Mesh(new THREE.CircleGeometry(0.013,8),GIB_M.bone);bn.position.z=0.002;st.add(bn);E.stump=st;}
+  const n=hit.rifle?12:10;for(let i=0;i<n;i++){const mat=i<4?(skin||GIB_M.flesh):i<6?GIB_M.flesh:i<8?GIB_M.bone:GIB_M.brain;
+    goreGib(hc.clone().add(new V3((rnd()-0.5)*0.08,(rnd()-0.5)*0.08,(rnd()-0.5)*0.08)),d.clone().multiplyScalar(1.8+rnd()*3.2).add(new V3((rnd()-0.5)*3,0.8+rnd()*2.6,(rnd()-0.5)*3)),0.017+rnd()*0.03,mat,col);}
+  if(E.type==='audience')for(let i=0;i<3;i++)goreGib(hc.clone(),d.clone().multiplyScalar(1.4+rnd()*2).add(new V3((rnd()-0.5)*2,1+rnd()*2,(rnd()-0.5)*2)),0.045,AUD_BLACK,col,true);   // the black block over its face breaks too
+  goreSpray(hc,d,60,4.8,0.45,col,0.003,0.012,0.4);goreSpray(hc,GORE_UP,22,2.4,0.7,col,0.003,0.01,0.3);
+  for(let i=0;i<4;i++)goreMist(hc.clone().add(new V3((rnd()-0.5)*0.1,(rnd()-0.5)*0.1,(rnd()-0.5)*0.1)),d.clone().multiplyScalar(0.6+rnd()*1.2).add(new V3((rnd()-0.5)*0.5,0.3*rnd(),(rnd()-0.5)*0.5)),col,0.5+rnd()*0.45);
+  goreBackSpatter(hc,d,col,0.55+rnd()*0.25);goreBackSpatter(hc,d.clone().add(new V3((rnd()-0.5)*0.5,0.15,(rnd()-0.5)*0.5)).normalize(),col,0.3);
+  E.fount={t:5,next:0.05};goreSnd('crunch',1.2,hc);}
+// per enemy, every frame: wounds drip; the neck pumps
+function goreTick(E,dt){const col=bloodCol(E.T);
+  if(E.wounds&&E.g.visible)for(const w of E.wounds){if(w.t<=0)continue;w.t-=dt;if(rnd()<dt*(w.big?5:2.5)*(w.t/w.L+0.2)){const p=w.m.getWorldPosition(_goV2);goreDrop(p,new V3((rnd()-0.5)*0.2,-0.2,(rnd()-0.5)*0.2),0.004+rnd()*0.004,col,rnd()<0.6?1:0);}}
+  const F=E.fount;if(F&&F.t>0&&E.stump&&E.g.visible){F.t-=dt;F.next-=dt;if(F.next<=0){const k=F.t/5;F.next=0.36+(1-k)*0.38;const p=E.stump.getWorldPosition(_goV2),dir=new V3(0,0,1).transformDirection(E.stump.matrixWorld);
+      goreSpray(p,dir,Math.round(4+10*k),1.0+2.6*k,0.18,col,0.003,0.009,0.35);if(k>0.25)goreSnd('spurt',0.7*k,p);}}}
+// ===== ragdolls =====
+// Points (joints, with weight and a size) held together by sticks; the body's bones are posed from the points each frame.
+function ragBox(g){const b=new THREE.Box3();for(const c of g.children){if(!c.isMesh)continue;if(!c.geometry.boundingBox)c.geometry.computeBoundingBox();c.updateMatrix();b.union(c.geometry.boundingBox.clone().applyMatrix4(c.matrix));}return b;}
+function ragFrame(D,Tr,out){const t=Tr.clone().addScaledVector(D,-Tr.dot(D));if(t.lengthSq()<1e-8)t.set(D.y,-D.x,0).addScaledVector(D,0);t.normalize();const b=new V3().crossVectors(D,t);_goM4.makeBasis(D,t,b);return out.setFromRotationMatrix(_goM4);}
+// a person: pelvis, chest, neck, head, shoulders, elbows, hands, hips, knees, feet
+function ragHuman(E){const pts=[],add=(g,l,r,m)=>{pts.push({g,l:l||new V3(),r,m});return pts.length-1;};
+  const pel=add(E.hips,null,0.13,3),che=add(E.neck,null,0.13,3),nt=add(E.head,null,0.06,1),hb=ragBox(E.head);
+  const ht=add(E.head,new V3(0,Math.max(0.08,hb.isEmpty()?0.1:hb.max.y*0.75),hb.isEmpty()?0:(hb.min.z+hb.max.z)/2),0.1,2);
+  let shL,shR,arms=[];
+  if(E.arms&&E.arms.length===2){arms=E.arms.map(A=>({A,s:add(A.sh,null,0.07,1.5),e:add(A.el,null,0.05,1),h:add(A.hand,null,0.045,0.8)}));shL=arms[0].s;shR=arms[1].s;}
+  else{const tb=ragBox(E.torso),y=tb.isEmpty()?0.55:tb.max.y-0.07,x=tb.isEmpty()?0.18:Math.max(Math.abs(tb.min.x),tb.max.x)*0.85;shL=add(E.torso,new V3(-x,y,0),0.08,1.5);shR=add(E.torso,new V3(x,y,0),0.08,1.5);}
+  const legs=(E.legs||[]).map(L=>{const kb=ragBox(L.kn);return {L,hp:add(L.hp,null,0.08,2),kn:add(L.kn,null,0.06,1.2),ft:add(L.kn,new V3(0,kb.isEmpty()?-0.45:kb.min.y+0.04,0),0.06,1)};});
+  const S=[],st=(a,b,o)=>S.push(Object.assign({a,b},o||{}));
+  st(pel,che);st(che,nt);st(nt,ht);st(che,shL);st(che,shR);st(shL,shR);st(pel,shL);st(pel,shR);
+  st(ht,che,{min:0.78,max:1.06});st(nt,shL,{min:0.85,max:1.1});st(nt,shR,{min:0.85,max:1.1});st(ht,pel,{min:0.72});
+  for(const a of arms){st(a.s,a.e);st(a.e,a.h);st(a.h,a.s,{min:0.3,max:1.0});st(a.e,pel,{min:0.45});st(a.h,che,{min:0.25});st(a.h,pel,{min:0.25});}
+  if(legs.length===2){const [l,r]=legs;st(l.hp,r.hp);st(pel,l.hp);st(pel,r.hp);st(che,l.hp);st(che,r.hp);st(shL,r.hp);st(shR,l.hp);st(shL,l.hp);st(shR,r.hp);st(l.kn,r.kn,{min:0.45});st(l.ft,r.ft,{min:0.4});
+    for(const g of legs){st(g.hp,g.kn);st(g.kn,g.ft);st(g.ft,g.hp,{min:0.42,max:1.0});st(g.kn,che,{min:0.6});}}
+  const B=[],bone=(g,a,b,ta,tb,follow)=>{B.push({g,a,b,ta,tb,follow});return B.length-1;};
+  const hl=legs.length===2?[legs[0].hp,legs[1].hp]:[shL,shR];
+  bone(E.hips,pel,che,hl[0],hl[1]);bone(E.torso,pel,che,shL,shR);for(const g of legs){bone(g.L.hp,g.hp,g.kn);bone(g.L.kn,g.kn,g.ft);}
+  bone(E.neck,che,nt,shL,shR);bone(E.head,nt,ht,shL,shR);for(const a of arms){bone(a.A.sh,a.s,a.e);const e=bone(a.A.el,a.e,a.h);bone(a.A.hand,null,null,null,null,e);}
+  const segs=[[pel,che,0.17],[nt,ht,0.12,true]];for(const a of arms)segs.push([a.s,a.e,0.06],[a.e,a.h,0.055]);for(const g of legs)segs.push([g.hp,g.kn,0.085],[g.kn,g.ft,0.065]);
+  return {kind:'human',pts,S,B,segs,pel,che,nt,ht,shL,shR,arms,legs,heavy:pel};}
+// the crawler: a long body on four limbs, the head out in front
+function ragCrawler(E){const pts=[],add=(g,l,r,m)=>{pts.push({g,l:l||new V3(),r,m});return pts.length-1;};const b=E.body;
+  const back=add(b,new V3(0,0,-0.33),0.13,3),front=add(E.neck,null,0.12,3),top=add(b,new V3(0,0.13,0),0.1,2),nt=add(E.head,null,0.05,1),ht=add(E.head,new V3(0,0.09,0),0.1,1.5);
+  const limbs=E.limbs.map(L=>({L,s:add(L.sh,null,0.05,1),e:add(L.el,null,0.04,0.8),h:add(L.hand,null,0.04,0.6)}));
+  const S=[],st=(a,c,o)=>S.push(Object.assign({a,b:c},o||{}));st(back,front);st(back,top);st(front,top);st(front,nt);st(nt,ht);st(ht,front,{min:0.8,max:1.1});st(ht,top,{min:0.7});
+  for(const l of limbs){st(l.s,back);st(l.s,front);st(l.s,top);st(l.s,l.e);st(l.e,l.h);st(l.h,l.s,{min:0.3});}
+  const B=[],bone=(g,a,c,ta,tb,follow)=>{B.push({g,a,b:c,ta,tb,follow});return B.length-1;},la=limbs[1].s,lb=limbs[0].s;
+  bone(b,back,front,la,lb);bone(E.neck,front,nt,la,lb);bone(E.head,nt,ht,la,lb);for(const l of limbs){bone(l.L.sh,l.s,l.e);const e=bone(l.L.el,l.e,l.h);bone(l.L.hand,null,null,null,null,e);}
+  const segs=[[back,front,0.2],[nt,ht,0.12,true]];for(const l of limbs)segs.push([l.s,l.e,0.05],[l.e,l.h,0.045]);
+  return {kind:'crawler',pts,S,B,segs,back,front,top,nt,ht,limbs,heavy:back};}
+function ragWalls(R){const c=R.P[R.sp.heavy].p;R.walls=WALLS.filter(w=>c.x>w.x0-3&&c.x<w.x1+3&&c.z>w.z0-3&&c.z<w.z1+3&&c.y>w.y0-3&&c.y<w.y1+3);R.wallT=0.5;}
+function ragStart(E,hit){const T=E.T;if(T.noRag||E.rag)return;let sp=null;try{sp=E.limbs&&E.body?ragCrawler(E):(E.hips&&E.torso&&E.neck&&E.head?ragHuman(E):null);}catch(e){sp=null;}if(!sp)return;
+  E.g.updateMatrixWorld(true);const sc=E.g.getWorldScale(new V3()).x;
+  const P=sp.pts.map(q=>{const w=q.g.localToWorld(q.l.clone());return {p:w,o:w.clone(),r:q.r*sc,m:q.m,im:1/q.m,gy:-99,c:false,w:false};});
+  const v=new V3(Math.sin(E.yaw),0,Math.cos(E.yaw)).multiplyScalar(Math.min(E.speed||0,4)*0.6/60);for(const q of P)q.o.sub(v);   // still moving the way it was going
+  const S=sp.S.map(s=>{const L=P[s.a].p.distanceTo(P[s.b].p);return {a:s.a,b:s.b,L,mn:s.min!=null?L*s.min:null,mx:s.max!=null?L*s.max:null};});
+  const B=sp.B.map(b=>{const o={g:b.g,a:b.a,b:b.b,ta:b.ta,tb:b.tb,follow:b.follow,O0:b.g.getWorldPosition(new V3()),Q0:b.g.getWorldQuaternion(new THREE.Quaternion()),S0:b.g.getWorldScale(new V3()),rq:new THREE.Quaternion(),W:new THREE.Matrix4()};
+    if(b.a!=null){o.A0=P[b.a].p.clone();o.dp=P[b.b].p.clone().sub(P[b.a].p);if(o.dp.lengthSq()<1e-8)o.dp.set(0,1,0);o.dp.normalize();if(b.ta!=null)o.F0=ragFrame(o.dp,P[b.tb].p.clone().sub(P[b.ta].p),new THREE.Quaternion()).invert();}return o;});
+  const R=E.rag={P,S,B,sp,segs:sp.segs,t:0,acc:0,still:0,sleep:false,stiff:null,stiffT:0,stiffAge:0,walls:[],wallT:0,thud:false,twT:2+rnd()*2,tw:sp.kind==='human'?4+Math.floor(rnd()*3):3,pool:false,gone:false};
+  ragWalls(R);
+  if(hit&&hit.d){const f=(hit.f||2.4)*(hit.head?1.35:1)/60;for(const q of P){const w=Math.exp(-q.p.distanceToSquared(hit.p)/0.08);q.o.addScaledVector(hit.d,-f*w);}}
+  if(hit&&hit.head)ragStiff(R);}
+// locked rigid: the pose at the moment of death, with the arms and legs snapped straight, for 4 seconds
+function ragStiff(R){const sp=R.sp,P=R.P,Q=P.map(q=>q.p.clone());let anchors,free;
+  if(sp.kind==='human'){const up=Q[sp.che].clone().sub(Q[sp.pel]).normalize(),lat=Q[sp.shR].clone().sub(Q[sp.shL]).normalize(),fwd=new V3().crossVectors(lat,up).normalize();
+    sp.arms.forEach((a,i)=>{const sg=i?1:-1,Lu=Q[a.s].distanceTo(Q[a.e]),Lf=Q[a.e].distanceTo(Q[a.h]),dir=up.clone().multiplyScalar(-0.82).addScaledVector(fwd,0.5).addScaledVector(lat,sg*0.14).normalize();Q[a.e]=Q[a.s].clone().addScaledVector(dir,Lu);Q[a.h]=Q[a.e].clone().addScaledVector(dir,Lf);});
+    for(const g of sp.legs){const Lt=Q[g.hp].distanceTo(Q[g.kn]),Ls=Q[g.kn].distanceTo(Q[g.ft]),dir=Q[g.ft].clone().sub(Q[g.hp]).normalize().lerp(up.clone().negate(),0.6).normalize();Q[g.kn]=Q[g.hp].clone().addScaledVector(dir,Lt);Q[g.ft]=Q[g.kn].clone().addScaledVector(dir,Ls);}
+    anchors=[sp.pel,sp.che,sp.shL,sp.shR,...sp.legs.map(g=>g.hp)];free=[sp.nt,sp.ht,...sp.arms.flatMap(a=>[a.e,a.h]),...sp.legs.flatMap(g=>[g.kn,g.ft])];}
+  else{const c=Q[sp.back].clone().add(Q[sp.front]).multiplyScalar(0.5);for(const l of sp.limbs){const Lu=Q[l.s].distanceTo(Q[l.e]),Lf=Q[l.e].distanceTo(Q[l.h]),out=Q[l.s].clone().sub(c);out.y=0;out.normalize();const dir=out.multiplyScalar(0.7).add(new V3(0,-0.7,0)).normalize();Q[l.e]=Q[l.s].clone().addScaledVector(dir,Lu);Q[l.h]=Q[l.e].clone().addScaledVector(dir,Lf);}
+    anchors=[sp.back,sp.front,sp.top];free=[sp.nt,sp.ht,...sp.limbs.flatMap(l=>[l.e,l.h])];}
+  R.stiff=[];for(const i of free)for(const j of anchors)R.stiff.push({a:i,b:j,L0:P[i].p.distanceTo(P[j].p),L1:Q[i].distanceTo(Q[j])});R.stiffT=4;R.stiffAge=0;R.trem=free.filter(i=>i!==sp.nt);}
+function ragSlump(E,R){const sp=R.sp,P=R.P;   // going limp: the knees and elbows give, the head rolls
+  const kick=(i,s)=>{if(i==null)return;P[i].o.add(new V3((rnd()-0.5)*s,(rnd()-0.2)*s,(rnd()-0.5)*s).multiplyScalar(1/60));};
+  if(sp.kind==='human'){for(const g of sp.legs)kick(g.kn,1.6);for(const a of sp.arms)kick(a.e,1.4);kick(sp.ht,1.2);}else for(const l of sp.limbs)kick(l.e,1.4);goreSnd('exhale',1,P[sp.heavy].p);}
+function ragDist(P,a,b,L,mn,mx){const A=P[a],Bq=P[b];const dx=Bq.p.x-A.p.x,dy=Bq.p.y-A.p.y,dz=Bq.p.z-A.p.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6;let tgt;
+  if(mn!=null||mx!=null){if(mn!=null&&d<mn)tgt=mn;else if(mx!=null&&d>mx)tgt=mx;else return;}else tgt=L;
+  const k=(d-tgt)/d/(A.im+Bq.im);A.p.x+=dx*k*A.im;A.p.y+=dy*k*A.im;A.p.z+=dz*k*A.im;Bq.p.x-=dx*k*Bq.im;Bq.p.y-=dy*k*Bq.im;Bq.p.z-=dz*k*Bq.im;}
+const _rUp=new V3(),_rLat=new V3(),_rF=new V3(),_rM=new V3(),_rK=new V3();
+function ragHinges(R){const sp=R.sp,P=R.P;if(sp.kind!=='human')return;_rUp.subVectors(P[sp.che].p,P[sp.pel].p).normalize();
+  if(sp.legs.length===2){_rLat.subVectors(P[sp.legs[1].hp].p,P[sp.legs[0].hp].p).normalize();_rF.crossVectors(_rLat,_rUp).normalize();
+    for(const g of sp.legs){_rM.addVectors(P[g.hp].p,P[g.ft].p).multiplyScalar(0.5);_rK.subVectors(P[g.kn].p,_rM);const d=_rK.dot(_rF);if(d<0.01)P[g.kn].p.addScaledVector(_rF,(0.01-d)*0.6);}}   // knees bend forward only
+  if(sp.arms.length===2){_rLat.subVectors(P[sp.shR].p,P[sp.shL].p).normalize();_rF.crossVectors(_rLat,_rUp).normalize();
+    for(const a of sp.arms){_rM.addVectors(P[a.s].p,P[a.h].p).multiplyScalar(0.5);_rK.subVectors(P[a.e].p,_rM);const d=_rK.dot(_rF);if(d>0.03)P[a.e].p.addScaledVector(_rF,-(d-0.03)*0.6);}}}   // elbows don't bend backwards
+function ragSub(E,R,h){const P=R.P,G=9.8*h*h;let mv=0;if((R.wallT-=h)<=0)ragWalls(R);
+  for(const q of P){q.w=CH.water&&CH.water.length?!!inWater(q.p):false;const damp=q.w?0.9:0.996;let vx=(q.p.x-q.o.x)*damp,vy=(q.p.y-q.o.y)*damp,vz=(q.p.z-q.o.z)*damp;if(q.c){vx*=0.5;vz*=0.5;}
+    q.o.copy(q.p);q.p.x+=vx;q.p.z+=vz;q.p.y+=vy-G*(q.w?(q.m>=2?-0.4:0.15):1);mv=Math.max(mv,Math.abs(vx)+Math.abs(vy)+Math.abs(vz));q.gy=groundAt(q.p.x,q.p.z,q.p.y+0.4);q.c=false;}
+  if(R.stiff&&R.trem){const a=0.0016*Math.min(1,R.stiffT/2);for(const i of R.trem){const q=P[i];q.p.x+=(rnd()-0.5)*a;q.p.y+=(rnd()-0.5)*a;q.p.z+=(rnd()-0.5)*a;}}   // shaking
+  const kS=R.stiff?Math.min(1,R.stiffAge/0.25):0;
+  for(let it=0;it<8;it++){for(const s of R.S)ragDist(P,s.a,s.b,s.L,s.mn,s.mx);
+    if(R.stiff)for(const s of R.stiff)ragDist(P,s.a,s.b,s.L0+(s.L1-s.L0)*kS,null,null);
+    ragHinges(R);
+    for(const q of P){if(q.gy>-50&&q.p.y<q.gy+q.r){q.p.y=q.gy+q.r;q.c=true;}
+      for(const w of R.walls){const r=q.r;if(q.p.x<w.x0-r||q.p.x>w.x1+r||q.p.y<w.y0-r||q.p.y>w.y1+r||q.p.z<w.z0-r||q.p.z>w.z1+r)continue;
+        const a=q.p.x-(w.x0-r),b=(w.x1+r)-q.p.x,c=q.p.y-(w.y0-r),d=(w.y1+r)-q.p.y,e=q.p.z-(w.z0-r),f=(w.z1+r)-q.p.z,m=Math.min(a,b,c,d,e,f);
+        if(m===a)q.p.x-=a;else if(m===b)q.p.x+=b;else if(m===c)q.p.y-=c;else if(m===d){q.p.y+=d;q.c=true;}else if(m===e)q.p.z-=e;else q.p.z+=f;}}}
+  if(mv<0.0007&&!R.stiff){R.still+=h;if(R.still>1.3)R.sleep=true;}else R.still=0;
+  if(!R.thud){const c=P[R.sp.heavy];if(c.c){R.thud=true;goreSnd('thud',1,c.p);}}
+  if(P[R.sp.heavy].p.y<-60)R.sleep=true;}
+function ragApply(E,R){const P=R.P;
+  for(const B of R.B){let pos;
+    if(B.follow!=null){const F=R.B[B.follow];B.rq.copy(F.rq);pos=P[F.a].p.clone().add(B.O0.clone().sub(F.A0).applyQuaternion(F.rq));}
+    else{const D=_goV2.subVectors(P[B.b].p,P[B.a].p);if(D.lengthSq()<1e-10)D.copy(B.dp);D.normalize();
+      if(B.ta!=null){ragFrame(D,P[B.tb].p.clone().sub(P[B.ta].p),_goQ1);B.rq.copy(_goQ1).multiply(B.F0);}
+      else{_goQ1.setFromUnitVectors(B.dp,D);B.rq.premultiply(_goQ1);B.dp.copy(D);}
+      pos=P[B.a].p.clone().add(B.O0.clone().sub(B.A0).applyQuaternion(B.rq));}
+    B.W.compose(pos,B.rq.clone().multiply(B.Q0),B.S0);const par=B.g.parent,pb=R.B.find(o=>o.g===par);
+    _goM4.copy(pb?pb.W:par.matrixWorld).invert().multiply(B.W);_goM4.decompose(B.g.position,B.g.quaternion,B.g.scale);}}
+function ragStep(E,dt){const R=E.rag,T=E.T;R.t+=dt;
+  if(T.vanish&&E.deadT>T.vanish){if(!R.gone){if(E.deadT<T.vanish+0.8){E.g.visible=rnd()<0.5;if(rnd()<dt*20){const m=new THREE.Mesh(dropG,INK);m.position.copy(R.P[R.sp.heavy].p).add(new V3((rnd()-0.5)*0.6,rnd()*0.6,(rnd()-0.5)*0.6));scene.add(m);DROPS.push({m,v:new V3(0,0.4,0),t:0.6});}}else{R.gone=true;E.g.visible=false;R.sleep=true;}}return;}
+  if(R.stiffT>0){R.stiffT-=dt;R.stiffAge+=dt;if(R.stiffT<=0){R.stiff=null;R.trem=null;R.sleep=false;R.still=0;ragSlump(E,R);}}
+  // after it goes limp, a few small twitches
+  if(!R.stiff&&R.tw>0&&R.t<12){R.twT-=dt;if(R.twT<=0){R.twT=0.7+rnd()*2;R.tw--;const ends=R.sp.kind==='human'?[...R.sp.arms.map(a=>a.h),...R.sp.legs.map(g=>g.ft)]:R.sp.limbs.map(l=>l.h);const i=ends[Math.floor(rnd()*ends.length)];
+      if(i!=null){R.P[i].o.add(new V3((rnd()-0.5)*0.9,rnd()*0.7,(rnd()-0.5)*0.9).multiplyScalar(1/60));R.sleep=false;R.still=0;}}}
+  if(!R.pool&&R.t>1.1){const c=R.P[R.sp.kind==='human'?R.sp.che:R.sp.front];if(c.c||c.p.y-c.gy<0.3){R.pool=true;gorePool(c.p,bloodCol(T),0.42+rnd()*0.35);}}
+  if(R.sleep)return;R.acc+=Math.min(dt,0.05);const h=1/60;let n=0;while(R.acc>=h&&n<3){R.acc-=h;n++;ragSub(E,R,h);}if(n)ragApply(E,R);}
+// bullets hitting a body: it jerks, bleeds, and the head can still come off
+function ragRaySeg(o,d,a,b,r,maxT){const vx=b.x-a.x,vy=b.y-a.y,vz=b.z-a.z,wx=o.x-a.x,wy=o.y-a.y,wz=o.z-a.z,Bv=d.x*vx+d.y*vy+d.z*vz,C=vx*vx+vy*vy+vz*vz||1e-9,D=d.x*wx+d.y*wy+d.z*wz,Ev=vx*wx+vy*wy+vz*wz,den=C-Bv*Bv;
+  let t=den<1e-9?0:(Ev-Bv*D)/den;t=clamp(t,0,1);const s=t*Bv-D;if(s<0||s>maxT)return null;const px=o.x+d.x*s-(a.x+vx*t),py=o.y+d.y*s-(a.y+vy*t),pz=o.z+d.z*s-(a.z+vz*t);return px*px+py*py+pz*pz<r*r?s:null;}
+function ragRay(o,d,maxT){let best=null;for(const E of ENEMIES){const R=E.rag;if(!E.dead||!R||R.gone)continue;if(R.P[R.sp.heavy].p.distanceTo(o)>maxT+2)continue;
+    for(const [a,b,r,head] of R.segs){const t=ragRaySeg(o,d,R.P[a].p,R.P[b].p,r,maxT);if(t!=null&&(!best||t<best.t))best={E,t,head:!!head};}}return best;}
+function ragShot(rg,o,d,f,rifle){const E=rg.E,R=E.rag,p=o.clone().addScaledVector(d,rg.t);R.sleep=false;R.still=0;
+  for(const q of R.P)q.o.addScaledVector(d,-f*1.1*Math.exp(-q.p.distanceToSquared(p)/0.05)/60);
+  const mh=enemyMeshHit(E,o,d,rg.t+1);goreHit(E,{o,d,p:mh?mh.first.point:p,mh,gun:true,rifle},20,false);if((rg.head||(mh&&mh.head))&&!E.headGone)goreHead(E,{o,d,p,rifle});}
+// what happens when something dies: the head (if that's where it was hit), then the body falls
+function goreKill(E,hit){if(hit&&hit.head&&!E.T.noRag)goreHead(E,hit);ragStart(E,hit);}
+// every frame: drops, splats, runs, mist, gibs, pools
+function goreStep(dt){dropsStep(dt);gibsStep(dt);
+  for(let i=GRUNS.length-1;i>=0;i--){const r=GRUNS[i];r.len=Math.min(r.max,r.len+r.sp*dt);r.sp*=Math.pow(0.6,dt);goreQuad(r.i,r.top.clone().addScaledVector(r.u,r.len/2),r.n,r.u,r.len/2+r.w*1.2,r.w*1.1,GCELL.run,r.col,r.sh);if(r.len>=r.max||r.sp<0.004)GRUNS.splice(i,1);}
+  for(const q of GMIST.L){if(!q.s.visible)continue;q.t+=dt;const k=q.t/q.T;if(k>=1){q.s.visible=false;continue;}q.v.multiplyScalar(1-dt*2.5);q.s.position.addScaledVector(q.v,dt);q.s.scale.setScalar(0.05+q.g*easeO(k));q.s.material.opacity=0.5*(1-k);}
+  for(const o of POOLS){if(o.t>=o.T)continue;o.t+=dt;const k=Math.min(1,o.t/o.T);o.m.scale.setScalar(Math.max(0.02,o.S*(1-Math.pow(1-k,2.5))));}
+  if(GDEC.dirty){const g=GDEC.g.attributes;g.position.needsUpdate=g.normal.needsUpdate=g.uv.needsUpdate=g.color.needsUpdate=true;GDEC.dirty=false;}}
+// a new level: clean everything up
+function goreClear(){GDEC.pos.fill(0);GDEC.dirty=true;GDEC.k=0;GRUNS.length=0;for(const q of GDROP.P)if(q.on){q.on=false;GDROP.m.setMatrixAt(q.i,GDROP.Z);}GDROP.was=true;
+  for(const q of GMIST.L)q.s.visible=false;GIBS.length=0;POOLS.length=0;}
+
 // blood bits
 const DROPS=[];const dropG=new THREE.SphereGeometry(0.02,5,4);
 function blood(p){for(let i=0;i<14;i++){const m=new THREE.Mesh(dropG,MAT.blood);m.position.copy(p);scene.add(m);DROPS.push({m,v:new V3((rnd()-0.5)*3,rnd()*2.5,(rnd()-0.5)*3),t:2});}}
@@ -893,7 +1171,7 @@ function dropStep(dt){for(let i=DROPS.length-1;i>=0;i--){const D=DROPS[i];D.v.y-
 // ---------- combat: the switchblade ----------
 let swingT=0,swingCD=0;
 function swing(){if(swingCD>0)return;swingCD=0.45;swingT=0.3;swish();const head=playerHead(_hp),f=lookDir();
-  for(const E of ENEMIES){if(E.dead)continue;const c=E.pos.clone();c.y+=E.T.cy;const to=c.sub(head);const d=to.length();if(d<1.9&&to.normalize().dot(f)>0.5){hurtEnemy(E,20);vrHaptic(XR.right,0.9,80);}}}
+  for(const E of ENEMIES){if(E.dead)continue;const c=E.pos.clone();c.y+=E.T.cy;const to=c.sub(head);const d=to.length();if(d<1.9&&to.normalize().dot(f)>0.5){hurtEnemy(E,20,{d:to.clone(),knife:true,f:1.6});vrHaptic(XR.right,0.9,80);}}}
 function hurt(n){if(P.dead||state!=='play')return;n*=1-0.35*Math.min(DRUG.k,1);P.hp-=n;P.hurtT=0.6;hurtFlash(1);hitSnd();vrHaptic(XR.left,1,150);vrHaptic(XR.right,1,150);
   if(n>=4){addScratch(Math.random()<0.5?0:1);if(n>=12&&Math.random()<0.6)addScratch(Math.random()<0.5?0:1);}if(P.hp<=0)die();}
 // ---------- claw scratches on your forearms from Twitcher hits ----------
@@ -1311,7 +1589,7 @@ function xrInput(dt){gunAim(dt);bodyStep(dt);armIK(0);armIK(1);armCross(dt);uppe
   for(const [hi,hg,hn] of [[XR.left,gl,'xbtn'],[XR.right,gr,'abtn']]){if(hi<0)continue;if(press(hn,bt(hg,4))){const hp=XR.held[hi];if(hp&&hp.gun)dropMag(hp,hi);}}
   // the switchblade cuts when you actually swing it
   for(let i=0;i<2;i++){const p=XR.held[i];if(!p||p.id!=='knife')continue;const tip=p.m.localToWorld(new V3(0,0,-0.17)),v=XR.hv[i].length();
-    if(v>2.0&&swingCD<=0){for(const E of ENEMIES){if(E.dead)continue;const c=E.pos.clone();c.y+=E.T.cy;if(c.distanceTo(tip)<0.6||new V3(E.pos.x,tip.y,E.pos.z).distanceTo(tip)<0.4){hurtEnemy(E,20);swingCD=0.35;vrHaptic(i,1,90);break;}}if(swingCD<=0&&v>3.2){swish();swingCD=0.18;}}}
+    if(v>2.0&&swingCD<=0){for(const E of ENEMIES){if(E.dead)continue;const c=E.pos.clone();c.y+=E.T.cy;if(c.distanceTo(tip)<0.6||new V3(E.pos.x,tip.y,E.pos.z).distanceTo(tip)<0.4){const hv=XR.hv[i];hurtEnemy(E,20,{p:tip.clone(),d:hv.length()>0.5?hv.clone().normalize():null,knife:true,f:1.6});swingCD=0.35;vrHaptic(i,1,90);break;}}if(swingCD<=0&&v>3.2){swish();swingCD=0.18;}}}
   // poke buttons with a fingertip (keypad, light switch, recorder)
   for(const i of [XR.left,XR.right]){if(i<0||!XR.grip[i]||XR.held[i])continue;const tip=fingerTip(i);
     for(const b of KP.btns){const bp=b.m.getWorldPosition(new V3());const d=bp.distanceTo(tip);if(d<0.03){if(!b.down){b.down=true;kpPress(b.k);vrHaptic(i,0.4,30);}}else if(d>0.05)b.down=false;}
@@ -1471,7 +1749,7 @@ function clearLevel(){
   scene.remove(LVL);LVL.traverse(o=>{if(o.geometry)o.geometry.dispose();});LVL=new THREE.Group();scene.add(LVL);
   WALLS.length=FLOORS.length=INTER.length=DOORS.length=LIGHTS.length=TRIG.length=ENEMIES.length=NOISES.length=0;
   for(const k in NAV)delete NAV[k];KP.btns=[];KEYPAD.door=null;KEYPAD.entered='';EXIT.door=null;EXIT.try=()=>{};REC.l=null;REC.pos=null;
-  for(const d of DROPS)scene.remove(d.m);DROPS.length=0;
+  for(const d of DROPS)scene.remove(d.m);DROPS.length=0;goreClear();
   HOLES.length=0;XR.gunGrab=[null,null];CH.step=null;CH.restore=null;CH.useHeld=null;CH.rainCover=null;CH.rain=false;CH.water=[];CH.killY=-20;focus=null;dread=0;stopRain();}
 function loadChapter(n){clearLevel();const C=CHAPTERS[n];CH.n=n;CH.name=C.name;P.flags.chapter=n;CH.spawn=C.spawn.clone();CH.yaw=C.yaw;
   NAVB=C.nav;setEnv(C.env);C.build();if(n>1)spawnLoot(n);placeAt(CH.spawn,CH.yaw);}
@@ -1756,8 +2034,9 @@ const offOf=i=>i===XR.left?XR.right:XR.left,twoHand=(p,i)=>{const g=XR.gunGrab[o
 function fireGun(p,i){const G=p.gun,D=G.def;if(G.cool>0)return;G.cool=D.rate;p.m.updateWorldMatrix(true,false);
   if(!G.ch||G.slide>0.2){gunClick();vrHaptic(i,0.25,20);G.cool=0.2;return;}
   G.ch=false;const o=p.m.localToWorld(D.muzzle.clone()),q=p.m.getWorldQuaternion(new THREE.Quaternion()),d=new V3(0,0,-1).applyQuaternion(q);
-  const w=rayWalls(o,d,80),e=rayEnemy(o,d,w.t),end=o.clone().addScaledVector(d,e?e.t:w.t);
-  if(e){hurtEnemy(e.E,D.dmg*(e.head?2:1));hitSndE();if(e.head&&!e.E.dead)e.E.stag=Math.max(e.E.stag,0.8);}
+  const w=rayWalls(o,d,80),e=rayEnemy(o,d,w.t),rg=ragRay(o,d,e?e.t:w.t),onBody=rg&&(!e||rg.t<e.t),end=o.clone().addScaledVector(d,onBody?rg.t:e?e.t:w.t);
+  if(e&&!onBody){const mh=enemyMeshHit(e.E,o,d,e.t+1.4),head=mh?mh.head:e.head;hurtEnemy(e.E,D.dmg*(head?2:1),{o,d,p:mh?mh.first.point:end.clone(),mh,head,rifle:D.auto,f:D.auto?2.2:2.7,gun:true});hitSndE();if(head&&!e.E.dead)e.E.stag=Math.max(e.E.stag,0.8);}
+  else if(onBody){ragShot(rg,o,d,D.auto?2.2:2.7,D.auto);hitSndE();}
   else if(w.n)bulletHole(end,w.n);
   if(D.auto)tracer(o.clone().addScaledVector(d,0.3),end);
   gunshotSnd(D.auto);noise(o,30);vrHaptic(i,D.auto?0.8:1,D.auto?40:70);const other=offOf(i);if(XR.gunGrab[other]&&XR.gunGrab[other].p===p)vrHaptic(other,0.6,40);
@@ -2276,7 +2555,7 @@ renderer.setAnimationLoop(()=>{try{frame();}catch(e){showErr(e);try{renderer.ren
 function frame(){const dt=Math.min(clock.getDelta(),0.05);const wdt=dt*worldScale();unSway();if(P.place&&XR_ON())doPlace();fadeStep(dt);
   if(state==='play'&&!readerOpen)playStep(dt);else if(state==='play'&&XR_ON())xrInput(dt);
   if(state==='dead'&&XR_ON()){const g=XR.src[XR.right]&&XR.src[XR.right].gamepad;if(g&&g.buttons[0]&&g.buttons[0].pressed)restart();}
-  doorStep(wdt);dropStep(wdt);
+  doorStep(wdt);dropStep(wdt);goreStep(wdt);
   for(const L of LIGHTS){if(L.mode!=='flicker'||!L.L)continue;L.t-=dt;if(L.t<=0){L.t=rnd()<0.2?0.04+rnd()*0.08:0.3+rnd()*2.5;const on=rnd()<0.75;L.L.intensity=on?L.base*(0.6+rnd()*0.5):0;L.fix.material.emissiveIntensity=on?1.4:0.05;if(!on&&ac&&L.fix.position.distanceTo(rig.position)<8)nz(now(),0.05,4000,4,0.05);}}
   if(VRT.t>0){VRT.t-=dt;if(VRT.t<=0)VRT.m.visible=false;}
   if(state==='play')applySway(dt);
