@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 19 · KNIFE: SLICE, STAB, RIP · GORE</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 20 · KNIFE WEIGHT · SLICE, STAB, RIP</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -1227,7 +1227,31 @@ function bodyCaps(E){E.kid=E.kid||++knifeIds;let sp,P;E.g.updateMatrixWorld(true
   const sc=E.g.scale.x,out=[];sp.segs.forEach((s,k)=>{const g=s[4];if(g&&(g.userData.severed||!goreSeen(g,E.g)))return;out.push({A:P[s[0]],B:P[s[1]],r:s[2]*sc,kind:s[3],g,a:s[0],b:s[1],k});});return out;}
 function knifeSurf(E,cap,rd){const o=_kA.c2.clone().addScaledVector(rd,cap.r+0.15),mh=enemyMeshHit(E,o,rd.clone().negate(),cap.r+0.3);if(!mh)return null;const h=mh.first;h.n=h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):rd.clone();return h;}
 // enough cutting in one place and the part comes off
-const SEVER_AT={neck:[0.45,0.3],farm:[0.3,0.2],uarm:[0.4,0.26],shin:[null,0.26],thigh:[null,0.4]};
+// how much each part drags on the blade: 0 = air, 1 = won't move. Bone (neck, skull) grabs hardest
+const KRES={torso:0.55,neck:0.68,head:0.78,uarm:0.5,thigh:0.52,farm:0.45,shin:0.45};const _kL=new V3(),_kQ=new THREE.Quaternion();
+function kRes(K,cap,bump){const r=(KRES[cap.kind]||0.5)+bump;if(r>K.resN){K.resN=r;K.resKind=cap.kind;}}
+// weight: inside a body the blade only follows part of your hand's motion and trails behind it; the hand and arm trail with it.
+// Runs before the arm IK so the elbow follows the dragged hand.
+function knifeWeight(){for(let i=0;i<2;i++){const p=XR.held[i],K=KN[i],h=XR.hands[i],g=XR.grip[i];if(!h||!g)continue;
+  if(!p||p.id!=='knife'||!K||K.p!==p){if(h.userData.kLag){h.userData.kLag=false;if(!h.userData.posed)h.position.set(0,0,0);}continue;}
+  g.updateWorldMatrix(true,false);_kL.copy(K.lag).applyQuaternion(g.getWorldQuaternion(_kQ).invert());
+  h.position.copy(_kL);h.userData.kLag=true;const H=HOLD.knife.p;p.m.position.set(H[0]+_kL.x,H[1]+_kL.y,H[2]+_kL.z);}}
+// the lag: drag pulls it back against your motion, a spring pulls it home; heavy tissue = slow spring. Out of the body it snaps back.
+function knifeLag(K,i,dt){const R=Math.min(0.92,K.resN),L=K.lag;K.res=R;
+  if(R>0){if(K.stuck){const ax=_kL.copy(K.tip).sub(K.base).normalize(),da=K.dc.dot(ax);   // lodged: sideways (ripping) fights hardest, in-and-out less
+    L.addScaledVector(K.dc,-R).addScaledVector(ax,da*(R-0.35));if(K.stuck.E.dead)L.y-=dt*0.15;}   // a body hanging off the blade pulls it down
+  else L.addScaledVector(K.dc,-R);}   // a body hanging off the blade pulls it down
+  else if(K.wasIn&&L.length()>0.04){vrHaptic(i,0.7,25);if(K.dc.length()/dt>1)goreSnd('pull',0.35,K.tip);}   // it tears free
+  K.wasIn=R>0;L.multiplyScalar(Math.exp(-dt*(R>0?1.8+8*(1-R):16)));const lm=K.stuck?0.09:0.13;if(L.length()>lm)L.setLength(lm);
+  // you feel it: a grinding buzz that grows with speed and how hard the tissue is; bone grates
+  const sp=K.dc.length()/dt;
+  if(R>0&&(K.dragT-=dt)<=0){K.dragT=0.045;const bone=K.resKind==='neck'||K.resKind==='head';vrHaptic(i,Math.min(1,0.18+R*0.45+sp*0.3+(bone&&rnd()<0.4?0.3:0)),bone?25:50);
+    if(sp>0.12&&(K.sndT-=0.045)<=0){K.sndT=0.09;nz(now(),0.1,bone?900+rnd()*400:220+R*260,bone?3:0.8,Math.min(0.2,0.04+sp*0.08));}}
+  K.resN=0;}
+// the body gets pulled along by the blade going through it
+function knifeDrag(K,E,R){const m=K.dc;if(!E.dead){E.pos.x+=m.x*R*0.22;E.pos.z+=m.z*R*0.22;collide(E.pos,E.T.rad||0.3,1.8);}
+  else if(E.rag){const P=E.rag.P;E.rag.sleep=false;E.rag.still=0;for(const q of P){const w=Math.exp(-q.p.distanceToSquared(K.tip)/0.05);if(w>0.05)q.o.addScaledVector(m,-0.35*R*w);}}}
+const SEVER_AT={neck:[0.45,0.3],farm:[0.24,0.2],uarm:[0.32,0.26],shin:[null,0.26],thigh:[null,0.4]};
 function knifeCutAdd(E,cap,len,v){const th=SEVER_AT[cap.kind];if(!th)return;if(cap.kind==='neck'&&E.headGone)return;const lim=th[E.dead?1:0];if(lim==null)return;
   const c=E.cutLen||(E.cutLen={}),key=cap.kind+cap.a;c[key]=(c[key]||0)+len;
   if(c[key]>=lim&&goreSever(E,cap,v)){for(const K of KN)if(K&&K.stuck&&K.stuck.E===E&&(K.stuck.cap.k===cap.k||!goreSeen(K.stuck.g,E.g))){K.stuck=null;if(E.rag)E.rag.pin=null;}
@@ -1257,16 +1281,18 @@ function knifeRip(K,i,E,S,a,b,axis,mv,col){S.rip+=mv;const dir=b.clone().sub(a);
   goreSpray(b,dir.clone().sub(axis).normalize(),Math.max(1,Math.round(mv*120)),1.6,0.35,col,0.003,0.009,0.45);
   if(K.ripT<=0){K.ripT=0.12;goreSnd('rip',1,b);}vrHaptic(i,Math.min(1,0.4+mv*20),25);K.p.blood=Math.min(1,(K.p.blood||0)+mv*0.8);knifeCutAdd(E,S.cap,mv,K.vt);}
 // while the blade is in someone
-function knifeHeld(K,i,dt){const S=K.stuck,E=S.E;
+function knifeHeld(K,i,dt){const S=K.stuck,E=S.E;kRes(K,S.cap,0.18);
   if(!E.g.visible||(E.rag&&E.rag.gone)||(E.dead&&!E.rag)||!goreSeen(S.g,E.g)){knifeOut(K,i,false);return;}
   E.g.updateMatrixWorld(true);const entry=S.g.localToWorld(S.entryL.clone()),axis=K.tip.clone().sub(K.base).normalize(),depth=K.tip.clone().sub(entry).dot(axis),col=bloodCol(E.T);
   if(S.dLock==null)S.dLock=Math.max(0.02,depth);
   if(!E.dead&&depth<-0.004){knifeOut(K,i,false,entry,axis);return;}   // pulled straight out
   const on=K.base.clone().addScaledVector(axis,entry.clone().sub(K.base).dot(axis)),off=on.clone().sub(entry),lat=off.length();
   if(E.dead){const R=E.rag;R.sleep=false;R.still=0;   // the body hangs off the blade: lift it, drag it
-    if(S.dLock-depth>0.07){knifeOut(K,i,false,entry,axis);return;}   // pulled hard enough, it slides out
+    // the blade grips the body by friction: lift slowly and it holds, yank along the blade and it slips out
+    if(depth>S.dLock)S.dLock=Math.min(0.1,depth);const vOut=-K.dc.dot(axis)/dt;if(vOut>0)S.dLock-=vOut*dt*(0.03+0.6*Math.min(1,Math.max(0,vOut-0.9)));
+    if(S.dLock<0.012||S.dLock-depth>0.12){knifeOut(K,i,false,entry,axis);return;}
     if(S.pi==null){let b=0,bd=1e9;R.P.forEach((q,k)=>{const d=q.p.distanceToSquared(entry);if(d<bd){bd=d;b=k;}});S.pi=b;}
-    const corr=K.tip.clone().addScaledVector(axis,-Math.min(S.dLock,Math.max(depth,0))).sub(entry);R.pin={i:S.pi,t:R.P[S.pi].p.clone().add(corr)};
+    const corr=K.tip.clone().addScaledVector(axis,-S.dLock).sub(entry);R.pin={i:S.pi,t:R.P[S.pi].p.clone().add(corr.length()>0.05?corr.clone().setLength(0.05):corr)};
     if(corr.length()>0.25){knifeOut(K,i,true,entry,axis);return;}}   // it couldn't follow: the blade tears out
   else{E.pinned=true;E.stag=Math.max(E.stag,0.4);E.atk=0;E.alertT=0;const pull=off.clone();pull.y=0;E.pos.addScaledVector(pull,0.3);collide(E.pos,E.T.rad||0.3,1.8);
     if(lat>0.03){const mv=lat-0.03,ne=entry.clone().addScaledVector(off,mv/lat);knifeRip(K,i,E,S,entry,ne,axis,mv,col);S.entryL=S.g.worldToLocal(ne.clone());
@@ -1276,7 +1302,7 @@ function knifeHeld(K,i,dt){const S=K.stuck,E=S.E;
   if(dd>0.003&&(S.grind+=dd)>0.04){S.grind=0;if(!E.dead)hurtEnemy(E,4,{p:entry,d:axis,knife:true,noGore:true,stab:true,f:0.3});goreSpray(entry,axis.clone().negate(),4,1.0,0.4,col,0.003,0.007,0.4);goreSnd('rip',0.4,entry);}
   if((K.hapT-=dt)<=0){K.hapT=0.05;vrHaptic(i,Math.min(1,0.15+lat*6+dd*30),30);}
   if(rnd()<dt*4)goreDrop(entry,new V3((rnd()-0.5)*0.2,-0.3,(rnd()-0.5)*0.2),0.004+rnd()*0.003,col,0.7);}
-function knifeSliceStart(K,i,E,cap,rd,vperp,vp){const col=bloodCol(E.T),dir=vperp.clone().normalize(),surf=knifeSurf(E,cap,rd),key=E.kid+':'+cap.k,S={last:null,len:0,dmg:0};K.strokes.set(key,S);
+function knifeSliceStart(K,i,E,cap,rd,vperp,vp){const col=bloodCol(E.T),dir=vperp.clone().normalize(),surf=knifeSurf(E,cap,rd),key=E.kid+':'+cap.k,S={last:null,len:0,dmg:0};K.strokes.set(key,S);if(K.resN<=0)K.lag.addScaledVector(dir,-Math.min(0.012,0.004*vp)*(KRES[cap.kind]||0.5));kRes(K,cap,0);
   if(surf){goreWound(E,surf,0.013,false,dir,true);S.last=surf.point.clone();goreSpray(surf.point,surf.n.clone().multiplyScalar(0.7).addScaledVector(dir,0.8).normalize(),12,2.2,0.35,col,0.003,0.009,0.4);}
   goreSnd('slice',1,K.tip);vrHaptic(i,0.8,40);K.p.blood=Math.min(1,(K.p.blood||0)+0.2);
   if(!E.dead){const first=!((K.ecd.get(E)||0)>0);K.ecd.set(E,0.35);hurtEnemy(E,first?(12+6*Math.min(3,vp-1.6))*(cap.kind==='head'||cap.kind==='neck'?1.5:1):3,{p:surf?surf.point.clone():K.tip.clone(),d:dir,knife:true,noGore:true,f:first?0.8:0.2});}
@@ -1298,7 +1324,7 @@ function knifeContacts(K,i,dt,edge){const axis=K.tip.clone().sub(K.base).normali
       if(K.cd<=0&&!K.pend&&!K.strokes.has(key)){kSegSeg(K.tip,K.tip,cap.A,cap.B,_kB);const ax=K.vt.dot(axis);   // point first, moving point first: it goes in
         if(_kB.d2<cap.r*cap.r*0.9&&ax>1.3&&ax>0.6*K.vt.length()){if(knifePend(K,i,E,cap,axis,ax))return;continue;}}
       const vperp=vC.clone().addScaledVector(axis,-vC.dot(axis)),vp=vperp.length(),lead=vp>1e-4?vperp.dot(edge)/vp:0;
-      const st=K.strokes.get(key);if(st){if(vp>0.5)knifeCut(K,i,E,cap,rd,st);else K.strokes.delete(key);}
+      const st=K.strokes.get(key);if(st){if(vp>0.3){kRes(K,cap,0);knifeDrag(K,E,KRES[cap.kind]||0.5);knifeCut(K,i,E,cap,rd,st);}else K.strokes.delete(key);}
       else if((K.scd.get(key)||0)<=0&&vp>1.6&&lead>-0.35)knifeSliceStart(K,i,E,cap,rd,vperp,vp);
       else if(!was&&K.cd<=0&&vp>2.0&&lead<=-0.35)knifeKnock(K,i,E,vC);}}
   for(const k of [...K.touch.keys()])if(!seen.has(k)){K.touch.delete(k);K.strokes.delete(k);}}
@@ -1311,10 +1337,11 @@ function knifeStep(dt){if(dt<=0)return;
     if(!p||p.id!=='knife'){if(K){if(K.stuck)knifeOut(K,i,false);KN[i]=null;}continue;}
     if(!K||K.p!==p)K=KN[i]=knifeState(p,null);
     p.m.updateWorldMatrix(true,false);p.m.localToWorld(K.tip.copy(KTIP));p.m.localToWorld(K.base.copy(KBASE));const edge=KEDGE.clone().transformDirection(p.m.matrixWorld);
+    K.dc.copy(K.tip).sub(K.lag);if(K.pc)K.dc.sub(K.pc);else{K.pc=new V3();K.dc.set(0,0,0);}K.pc.copy(K.tip).sub(K.lag);
     if(K.pt){K.vt.copy(K.tip).sub(K.pt).divideScalar(dt);K.vb.copy(K.base).sub(K.pb).divideScalar(dt);}else{K.pt=new V3();K.pb=new V3();K.vt.set(0,0,0);K.vb.set(0,0,0);}
     K.cd-=dt;K.ripT-=dt;if(K.vt.length()>3.2&&swingCD<=0){swish();swingCD=0.18;}
-    for(const [k,v] of K.scd)K.scd.set(k,v-dt);for(const [k,v] of K.ecd)K.ecd.set(k,v-dt);knifeBlood(p,dt,K.tip);if(K.stuck)knifeHeld(K,i,dt);else{if(K.pend)knifePendStep(K,i,dt);if(!K.stuck)knifeContacts(K,i,dt,edge);}K.pt.copy(K.tip);K.pb.copy(K.base);}}
-function knifeState(p,stuck){return {p,tip:new V3(),base:new V3(),pt:null,pb:null,vt:new V3(),vb:new V3(),stuck,pend:null,strokes:new Map(),scd:new Map(),ecd:new Map(),touch:new Map(),cd:0,ripT:0,hapT:0};}
+    for(const [k,v] of K.scd)K.scd.set(k,v-dt);for(const [k,v] of K.ecd)K.ecd.set(k,v-dt);knifeBlood(p,dt,K.tip);if(K.stuck)knifeHeld(K,i,dt);else{if(K.pend)knifePendStep(K,i,dt);if(!K.stuck)knifeContacts(K,i,dt,edge);}if(K.stuck&&K.stuck.E)kRes(K,K.stuck.cap,0);knifeLag(K,i,dt);K.pt.copy(K.tip);K.pb.copy(K.base);}}
+function knifeState(p,stuck){return {p,tip:new V3(),base:new V3(),pt:null,pb:null,vt:new V3(),vb:new V3(),stuck,pend:null,strokes:new Map(),scd:new Map(),ecd:new Map(),touch:new Map(),cd:0,ripT:0,hapT:0,lag:new V3(),dc:new V3(),pc:null,res:0,resN:0,resKind:null,wasIn:false,dragT:0,sndT:0};}
 // letting go while it's in someone: it stays in them; grab the handle to take it back
 function knifeLeave(i){const K=KN[i],p=XR.held[i];if(!K||!K.stuck||!p||p.id!=='knife')return false;const S=K.stuck;KN[i]=null;if(S.E.rag)S.E.rag.pin=null;
   XR.held[i]=null;p.hand=-1;S.g.attach(p.m);p.rest=true;p.vel.set(0,0,0);p.stuckIn={E:S.E,g:S.g,cap:S.cap,entryL:S.entryL.clone()};vrHaptic(i,0.4,30);return true;}
@@ -1730,7 +1757,7 @@ function drawWatch(){const x=WATCH.cv.getContext('2d');x.fillStyle='#050807';x.f
   x.fillStyle=P.hp<35?'#f55':'#9fc';x.fillText('HP '+Math.max(0,Math.round(P.hp)),8,26);x.fillStyle='#222';x.fillRect(8,32,112,8);x.fillStyle=P.hp<35?'#f55':'#5c8';x.fillRect(8,32,112*clamp(P.hp/100,0,1),8);
   x.fillStyle=P.battery<20?'#f84':'#cdf';x.fillText(PHONE.held?'BAT '+Math.round(P.battery)+'%':'BAT --',8,64);x.fillStyle='#bbb';x.font='14px monospace';{const gp=XR.held&&(XR.held[0]&&XR.held[0].gun?XR.held[0]:XR.held[1]&&XR.held[1].gun?XR.held[1]:null);if(gp){const G=gp.gun;x.fillStyle=G.ch||(G.mag&&G.mag.ammo)?'#fd8':'#f66';x.fillText('AMMO '+(G.mag?G.mag.ammo:'--')+'+'+(G.ch?1:0),8,88);}else x.fillText('MEM '+P.memories+'/4',8,88);}WATCH.tex.needsUpdate=true;}
 XR.held=[null,null];XR.hv=[new V3(),new V3()];XR.lastP=[null,null];
-function xrInput(dt){gunAim(dt);bodyStep(dt);armIK(0);armIK(1);armCross(dt);upperArms();handPose(0,dt);handPose(1,dt);doorPointStep();const L=XR.src[XR.left],R=XR.src[XR.right],gl=L&&L.gamepad,gr=R&&R.gamepad;
+function xrInput(dt){gunAim(dt);knifeWeight();bodyStep(dt);armIK(0);armIK(1);armCross(dt);upperArms();handPose(0,dt);handPose(1,dt);doorPointStep();const L=XR.src[XR.left],R=XR.src[XR.right],gl=L&&L.gamepad,gr=R&&R.gamepad;
   const ax=(g,k)=>g&&g.axes&&g.axes.length>k?(Math.abs(g.axes[k])<0.15?0:g.axes[k]):0,bt=(g,k)=>!!(g&&g.buttons[k]&&g.buttons[k].pressed);
   const press=(n,v)=>{const w=XR.prev[n];XR.prev[n]=v;return v&&!w;},release=(n,v)=>{const w=XR.prev[n];XR.prev[n]=v;return !v&&w;};
   const stickDown=[false,false];if(XR.left>=0)stickDown[XR.left]=bt(gl,3);if(XR.right>=0)stickDown[XR.right]=bt(gr,3);const injecting=h=>INJ.p&&INJ.hand===h;
