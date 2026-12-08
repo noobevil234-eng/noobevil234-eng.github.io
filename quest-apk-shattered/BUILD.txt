@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 25: replay after the ending, two new chapters, boss fight.
+# Shattered Static Quest app (Bubblewrap). Build for Update 26: bigger school full of the Audience, tall wall fix.
