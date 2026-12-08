@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 30: the school panics.
+# Shattered Static Quest app (Bubblewrap). Build for Update 31: stare, announcement, then panic.

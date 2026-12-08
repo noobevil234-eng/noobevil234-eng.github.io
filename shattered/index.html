@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 30 · SCHOOL PANIC</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 31 · THE ANNOUNCEMENT</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -776,7 +776,7 @@ function audOut(v,pan){const g=ac.createGain();g.gain.value=v;if(ac.createStereo
 // the laugh: a recording (laugh.mp3), a different stretch of it each time, pitched up or down to suit whoever's laughing.
 // Until it has loaded (or if it can't), the old made-up laugh below.
 const LAUGH={buf:null,req:false};
-function laughLoad(){if(LAUGH.req||!ac)return;LAUGH.req=true;fetch('laugh.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{LAUGH.buf=b;}).catch(()=>{});}
+function laughLoad(){if(CH.panicAll){announceLoad();screamLoad();}if(LAUGH.req||!ac)return;LAUGH.req=true;fetch('laugh.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{LAUGH.buf=b;}).catch(()=>{});}
 function laughSnd(v,f0,pan,n){if(!ac||v<0.01)return;laughLoad();
   if(LAUGH.buf){if((LAUGH.n||0)>=7)return;LAUGH.n=(LAUGH.n||0)+1;const B=LAUGH.buf,t=now(),src=ac.createBufferSource();src.buffer=B;src.playbackRate.value=clamp((f0||180)/180,0.78,1.3)*(0.95+rnd()*0.1);
     const len=n?0.5+n*0.18:1.1+rnd()*1.6,start=1.5+rnd()*Math.max(0.1,B.duration-len-2),g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(1.7,t+0.06);g.gain.setValueAtTime(1.7,t+len*0.7);g.gain.exponentialRampToValueAtTime(0.0001,t+len);
@@ -809,11 +809,23 @@ function screamSnd(v,f0,pan){if(!ac||v<0.01)return;screamLoad();if(!SCREAM.buf){
 function audPanicSpots(){const run=[],hide=[];for(const f of FLOORS){if(f.ramp||Math.abs(f.y-P.pos.y)>1.5)continue;const w=f.x1-f.x0,h=f.z1-f.z0;if(w<2.5||h<2.5)continue;
     run.push(new V3((f.x0+f.x1)/2,f.y,(f.z0+f.z1)/2));if(w>3.5&&h>3.5)for(const [x,z] of [[f.x0+0.6,f.z0+0.6],[f.x1-0.6,f.z0+0.6],[f.x0+0.6,f.z1-0.6],[f.x1-0.6,f.z1-0.6]]){const q=new V3(x,f.y,z),q0=q.clone();collide(q,0.3,1.8);if(q.distanceTo(q0)<0.25)hide.push(q);}}
   return {run,hide};}
-function audPanic(dead){if(AUDP.on)return;AUDP.on=true;AUDP.spots=audPanicSpots();dread=1;stinger();
+// first: every one of them stops and stares at you, silent, for ten seconds. Then the announcement plays over the whole
+// school and they all look up at the ceiling. When it ends, they panic.
+const ANNOUNCE={buf:null,req:false,src:null};
+function announceLoad(){if(ANNOUNCE.req||!ac)return;ANNOUNCE.req=true;fetch('announce.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{ANNOUNCE.buf=b;}).catch(()=>{});}
+function audPanic(dead){if(AUDP.on)return;AUDP.on=true;AUDP.phase='stare';AUDP.t=0;screamLoad();announceLoad();dread=Math.max(dread,0.6);
+  if(ac){const t=now();nz(t,1.2,300,0.5,0.25,'lowpass');}   // everything goes quiet but a thump
+  for(const E of ENEMIES)if(E.type==='audience'&&!E.dead&&E.grp){E.sit=false;E.grp.on=true;}}
+function audPanicStep(dt){if(!AUDP.on||AUDP.phase==='panic')return;AUDP.t+=dt;
+  if(AUDP.phase==='stare'&&AUDP.t>=10){AUDP.phase='announce';AUDP.t=0;AUDP.len=27.7;
+    if(ac&&ANNOUNCE.buf){const s=ac.createBufferSource();s.buffer=ANNOUNCE.buf;const g=ac.createGain();g.gain.value=1.0;s.connect(g);g.connect(master);s.start();ANNOUNCE.src=s;AUDP.len=ANNOUNCE.buf.duration;}}
+  else if(AUDP.phase==='announce'&&AUDP.t>=AUDP.len)audPanicGo();}
+function audPanicGo(){AUDP.phase='panic';AUDP.spots=audPanicSpots();dread=1;stinger();
   for(const E of ENEMIES){if(E.type!=='audience'||E.dead||!E.grp)continue;const G=E.grp;G.grief=true;G.on=true;if(!G.panic){G.panic=true;G.fz=Math.min(G.fz>0?G.fz:9,0.4+rnd()*0.8);}
     const r=rnd();E.pan=r<0.36?'hide':r<0.72?'flee':'cry';E.sit=false;E.pt=null;E.ptT=0;E.scrT=rnd()*1.2;E.crySp=E.crySp||2.2;}}
 function audPick(list,E,far){let best=null,bs=-1e9;for(let k=0;k<12&&list.length;k++){const q=list[Math.floor(rnd()*list.length)],dp=Math.hypot(q.x-P.pos.x,q.z-P.pos.z),de=Math.hypot(q.x-E.pos.x,q.z-E.pos.z);
     const sc=far?dp-de*0.15:dp*0.6-de;if(dp<4)continue;if(sc>bs){bs=sc;best=q;}}return best;}
+function audPanicHold(E){E.speed=0;}
 function gaspSnd(v){if(!ac)return;nz(now(),0.4,2200,0.8,0.2*v,'highpass');nz(now()+0.05,0.3,900,1.5,0.1*v);}
 // a crowd of them: they wake together (when you come into their room), and grieve together
 // fewer draw calls (there can be dozens of them): the boxes on each body part merged into one mesh per material
@@ -864,10 +876,12 @@ ETYPE.audience={hp:30,eye:1.62,cy:1.15,sight:14,sightK:1,hear:1,forget:99,walk:1
       const z=G.zone;if(!G.on&&!G.grief&&(!z||(P.pos.x>z[0]&&P.pos.x<z[2]&&P.pos.z>z[1]&&P.pos.z<z[3]&&Math.abs(P.pos.y-z[4])<1.5))){G.on=true;G.wakeT=0.9;for(const m of alive)m.laughT=0.9+rnd()*0.35;}
       if(G.on&&!G.grief&&(d>24||!same)&&!(z&&P.pos.x>z[0]&&P.pos.x<z[2]&&P.pos.z>z[1]&&P.pos.z<z[3]))G.on=false;   // you got away: they wander back
       if(G.wakeT>0)G.wakeT-=dt;}
+    if(AUDP.on&&AUDP.phase!=='panic')audPanicHold(E);
     E.shoveCD-=dt;E.laughT-=dt;E.lgT-=dt;E.atkA-=dt;if(E.stag>0)E.stag-=dt;
     const c=new V3(E.pos.x,E.pos.y+1.5,E.pos.z),to=c.clone().sub(head),dist=to.length(),seen=dist<30&&to.normalize().dot(lookDir())>0.7&&los(head,c),pan=audPan(E.pos);
     let tgt=null,sp=0,face=null;
-    if(E.pan&&E.pan!=='cry'&&G.grief&&G.fz<=0){   // panic: running away, or hiding in a corner with their arms over their head
+    if(AUDP.on&&AUDP.phase!=='panic'){E.mood=AUDP.phase==='stare'?'stare':'lookup';face=P.pos;E.lgT=0;}
+    else if(E.pan&&E.pan!=='cry'&&G.grief&&G.fz<=0){   // panic: running away, or hiding in a corner with their arms over their head
       if((E.scrT-=dt)<=0){E.scrT=E.pan==='flee'?2.5+rnd()*3.5:5+rnd()*6;if(d<22)screamSnd((E.pan==='flee'?0.34:0.18)*(1-d/22),E.f0,pan);}
       if(E.pan==='hide'&&E.hid&&d<2.4){E.pan='flee';E.hid=false;E.pt=null;screamSnd(0.4,E.f0,pan);}   // you found them
       E.ptT-=dt;if(!E.pt||E.ptT<=0||(E.pan==='flee'&&Math.hypot(E.pt.x-E.pos.x,E.pt.z-E.pos.z)<0.6)){E.pt=audPick(E.pan==='hide'?AUDP.spots.hide:AUDP.spots.run,E,E.pan==='flee');E.ptT=E.pan==='flee'?6+rnd()*4:30;}
@@ -935,6 +949,8 @@ ETYPE.audience={hp:30,eye:1.62,cy:1.15,sight:14,sightK:1,hear:1,forget:99,walk:1
       else{tx=0.42+0.08*bounce;hx=-0.15-0.2*bounce;A=[[-0.6,0.2,-1.4],[-0.35+0.55*Math.max(0,Math.sin(t*11))*L,-0.12,-0.25]];hipY-=0.02;}   // slapping their knee
       if(E.atkA>0)A=[[-1.45,0.1,-0.1],[-1.45,-0.1,-0.1]];}   // the shove
     else if(E.mood==='freeze'){tx=0;hx=0.12;A=[[0.02,0.04,-0.05],[0.02,-0.04,-0.05]];}
+    else if(E.mood==='stare'){tx=0;hx=0;A=[[0.03,0.05,-0.05],[0.03,-0.05,-0.05]];}   // dead still, facing you
+    else if(E.mood==='lookup'){tx=-0.12;hx=-0.95;A=[[0.05,0.08,-0.05],[0.05,-0.08,-0.05]];}   // all of them, looking up at the ceiling
     else if(E.mood==='panic'){const fl=Math.sin(t*13+E.f0);tx=0.3+0.1*run;hx=-0.25;tz=0.06*Math.sin(t*9);A=[[-2.3+0.6*fl,0.55,-0.7],[-2.3-0.6*fl,-0.55,-0.8]];}   // arms up, flailing, running
     else if(E.mood==='hide'){const tr=0.04*Math.sin(t*31);tx=0.75+tr;hx=0.6;hipY=0.5;A=[[-2.75,0.65+tr,-1.7],[-2.75,-0.65-tr,-1.7]];   // crouched in a corner, arms over their head, shaking
       E.legs.forEach((Lg,i)=>{Lg.hp.rotation.set(-1.55,0,(i?-1:1)*0.18);Lg.kn.rotation.x=2.3;});}
@@ -2430,7 +2446,7 @@ function clearLevel(){
   WALLS.length=FLOORS.length=INTER.length=DOORS.length=LIGHTS.length=TRIG.length=ENEMIES.length=NOISES.length=0;
   for(const k in NAV)delete NAV[k];KP.btns=[];KEYPAD.door=null;KEYPAD.entered='';EXIT.door=null;EXIT.try=()=>{};REC.l=null;REC.pos=null;
   for(const d of DROPS)scene.remove(d.m);DROPS.length=0;goreClear();
-  HOLES.length=0;XR.gunGrab=[null,null];CH.step=null;CH.restore=null;CH.useHeld=null;CH.rainCover=null;CH.cullR=0;CH.panicAll=false;if(typeof AUDP!=='undefined')AUDP.on=false;CH.rain=false;CH.water=[];CH.killY=-20;focus=null;dread=0;stopRain();}
+  HOLES.length=0;XR.gunGrab=[null,null];CH.step=null;CH.restore=null;CH.useHeld=null;CH.rainCover=null;CH.cullR=0;CH.panicAll=false;if(typeof AUDP!=='undefined'){AUDP.on=false;AUDP.phase=null;if(ANNOUNCE.src){try{ANNOUNCE.src.stop();}catch(_){}ANNOUNCE.src=null;}}CH.rain=false;CH.water=[];CH.killY=-20;focus=null;dread=0;stopRain();}
 function loadChapter(n){clearLevel();const C=CHAPTERS[n];CH.n=n;CH.name=C.name;P.flags.chapter=n;CH.spawn=C.spawn.clone();CH.yaw=C.yaw;
   NAVB=C.nav;setEnv(C.env);C.build();if(n>1)spawnLoot(n);placeAt(CH.spawn,CH.yaw);}
 // fade to black around your head (chapter changes, endings)
@@ -3491,7 +3507,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     trigger('c7_corr',8.2,0,3.5,40,6.5,()=>sms('UNKNOWN','you ran down this corridor every morning so you wouldn\'t be late. i liked you then.'));
     trigger('c7_4b',16.2,0,6.6,24,14,()=>sms('UNKNOWN','fourth desk from the door. still yours.'));
     trigger('c7_gym',26.2,0,-10,40,3.4,()=>sms('UNKNOWN','assembly. everyone\'s here. they came to watch.'));
-    CH.step=dt=>{if(C7.jan&&C7.jan.locked){const i=heldNear('key',C7.jan.knob.getWorldPosition(new V3()),0.35);if(i>=0){C7.jan.locked=false;C7.jan.msg=null;const p=XR.held[i];consumeProp(p);XR.held[i]=null;click();vrHaptic(i,0.6,80);sms('','The key turns. The closet opens.',true);P.flags.c7_jan=true;}}};
+    CH.step=dt=>{audPanicStep(dt);if(C7.jan&&C7.jan.locked){const i=heldNear('key',C7.jan.knob.getWorldPosition(new V3()),0.35);if(i>=0){C7.jan.locked=false;C7.jan.msg=null;const p=XR.held[i];consumeProp(p);XR.held[i]=null;click();vrHaptic(i,0.6,80);sms('','The key turns. The closet opens.',true);P.flags.c7_jan=true;}}};
     CH.useHeld=(p,i)=>{if(p.id==='key'){vrToast('Hold the key to the janitor\'s closet door handle (south side of the corridor).',4);return true;}if(p.id==='cutters'){vrToast('Grab the chained basement door in the gym while you carry these.',4);return true;}return false;};
     CH.restore=()=>{if(P.flags.c7_jan&&C7.jan){C7.jan.locked=false;C7.jan.msg=null;}if(P.flags.c7_cut)C7.chain.visible=false;};}};
 LOOT[7]=[[1.5,0.55],[12,0.72,9.2],[20.4,0.72,10.5],[26,0.02,11],[35,0.57,12],[16,0.82,-1],[24,0.02,-1],[38,0.02,-8],[6,0.97,0.8],[31,0.02,5]];
