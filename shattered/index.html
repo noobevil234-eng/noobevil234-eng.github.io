@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 29 · NEW LAUGHTER</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 30 · SCHOOL PANIC</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -798,6 +798,22 @@ function sobSnd(v,f0,pan){if(!ac||v<0.01)return;const t=now(),out=audOut(v,pan),
   o.start(t);o.stop(s+wl+0.1);lfo.start(t);lfo.stop(s+wl+0.1);
   const nb=ac.createBufferSource();nb.buffer=noiseBuf(0.5);const nf=ac.createBiquadFilter();nf.type='bandpass';nf.Q.value=1.2;nf.frequency.setValueAtTime(900,s+wl+0.05);nf.frequency.linearRampToValueAtTime(2600,s+wl+0.4);
   const ng=ac.createGain();ng.gain.setValueAtTime(0.0001,s+wl+0.05);ng.gain.exponentialRampToValueAtTime(0.35,s+wl+0.15);ng.gain.exponentialRampToValueAtTime(0.0001,s+wl+0.42);nb.connect(nf);nf.connect(ng);ng.connect(out);nb.start(s+wl+0.05);}
+// ---------- panic (the school): kill one and every one of them in the building panics. Some run, some hide, some cry.
+const SCREAM={buf:null,req:false,n:0},AUDP={on:false};
+function screamLoad(){if(SCREAM.req||!ac)return;SCREAM.req=true;fetch('scream.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{SCREAM.buf=b;}).catch(()=>{});}
+function screamSnd(v,f0,pan){if(!ac||v<0.01)return;screamLoad();if(!SCREAM.buf){gaspSnd(v*2);return;}if(SCREAM.n>=5)return;SCREAM.n++;
+  const B=SCREAM.buf,t=now(),src=ac.createBufferSource();src.buffer=B;src.playbackRate.value=clamp((f0||180)/180,0.8,1.25)*(0.94+rnd()*0.12);
+  const len=1.0+rnd()*1.8,start=rnd()*Math.max(0.1,B.duration-len-0.2),g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(1.3,t+0.04);g.gain.setValueAtTime(1.3,t+len*0.75);g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+  src.connect(g);g.connect(audOut(v,pan));src.onended=()=>{SCREAM.n--;};src.start(t,start,len+0.05);}
+// where to run and where to hide: worked out from the rooms (the middle of each, and the corners)
+function audPanicSpots(){const run=[],hide=[];for(const f of FLOORS){if(f.ramp||Math.abs(f.y-P.pos.y)>1.5)continue;const w=f.x1-f.x0,h=f.z1-f.z0;if(w<2.5||h<2.5)continue;
+    run.push(new V3((f.x0+f.x1)/2,f.y,(f.z0+f.z1)/2));if(w>3.5&&h>3.5)for(const [x,z] of [[f.x0+0.6,f.z0+0.6],[f.x1-0.6,f.z0+0.6],[f.x0+0.6,f.z1-0.6],[f.x1-0.6,f.z1-0.6]]){const q=new V3(x,f.y,z),q0=q.clone();collide(q,0.3,1.8);if(q.distanceTo(q0)<0.25)hide.push(q);}}
+  return {run,hide};}
+function audPanic(dead){if(AUDP.on)return;AUDP.on=true;AUDP.spots=audPanicSpots();dread=1;stinger();
+  for(const E of ENEMIES){if(E.type!=='audience'||E.dead||!E.grp)continue;const G=E.grp;G.grief=true;G.on=true;if(!G.panic){G.panic=true;G.fz=Math.min(G.fz>0?G.fz:9,0.4+rnd()*0.8);}
+    const r=rnd();E.pan=r<0.36?'hide':r<0.72?'flee':'cry';E.sit=false;E.pt=null;E.ptT=0;E.scrT=rnd()*1.2;E.crySp=E.crySp||2.2;}}
+function audPick(list,E,far){let best=null,bs=-1e9;for(let k=0;k<12&&list.length;k++){const q=list[Math.floor(rnd()*list.length)],dp=Math.hypot(q.x-P.pos.x,q.z-P.pos.z),de=Math.hypot(q.x-E.pos.x,q.z-E.pos.z);
+    const sc=far?dp-de*0.15:dp*0.6-de;if(dp<4)continue;if(sc>bs){bs=sc;best=q;}}return best;}
 function gaspSnd(v){if(!ac)return;nz(now(),0.4,2200,0.8,0.2*v,'highpass');nz(now()+0.05,0.3,900,1.5,0.1*v);}
 // a crowd of them: they wake together (when you come into their room), and grieve together
 // fewer draw calls (there can be dozens of them): the boxes on each body part merged into one mesh per material
@@ -851,7 +867,14 @@ ETYPE.audience={hp:30,eye:1.62,cy:1.15,sight:14,sightK:1,hear:1,forget:99,walk:1
     E.shoveCD-=dt;E.laughT-=dt;E.lgT-=dt;E.atkA-=dt;if(E.stag>0)E.stag-=dt;
     const c=new V3(E.pos.x,E.pos.y+1.5,E.pos.z),to=c.clone().sub(head),dist=to.length(),seen=dist<30&&to.normalize().dot(lookDir())>0.7&&los(head,c),pan=audPan(E.pos);
     let tgt=null,sp=0,face=null;
-    if(G.grief&&G.fz>0){   // the laughing stops. they stare at the body
+    if(E.pan&&E.pan!=='cry'&&G.grief&&G.fz<=0){   // panic: running away, or hiding in a corner with their arms over their head
+      if((E.scrT-=dt)<=0){E.scrT=E.pan==='flee'?2.5+rnd()*3.5:5+rnd()*6;if(d<22)screamSnd((E.pan==='flee'?0.34:0.18)*(1-d/22),E.f0,pan);}
+      if(E.pan==='hide'&&E.hid&&d<2.4){E.pan='flee';E.hid=false;E.pt=null;screamSnd(0.4,E.f0,pan);}   // you found them
+      E.ptT-=dt;if(!E.pt||E.ptT<=0||(E.pan==='flee'&&Math.hypot(E.pt.x-E.pos.x,E.pt.z-E.pos.z)<0.6)){E.pt=audPick(E.pan==='hide'?AUDP.spots.hide:AUDP.spots.run,E,E.pan==='flee');E.ptT=E.pan==='flee'?6+rnd()*4:30;}
+      const there=E.pt&&Math.hypot(E.pt.x-E.pos.x,E.pt.z-E.pos.z)<0.5;
+      if(E.pan==='hide'&&there){E.hid=true;E.mood='hide';tgt=null;sp=0;face=new V3(E.pos.x*2-P.pos.x,E.pos.y,E.pos.z*2-P.pos.z);}
+      else{E.mood='panic';E.hid=false;if(E.pt&&same){tgt=E.pt;sp=T.run*1.25;}}}
+    else if(G.grief&&G.fz>0){   // the laughing stops. they stare at the body
       E.mood='freeze';face=G.body;E.lgT=0;}
     else if(G.grief){   // they fall apart: crying, running round you, in your way
       E.mood='cry';E.runT-=dt;
@@ -891,7 +914,7 @@ ETYPE.audience={hp:30,eye:1.62,cy:1.15,sight:14,sightK:1,hear:1,forget:99,walk:1
     if(E.blinkT>0)E.blinkT-=dt;E.g.visible=E.blinkT<=0;
     E.g.position.set(E.pos.x,E.pos.y,E.pos.z);E.g.rotation.y=E.look;T.anim(E,dt,{d});return true;},
   onHurt(E){if(ac){const t=now();tone(t,E.f0*2.4,0.18,0.16,'sawtooth',E.f0*1.3);nz(t,0.12,2500,1,0.1);}E.laughT=Math.min(E.laughT,0.5);E.lgT=0;},
-  onDie(E){if(ac){const t=now();tone(t,E.f0*1.8,0.6,0.16,'sawtooth',E.f0*0.5);nz(t,0.7,3800,0.4,0.22);}E.g.visible=true;},
+  onDie(E){if(CH.panicAll)audPanic(E);if(ac){const t=now();tone(t,E.f0*1.8,0.6,0.16,'sawtooth',E.f0*0.5);nz(t,0.7,3800,0.4,0.22);}E.g.visible=true;},
   anim(E,dt,c){const t=E.t;
     if(c.dead){const D=E.deadT,k=easeIO(clamp(D/0.5,0,1)),k2=easeIO(clamp((D-0.3)/0.6,0,1));
       E.legs.forEach((L,i)=>{L.hp.rotation.set(-0.9*k*(1-k2)+(i?0.25:-0.1)*k2,0,(i?-1:1)*0.12*k2);L.kn.rotation.x=1.6*k*(1-0.6*k2);});
@@ -912,6 +935,9 @@ ETYPE.audience={hp:30,eye:1.62,cy:1.15,sight:14,sightK:1,hear:1,forget:99,walk:1
       else{tx=0.42+0.08*bounce;hx=-0.15-0.2*bounce;A=[[-0.6,0.2,-1.4],[-0.35+0.55*Math.max(0,Math.sin(t*11))*L,-0.12,-0.25]];hipY-=0.02;}   // slapping their knee
       if(E.atkA>0)A=[[-1.45,0.1,-0.1],[-1.45,-0.1,-0.1]];}   // the shove
     else if(E.mood==='freeze'){tx=0;hx=0.12;A=[[0.02,0.04,-0.05],[0.02,-0.04,-0.05]];}
+    else if(E.mood==='panic'){const fl=Math.sin(t*13+E.f0);tx=0.3+0.1*run;hx=-0.25;tz=0.06*Math.sin(t*9);A=[[-2.3+0.6*fl,0.55,-0.7],[-2.3-0.6*fl,-0.55,-0.8]];}   // arms up, flailing, running
+    else if(E.mood==='hide'){const tr=0.04*Math.sin(t*31);tx=0.75+tr;hx=0.6;hipY=0.5;A=[[-2.75,0.65+tr,-1.7],[-2.75,-0.65-tr,-1.7]];   // crouched in a corner, arms over their head, shaking
+      E.legs.forEach((Lg,i)=>{Lg.hp.rotation.set(-1.55,0,(i?-1:1)*0.18);Lg.kn.rotation.x=2.3;});}
     else if(E.mood==='cry'){const sob=Math.max(0,Math.sin(t*7.5));tx=0.38+0.15*run+0.08*sob;tz=0.04*Math.sin(t*15);hx=0.45+0.1*sob;
       A=[[-2.25,0.45,-2.1],[-2.25,-0.45,-2.1]];if(run>0.5&&Math.sin(t*0.8+E.f0)>0.3)A[1]=[-0.9+sw(1)*1.5,-0.3,-0.6];}   // hands over the (missing) face; one flails when they run
     E.hips.position.y=hipY;
@@ -2404,7 +2430,7 @@ function clearLevel(){
   WALLS.length=FLOORS.length=INTER.length=DOORS.length=LIGHTS.length=TRIG.length=ENEMIES.length=NOISES.length=0;
   for(const k in NAV)delete NAV[k];KP.btns=[];KEYPAD.door=null;KEYPAD.entered='';EXIT.door=null;EXIT.try=()=>{};REC.l=null;REC.pos=null;
   for(const d of DROPS)scene.remove(d.m);DROPS.length=0;goreClear();
-  HOLES.length=0;XR.gunGrab=[null,null];CH.step=null;CH.restore=null;CH.useHeld=null;CH.rainCover=null;CH.cullR=0;CH.rain=false;CH.water=[];CH.killY=-20;focus=null;dread=0;stopRain();}
+  HOLES.length=0;XR.gunGrab=[null,null];CH.step=null;CH.restore=null;CH.useHeld=null;CH.rainCover=null;CH.cullR=0;CH.panicAll=false;if(typeof AUDP!=='undefined')AUDP.on=false;CH.rain=false;CH.water=[];CH.killY=-20;focus=null;dread=0;stopRain();}
 function loadChapter(n){clearLevel();const C=CHAPTERS[n];CH.n=n;CH.name=C.name;P.flags.chapter=n;CH.spawn=C.spawn.clone();CH.yaw=C.yaw;
   NAVB=C.nav;setEnv(C.env);C.build();if(n>1)spawnLoot(n);placeAt(CH.spawn,CH.yaw);}
 // fade to black around your head (chapter changes, endings)
@@ -3460,7 +3486,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     crowd(4,72,3.5,100,6.5);crowd(2,72,6.5,86,14);crowd(2,86,-6,100,3.5);
     // and at the front of every classroom, a Teacher. She only watches
     for(const [x,z,yaw] of [[12.5,12.2,Math.PI],[18.2,12.4,Math.PI],[64,12.2,Math.PI],[82.5,7.4,0],[96.5,7.4,0],[79,-4.9,0],[93,-4.9,0]])makeEnemy('teacher',x,0,z,[],{yaw});
-    CH.cullR=11;   // a whole school of them: only the ones near you are drawn (and they cast no shadows)
+    CH.cullR=11;CH.panicAll=true;   // and kill one anywhere in here: the whole school panics   // a whole school of them: only the ones near you are drawn (and they cast no shadows)
     // ----- story -----
     trigger('c7_corr',8.2,0,3.5,40,6.5,()=>sms('UNKNOWN','you ran down this corridor every morning so you wouldn\'t be late. i liked you then.'));
     trigger('c7_4b',16.2,0,6.6,24,14,()=>sms('UNKNOWN','fourth desk from the door. still yours.'));
