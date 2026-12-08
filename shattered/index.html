@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 32 · THE ALARM</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 33 · RIFLE SOUNDS</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2272,9 +2272,9 @@ function xrInput(dt){gunAim(dt);knifeWeight();bodyStep(dt);armIK(0);armIK(1);arm
   const ax=(g,k)=>g&&g.axes&&g.axes.length>k?(Math.abs(g.axes[k])<0.15?0:g.axes[k]):0,bt=(g,k)=>!!(g&&g.buttons[k]&&g.buttons[k].pressed);
   const press=(n,v)=>{const w=XR.prev[n];XR.prev[n]=v;return v&&!w;},release=(n,v)=>{const w=XR.prev[n];XR.prev[n]=v;return !v&&w;};
   const stickDown=[false,false];if(XR.left>=0)stickDown[XR.left]=bt(gl,3);if(XR.right>=0)stickDown[XR.right]=bt(gr,3);const injecting=h=>INJ.p&&INJ.hand===h;
-  const mx=ax(gl,2),my=ax(gl,3);if(press('ls',bt(gl,3))&&!injecting(XR.left))P.runT=!P.runT;P.run=P.runT&&Math.hypot(mx,my)>0.3;
+  const mx=ax(gl,2),my=ax(gl,3);if(press('ls',bt(gl,3))&&!injecting(XR.left)&&!(XR.held[XR.left]&&gunMode(XR.held[XR.left])))P.runT=!P.runT;P.run=P.runT&&Math.hypot(mx,my)>0.3;
   // right stick: snap turn (click it to switch to smooth turning)
-  const rx=ax(gr,2);if(press('rs',bt(gr,3))&&!injecting(XR.right)){XR.smooth=!XR.smooth;vrToast(XR.smooth?'Smooth turning':'Snap turning',2);}
+  const rx=ax(gr,2);if(press('rs',bt(gr,3))&&!injecting(XR.right)&&!(XR.held[XR.right]&&gunMode(XR.held[XR.right]))){XR.smooth=!XR.smooth;vrToast(XR.smooth?'Smooth turning':'Snap turning',2);}
   if(XR.smooth){if(rx)snapTurn(-rx*dt*2.4);}else{XR.snapCD-=dt;if(Math.abs(rx)>0.6&&XR.snapCD<=0){XR.snapCD=0.3;snapTurn(rx>0?-Math.PI/4:Math.PI/4);}if(!rx)XR.snapCD=0;}
   // hand speed (for throwing and stabbing)
   for(let i=0;i<2;i++){const g=XR.grip[i];if(!g)continue;const h=g.getWorldPosition(new V3());if(XR.lastP[i])XR.hv[i].copy(h).sub(XR.lastP[i]).multiplyScalar(1/Math.max(dt,1e-3));XR.lastP[i]=h;}
@@ -2716,7 +2716,7 @@ function knifeMesh(){const m=new THREE.Group(),K=GM.dark,
 const _pm1=propMesh;
 propMesh=function(id,o){if(id==='knife')return knifeMesh();if(id==='pistol')return pistolMesh();if(id==='rifle')return rifleMesh();if(id==='pmag'||id==='rmag'){const g=new THREE.Group();g.add(magMesh(id));return g;}return _pm1(id,o);};
 // the state a gun carries around: its magazine, the chamber, the slide, cooling between shots, recoil springs, the light
-function gunInit(p){if(p.gun||!GUN[p.id])return p.gun;const G=p.gun={def:GUN[p.id],mag:null,ch:false,slide:0,lock:false,racked:false,cool:0,cycle:0,rx:0,ry:0,rz:0,vx:0,vy:0,climb:0,light:false};p.m.userData.mag.visible=false;return G;}
+function gunInit(p){if(p.gun||!GUN[p.id])return p.gun;if(GUN[p.id].auto)arLoad();const G=p.gun={def:GUN[p.id],mag:null,ch:false,slide:0,lock:false,racked:false,cool:0,mode:'auto',bq:0,cycle:0,rx:0,ry:0,rz:0,vx:0,vy:0,climb:0,light:false};p.m.userData.mag.visible=false;return G;}
 function gunSetMag(p,ammo){const G=gunInit(p);G.mag=ammo==null?null:{ammo};p.m.userData.mag.visible=!!G.mag;p.m.userData.mag.userData.top.visible=!!(G.mag&&G.mag.ammo>0);}
 function magAmmo(p,a){p.ammo=a;const t=p.m.children[0]&&p.m.children[0].userData.top;if(t)t.visible=a>0;}
 // ----- effects: muzzle flash light, smoke, tracers, brass, bullet holes and sparks -----
@@ -2757,14 +2757,23 @@ function gunRev(){if(GSND.rev||!ac)return GSND.rev;const c=ac.createConvolver(),
   for(let ch=0;ch<2;ch++){const dd=b.getChannelData(ch);for(let i=0;i<len;i++)dd[i]=(rnd()*2-1)*Math.pow(1-i/len,3.2)*(i<ac.sampleRate*0.012?0.3:1);}c.buffer=b;const wet=ac.createGain();wet.gain.value=0.45;c.connect(wet).connect(master);return GSND.rev=c;}
 function sndLayer(node,t,a,peak,dec,send){const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+dec);node.connect(g);g.connect(master);
   const r=send?gunRev():null;if(r){const sg=ac.createGain();sg.gain.value=send;g.connect(sg).connect(r);}return g;}
-function gunshotSnd(rifle){if(!ac)return;const t=now(),wet=CH.n===4?1.0:CH.n===2?0.35:0.65;   // the void rings for ages, the rainy street hardly at all
+// the rifle's own recorded sounds: a shot, a three-round burst, the charging handle back and home, the magazine out and in
+const ARS={buf:{},req:false,live:[]};
+function arLoad(){if(ARS.req||!ac)return;ARS.req=true;for(const k of ['shot','burst','back','fwd','magin','magout'])fetch('ar_'+k+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{ARS.buf[k]=b;}).catch(()=>{});}
+function arPlay(k,vol,wet){arLoad();const b=ARS.buf[k];if(!ac||!b)return false;const t=now(),s=ac.createBufferSource();s.buffer=b;s.playbackRate.value=0.97+rnd()*0.06;const g=ac.createGain();g.gain.value=vol;s.connect(g);g.connect(master);
+  if(wet){const r=gunRev();if(r){const sg=ac.createGain();sg.gain.value=wet;g.connect(sg).connect(r);}}
+  if(k==='shot'||k==='burst'){ARS.live.push(s);s.onended=()=>{const j=ARS.live.indexOf(s);if(j>=0)ARS.live.splice(j,1);};while(ARS.live.length>6){const o=ARS.live.shift();try{o.stop();}catch(_){}}}
+  s.start(t);return true;}
+function gunshotSnd(rifle,G){if(!ac)return;const t=now(),wet=CH.n===4?1.0:CH.n===2?0.35:0.65;   // the void rings for ages, the rainy street hardly at all
+  if(rifle){if(G&&G.bq>0)return;   // the burst sample already carries rounds two and three
+    if(arPlay(G&&G.mode==='burst'?'burst':'shot',1.1,wet*0.35)){const o=ac.createOscillator();o.type='sine';o.frequency.setValueAtTime(95,t);o.frequency.exponentialRampToValueAtTime(34,t+0.2);sndLayer(o,t,0.004,0.35,0.22,wet*0.4);o.start(t);o.stop(t+0.32);return;}}
   {const s=ac.createBufferSource();s.buffer=noiseBuf(0.12);const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=rifle?2800:2100;s.connect(f);sndLayer(f,t,0.002,0.42,0.08,wet*0.5);s.start(t);}
   {const s=ac.createBufferSource();s.buffer=noiseBuf(0.45);const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=rifle?1700:1250;s.connect(f);sndLayer(f,t,0.003,0.55,0.3,wet);s.start(t);}
   {const o=ac.createOscillator();o.type='sine';o.frequency.setValueAtTime(rifle?100:78,t);o.frequency.exponentialRampToValueAtTime(34,t+0.2);sndLayer(o,t,0.004,0.5,0.22,wet*0.4);o.start(t);o.stop(t+0.32);}
   tone(t+0.035,rifle?2000:1500,0.02,0.09,'square');tone(t+0.07,rifle?1500:1100,0.025,0.06,'square');}
 function gunClick(){tone(now(),2200,0.03,0.12,'square');}
-function rackSnd(back){if(!ac)return;nz(now(),0.1,back?2600:1800,2,0.22);tone(now()+0.02,back?900:1300,0.04,0.12,'square');}
-function magSnd(inn){if(!ac)return;tone(now(),inn?700:500,0.04,0.18,'square');tone(now()+0.05,inn?1100:300,0.05,0.14,'square');nz(now(),0.08,1500,2,0.12);}
+function rackSnd(back,rifle){if(!ac)return;if(rifle&&arPlay(back?'back':'fwd',0.9,0.08))return;nz(now(),0.1,back?2600:1800,2,0.22);tone(now()+0.02,back?900:1300,0.04,0.12,'square');}
+function magSnd(inn,rifle){if(!ac)return;if(rifle&&arPlay(inn?'magin':'magout',0.9,0.08))return;tone(now(),inn?700:500,0.04,0.18,'square');tone(now()+0.05,inn?1100:300,0.05,0.14,'square');nz(now(),0.08,1500,2,0.12);}
 function hitSndE(){if(!ac)return;tone(now(),160,0.08,0.22,'sine',70);nz(now(),0.07,900,1.5,0.22);}
 // ----- firing -----
 const offOf=i=>i===XR.left?XR.right:XR.left,twoHand=(p,i)=>{const g=XR.gunGrab[offOf(i)];return !!(g&&g.p===p&&g.part==='fore');};
@@ -2776,7 +2785,7 @@ function fireGun(p,i){const G=p.gun,D=G.def;if(G.cool>0)return;G.cool=D.rate;p.m
   else if(onBody){ragShot(rg,o,d,D.auto?2.2:2.7,D.auto);hitSndE();}
   else if(w.n)bulletHole(end,w.n);
   if(D.auto)tracer(o.clone().addScaledVector(d,0.3),end);
-  gunshotSnd(D.auto);noise(o,30);vrHaptic(i,D.auto?0.8:1,D.auto?40:70);const other=offOf(i);if(XR.gunGrab[other]&&XR.gunGrab[other].p===p)vrHaptic(other,0.6,40);
+  gunshotSnd(D.auto,G);noise(o,30);vrHaptic(i,D.auto?0.8:1,D.auto?40:70);const other=offOf(i);if(XR.gunGrab[other]&&XR.gunGrab[other].p===p)vrHaptic(other,0.6,40);
   MFLASH.position.copy(o);MFLASH.intensity=3.4;mflashT=0.05;const fx=p.m.userData.muzzleFX;fx.visible=true;fx.rotation.z=rnd()*6;fx.scale.setScalar(0.8+rnd()*0.5);
   puff(o,d.clone().multiplyScalar(0.6),2,true);
   // recoil: the muzzle kicks up (and a little sideways) and the gun pushes back into your hand; the rifle climbs if you
@@ -2785,16 +2794,19 @@ function fireGun(p,i){const G=p.gun,D=G.def;if(G.cool>0)return;G.cool=D.rate;p.m
   ejectCasing(p,false);
   // the slide cycles: the next round comes up from the magazine, or it locks back when it's empty
   if(G.mag&&G.mag.ammo>0){G.mag.ammo--;G.ch=true;G.cycle=1;}else{G.lock=true;G.cycle=0;}
-  gunSetMag(p,G.mag?G.mag.ammo:null);if(p.m.userData.cover)p.m.userData.cover.rotation.z=-1.6;}
-function rackRelease(p){const G=p.gun;if(!G.racked)return;G.racked=false;G.lock=false;if(G.mag&&G.mag.ammo>0){G.mag.ammo--;G.ch=true;gunSetMag(p,G.mag.ammo);}rackSnd(false);}
-function dropMag(p,i){const G=p.gun;if(!G||!G.mag)return;p.m.updateWorldMatrix(true,false);const a=G.mag.ammo;gunSetMag(p,null);magSnd(false);vrHaptic(i,0.4,30);
+  gunSetMag(p,G.mag?G.mag.ammo:null);if(p.m.userData.cover)p.m.userData.cover.rotation.z=-1.6;return true;}
+function rackRelease(p){const G=p.gun;if(!G.racked)return;G.racked=false;G.lock=false;if(G.mag&&G.mag.ammo>0){G.mag.ammo--;G.ch=true;gunSetMag(p,G.mag.ammo);}rackSnd(false,G.def.kind==='r');}
+function dropMag(p,i){const G=p.gun;if(!G||!G.mag)return;p.m.updateWorldMatrix(true,false);const a=G.mag.ammo;gunSetMag(p,null);magSnd(false,G.def.kind==='r');vrHaptic(i,0.4,30);
   const id=G.def.kind==='p'?'pmag':'rmag',w=p.m.localToWorld(G.def.well.clone().add(new V3(0,-0.05,0))),mp=pickup(id,w.x,w.y,w.z,id==='pmag'?'pistol magazine':'rifle magazine');
   magAmmo(mp,a);mp.taken=true;mp.m.quaternion.copy(p.m.getWorldQuaternion(new THREE.Quaternion()));mp.rest=false;mp.vel.set(0,-1.2,0).add(XR.hv[i]||new V3());}
+// the rifle's selector: click the thumbstick of the hand holding it to go AUTO > SEMI > BURST
+function gunMode(p){const G=p.gun;if(!G||!G.def.auto)return false;G.mode=G.mode==='auto'?'semi':G.mode==='semi'?'burst':'auto';G.bq=0;
+  if(ac){tone(now(),1500,0.02,0.12,'square');tone(now()+0.03,900,0.02,0.08,'square');}vrToast(G.mode==='auto'?'FULL AUTO':G.mode==='semi'?'SEMI-AUTO':'BURST (3 rounds)',2);return true;}
 function gunLight(p){const G=p.gun;if(!G)return;G.light=!G.light;tone(now(),G.light?1800:1200,0.025,0.1,'square');}
 const GTIPS={};
 function gunTip(p){if(GTIPS[p.id])return;GTIPS[p.id]=true;
   if(p.id==='pistol')vrToast('PISTOL. Trigger fires. A/X drops the magazine; push one up into the grip. Grab the back of the slide with your other hand, pull it back and let go to load a round. B/Y: light. Let go by your right hip to holster it.',14);
-  else if(p.id==='rifle')vrToast('RIFLE. Hold the trigger: full auto. A/X drops the magazine; push one into the well in front of the trigger. Pull the charging handle (top, at the back) with your other hand. Grab the front to aim with two hands. B/Y: light. Let go behind your right shoulder to sling it.',16);
+  else if(p.id==='rifle')vrToast('RIFLE. Hold the trigger: full auto. Click the thumbstick to switch to semi-auto or 3-round burst. A/X drops the magazine; push one into the well in front of the trigger. Pull the charging handle (top, at the back) with your other hand. Grab the front to aim with two hands. B/Y: light. Let go behind your right shoulder to sling it.',16);
   else vrToast((p.id==='pmag'?'Pistol':'Rifle')+' magazine: '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds. Push it into a matching gun.',5);}
 // ----- your other hand on the gun: the slide, the charging handle, or the rifle's handguard -----
 XR.gunGrab=[null,null];
@@ -2871,13 +2883,14 @@ function gunStep(dt,trigDown){if(!gunAimed)gunAim(dt);gunAimed=false;
   if(mflashT>0){mflashT-=dt;if(mflashT<=0){MFLASH.intensity=0;for(const p of PROPS)if(p.gun)p.m.userData.muzzleFX.visible=false;}}
   fxStep(dt);holsterStep();let lit=null,dot=null;
   for(let i=0;i<2;i++){const p=XR.held[i];if(!p||!p.gun)continue;const G=p.gun,D=G.def,u=p.m.userData,o=offOf(i),og=XR.gunGrab[o];G.cool-=dt;p.m.updateWorldMatrix(true,false);
-    if(D.auto&&trigDown&&trigDown[i]&&G.cool<=0&&G.ch)fireGun(p,i);
+    if(G.bq>0&&G.cool<=0){if(G.ch){fireGun(p,i);G.bq--;}else G.bq=0;}   // the rest of a burst
+    else if(D.auto&&G.mode==='auto'&&trigDown&&trigDown[i]&&G.cool<=0&&G.ch)fireGun(p,i);
     // a magazine pushed into the magwell clicks in
     if(!G.mag){const well=p.m.localToWorld(D.well.clone());for(let j=0;j<2;j++){const mp=XR.held[j];if(!mp||MAGOF[mp.id]!==D.kind)continue;mp.m.updateWorldMatrix(true,false);const top=mp.m.localToWorld(new V3(0,0.055,0));
-        if(top.distanceTo(well)<0.07){const a=mp.ammo==null?MAGCAP[mp.id]:mp.ammo;consumeProp(mp);gunSetMag(p,a);magSnd(true);vrHaptic(j,0.6,40);vrHaptic(i,0.5,40);break;}}}
+        if(top.distanceTo(well)<0.07){const a=mp.ammo==null?MAGCAP[mp.id]:mp.ammo;consumeProp(mp);gunSetMag(p,a);magSnd(true,D.kind==='r');vrHaptic(j,0.6,40);vrHaptic(i,0.5,40);break;}}}
     // the slide: your hand drives it while you hold it, a spring sends it home when you let go
     if(og&&og.p===p&&og.part==='rack'&&XR.grip[o]){const lp=p.m.worldToLocal(XR.grip[o].getWorldPosition(new V3()));const pull=clamp(og.s0+(lp.z-og.z0)/D.travel,0,1);
-      if(pull>0.92&&!G.racked){G.racked=true;rackSnd(true);vrHaptic(o,0.6,40);if(G.ch){G.ch=false;ejectCasing(p,true);}}if(G.racked&&pull<0.25)rackRelease(p);G.slide=pull;}
+      if(pull>0.92&&!G.racked){G.racked=true;rackSnd(true,D.kind==='r');vrHaptic(o,0.6,40);if(G.ch){G.ch=false;ejectCasing(p,true);}}if(G.racked&&pull<0.25)rackRelease(p);G.slide=pull;}
     else{const home=G.lock?1:0;if(G.cycle>0){G.cycle-=dt/0.06;G.slide=Math.max(home,Math.sin(Math.max(0,G.cycle)*Math.PI));}else G.slide+=(home-G.slide)*Math.min(1,dt*30);}
     u.slide.position.z=G.slide*D.travel;if(u.bolt)u.bolt.position.z=u.bolt.userData.z0+(G.lock||G.cycle>0?0.028:0);
     if(G.light&&!lit)lit=p;if(p.id==='rifle'&&!dot)dot=p;}
@@ -2901,7 +2914,7 @@ function propState(p){if(p.gun)return {mag:p.gun.mag?p.gun.mag.ammo:null,ch:p.gu
 function propLoad(p,w){if(GUN[p.id]){gunSetMag(p,w.mag==null?null:w.mag);p.gun.ch=!!w.ch;p.gun.lock=!!w.lock;p.holster=!!w.holster;p.sling=!!w.sling;}if(MAGOF[p.id])magAmmo(p,w.ammo==null?MAGCAP[p.id]:w.ammo);}
 // picking one up (from the floor, the bag, the holster or the sling): get it ready and show how it works (the first time)
 const _hold1=holdProp;holdProp=function(p,i){p.holster=false;p.sling=false;_hold1(p,i);if(GUN[p.id])gunInit(p);if(GUN[p.id]||MAGOF[p.id])gunTip(p);};
-const _uh1=useHeld;useHeld=function(i){const p=XR.held[i];if(p&&p.gun){fireGun(p,i);return;}if(p&&MAGOF[p.id]){vrToast((p.id==='pmag'?'Pistol':'Rifle')+' magazine: '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds.',3);return;}return _uh1(i);};
+const _uh1=useHeld;useHeld=function(i){const p=XR.held[i];if(p&&p.gun){const G=p.gun;if(G.bq>0)return;if(fireGun(p,i)&&G.mode==='burst')G.bq=2;return;}if(p&&MAGOF[p.id]){vrToast((p.id==='pmag'?'Pistol':'Rifle')+' magazine: '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds.',3);return;}return _uh1(i);};
 // ---------- CHAPTER 2: Rainy Alleys & Flooded Subway ----------
 // Out the back of the apartment block into a rainy alley. A payphone in the courtyard has been ringing for years (memory:
 // Sam's voicemail). The street ends in static, so you go down into the subway. The maintenance door has no power: the
