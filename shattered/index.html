@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 24 · 2 NEW CHAPTERS · BOSS: YOU</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 25 · REPLAY AFTER THE ENDING</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2368,8 +2368,12 @@ function endGame(kind){state='end';const C=kind==='morning';
   const stats='Memories '+P.memories+'/4 · Morphine used '+P.morph+' · Twitchers killed '+P.kills;
   showCard(C?'THE END':'THE END?',C?'Morning':'Static',C?['You wrote this one yourself.',stats,'Thank you for playing.']:['The Manuscript keeps writing.',stats,'Some stories need another draft. There are 4 memories to find.'],24);
   $('#ctitle').textContent=C?'THE END: MORNING':'THE END?: STATIC';$('#ctext').innerHTML=(C?'You wrote this one yourself.':'The Manuscript keeps writing.<br>Some stories need another draft: there are 4 memories to find.')+'<br><br>'+stats+'<br><br>Thank you for playing Shattered Static.';
-  $('#cbtn').textContent='BACK TO TITLE';$('#card').style.display='flex';
-  setTimeout(()=>{FADE.to=1;},20000);setTimeout(()=>{const s=XR_ON()?renderer.xr.getSession():null;if(s)s.end();},23500);}
+  $('#cbtn').textContent='PLAY AGAIN';$('#card').style.display='flex';
+  // the story's over: the save goes (so it doesn't drop you back into the ending), the ending you got is remembered, and a
+  // new game starts: the page reloads, and in the Quest app that goes straight back into VR at chapter 1
+  try{const e=JSON.parse(localStorage.getItem('shattered_endings')||'[]');if(!e.includes(kind))e.push(kind);localStorage.setItem('shattered_endings',JSON.stringify(e));localStorage.removeItem(SKEY);}catch(_){}
+  setTimeout(()=>{if(state==='end')showCard('PLAY AGAIN?','',['A new story starts in a moment.','(Your ending has been remembered.)'],5);},17000);
+  setTimeout(()=>{FADE.to=1;},20000);setTimeout(()=>{const s=XR_ON()?renderer.xr.getSession():null;try{if(s)s.end();}catch(_){}setTimeout(()=>location.reload(),900);},23500);}
 CHAPTERS[1]={name:'The Apartment Block',spawn:new V3(1.1,L4,2.8),yaw:-0.52,nav:{x0:-1,z0:-1,w:31,h:18},env:ENV1,
   build(){buildLevel();detailRooms();buildKeypad(22.25,L4+1.25,1.85,-Math.PI/2,'0413',()=>{P.flags.ch1_stair_open=true;sms('UNKNOWN','down is the only way out. it always was.');});setupStory();}};
 // ==== CHAPTERS 2-5 ====
@@ -3338,7 +3342,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
 LOOT[7]=[[1.5,0.55],[12,0.72,9.2],[20.4,0.72,10.5],[26,0.02,11],[35,0.57,12],[16,0.82,-1],[24,0.02,-1],[38,0.02,-8],[6,0.97,0.8],[31,0.02,5]];
 
 // ---------- the title screen knows where your last tape is ----------
-$('#title .sub').textContent='A VR HORROR IN SEVEN CHAPTERS';
+$('#title .sub').textContent='A VR HORROR IN SEVEN CHAPTERS';try{const e=JSON.parse(localStorage.getItem('shattered_endings')||'[]');if(e.length)$('#title .sub').textContent+=' · ENDINGS FOUND: '+e.map(k=>k==='morning'?'MORNING':'STATIC').join(', ')+' (of 2)';}catch(_){}
 (()=>{const s=save0();if(s&&(s.ch||1)>1)$('#bcont').textContent='CONTINUE: '+((s.ch||1)!==5?'CHAPTER '+(CHNUM[s.ch||1]||s.ch):'EPILOGUE');})();
 // ==== END CHAPTERS ====
 // ---------- start ----------
