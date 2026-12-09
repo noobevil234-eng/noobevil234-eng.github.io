@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 39 · THE LOOP</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 40 · NO FILTER</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -331,10 +331,10 @@ function drawPhone(){const x=PHONE.cv.getContext('2d');x.fillStyle='#071019';x.f
   const o=PHONE.ocv.getContext('2d');o.fillStyle='#020306';o.fillRect(0,0,64,40);o.fillStyle=PHONE.msgs.length?'#7cf':'#456';o.font='bold 13px monospace';o.fillText('03:1'+(Math.floor(performance.now()/60000)%10),6,18);
   if(PHONE.msgs.length){o.font='9px monospace';o.fillText('1 MSG',6,32);}PHONE.otex.needsUpdate=true;}
 function wrap(t,n){const w=t.split(' '),out=[];let l='';for(const s of w){if((l+' '+s).trim().length>n){out.push(l);l=s;}else l=(l+' '+s).trim();}if(l)out.push(l);return out;}
-function takePhone(){PHONE.held=true;PHONE.glow.intensity=0.22;buzz();setTimeout(()=>sms('UNKNOWN','pull the trigger for the torch. it won\'t last.'),1500);}
+function takePhone(){PHONE.held=true;PHONE.glow.intensity=0.22;buzz();setTimeout(()=>sms('UNKNOWN','pull the trigger for the torch. it won\'t fucking last.'),1500);}
 // the torch shines out of the top of the phone, where your hand points when you hold it
 (()=>{const sp=PHONE.spot,tg=sp.target;PHONE.g.add(sp);PHONE.g.add(tg);sp.position.set(0,0.085,0.0);tg.position.set(0,0.84*3,-0.54*3);})();
-function toggleLight(){if(!PHONE.held)return;if(P.battery<=0){sms('','Battery is dead.',true);return;}P.light=!P.light;click();}
+function toggleLight(){if(!PHONE.held)return;if(P.battery<=0){sms('','Battery is dead. Shit.',true);return;}P.light=!P.light;click();}
 let smsQ=[];
 function sms(from,text,sys){if(!sys){PHONE.msgs.push({from,text});buzz();}const el=document.createElement('div');el.className='smsm';el.innerHTML=(from?'<b>'+from+'</b>':'')+text;$('#sms').appendChild(el);setTimeout(()=>el.remove(),sys?3500:8000);
   vrToast((from?from+': ':'')+text);}
@@ -2375,7 +2375,7 @@ function trigger(id,x0,y,z0,x1,z1,f){TRIG.push({id,x0,z0,x1,z1,y,f});}
 function storyStep(){for(let i=TRIG.length-1;i>=0;i--){const t=TRIG[i];if(P.flags['t_'+t.id])continue;if(Math.abs(P.pos.y-t.y)<1.5&&P.pos.x>t.x0&&P.pos.x<t.x1&&P.pos.z>t.z0&&P.pos.z<t.z1){P.flags['t_'+t.id]=true;t.f();}}}
 let dread=0,bigLightDone=false;
 function bigLight(){if(bigLightDone)return;bigLightDone=true;click();const L=new THREE.PointLight(0xffffff,2.2,10,2);L.position.set(2.5,L4+2.6,2.2);LVL.add(L);stinger();shriek(0.5);let n=0;
-  const iv=setInterval(()=>{L.intensity=rnd()<0.5?0:2.5;n++;if(n>14){clearInterval(iv);L.parent&&L.parent.remove(L);sms('UNKNOWN','i told you.');noise(new V3(2,L4,2),40);dread=1;}},70);}
+  const iv=setInterval(()=>{L.intensity=rnd()<0.5?0:2.5;n++;if(n>14){clearInterval(iv);L.parent&&L.parent.remove(L);sms('UNKNOWN','i told you. i fucking told you.');noise(new V3(2,L4,2),40);dread=1;}},70);}
 const NOTE_LINES=['Laundry: 0413','','(under it, in your handwriting:)','she knew. she always knew.'],PHOTO_LINES=['the pier, summer.','[torn away]'];
 // paper you can pick up and read (notes, photos, forms). A memory counts the first time you pick it up.
 const PAPERS={lund:{lines:NOTE_LINES},pier:{lines:PHOTO_LINES,photo:'torn',mem:true}};
@@ -2388,12 +2388,12 @@ function makeRecorder(x,y,z){const rec=new THREE.Mesh(box(0.3,0.1,0.2),MAT.dark)
 function setupStory(){
   // the phone glows on the nightstand
   const ph=pickup('phone',2.45,L4+0.565,0.4,'your phone');PHONE.g.rotation.set(-Math.PI/2,0,0.3);PHONE.glow.intensity=0.6;
-  setTimeout(()=>{if(state==='play'&&!P.flags.woke){P.flags.woke=true;sms('UNKNOWN','you\'re awake. don\'t turn on the big light.');}},4000);
-  pickup('knife',7.4,L4+0.95,0.45,'folding knife',()=>sms('UNKNOWN','it was always in the sink. you just never looked.'));
+  setTimeout(()=>{if(state==='play'&&!P.flags.woke){P.flags.woke=true;sms('UNKNOWN','you\'re awake. shit. don\'t turn on the big light.');}},4000);
+  pickup('knife',7.4,L4+0.95,0.45,'folding knife',()=>sms('UNKNOWN','it was always in the sink. you just never fucking looked.'));
   pickup('morphine',3.3,L4+0.88,7.6,'morphine');
   pickup('battery',9.55,L4+0.92,2.4,'AA battery');
   pickup('note',9.6,L4+0.77,15.0,'note',()=>sms('','Mrs. Lund\'s handwriting. And underneath it... yours.',true),{key:'lund'});
-  pickup('photo',14.4,L4+0.01,13.6,'torn photo',()=>{sms('UNKNOWN','you cut yourself out of it. why?');vrToast('Memory found ('+P.memories+'/4)',4);},{key:'pier'});
+  pickup('photo',14.4,L4+0.01,13.6,'torn photo',()=>{sms('UNKNOWN','you cut yourself out of it. why the hell would you do that?');vrToast('Memory found ('+P.memories+'/4)',4);},{key:'pier'});
   pickup('morphine',20.6,L2+1.02,0.5,'morphine');
   pickup('tape',21.3,L0+0.82,9.3,'cassette tape');pickup('tape',10.6,L0+1.38,9.75,'cassette tape');
   // cassette recorder: save
@@ -2401,8 +2401,8 @@ function setupStory(){
   trigger('corr',0,L4,8.1,22.4,10.4,()=>sms('UNKNOWN','Mrs. Lund in 4C always kept the code by the phone.'));
   trigger('flat4c',8,L4,10.5,16,16,()=>{dread=Math.max(dread,0.3);});
   trigger('stairs',22.4,L4,0,28,2,()=>{});
-  trigger('laundry',13.6,L2,0,22.4,8,()=>{stinger();dread=Math.max(dread,0.4);sms('UNKNOWN','it can\'t see you in the dark. it can hear you breathe.');});
-  trigger('lobby',8,L0,0,22.4,10,()=>sms('UNKNOWN','almost. don\'t let the light die now.'));
+  trigger('laundry',13.6,L2,0,22.4,8,()=>{stinger();dread=Math.max(dread,0.4);sms('UNKNOWN','it can\'t see you in the dark. it can hear you breathe, so shut the fuck up.');});
+  trigger('lobby',8,L0,0,22.4,10,()=>sms('UNKNOWN','almost. don\'t let the damn light die now.'));
   trigger('save',17,L0,6,22.4,10,()=>sms('UNKNOWN','rest. i\'ll keep writing.'));
   EXIT.try=()=>{if(!P.flags.ch1_stair_open)return;endChapter();};EXIT.door.locked=true;
   // the first Twitcher, behind the dryers
@@ -2516,7 +2516,7 @@ function endGame(kind){state='end';const C=kind==='morning';
   setTimeout(()=>{if(state==='end')showCard('PLAY AGAIN?','',['A new story starts in a moment.','(Your ending has been remembered.)'],5);},17000);
   setTimeout(()=>{FADE.to=1;},20000);setTimeout(()=>{const s=XR_ON()?renderer.xr.getSession():null;try{if(s)s.end();}catch(_){}setTimeout(()=>location.reload(),900);},23500);}
 CHAPTERS[1]={name:'The Apartment Block',spawn:new V3(1.1,L4,2.8),yaw:-0.52,nav:{x0:-1,z0:-1,w:31,h:18},env:ENV1,
-  build(){buildLevel();detailRooms();buildKeypad(22.25,L4+1.25,1.85,-Math.PI/2,'0413',()=>{P.flags.ch1_stair_open=true;sms('UNKNOWN','down is the only way out. it always was.');});setupStory();}};
+  build(){buildLevel();detailRooms();buildKeypad(22.25,L4+1.25,1.85,-Math.PI/2,'0413',()=>{P.flags.ch1_stair_open=true;sms('UNKNOWN','down is the only way out. it always fucking was.');});setupStory();}};
 // ==== CHAPTERS 2-5 ====
 // ================= CHAPTERS 2-5 =================
 // Built from the same pieces as chapter 1 (rooms, walls, blocks, ramps, doors, tube lights, Twitchers, notes, tapes).
@@ -2934,7 +2934,7 @@ function c2power(silent){P.flags.c2_power=true;const D=C2.door;if(D){D.locked=fa
   if(!silent){tone(now(),60,1.6,0.25,'sawtooth',62);tone(now()+0.1,120,1.2,0.08,'sine');click();sms('UNKNOWN','there. a door that opens. keep going up.');noise(C2.fuseBox,14);}}
 CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spawn:new V3(1.0,0,2.0),yaw:-Math.PI/2,nav:{x0:-1,z0:-9,w:51,h:49},
   env:{bg:0x0b0e13,fog:0x0f131a,fogD:0.034,sky:0x2a3446,ground:0x08090b,hemi:0.6,amb:0x161a22,ambI:1.35},
-  intro(){setTimeout(()=>{if(CH.n===2)sms('UNKNOWN','the rain doesn\'t wash anything off. it just makes everything louder.');},5000);},
+  intro(){setTimeout(()=>{if(CH.n===2)sms('UNKNOWN','the rain doesn\'t wash shit off. it just makes everything louder.');},5000);},
   build(){const B=xmat('brick'),A=xmat('asphalt'),T=xmat('subtile'),C=MAT.conc,{Y1,YP,YT}=C2;
     // ----- the alley (y 0) -----
     ground(0,0,24,4,0,A);
@@ -2965,8 +2965,8 @@ CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spa
     for(let k=0;k<12;k++){const b=new THREE.Mesh(box(0.035,0.025,0.01),colMat(0x999999,{metalness:0.6}));b.position.set(0.03+(k%3)*0.05,1.55-Math.floor(k/3)*0.04,0.185);ph.add(b);}
     pointLight(15.2,2.4,-5.5,0x9ab8c8,0.35,4);
     addInter({pos:new V3(15.63,1.45,-5.65),r:0.45,label:'Answer the phone',act:()=>{if(P.flags.c2_vm)return;P.flags.c2_vm=true;C2.rcv.visible=false;click();noise(new V3(15,0,-5.5),12);
-      sms('VOICEMAIL','1 new message, received 3 years ago.');setTimeout(()=>sms('SAM','hey. it\'s me again. you don\'t have to call back. just text me so i know you\'re ok.'),2600);
-      setTimeout(()=>{memory('voicemail');memToast();sms('UNKNOWN','you never texted back. i made sure of that.');},8000);}});
+      sms('VOICEMAIL','1 new message, received 3 years ago.');setTimeout(()=>sms('SAM','hey. it\'s me again. you don\'t have to call back. just text me so i know you\'re ok. please. i\'m scared as hell here.'),2600);
+      setTimeout(()=>{memory('voicemail');memToast();sms('UNKNOWN','you never texted back. i made damn sure of that.');},8000);}});
     // ----- the street, the bus, the static -----
     ground(24,0,30,16,0,A);ground(32.5,0,36,16,0,A);ground(30,0,32.5,6,0,A);ground(30,14,32.5,16,0,A);
     block(36,0,-0.3,36.3,9,16.3,B);block(23.7,0,4.3,24,9,16.3,B);block(24,0,16,36,9,16.3,B);
@@ -3022,7 +3022,7 @@ CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spa
     block(13,-7.0,34.6,26.5,-6.55,35.1,MAT.fabric);block(13,-7.0,36.9,26.5,-6.55,37.4,MAT.fabric);
     for(const x of [15,19,23])mesh(new THREE.CylinderGeometry(0.02,0.02,2.4,8),MAT.metal,x,-5.8,36);
     block(28.6,-7.0,34.6,29.8,-6.0,37.4,MAT.dark);glow(0.5,0.12,0x401010,28.59,-6.2,36,-Math.PI/2);
-    pickup('fuse',29.1,-5.97,36.2,'fuse',()=>sms('UNKNOWN','the water heard that. so did something else.'));
+    pickup('fuse',29.1,-5.97,36.2,'fuse',()=>sms('UNKNOWN','the water heard that. so did something else. nice going, dumbass.'));
     pickup('morphine',20.0,-6.5,37.15,'morphine');
     tubeLight(20,-4.47,36,'flicker',0xd8ffe8,0.5,7);
     // ----- maintenance stairs up (lit once the power's back) -----
@@ -3042,7 +3042,7 @@ CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spa
     makeEnemy('drowned',8.6,YT,35.3,[]);makeEnemy('drowned',10.4,YT,37.2,[],{yaw:-1.2});
     // ----- story -----
     trigger('c2_court',8,0,-8,16,-0.4,()=>sms('UNKNOWN','a phone is ringing. it\'s been ringing for years.'));
-    trigger('c2_street',24,0,0,36,13,()=>sms('UNKNOWN','the street goes nowhere. it never did. go under.'));
+    trigger('c2_street',24,0,0,36,13,()=>sms('UNKNOWN','the street goes nowhere. it never fucking did. go under.'));
     trigger('c2_hall',24,Y1,14.5,38,24,()=>{stopRain();sms('UNKNOWN','they used to take this train up to the hospital on the hill.');});
     trigger('c2_booth',24,Y1,20.2,28.4,24,()=>sms('UNKNOWN','rest. the tape remembers.'));
     trigger('c2_plat',4,YP,30,40,34,()=>{dread=Math.max(dread,0.4);sms('UNKNOWN','the water carries sound. walk slow.');});
@@ -3070,7 +3070,7 @@ function wheelchair(x,z,ry){const g=new THREE.Group();g.position.set(x,0,z);g.ro
   WALLS.push({x0:x-0.32,y0:0,z0:z-0.32,x1:x+0.32,y1:0.9,z1:z+0.32});}
 CHAPTERS[3]={name:'Ashgrove',cardLines:['The service stairs come up behind the reception desk. The door bangs shut below you.'],spawn:new V3(2.0,0,4.0),yaw:-Math.PI/2,nav:{x0:-1,z0:-1,w:42,h:17},
   env:{bg:0x0e1210,fog:0x111714,fogD:0.03,sky:0x34403a,ground:0x0a0b0a,hemi:0.55,amb:0x1a201c,ambI:1.35},
-  intro(){setTimeout(()=>{if(CH.n===3)sms('UNKNOWN','ashgrove. you know this smell. bleach and old rain.');},5000);},
+  intro(){setTimeout(()=>{if(CH.n===3)sms('UNKNOWN','ashgrove. you know this shitty smell. bleach and old rain.');},5000);},
   build(){const W=xmat('asyl'),F=xmat('check'),C=MAT.conc;
     // ----- rooms and walls -----
     room(0,0,10,8,0,F);room(10,3,34,5.5,0,F);room(10,0,34,3,0,F);room(10,5.5,20,12,0,MAT.tile);room(20,5.5,26,12,0,F);room(26,5.5,34,12,0,F);
@@ -3087,7 +3087,7 @@ CHAPTERS[3]={name:'Ashgrove',cardLines:['The service stairs come up behind the r
     makeDoor(11.5,0,3,'x',1,{ajar:0.4});makeDoor(15.5,0,3,'x',1,{});makeDoor(19.5,0,3,'x',1,{ajar:-0.3});makeDoor(23,0,3,'x',1,{});makeDoor(31.5,0,3,'x',1,{});
     makeDoor(12,0,5.5,'x',1,{ajar:0.6});makeDoor(22.5,0,5.5,'x',1,{});makeDoor(27,0,5.5,'x',1,{ajar:-0.5});
     KEYPAD.door=makeDoor(34,0,3.75,'z',1,{locked:true,metal:true});
-    buildKeypad(33.8,1.25,5.15,-Math.PI/2,'0612',()=>{P.flags.c3_open=true;sms('UNKNOWN','you remembered your own number. i\'m almost proud of you.');});
+    buildKeypad(33.8,1.25,5.15,-Math.PI/2,'0612',()=>{P.flags.c3_open=true;sms('UNKNOWN','you remembered your own number. holy shit. i\'m almost proud of you.');});
     EXIT.door=makeDoor(37.75,-3,15,'x',1,{locked:true,front:true,metal:true});EXIT.try=()=>goChapter(6);
     // ----- entrance hall -----
     block(5,0,0.6,8.5,1.05,1.6,MAT.wood);mesh(new THREE.SphereGeometry(0.04,10,6,0,6.3,0,1.6),MAT.metal,7.6,1.05,1.0);
@@ -3139,9 +3139,9 @@ CHAPTERS[3]={name:'Ashgrove',cardLines:['The service stairs come up behind the r
     // the audience: people with no faces, standing in front of the dead TV. They turn round when you come in, and laugh.
     makeAudience([[27.8,0,9.6,0.2],[29.3,0,10.0,0],[30.7,0,10.0,0],[32.2,0,9.6,-0.2]],[26,5.5,34,12,0]);
     // ----- story -----
-    trigger('c3_corr',10.5,0,3,34,5.5,()=>sms('UNKNOWN','they kept your file. they keep everything.'));
+    trigger('c3_corr',10.5,0,3,34,5.5,()=>sms('UNKNOWN','they kept your file. they keep every goddamn thing.'));
     trigger('c3_rec',22.2,0,0,30,3,()=>sms('UNKNOWN','go on. read what you wrote.'));
-    trigger('c3_day',26.2,0,5.6,34,12,()=>{c3tv();noise(new V3(30,0,11),22);stinger();sms('UNKNOWN','you sat right there for a week and didn\'t say a word. i did all the talking.');});
+    trigger('c3_day',26.2,0,5.6,34,12,()=>{c3tv();noise(new V3(30,0,11),22);stinger();sms('UNKNOWN','you sat right there for a week and didn\'t say a fucking word. i did all the talking.');});
     trigger('c3_nurse',20.2,0,5.6,26,12,()=>sms('UNKNOWN','rest. i\'ll wait. i\'m very patient.'));
     trigger('c3_stairs',34.2,0,2,40,6.5,()=>sms('UNKNOWN','down. where i live.'));
     CH.step=dt=>{if(C3.tvOn){if((C3.tt=(C3.tt||0)-dt)<=0){C3.tt=0.07;C3.tv.draw(1);C3.tvL.intensity=0.6+rnd()*0.5;}if((C3.ts=(C3.ts||0)-dt)<=0){C3.ts=0.5;const d=P.pos.distanceTo(new V3(30,0,11.3));if(d<12&&ac)nz(now(),0.55,3000,0.4,0.12*(1-d/12));}}
@@ -3166,11 +3166,11 @@ function c4drawBook(mode){const x=C4.bookTex.image.getContext('2d'),W=1024,H=512
   for(const l of last){for(const ln of wrap(l,34)){x.fillText(ln,W/2+40,y);y+=30;}y+=12;}c4ink(x);C4.bookTex.needsUpdate=true;}
 function c4write(){if(C4.written)return;
   if(P.memories>=3){C4.written=true;P.flags.ending='morning';c4drawBook('mine');click();tone(now(),220,2.5,0.12,'sine',440);tone(now()+0.4,330,2.2,0.08,'sine',660);
-    sms('THE MANUSCRIPT','no. that isn\'t how it ends. that isn\'t how it...');setTimeout(()=>sms('','The pen moves on its own. No. It moves because you\'re moving it.',true),3000);
+    sms('THE MANUSCRIPT','no. no no no. that isn\'t how it ends. that isn\'t how it fucking...');setTimeout(()=>sms('','The pen moves on its own. No. It moves because you\'re moving it.',true),3000);
     C4.burn=1;for(const E of ENEMIES)if(!E.dead){E.dead=true;E.deadT=0;}setTimeout(()=>goChapter(5),9000);}
   else{if((C4.trying-=1)>0)return;C4.trying=180;vrHaptic(XR.right,0.4,80);
     if(!P.flags.c4_dry){P.flags.c4_dry=true;sms('','The pen won\'t write. You don\'t remember enough of it to write it differently.',true);
-      setTimeout(()=>sms('THE MANUSCRIPT','see? you can\'t even remember. let me finish it for you. i always do.'),3500);
+      setTimeout(()=>sms('THE MANUSCRIPT','see? you can\'t even remember, you useless shit. let me finish it for you. i always do.'),3500);
       setTimeout(()=>{C4.written=true;P.flags.ending='static';c4drawBook('its');stinger();setTimeout(()=>goChapter(5),5000);},9000);}}}
 // writing: wherever the nib touches the last page it leaves ink (and you feel it scratch). Write enough and it's your
 // ending, if you remember enough to write it differently; if not, the pen is dry
@@ -3206,14 +3206,14 @@ CHAPTERS[4]={name:'The Inner Abyss',cardLines:['The stairs keep going down long 
     pointLight(8.4,2.2,-12.0,0x80a8ff,0.5,5);
     // island M: the missing piece, in a pool of pale light
     block(-18.4,0,-16.4,-17.6,1.0,-15.6,colMat(0xd8d0c0,{roughness:0.6}));pointLight(-18,2.6,-16,0xfff0e0,1.1,7);
-    pickup('photo',-18,1.01,-16,'the missing piece',()=>{memToast();sms('UNKNOWN','put that down. you threw it away for a reason.');},{key:'piece'});
+    pickup('photo',-18,1.01,-16,'the missing piece',()=>{memToast();sms('UNKNOWN','put that the fuck down. you threw it away for a reason.');},{key:'piece'});
     pickup('morphine',-15,0.02,-19.3,'morphine');
     // the centre: the lectern and the book, the Manuscript behind it
     block(3.5,0,-46.2,5.5,1.05,-44.9,MAT.wood);
     C4.ink=[];C4.inkLen=0;C4.pst=null;C4.wrote1=false;C4.bookTex=new THREE.CanvasTexture(document.createElement('canvas'));C4.bookTex.image.width=1024;C4.bookTex.image.height=512;c4drawBook();
     C4.book=mesh(new THREE.PlaneGeometry(1.5,0.75),new THREE.MeshBasicMaterial({map:C4.bookTex,fog:false,side:THREE.DoubleSide}),4.5,1.32,-45.55);C4.book.rotation.x=-1.0;
     mesh(box(1.58,0.8,0.05),colMat(0x3a1a10),4.5,1.29,-45.57).rotation.x=-1.0;
-    C4.pen=pickup('pen',5.1,1.08,-45.0,'pen',()=>sms('THE MANUSCRIPT','careful. that\'s mine.'));
+    C4.pen=pickup('pen',5.1,1.08,-45.0,'pen',()=>sms('THE MANUSCRIPT','careful. that\'s mine, asshole.'));
     // the last fight: it steps out of the Manuscript when you set foot on the island. Broken pillars to hide behind, and
     // a pistol, magazines and morphine left at the edge
     C4.boss=makeEnemy('double',4.5,0,-43.2,[],{yaw:0});
@@ -3241,7 +3241,7 @@ CHAPTERS[4]={name:'The Inner Abyss',cardLines:['The stairs keep going down long 
     // a ring of faceless people among the doors, laughing at nothing until you step onto their island
     makeAudience([[3.0,0,-15.0,2.42],[5.8,0,-14.8,-2.48],[2.6,0,-17.6,1.06],[6.4,0,-17.4,-1.19],[4.4,0,-19.0,0.00]],[-2,-22,10,-10,0]);
     // story
-    trigger('c4_a',-2,0,-22,10,-10,()=>sms('UNKNOWN','every door you walked through. i built them all.'));
+    trigger('c4_a',-2,0,-22,10,-10,()=>sms('UNKNOWN','every damn door you walked through. i built them all.'));
     trigger('c4_c',-6,0,-54,14,-37,()=>{stinger();dread=Math.max(dread,0.6);sms('THE MANUSCRIPT','yes. it was me texting you. i wrote every word of you: the rooms, the rain, the things in the dark. i even wrote the ending. come and read it.');});
     trigger('c4_book',2.5,0,-47.5,6.5,-43.5,()=>{setTimeout(()=>sms('','The last page isn\'t finished. The pen is right there.',true),1500);if(P.memories<3)setTimeout(()=>sms('UNKNOWN','you only remember '+P.memories+' of the 4. not enough to change a word.'),6000);});
     CH.killY=-12;
@@ -3265,8 +3265,8 @@ const MORNING=()=>P.flags.ending==='morning';
 CHAPTERS[5]={get name(){return MORNING()?'Morning':'Static';},get cardLines(){return MORNING()?['The light is real this time.']:['3:12 AM.'];},
   get spawn(){return MORNING()?new V3(0,0,4):new V3(1.1,L4,2.8);},get yaw(){return MORNING()?0:-0.52;},get nav(){return MORNING()?{x0:-20,z0:-40,w:40,h:54}:{x0:-1,z0:-1,w:31,h:18};},
   get env(){return MORNING()?{bg:0xd9a27a,fog:0xe2b08a,fogD:0.016,sky:0xffd8b0,ground:0x4a5a66,hemi:1.15,amb:0x8a7a70,ambI:0.75}:ENV1;},
-  intro(){if(MORNING()){setTimeout(()=>sms('SAM','you up? i\'m at the pier. it\'s actually nice out.'),5000);setTimeout(()=>sms('SAM','end of the pier. i\'ll bring coffee.'),15000);}
-    else{setTimeout(()=>{buzz();sms('UNKNOWN','you\'re awake. don\'t turn on the big light.');},4000);setTimeout(()=>{if(state==='play')endGame('static');},45000);}},
+  intro(){if(MORNING()){setTimeout(()=>sms('SAM','you up? i\'m at the pier. it\'s actually nice out.'),5000);setTimeout(()=>sms('SAM','end of the pier. i\'ll bring coffee. don\'t you dare bail on me.'),15000);}
+    else{setTimeout(()=>{buzz();sms('UNKNOWN','you\'re awake. shit. don\'t turn on the big light.');},4000);setTimeout(()=>{if(state==='play')endGame('static');},45000);}},
   build(){CH.killY=-12;
     if(!MORNING()){buildLevel();detailRooms();bigLightDone=false;
       pickup('photo',2.6,L4+0.57,0.5,'torn photo',null,{key:'pier2'});
@@ -3294,7 +3294,7 @@ CHAPTERS[5]={get name(){return MORNING()?'Morning':'Static';},get cardLines(){re
     // the bench at the end, two cups of coffee and the photo
     block(-1.0,0,-36.6,1.0,0.45,-36.1,MAT.wood);block(-1.0,0.45,-36.65,1.0,0.95,-36.55,MAT.wood,false);
     for(const x of [-0.6,0.65]){mesh(new THREE.CylinderGeometry(0.04,0.034,0.11,12),colMat(0xf0ece0),x,0.505,-36.35);mesh(new THREE.CylinderGeometry(0.041,0.041,0.012,12),colMat(0x3a2a1a),x,0.565,-36.35);}
-    pickup('photo',0.1,0.46,-36.35,'photo',()=>{sms('SAM','i see you! hang on, i\'m coming down the pier.');setTimeout(()=>endGame('morning'),5000);},{key:'whole'});
+    pickup('photo',0.1,0.46,-36.35,'photo',()=>{sms('SAM','holy shit, i see you! hang on, i\'m coming down the pier.');setTimeout(()=>endGame('morning'),5000);},{key:'whole'});
     sign(['ASHGROVE PIER'],2.4,0.45,0,2.35,0.05,0,'#2a2016','#d8c8a0');mesh(box(0.1,2.6,0.1),MAT.wood,-1.55,1.3,0.05);mesh(box(0.1,2.6,0.1),MAT.wood,1.55,1.3,0.05);
     trigger('c5_end',-4,0,-38,4,-30,()=>sms('','The wind smells like salt and coffee. Someone is waving from the beach.',true));
     CH.step=dt=>{if((C5.g-=dt)<=0){C5.g=4+rnd()*6;if(ac){const f=1400+rnd()*500;tone(now(),f,0.35,0.05,'sine',f*0.6);tone(now()+0.4,f*0.9,0.3,0.04,'sine',f*0.55);}}
@@ -3336,7 +3336,7 @@ const C6={panel:null,panelTex:null,lights:[],box:new V3(23.75,1.3,-3.5)};
 function c6panel(){if(!C6.panelTex)return;const f=P.flags,x=C6.panelTex.image.getContext('2d');x.fillStyle='#050807';x.fillRect(0,0,256,128);x.font='bold 20px "Courier New",monospace';x.textAlign='left';
   const row=(y,t,ok)=>{x.fillStyle=ok?'#40ff80':'#ff4030';x.fillText((ok?'■ ':'□ ')+t,14,y);};row(34,'FUSE  (ELEC)',f.c6_pw1);row(64,'PUMPS (PUMP RM)',f.c6_pw2);row(94,'KEY',f.c6_key);
   x.fillStyle='#ccc';x.font='14px "Courier New",monospace';x.fillText(f.c6_pw1&&f.c6_pw2&&f.c6_key?'READY':'SERVICE LIFT',14,118);C6.panelTex.needsUpdate=true;}
-function c6power(){if(P.flags.c6_pw1&&P.flags.c6_pw2){for(const l of C6.lights)l.intensity=l.userData.on;sms('UNKNOWN','the lights. now they can see you too.');}c6panel();}
+function c6power(){if(P.flags.c6_pw1&&P.flags.c6_pw2){for(const l of C6.lights)l.intensity=l.userData.on;sms('UNKNOWN','the lights. shit. now they can see you too.');}c6panel();}
 CHAPTERS[6]={name:'Under Ashgrove',cardLines:['The stairs come out under the hospital. Somewhere a pump is dripping.'],spawn:new V3(2.5,0,3),yaw:-Math.PI/2,nav:{x0:-1,z0:-7,w:46,h:21},
   env:{bg:0x0b0d0d,fog:0x0d1010,fogD:0.036,sky:0x2a3230,ground:0x080808,hemi:0.42,amb:0x161b1a,ambI:1.25},
   intro(){setTimeout(()=>{if(CH.n===6)sms('UNKNOWN','the basement. they kept the ones nobody came for down here.');},5000);},
@@ -3356,7 +3356,7 @@ CHAPTERS[6]={name:'Under Ashgrove',cardLines:['The stairs come out under the hos
     KEYPAD.door=makeDoor(28,0,4.5,'x',1,{locked:true,metal:true});buildKeypad(27.6,1.25,4.4,Math.PI,'0311',()=>{sms('UNKNOWN','the eleventh of march. you remembered that one all on your own.');});
     EXIT.door=makeDoor(38.5,0,-6,'x',1,{locked:true,front:true,metal:true});
     EXIT.try=()=>{const f=P.flags;if(!f.c6_key&&carrying('key')){useUp('key');f.c6_key=true;click();c6panel();}
-      if(!f.c6_pw1||!f.c6_pw2){sms('','The lift is dead. The panel says it needs power: '+(!f.c6_pw1?'a fuse in the electrical room':'')+(!f.c6_pw1&&!f.c6_pw2?' and ':'')+(!f.c6_pw2?'the pump room breaker':'')+'.',true);return;}
+      if(!f.c6_pw1||!f.c6_pw2){sms('','The fucking lift is dead. The panel says it needs power: '+(!f.c6_pw1?'a fuse in the electrical room':'')+(!f.c6_pw1&&!f.c6_pw2?' and ':'')+(!f.c6_pw2?'the pump room breaker':'')+'.',true);return;}
       if(!f.c6_key){sms('','There\'s a keyhole under the button. It won\'t move without the key.',true);return;}
       tone(now(),180,1.2,0.15,'sawtooth',90);goChapter(7);};
     // ----- the landing -----
@@ -3375,7 +3375,7 @@ CHAPTERS[6]={name:'Under Ashgrove',cardLines:['The stairs come out under the hos
     // ----- the archive (locked): shelves, a desk, the lift key -----
     for(let r=0;r<3;r++)block(25,0,7+r*1.8,31,2.2,7.5+r*1.8,MAT.wood);block(31.5,0,10.5,33.6,0.8,12.6,MAT.wood);
     pickup('key',32.4,0.82,11.6,'lift key',()=>sms('UNKNOWN','that opens the way down. are you sure you want it?'),{tagCol:0x20a040});
-    pickup('note',32.9,0.82,11.0,'session notes',()=>sms('UNKNOWN','he never met me. he only met you pretending to be fine.'),{key:'hale2'});
+    pickup('note',32.9,0.82,11.0,'session notes',()=>sms('UNKNOWN','he never met me. he only met you pretending to be fine. you\'re so full of shit.'),{key:'hale2'});
     pointLight(32.5,2.0,11.5,0xffc070,0.55,5);makeEnemy('hush',28,0,12.2,[],{yaw:Math.PI});
     // ----- the pump room: pumps, pipes, the big red breaker -----
     for(const [x,z] of [[36.5,8],[40,8],[36.5,11],[40,11]]){mesh(new THREE.CylinderGeometry(0.55,0.6,1.3,14),MAT.metal,x,0.65,z);WALLS.push({x0:x-0.6,y0:0,z0:z-0.6,x1:x+0.6,y1:1.3,z1:z+0.6});mesh(new THREE.CylinderGeometry(0.09,0.09,1.5,8),MAT.dark,x,2.0,z);}
@@ -3388,7 +3388,7 @@ CHAPTERS[6]={name:'Under Ashgrove',cardLines:['The stairs come out under the hos
     // ----- electrical room: the fuse box -----
     mesh(box(0.1,0.6,0.45),MAT.metal,23.9,1.3,-3.5);C6.led=mesh(new THREE.SphereGeometry(0.025,8,6),new THREE.MeshBasicMaterial({color:0xff2010}),23.84,1.55,-3.3);
     C6.fuseIn=mesh(new THREE.CylinderGeometry(0.011,0.011,0.07,10),new THREE.MeshStandardMaterial({color:0xcfe6ff,transparent:true,opacity:0.6}),23.82,1.25,-3.5);C6.fuseIn.visible=false;
-    addInter({pos:C6.box.clone(),r:0.35,label:'Fuse box',act:()=>{if(!P.flags.c6_pw1)sms('','The fuse is blown. There are spares in the laundry.',true);}});
+    addInter({pos:C6.box.clone(),r:0.35,label:'Fuse box',act:()=>{if(!P.flags.c6_pw1)sms('','The fuse is blown. Damn it. There are spares in the laundry.',true);}});
     for(let i=0;i<5;i++)mesh(box(0.05,0.05,2.5),MAT.dark,23.85,2.2-i*0.15,-2.5);pointLight(20.5,2.2,-2,0x80a8ff,0.4,5);
     // ----- staff room: somewhere to rest (a recorder) -----
     block(26,0,-3.5,30,0.78,-2,MAT.wood);makeRecorder(28,0.83,-2.75);pickup('tape',27,0.8,-2.6,'cassette tape');pickup('tape',29,0.8,-2.9,'cassette tape');
@@ -3405,7 +3405,7 @@ CHAPTERS[6]={name:'Under Ashgrove',cardLines:['The stairs come out under the hos
     makeTwitcher(30,0,3,[new V3(8,0,3),new V3(42,0,3),new V3(39,0,-2),new V3(30,0,3)]);
     makeTwitcher(14,0,-1,[new V3(14,0,-1),new V3(8,0,0.5),new V3(15,0,3),new V3(22,0,-3)]);
     // ----- story -----
-    trigger('c6_corr',8,0,1.5,44,4.5,()=>sms('UNKNOWN','long corridor. you hate long corridors. i remember for you.'));
+    trigger('c6_corr',8,0,1.5,44,4.5,()=>sms('UNKNOWN','long corridor. you hate long fucking corridors. i remember for you.'));
     trigger('c6_morg',6.2,0,4.6,16,13,()=>sms('UNKNOWN','you used to think about this room. who\'d come. who wouldn\'t.'));
     trigger('c6_lobby',34.2,0,-6,44,1.4,()=>sms('UNKNOWN','the lift goes down further than the building does. you\'ll see.'));
     CH.step=dt=>{if(!P.flags.c6_pw1){const i=heldNear('fuse',C6.box,0.32);if(i>=0){const p=XR.held[i];consumeProp(p);XR.held[i]=null;vrHaptic(i,0.8,120);P.flags.c6_pw1=true;C6.fuseIn.visible=true;C6.led.material.color.setHex(0x30ff60);click();
@@ -3442,7 +3442,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     C7.jan=makeDoor(9.5,0,3.5,'x',1,{locked:true,msg:'JANITOR. Locked. The key isn\'t in it.'});makeDoor(15.5,0,3.5,'x',1,{});makeDoor(22.5,0,3.5,'x',1,{ajar:0.3});
     EXIT.door=makeDoor(33,0,-10,'x',1,{locked:true,front:true,metal:true});
     EXIT.try=()=>{if(!P.flags.c7_cut){if(carrying('cutters')){P.flags.c7_cut=true;C7.chain.visible=false;nz(now(),0.2,2600,2,0.3);tone(now(),900,0.08,0.2,'square',300);sms('','The chain snaps and slithers to the floor.',true);noise(new V3(33.5,0,-9.5),20);}
-        else{sms('','The basement door is chained shut. You\'d need something to cut it.',true);return;}}goChapter(4);};
+        else{sms('','The basement door is chained shut. Shit. You\'d need something to cut it.',true);return;}}goChapter(4);};
     // ----- entrance hall -----
     sign(['LINDELL PRIMARY','"every story matters"'],2.0,0.55,4,2.1,9.9,Math.PI,'#f0e8c0','#1e3a6a');for(let i=0;i<8;i++)mesh(box(0.2,0.04,0.05),colMat([0xc83020,0x2060c0,0x30a040,0xe0b020][i%4]),1+i*0.5,1.2,9.95);
     block(5.5,0,0.3,7.7,0.95,1.3,MAT.wood);pointLight(4,2.2,5,0xffd8a0,0.5,7);
@@ -3457,7 +3457,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     desks(17,8,5,3);mesh(box(5.5,1.4,0.04),colMat(0x1a2a20),20,1.6,13.9).receiveShadow=false;
     sign(['4B','Mrs. Okafor'],0.6,0.3,19.5,2.3,6.58,0,'#202020','#e8e0c0');
     C7.notebook=pickup('note',17.35,0.71,8.25,'old notebook',()=>{sms('UNKNOWN','your first page. the first time you let me hold the pen.');stinger();},{key:'kid'});
-    pickup('note',22,0.92,13.3,'note to parents',()=>sms('UNKNOWN','nobody came. i did. i always do.'),{key:'okafor'});block(19.5,0,12.8,23.5,0.9,13.6,MAT.wood);
+    pickup('note',22,0.92,13.3,'note to parents',()=>sms('UNKNOWN','nobody came. not one fucking person. i did. i always do.'),{key:'okafor'});block(19.5,0,12.8,23.5,0.9,13.6,MAT.wood);
     pointLight(17.6,1.6,8.4,0xffe0a0,0.7,3.5);
     // ----- library: shelves, a reading corner, the recorder -----
     for(let r=0;r<3;r++)block(25,0,8+r*1.9,30.5,2.0,8.5+r*1.9,MAT.wood);block(31,0,12.6,33.8,1.9,13.8,MAT.wood);
@@ -3465,7 +3465,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     pointLight(32.5,2.2,9.2,0xffb070,0.8,6);
     // ----- nurse's office -----
     block(34.3,0,11.5,36.3,0.55,13.7,MAT.white);block(38.2,0,12.5,39.8,1.4,13.8,MAT.white);
-    pickup('key',58,1.02,13.2,'janitor\'s key',()=>sms('UNKNOWN','mr. hart let you play the piano at lunch. you stopped going. i told you to.'),{tagCol:0x2060c0});pickup('morphine',38.6,1.42,13.3,'morphine');
+    pickup('key',58,1.02,13.2,'janitor\'s key',()=>sms('UNKNOWN','mr. hart let you play the piano at lunch. you stopped going. i told you it was shit.'),{tagCol:0x2060c0});pickup('morphine',38.6,1.42,13.3,'morphine');
     pointLight(37,2.2,10,0xd0f0ff,0.45,5);
     // ----- janitor's closet: bolt cutters -----
     block(8.2,0,-3.8,11.8,1.9,-3.2,MAT.metal);pickup('cutters',10,0.02,-1.5,'bolt cutters',()=>sms('UNKNOWN','the basement. you never went down there. you were told not to.'));
@@ -3531,7 +3531,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     // ----- story -----
     trigger('c7_corr',8.2,0,3.5,40,6.5,()=>sms('UNKNOWN','you ran down this corridor every morning so you wouldn\'t be late. i liked you then.'));
     trigger('c7_4b',16.2,0,6.6,24,14,()=>sms('UNKNOWN','fourth desk from the door. still yours.'));
-    trigger('c7_gym',26.2,0,-10,40,3.4,()=>sms('UNKNOWN','assembly. everyone\'s here. they came to watch.'));
+    trigger('c7_gym',26.2,0,-10,40,3.4,()=>sms('UNKNOWN','assembly. everyone\'s here. they came to watch you fuck it up.'));
     CH.step=dt=>{audPanicStep(dt);if(!SONG.src)songStart();if(C7.jan&&C7.jan.locked){const i=heldNear('key',C7.jan.knob.getWorldPosition(new V3()),0.35);if(i>=0){C7.jan.locked=false;C7.jan.msg=null;const p=XR.held[i];consumeProp(p);XR.held[i]=null;click();vrHaptic(i,0.6,80);sms('','The key turns. The closet opens.',true);P.flags.c7_jan=true;}}};
     CH.useHeld=(p,i)=>{if(p.id==='key'){vrToast('Hold the key to the janitor\'s closet door handle (south side of the corridor).',4);return true;}if(p.id==='cutters'){vrToast('Grab the chained basement door in the gym while you carry these.',4);return true;}return false;};
     CH.restore=()=>{if(P.flags.c7_jan&&C7.jan){C7.jan.locked=false;C7.jan.msg=null;}if(P.flags.c7_cut)C7.chain.visible=false;};}};
@@ -3564,7 +3564,7 @@ function chainTex(){return cvTex(128,128,(x,W,H)=>{x.clearRect(0,0,W,H);x.stroke
 const C8={};
 CHAPTERS[8]={name:'Somewhere Else',inter:true,cardLines:['This isn\'t where the stairs go.'],spawn:new V3(1.7,0,1.0),yaw:0,nav:{x0:-1,z0:-64,w:6,h:68},
   env:{bg:0x020203,fog:0x070506,fogD:0.07,sky:0x3a2c2c,ground:0x080404,hemi:0.55,amb:0x1c1416,ambI:1.3},
-  intro(){setTimeout(()=>{if(CH.n===8)sms('UNKNOWN','don\'t look down. they don\'t like being looked at.');},6000);},
+  intro(){setTimeout(()=>{if(CH.n===8)sms('UNKNOWN','don\'t look down. they don\'t like being looked at. fucking trust me.');},6000);},
   build(){const L=-60,W=3.4,cm=colMat(0x1a1918,{roughness:0.95}),tex=chainTex();
     // the fence floor (you walk on it), the steel it's tied to, and nothing at all underneath
     const fm=new THREE.MeshStandardMaterial({map:tex,transparent:true,alphaTest:0.35,side:THREE.DoubleSide,metalness:0.6,roughness:0.5});
@@ -3600,7 +3600,7 @@ CHAPTERS[8]={name:'Somewhere Else',inter:true,cardLines:['This isn\'t where the 
 
 // ----- the black hall: a long black floor that rolls like water, and more floors on every side of you, upside down -----
 const C9={};
-const SAYS=[['YOU\'RE','USELESS'],['NOBODY','LIKES YOU'],['YOU RUIN','EVERYTHING'],['IT\'S YOUR','FAULT'],['PATHETIC'],['YOU\'LL NEVER','BE ENOUGH'],['NO ONE','IS COMING'],['YOU\'RE A','DISAPPOINTMENT'],['STOP','PRETENDING'],['THEY ALL','LAUGH AT YOU'],['WORTHLESS'],['YOU NEVER','FINISH ANYTHING'],['GO BACK'],['YOU WERE','HERE BEFORE']];
+const SAYS=[['YOU\'RE','FUCKING USELESS'],['NOBODY','GIVES A SHIT'],['NOBODY','LIKES YOU'],['YOU RUIN','EVERYTHING'],['IT\'S YOUR','FAULT'],['PATHETIC'],['YOU FUCK UP','EVERYTHING'],['SHUT THE','FUCK UP'],['YOU\'LL NEVER','BE ENOUGH'],['NO ONE','IS COMING'],['YOU\'RE A','DISAPPOINTMENT'],['STOP','PRETENDING'],['THEY ALL','LAUGH AT YOU'],['WORTHLESS','PIECE OF SHIT'],['YOU NEVER','FINISH ANYTHING'],['GO BACK'],['YOU WERE','HERE BEFORE']];
 // The black hall is a ribbon of floor that curls over, under and round itself. Wherever you stand on it is "down": the world
 // turns around you so the bit under your feet is always level, so you can walk up a loop, along the underside, and back.
 // It runs into walls and comes out of other walls somewhere else, and the last wall lets you out where you started.
@@ -3623,7 +3623,7 @@ function c9frame(o,u,h){const m=new THREE.Matrix4().makeRotationFromQuaternion(o
 function c9put(obj,o,u,h){obj.matrixAutoUpdate=true;c9frame(o,u,h).decompose(obj.position,obj.quaternion,obj.scale);return obj;}
 CHAPTERS[9]={name:'Somewhere Else',inter:true,cardLines:['The floor isn\'t where you left it.'],spawn:new V3(0,0,0),yaw:0,nav:{x0:-4,z0:-4,w:8,h:8},
   env:{bg:0x000000,fog:0x0a0000,fogD:0.035,sky:0x4a1010,ground:0x000000,hemi:0.6,amb:0x200808,ambI:1.4},
-  intro(){setTimeout(()=>{if(CH.n===9)sms('UNKNOWN','keep walking. it goes somewhere eventually. probably.');},5000);
+  intro(){setTimeout(()=>{if(CH.n===9)sms('UNKNOWN','keep walking. it goes somewhere eventually. probably. hell if i know.');},5000);
     setTimeout(()=>{if(CH.n===9)sms('UNKNOWN','read them. all of them. they\'re true.');},40000);},
   build(){const segs=C9.segs=c9build(),W=C9W;C9.st=null;C9.t=0;C9.door=null;C9.walls=[];C9.mists=[];
     // you stand on an endless invisible floor; the hall itself is moved and turned underneath you
@@ -3691,7 +3691,7 @@ function c9door(){const S=C9.st,segs=C9.segs;let k=S.k,i=S.i+48;if(i>segs[k].len
   const fr=colMat(0x1a0606,{roughness:0.5});for(const [x,w] of [[-0.62,0.15],[0.62,0.15]]){const b=new THREE.Mesh(box(w,2.4,0.24),fr);b.position.set(x,1.2,0);g.add(b);}const tp=new THREE.Mesh(box(1.4,0.2,0.24),fr);tp.position.set(0,2.4,0);g.add(tp);
   const D=makeDoor(0,0,0,'x',1,{locked:true,front:true,metal:true});LVL.remove(D.pivot);D.pivot.position.set(-0.5,0,0);g.add(D.pivot);EXIT.door=D;EXIT.try=interExit;
   const l=new THREE.PointLight(0xff3020,1.2,7,2);l.position.set(0,2.2,1.2);g.add(l);
-  C9.door={g,k:0};stinger();sms('UNKNOWN','fine. there. go on then.');}
+  C9.door={g,k:0};stinger();sms('UNKNOWN','fine. there. go on then, get the fuck out.');}
 
 // ---------- the title screen knows where your last tape is ----------
 $('#title .sub').textContent='A VR HORROR IN SEVEN CHAPTERS';try{const e=JSON.parse(localStorage.getItem('shattered_endings')||'[]');if(e.length)$('#title .sub').textContent+=' · ENDINGS FOUND: '+e.map(k=>k==='morning'?'MORNING':'STATIC').join(', ')+' (of 2)';}catch(_){}
@@ -3719,7 +3719,7 @@ async function enterVR(){if(vrPending||renderer.xr.isPresenting)return;vrPending
 
 
 // ---------- main loop ----------
-buildLevel();detailRooms();buildKeypad(22.25,L4+1.25,1.85,-Math.PI/2,'0413',()=>{P.flags.ch1_stair_open=true;sms('UNKNOWN','down is the only way out. it always was.');});setupStory();
+buildLevel();detailRooms();buildKeypad(22.25,L4+1.25,1.85,-Math.PI/2,'0413',()=>{P.flags.ch1_stair_open=true;sms('UNKNOWN','down is the only way out. it always fucking was.');});setupStory();
 const clock=new THREE.Clock();let stepAcc=0,hbT=0,grainT=0,uiT=0;
 renderer.setAnimationLoop(()=>{try{frame();}catch(e){showErr(e);try{renderer.render(scene,camera);}catch(_){}}});
 function frame(){const dt=Math.min(clock.getDelta(),0.05);const wdt=dt*worldScale();unSway();if(P.place&&XR_ON())doPlace();fadeStep(dt);
@@ -3756,7 +3756,7 @@ function playStep(dt){let mx=0,my=0;
   // footsteps make noise
   const moved=Math.hypot(P.pos.x-before.x,P.pos.z-before.z);stepAcc+=moved;if(stepAcc>(P.run?0.9:0.7)){stepAcc=0;if(wading){splash();noise(P.pos,P.run?9:5);}else{step();if(P.run)noise(P.pos,7);else if(ml>0.2)noise(P.pos,2.2);}}
   // phone light + battery
-  if(PHONE.held){if(P.light){P.battery-=dt*0.45;if(P.battery<=0){P.battery=0;P.light=false;sms('','The battery died.',true);}}
+  if(PHONE.held){if(P.light){P.battery-=dt*0.45;if(P.battery<=0){P.battery=0;P.light=false;sms('','The battery died. Fuck.',true);}}
     PHONE.spot.intensity=P.light&&PHONE.open>0.6?(2.4*(P.battery<10?(rnd()<0.1?0.2:0.8):1)):0;}
   phoneStep(dt);
   if((uiT-=dt)<=0){uiT=0.25;drawPhone();$('#stat').innerHTML=(PHONE.held?'BATTERY '+Math.round(P.battery)+'%<br>':'')+'HEALTH '+Math.max(0,Math.round(P.hp))+(P.run?'<br>RUNNING':'');}

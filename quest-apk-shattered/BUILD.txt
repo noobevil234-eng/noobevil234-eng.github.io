@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 39: the looping black hall.
+# Shattered Static Quest app (Bubblewrap). Build for Update 40: swearing in the dialogue.
