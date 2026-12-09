@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 45: no seeing through walls, clipping fixes, voice once, one gun per model.
+# Shattered Static Quest app (Bubblewrap). Build for Update 46: 60 Audience in the school; chapters swap cleanly.
