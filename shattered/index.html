@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 38 · GLOWING MIST</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 39 · THE LOOP</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -3600,57 +3600,98 @@ CHAPTERS[8]={name:'Somewhere Else',inter:true,cardLines:['This isn\'t where the 
 
 // ----- the black hall: a long black floor that rolls like water, and more floors on every side of you, upside down -----
 const C9={};
-const SAYS=[['YOU\'RE','USELESS'],['NOBODY','LIKES YOU'],['YOU RUIN','EVERYTHING'],['IT\'S YOUR','FAULT'],['PATHETIC'],['YOU\'LL NEVER','BE ENOUGH'],['NO ONE','IS COMING'],['YOU\'RE A','DISAPPOINTMENT'],['STOP','PRETENDING'],['THEY ALL','LAUGH AT YOU'],['WORTHLESS'],['YOU NEVER','FINISH ANYTHING']];
-function c9wave(z,t){const L=C9.L,env=clamp((2-z)/10,0,1)*clamp((z-L-4)/10,0,1),a=(0.18+0.5*clamp((2-z)/(2-L),0,1))*env;
-  return a*Math.sin(z*0.42-t*1.15)+a*0.35*Math.sin(z*0.17+t*0.6);}
-function c9roll(z,t){const env=clamp((2-z)/10,0,1)*clamp((z-C9.L-4)/10,0,1);return 0.07*env*Math.sin(z*0.23+t*0.8);}
-function c9tex(){return cvTex(128,128,(x,W,H)=>{x.fillStyle='#020202';x.fillRect(0,0,W,H);x.strokeStyle='#1d1d22';x.lineWidth=2;x.strokeRect(1,1,W-2,H-2);},[2,36]);}
-CHAPTERS[9]={name:'Somewhere Else',inter:true,cardLines:['The floor isn\'t where you left it.'],spawn:new V3(2,0,1.0),yaw:0,nav:{x0:-1,z0:-80,w:7,h:84},
-  env:{bg:0x000000,fog:0x0a0000,fogD:0.05,sky:0x4a1010,ground:0x000000,hemi:0.6,amb:0x200808,ambI:1.4},
-  intro(){setTimeout(()=>{if(CH.n===9)sms('UNKNOWN','read them. all of them. they\'re true.');},5000);},
-  build(){const L=C9.L=-72,W=4,tex=c9tex(),fm=new THREE.MeshStandardMaterial({map:tex,roughness:0.25,metalness:0.2,side:THREE.DoubleSide});
-    // a deforming strip: rows of vertices along z, bent each frame
-    const strip=(w,len,rows,mat)=>{const g=new THREE.PlaneGeometry(w,len,4,rows);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat);m.receiveShadow=false;LVL.add(m);
-      const p=g.attributes.position,base=new Float32Array(p.array);return {m,g,p,base};};
-    C9.main=strip(W,(4-L)+4,((4-L)+4)*2,fm);C9.main.m.position.set(W/2,0,(L+2)/2-1);
-    // the walkable floor is cut into half-metre slices that follow the same wave
-    C9.seg=[];for(let z=4;z>L-4;z-=0.5){const f={x0:0,z0:z-0.5,x1:W,z1:z,y:0};FLOORS.push(f);C9.seg.push(f);}
-    ground(-0.5,4,W+0.5,7,0,MAT.dark);ground(-0.5,L-8,W+0.5,L-4,0,MAT.dark);
-    // you can't step off the edge (it's further down than you'd think)
-    WALLS.push({x0:-0.4,y0:-9,z0:L-8,x1:0,y1:9,z1:7},{x0:W,y0:-9,z0:L-8,x1:W+0.4,y1:9,z1:7},{x0:-0.4,y0:-9,z0:7,x1:W+0.4,y1:9,z1:7.4});
-    // the other floors: overhead and upside down, on their sides, tipped over in the dark, all rolling the same way
-    C9.others=[];for(const [x,y,z,rx,rz,ph] of [[W/2,6.5,0,0,Math.PI,1.3],[-4,2.5,0,0,-Math.PI/2,2.1],[W+4,2.5,0,0,Math.PI/2,0.7],[-9,7,-6,0.15,2.4,3.2],[W+9,-5,-4,-0.1,0.6,4.4],[W/2,-9,-10,0.08,0.1,5.1],[-7,-4,-12,-0.12,-0.9,2.6],[W+8,8,-14,0.1,-2.6,1.8]]){
-      const s=strip(W,(4-L),Math.round((4-L)),fm);s.m.position.set(x,y,z+(L+2)/2);s.m.rotation.set(rx,0,rz);s.ph=ph;C9.others.push(s);}
-    // a few walls standing on the floor (and on the ones upside down), and what's written on them
-    const wm=colMat(0x0c0c0e,{roughness:0.6}),says=SAYS.slice().sort(()=>Math.random()-0.5);C9.walls=[];let si=0;
-    for(const [z,side] of [[-8,0],[-15,1],[-23,0],[-31,1],[-38,0],[-46,1],[-53,0],[-61,1]]){const w=1.6+rnd()*0.6,x0=side?W-w:0,g=new THREE.Group();g.position.set(x0+w/2,0,z);LVL.add(g);
-      const sl=new THREE.Mesh(box(w,2.7,0.22),wm);sl.position.y=1.35;g.add(sl);const tx=says[si++%says.length];
-      const sg=new THREE.Mesh(new THREE.PlaneGeometry(w-0.2,0.9),new THREE.MeshBasicMaterial({map:signTex(tx,'#d8d0d0','#0c0c0e',384,160),fog:true}));sg.position.set(0,1.6,0.115);g.add(sg);
-      const W2={x0:x0,y0:0,z0:z-0.11,x1:x0+w,y1:2.7,z1:z+0.11};WALLS.push(W2);C9.walls.push({g,W:W2,z,x:x0+w/2});}
-    for(const s of C9.others.slice(0,3))for(let k=0;k<3;k++){const z=-10-k*20-rnd()*6,g=new THREE.Group(),sl=new THREE.Mesh(box(1.8,2.7,0.22),wm);sl.position.y=1.35;g.add(sl);
-      const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.6,0.9),new THREE.MeshBasicMaterial({map:signTex(says[si++%says.length],'#d8d0d0','#0c0c0e',384,160),fog:true}));sg.position.set(0,1.6,0.115);g.add(sg);
-      g.position.set((rnd()-0.5)*1.5,0,z-(L+2)/2);s.m.add(g);C9.walls.push({g,z:z,x:null,s});}
-    // pale strips of light far above, and one over the door
-    // the light is the mist itself: slow clouds of glowing red haze drifting over the floor, lighting everything around them
+const SAYS=[['YOU\'RE','USELESS'],['NOBODY','LIKES YOU'],['YOU RUIN','EVERYTHING'],['IT\'S YOUR','FAULT'],['PATHETIC'],['YOU\'LL NEVER','BE ENOUGH'],['NO ONE','IS COMING'],['YOU\'RE A','DISAPPOINTMENT'],['STOP','PRETENDING'],['THEY ALL','LAUGH AT YOU'],['WORTHLESS'],['YOU NEVER','FINISH ANYTHING'],['GO BACK'],['YOU WERE','HERE BEFORE']];
+// The black hall is a ribbon of floor that curls over, under and round itself. Wherever you stand on it is "down": the world
+// turns around you so the bit under your feet is always level, so you can walk up a loop, along the underside, and back.
+// It runs into walls and comes out of other walls somewhere else, and the last wall lets you out where you started.
+// The ribbon is built turtle-style: each piece is a run of moves (length, then how far it turns left, tips up and rolls).
+const C9DS=0.25,C9W=4;
+const C9SEGS=[
+  {p:[0,0,0],yaw:0,moves:[[14,0,0,0],[22,80,0,0],[30,25,360,0],[10,0,0,0]]},
+  {p:[16,-7,-30],yaw:90,moves:[[8,0,0,0],[32,0,-12,360],[6,0,0,0],[16,0,-180,0],[14,0,0,0],[16,0,0,180],[8,0,0,0]]},
+  {p:[-16,7,-14],yaw:-90,moves:[[10,0,0,0],[30,-170,0,90],[12,0,0,-90],[10,0,90,0],[8,0,0,0],[10,0,90,0],[10,0,0,0],[14,0,0,180],[6,0,0,0]]}];
+function c9build(){const segs=[],X=new V3(1,0,0),Y=new V3(0,1,0),Z=new V3(0,0,1);
+  for(const S of C9SEGS){const p=new V3(...S.p),q=new THREE.Quaternion().setFromAxisAngle(Y,S.yaw*Math.PI/180),pts=[{p:p.clone(),q:q.clone()}];
+    for(const [len,yw,pt,rl] of S.moves){const n=Math.round(len/C9DS),a=yw/n*Math.PI/180,b=pt/n*Math.PI/180,c=rl/n*Math.PI/180;
+      for(let k=0;k<n;k++){const dq=new THREE.Quaternion().setFromAxisAngle(Y,a).multiply(new THREE.Quaternion().setFromAxisAngle(X,b)).multiply(new THREE.Quaternion().setFromAxisAngle(Z,-c));
+        const qm=q.clone().slerp(q.clone().multiply(dq),0.5);p.addScaledVector(new V3(0,0,-1).applyQuaternion(qm),C9DS);q.multiply(dq).normalize();pts.push({p:p.clone(),q:q.clone()});}}
+    for(const o of pts){o.f=new V3(0,0,-1).applyQuaternion(o.q);o.u=new V3(0,1,0).applyQuaternion(o.q);o.r=new V3(1,0,0).applyQuaternion(o.q);}
+    segs.push(pts);}
+  return segs;}
+// a frame on the ribbon as a matrix (for hanging things off it)
+function c9frame(o,u,h){const m=new THREE.Matrix4().makeRotationFromQuaternion(o.q);m.setPosition(o.p.clone().addScaledVector(o.r,u||0).addScaledVector(o.u,h||0));return m;}
+function c9put(obj,o,u,h){obj.matrixAutoUpdate=true;c9frame(o,u,h).decompose(obj.position,obj.quaternion,obj.scale);return obj;}
+CHAPTERS[9]={name:'Somewhere Else',inter:true,cardLines:['The floor isn\'t where you left it.'],spawn:new V3(0,0,0),yaw:0,nav:{x0:-4,z0:-4,w:8,h:8},
+  env:{bg:0x000000,fog:0x0a0000,fogD:0.035,sky:0x4a1010,ground:0x000000,hemi:0.6,amb:0x200808,ambI:1.4},
+  intro(){setTimeout(()=>{if(CH.n===9)sms('UNKNOWN','keep walking. it goes somewhere eventually. probably.');},5000);
+    setTimeout(()=>{if(CH.n===9)sms('UNKNOWN','read them. all of them. they\'re true.');},40000);},
+  build(){const segs=C9.segs=c9build(),W=C9W;C9.st=null;C9.t=0;C9.door=null;C9.walls=[];C9.mists=[];
+    // you stand on an endless invisible floor; the hall itself is moved and turned underneath you
+    FLOORS.push({x0:-1e4,z0:-1e4,x1:1e4,z1:1e4,y:0});
+    const tex=cvTex(128,128,(x,W2,H2)=>{x.fillStyle='#020202';x.fillRect(0,0,W2,H2);x.strokeStyle='#3a1618';x.lineWidth=2.5;x.strokeRect(1,1,W2-2,H2-2);});
+    const fm=new THREE.MeshStandardMaterial({map:tex,roughness:0.25,metalness:0.2,side:THREE.DoubleSide}),em=new THREE.LineBasicMaterial({color:0x5a0808});
+    for(const pts of segs){const n=pts.length,pos=new Float32Array(n*6),uv=new Float32Array(n*4),idx=[];
+      pts.forEach((o,i)=>{const a=o.p.clone().addScaledVector(o.r,-W/2),b=o.p.clone().addScaledVector(o.r,W/2);pos.set([a.x,a.y,a.z,b.x,b.y,b.z],i*6);uv.set([0,i*C9DS/2,2,i*C9DS/2],i*4);
+        if(i<n-1)idx.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);});
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+      const m=new THREE.Mesh(g,fm);m.receiveShadow=false;LVL.add(m);
+      for(const s of [-1,1]){const lg=new THREE.BufferGeometry().setFromPoints(pts.map(o=>o.p.clone().addScaledVector(o.r,s*W/2).addScaledVector(o.u,0.01)));LVL.add(new THREE.Line(lg,em));}}
+    // the walls the floor runs into, and the walls it comes out of
+    const wm=colMat(0x0c0c0e,{roughness:0.6}),says=SAYS.slice().sort(()=>Math.random()-0.5);let si=0;
+    const signOn=(g,w,y,z,ry)=>{const s=new THREE.Mesh(new THREE.PlaneGeometry(w,w*0.45),new THREE.MeshBasicMaterial({map:signTex(says[si++%says.length],'#d8d0d0','#0c0c0e',384,170),fog:true}));s.position.set(0,y,z);s.rotation.y=ry||0;g.add(s);};
+    segs.forEach((pts,k)=>{for(const [o,face] of [[pts[pts.length-1],1],[pts[0],0]]){const g=new THREE.Group();const sl=new THREE.Mesh(box(7,7,0.3),wm);sl.position.y=1.5;g.add(sl);if(face)signOn(g,2.2,1.9,0.16);c9put(g,o,0,0);LVL.add(g);}});
+    // walls standing on the floor itself, half across it, each with something to say
+    for(const [k,i,side] of [[0,40,1],[0,150,-1],[0,300,1],[1,60,-1],[1,200,1],[1,330,-1],[1,450,1],[2,50,1],[2,170,-1],[2,320,1],[2,470,-1]]){const pts=segs[k];if(i>=pts.length)continue;
+      const g=new THREE.Group(),w=1.6;const sl=new THREE.Mesh(box(w,2.6,0.22),wm);sl.position.y=1.3;g.add(sl);signOn(g,1.45,1.6,0.115);c9put(g,pts[i],side*1.1,0);LVL.add(g);
+      C9.walls.push({k,i,u0:side>0?0.3:-1.9,u1:side>0?1.9:-0.3});}
+    // the light is the mist itself: slow clouds of glowing red haze, hanging over the floor wherever it is
     const glow=cvTex(64,64,(x,W2,H2)=>{const g=x.createRadialGradient(W2/2,H2/2,0,W2/2,H2/2,W2/2);g.addColorStop(0,'rgba(255,60,45,0.9)');g.addColorStop(0.4,'rgba(230,20,15,0.4)');g.addColorStop(1,'rgba(120,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W2,H2);});
-    const mistM=new THREE.SpriteMaterial({map:glow,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false});C9.mists=[];
-    const mist=(x,y,z,inten,dist,size)=>{const l=pointLight(x,y,z,0xff1410,inten,dist),puffs=[];
-      for(let k=0;k<16;k++){const sp=new THREE.Sprite(mistM.clone());const sc=(1.2+rnd()*2.6)*size;sp.scale.setScalar(sc);LVL.add(sp);
-        puffs.push({sp,ox:(rnd()-0.5)*2.6*size,oy:(rnd()-0.5)*1.1*size,oz:(rnd()-0.5)*3.2*size,ph:rnd()*6.28,w:0.15+rnd()*0.25,a:0.1+rnd()*0.12,sc});}
-      C9.mists.push({l,puffs,x,y,z,base:inten,ph:rnd()*6.28});};
-    for(let z=-6;z>L;z-=11)mist(W/2+(rnd()-0.5)*1.5,1.2+rnd()*1.6,z,1.6,13,1);
-    for(let z=-12;z>L;z-=19)mist(W/2,0.35,z,0.6,6,0.7);   // low banks of it rolling along the floor
-    mist(W/2,1.6,L-5,1.1,8,0.8);
-    for(const [x,y,z] of [[-5,4,-20],[W+6,1,-34],[W/2,7,-48],[-6,-3,-58],[W+5,5,-12]])mist(x,y,z,0.8,10,1.4);   // out in the dark, among the other floors
-    interDoor(1.5,L-7.9,MAT.dark);wblock(-0.5,0,L-8.2,1.35,2.45,L-7.9,MAT.dark);wblock(2.65,0,L-8.2,W+0.5,2.45,L-7.9,MAT.dark);
+    const mistM=new THREE.SpriteMaterial({map:glow,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false});
+    let nl=0;const mist=(c,inten,dist,size)=>{let l=null;if(inten>1&&nl++%2===0){l=new THREE.PointLight(0xff1410,inten*1.3,dist*1.3,2);l.position.copy(c);LVL.add(l);}const puffs=[];
+      for(let k=0;k<12;k++){const sp=new THREE.Sprite(mistM.clone());const sc=(1.2+rnd()*2.4)*size;sp.scale.setScalar(sc);LVL.add(sp);
+        puffs.push({sp,o:new V3((rnd()-0.5)*2.6,(rnd()-0.5)*1.2,(rnd()-0.5)*3).multiplyScalar(size),ph:rnd()*6.28,w:0.15+rnd()*0.25,a:0.1+rnd()*0.12,sc});}
+      C9.mists.push({l,puffs,c:c.clone(),base:inten,ph:rnd()*6.28});};
+    segs.forEach(pts=>{for(let i=30;i<pts.length;i+=56){const o=pts[i];mist(o.p.clone().addScaledVector(o.u,1.2+rnd()*1.2).addScaledVector(o.r,(rnd()-0.5)*1.5),1.5,12,1);}});
+    for(let k=0;k<6;k++){const pts=segs[k%3],o=pts[Math.floor(rnd()*pts.length)];mist(o.p.clone().addScaledVector(o.u,-4-rnd()*4).addScaledVector(o.r,(rnd()-0.5)*8),0.7,9,1.4);}
     const snd=interSound(55,0.04,500);
-    const bend=(s,t,ph)=>{const p=s.p,b=s.base,oz=s.m.position.z;for(let i=0;i<p.count;i++){const z=b[i*3+2]+oz,x=b[i*3];p.array[i*3+1]=c9wave(z,t+ph)+c9roll(z,t+ph)*x;}p.needsUpdate=true;s.g.computeVertexNormals();};
-    CH.step=dt=>{snd();const t=performance.now()/1000;bend(C9.main,t,0);
-      for(const M of C9.mists){const br=0.75+0.25*Math.sin(t*0.9+M.ph)+0.08*Math.sin(t*3.7+M.ph*2);M.l.intensity=M.base*br;
-        for(const q of M.puffs){const a=q.ph+t*q.w;q.sp.position.set(M.x+q.ox+Math.sin(a)*0.5,M.y+q.oy+Math.sin(a*1.3)*0.2,M.z+q.oz+Math.cos(a*0.8)*0.6);q.sp.material.opacity=q.a*br*(0.7+0.3*Math.sin(a*1.7));q.sp.material.rotation=a*0.3;q.sp.scale.setScalar(q.sc*(0.9+0.1*Math.sin(a*1.1)));}}
-      for(const f of C9.seg){const z=(f.z0+f.z1)/2;f.y=c9wave(z,t)+c9roll(z,t)*(P.pos.x-W/2);}
-      for(const s of C9.others)bend(s,t,s.ph);
-      for(const w of C9.walls){if(w.s){const yy=c9wave(w.z,t+w.s.ph);w.g.position.y=yy;continue;}const yy=c9wave(w.z,t);w.g.position.y=yy;w.g.rotation.z=c9roll(w.z,t);w.W.y0=yy;w.W.y1=yy+2.7;}};}};
+    CH.step=dt=>{snd();C9.t+=dt;c9walk();const t=performance.now()/1000;
+      for(const M of C9.mists){const br=0.75+0.25*Math.sin(t*0.9+M.ph)+0.08*Math.sin(t*3.7+M.ph*2);if(M.l)M.l.intensity=M.base*1.3*br;
+        for(const q of M.puffs){const a=q.ph+t*q.w;q.sp.position.set(M.c.x+q.o.x+Math.sin(a)*0.5,M.c.y+q.o.y+Math.sin(a*1.3)*0.2,M.c.z+q.o.z+Math.cos(a*0.8)*0.6);q.sp.material.opacity=q.a*br*(0.7+0.3*Math.sin(a*1.7));q.sp.material.rotation=a*0.3;}}
+      // after three minutes in here a door finally stands up on the floor in front of you
+      if(!C9.door&&C9.t>=180&&C9.st)c9door();
+      if(C9.door&&C9.door.k<1){C9.door.k=Math.min(1,C9.door.k+dt*1.2);C9.door.g.scale.set(1,Math.max(0.01,C9.door.k*C9.door.k),1);}};}};
+// put the hall under the player: where you stand on the ribbon, turned so it's level, at your feet
+function c9walk(){const segs=C9.segs;let S=C9.st;
+  if(!S){S=C9.st={k:0,i:8,Q:new THREE.Quaternion(),O:P.pos.clone().sub(segs[0][8].p)};}
+  const Qi=S.Q.clone().invert(),r=P.pos.clone().sub(S.O).applyQuaternion(Qi);
+  // where along the piece you are now: the nearest sample near the last one
+  for(let pass=0;pass<3;pass++){const pts=segs[S.k];let best=S.i,bd=1e9;for(let i=Math.max(0,S.i-10);i<=Math.min(pts.length-1,S.i+10);i++){const d=pts[i].p.distanceToSquared(r);if(d<bd){bd=d;best=i;}}S.i=best;
+    const o=pts[S.i],t=r.clone().sub(o.p).dot(o.f);
+    // off the end of a piece: through the wall and out of the next one, wherever that is
+    let to=null;if(S.i===pts.length-1&&t>0.02)to={k:(S.k+1)%segs.length,i:0,from:o};else if(S.i===0&&t<-0.02){const k2=(S.k+segs.length-1)%segs.length;to={k:k2,i:segs[k2].length-1,from:o};}
+    if(!to)break;const o2=segs[to.k][to.i],q2=o2.q.clone().invert();
+    const Q2=S.Q.clone().multiply(to.from.q).multiply(q2),O2=S.O.clone().add(to.from.p.clone().applyQuaternion(S.Q)).sub(o2.p.clone().applyQuaternion(Q2));
+    S.Q.copy(Q2);S.O.copy(O2);S.k=to.k;S.i=to.i;r.copy(P.pos).sub(S.O).applyQuaternion(S.Q.clone().invert());}
+  const pts=segs[S.k],o=pts[S.i],d=r.clone().sub(o.p);let t=d.dot(o.f),u=d.dot(o.r);
+  // the walls standing on the floor push you back
+  for(const w of C9.walls)if(w.k===S.k&&Math.abs(w.i-S.i)<4){const ds=(S.i-w.i)*C9DS+t;if(Math.abs(ds)<0.35&&u>w.u0-0.12&&u<w.u1+0.12){const push=(ds>=0?0.35:-0.35)-ds;t+=push;}}
+  u=clamp(u,-C9W/2+0.3,C9W/2-0.3);
+  // the floor's "up" here, blended between samples
+  const j=t>=0?Math.min(pts.length-1,S.i+1):Math.max(0,S.i-1),f=clamp(Math.abs(t)/C9DS,0,1),q=o.q.clone().slerp(pts[j].q,f),n=new V3(0,1,0).applyQuaternion(q);
+  const sp=o.p.clone().addScaledVector(o.f,t).addScaledVector(o.r,u);
+  // turn the world about your feet so that "up" is up, the least turn that does it (so you don't get spun round)
+  const nw=n.clone().applyQuaternion(S.Q),R=new THREE.Quaternion().setFromUnitVectors(nw,new V3(0,1,0)),pp=P.pos.clone();
+  S.Q.premultiply(R);S.O.sub(pp).applyQuaternion(R).add(pp);
+  // then slide it so the floor is right under you; anything sideways (an edge, a wall) moves you instead
+  const sw=sp.applyQuaternion(S.Q).add(S.O),dx=sw.x-P.pos.x,dz=sw.z-P.pos.z;S.O.y+=P.pos.y-sw.y;
+  P.pos.x+=dx;P.pos.z+=dz;rig.position.x+=dx;rig.position.z+=dz;P.vel.y=0;
+  LVL.position.copy(S.O);LVL.quaternion.copy(S.Q);LVL.updateMatrixWorld(true);}
+function c9door(){const S=C9.st,segs=C9.segs;let k=S.k,i=S.i+48;if(i>segs[k].length-8){k=(k+1)%segs.length;i=24;}
+  const o=segs[k][i],g=new THREE.Group();c9put(g,o,0,0);LVL.add(g);
+  const fr=colMat(0x1a0606,{roughness:0.5});for(const [x,w] of [[-0.62,0.15],[0.62,0.15]]){const b=new THREE.Mesh(box(w,2.4,0.24),fr);b.position.set(x,1.2,0);g.add(b);}const tp=new THREE.Mesh(box(1.4,0.2,0.24),fr);tp.position.set(0,2.4,0);g.add(tp);
+  const D=makeDoor(0,0,0,'x',1,{locked:true,front:true,metal:true});LVL.remove(D.pivot);D.pivot.position.set(-0.5,0,0);g.add(D.pivot);EXIT.door=D;EXIT.try=interExit;
+  const l=new THREE.PointLight(0xff3020,1.2,7,2);l.position.set(0,2.2,1.2);g.add(l);
+  C9.door={g,k:0};stinger();sms('UNKNOWN','fine. there. go on then.');}
 
 // ---------- the title screen knows where your last tape is ----------
 $('#title .sub').textContent='A VR HORROR IN SEVEN CHAPTERS';try{const e=JSON.parse(localStorage.getItem('shattered_endings')||'[]');if(e.length)$('#title .sub').textContent+=' · ENDINGS FOUND: '+e.map(k=>k==='morning'?'MORNING':'STATIC').join(', ')+' (of 2)';}catch(_){}
