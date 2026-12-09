@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 41 · THE MANUSCRIPT IS YOU</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 42 · YOUR VOICE</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -3587,7 +3587,7 @@ CHAPTERS[8]={name:'Somewhere Else',inter:true,cardLines:['This isn\'t where the 
           H.top=0.25+rnd()*0.75;h.position.set(H.x,-1.4,H.z);h.rotation.set((rnd()-0.5)*0.5,rnd()*6.28,(rnd()-0.5)*0.5);h.visible=true;H.st=1;H.t=0.35+rnd()*0.4;H.T=H.t;H.rattled=false;}
         else if(H.st===1){const k=1-Math.max(0,H.t)/H.T,e=1-Math.pow(1-k,3);h.position.y=-1.4+(H.top+1.4)*e;ihandPose(h,0.1);
           if(!H.rattled&&h.position.y>-0.05){H.rattled=true;if(ac&&Math.abs(H.z-pz)<9){const pan=clamp((H.x-px)/3,-1,1);nz(now(),0.18,3800,6,0.09*(1-Math.abs(H.z-pz)/9));tone(now(),620+rnd()*300,0.12,0.03,'square');}
-            if(Math.hypot(H.x-px,H.z-pz)<0.6){for(let i=0;i<2;i++)vrHaptic(i,0.7,120);dread=Math.min(1,dread+0.25);}}
+            if(Math.hypot(H.x-px,H.z-pz)<0.6){for(let i=0;i<2;i++)vrHaptic(i,0.7,120);dread=Math.min(1,dread+0.25);say('grab');}}
           if(H.t<=0){H.st=2;H.t=1+rnd()*2.4;}}
         else if(H.st===2){const c=0.5+0.5*Math.sin(t*(5+rnd())+H.x*7);ihandPose(h,c);h.rotation.y+=Math.sin(t*3+H.z)*dt*1.5;h.position.y=H.top+Math.sin(t*4+H.x)*0.04;if(H.t<=0){H.st=3;H.t=0.5+rnd()*0.4;H.T=H.t;H.rattled=false;}}
         else if(H.st===3){const k=1-Math.max(0,H.t)/H.T;h.position.y=H.top-(H.top+1.6)*k*k;ihandPose(h,0.2);
@@ -3687,7 +3687,59 @@ function c9door(){const S=C9.st,segs=C9.segs;let k=S.k,i=S.i+48;if(i>segs[k].len
   const fr=colMat(0x1a0606,{roughness:0.5});for(const [x,w] of [[-0.62,0.15],[0.62,0.15]]){const b=new THREE.Mesh(box(w,2.4,0.24),fr);b.position.set(x,1.2,0);g.add(b);}const tp=new THREE.Mesh(box(1.4,0.2,0.24),fr);tp.position.set(0,2.4,0);g.add(tp);
   const D=makeDoor(0,0,0,'x',1,{locked:true,front:true,metal:true});LVL.remove(D.pivot);D.pivot.position.set(-0.5,0,0);g.add(D.pivot);EXIT.door=D;EXIT.try=interExit;
   const l=new THREE.PointLight(0xff3020,1.2,7,2);l.position.set(0,2.2,1.2);g.add(l);
-  C9.door={g,k:0};stinger();sms('UNKNOWN','fine. there. go on then, get the fuck out.');}
+  C9.door={g,k:0};stinger();sms('UNKNOWN','fine. there. go on then, get the fuck out.');setTimeout(()=>say('door9',true),3000);}
+
+// ---------- your own voice: you talk to yourself, out loud, when things happen (spoken if the device can, always subtitled) ----------
+const VL={
+  ch1:['Where... where the fuck am I? This is my building.'],ch2:['It\'s pouring. Of course it\'s fucking pouring.'],ch3:['Ashgrove. I swore I\'d never come back here.'],
+  ch6:['Under the hospital. Great. Just great.'],ch7:['Lindell... my old school. Why the hell am I here?'],ch4:['This isn\'t a place. This is... inside me, isn\'t it?'],
+  ch5m:['It\'s morning. It\'s actually morning.'],ch5s:['3:12. Again. Fuck.'],ch8:['What the hell is under there? Don\'t look down. Don\'t look down.'],ch9:['Which way is up? Which way is fucking up?'],
+  hurt:['Fuck!','Agh! Shit!','Son of a bitch!','Ow, fuck me...','Shit, shit, shit!'],
+  lowhp:['I\'m bleeding bad...','I need morphine. Now.','Can\'t... keep this up...'],
+  spot:['Oh shit. It sees me.','Nope. Nope nope nope.','Fuck, fuck, fuck...','Here it comes.','Stay back! Stay the fuck back!'],
+  spot_hush:['It can\'t see. Quiet... be quiet.'],spot_drowned:['Something\'s in the water...'],spot_crawler:['What the fuck is that thing?'],
+  kill:['Stay the fuck down.','Is it dead? Please be dead.','Fuck you.','Don\'t get up. Don\'t you dare get up.'],
+  empty:['Empty. Shit!','I\'m out! I\'m out!','No, no, no... reload, reload!'],
+  gun:['Okay. This\'ll do.','A gun. Thank God.','Hope I remember how to use this.'],knife:['Better than nothing.','Sharp. Good.'],
+  morphine:['Morphine. Save it... maybe.'],battery:['Batteries. Thank fuck.'],tape:['A tape. Maybe I can save this mess.'],
+  morph:['Oh... oh, that\'s better.','Everything\'s... soft.'],
+  phonedead:['No, no, no, come on! Not now!','Phone\'s dead. I\'m fucking blind.'],
+  locked:['Locked. Of course it\'s locked.','Come on, open!','Fuck this door.'],
+  panic:['What did I do... what the fuck did I just do?'],teacher:['Miss? Why are you just staring at me?','Don\'t look at me like that.'],
+  boss:['That\'s... that\'s me. That\'s fucking me.'],boss2:['Where\'d you get my gun?!'],boss3:['What the hell are you?!'],bossdie:['Okay. Okay. It\'s over. It\'s over.'],
+  grab:['Get off me! Get the fuck off!','Something grabbed my ankle!'],door9:['A door. Finally. Fucking finally.'],
+  idle:['Keep moving. Just keep moving.','Don\'t think about it.','I hate this. I hate all of this.','Is anyone there?','Breathe. Just breathe.','What time is it? 3 AM. It\'s always 3 AM.']};
+const VCD={hurt:5,spot:12,kill:9,empty:8,locked:6,grab:6,lowhp:40,morph:20,teacher:60};
+const VOICE={cd:{},g:0,last:'',idle:120,ch:null,chT:0,morph:null,bat:null,v:null};
+function voicePick(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));VOICE.v=vs.find(v=>/male|david|daniel|guy|fred/i.test(v.name)&&!/female/i.test(v.name))||vs[0]||null;}catch(_){}}
+function speak(line){try{if(!window.speechSynthesis)return;if(!VOICE.v)voicePick();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(line);if(VOICE.v)u.voice=VOICE.v;u.rate=1.02;u.pitch=0.8;u.volume=0.95;speechSynthesis.speak(u);}catch(_){}}
+function say(cat,force){const pool=VL[cat];if(!pool||state!=='play'||P.dead)return;const t=performance.now()/1000;if(!force&&(t<VOICE.g||t<(VOICE.cd[cat]||0)))return;
+  VOICE.g=t+3.5;VOICE.cd[cat]=t+(VCD[cat]||10);let line=pool[Math.floor(Math.random()*pool.length)];if(pool.length>1&&line===VOICE.last)line=pool[(pool.indexOf(line)+1)%pool.length];VOICE.last=line;
+  sms('','"'+line+'"',true);speak(line);VOICE.idle=100+Math.random()*60;}
+function voiceStep(dt){if(state!=='play'||P.dead)return;
+  // arriving somewhere new
+  if(VOICE.ch!==CH.n){VOICE.ch=CH.n;VOICE.chT=CH.n===1?4:8.5;}
+  if(VOICE.chT>0&&(VOICE.chT-=dt)<=0){const n=CH.n;say(n===5?(MORNING()?'ch5m':'ch5s'):'ch'+n,true);}
+  if(VOICE.morph===null)VOICE.morph=P.morph;if(P.morph>VOICE.morph){VOICE.morph=P.morph;setTimeout(()=>say('morph'),2500);}
+  if(VOICE.bat===null)VOICE.bat=P.battery;if(VOICE.bat>0&&P.battery<=0&&PHONE.held)say('phonedead',true);VOICE.bat=P.battery;
+  if(P.hp<30&&P.hp>0)say('lowhp');
+  let chasing=false;
+  for(const E of ENEMIES){const d=E.pos.distanceTo(P.pos);
+    if(E.dead){if(!E._vsd){E._vsd=true;if(!['audience','echo','teacher','double'].includes(E.type)&&d<25&&Math.random()<0.6)setTimeout(()=>say('kill'),700);}continue;}
+    if(E.type==='teacher'){if(!E._vst&&d<3.5){E._vst=true;say('teacher');}continue;}
+    if(['audience','echo','double','blot'].includes(E.type))continue;
+    if(E.state==='chase'){chasing=true;if(!E._vss&&d<18){E._vss=true;say(VL['spot_'+E.type]&&Math.random()<0.6?'spot_'+E.type:'spot');}}}
+  // muttering to yourself when it's quiet for a while
+  if(!chasing&&(VOICE.idle-=dt)<=0)say('idle');}
+// hooks into the things that happen to you
+{const _h=hurt;hurt=function(n){const hp=P.hp;_h(n);if(!P.dead&&P.hp<hp-2)say('hurt');};
+ const _hp=holdProp;holdProp=function(p,i){_hp(p,i);if(p&&!p._vs){p._vs=true;const c=GUN[p.id]?'gun':p.id==='knife'?'knife':p.id==='morphine'?'morphine':p.id==='battery'?'battery':p.id==='tape'?'tape':null;if(c)say(c);}};
+ const _gc=gunClick;gunClick=function(){_gc();say('empty');};
+ const _ud=useDoor;useDoor=function(D){if(D.locked&&!D.front)say('locked');return _ud(D);};
+ const _ap=audPanicGo;audPanicGo=function(){_ap();setTimeout(()=>say('panic',true),1500);};
+ const _bs=bossSay;bossSay=function(line){_bs(line);const c=line===BOSS_LINES.start?'boss':line===BOSS_LINES.p2?'boss2':line===BOSS_LINES.p3?'boss3':line===BOSS_LINES.die?'bossdie':null;if(c)setTimeout(()=>say(c,true),2200);};
+ const _pst=playStep;playStep=function(dt){_pst(dt);voiceStep(dt);};
+ try{if(window.speechSynthesis)speechSynthesis.onvoiceschanged=voicePick;}catch(_){}}
 
 // ---------- the title screen knows where your last tape is ----------
 $('#title .sub').textContent='A VR HORROR IN SEVEN CHAPTERS';try{const e=JSON.parse(localStorage.getItem('shattered_endings')||'[]');if(e.length)$('#title .sub').textContent+=' · ENDINGS FOUND: '+e.map(k=>k==='morning'?'MORNING':'STATIC').join(', ')+' (of 2)';}catch(_){}
