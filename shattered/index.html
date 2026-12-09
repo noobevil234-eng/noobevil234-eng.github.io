@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 36 · RED LIGHTS</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 37 · RED MIST</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -3631,11 +3631,25 @@ CHAPTERS[9]={name:'Somewhere Else',inter:true,cardLines:['The floor isn\'t where
       const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.6,0.9),new THREE.MeshBasicMaterial({map:signTex(says[si++%says.length],'#d8d0d0','#0c0c0e',384,160),fog:true}));sg.position.set(0,1.6,0.115);g.add(sg);
       g.position.set((rnd()-0.5)*1.5,0,z-(L+2)/2);s.m.add(g);C9.walls.push({g,z:z,x:null,s});}
     // pale strips of light far above, and one over the door
-    for(let z=-6;z>L;z-=16)pointLight(W/2,4.5,z,0xff1010,1.6,15);pointLight(W/2,3,L-5,0xff2020,1.2,8);
+    // bare red bulbs hanging on long cords out of the dark, each in its own haze of red mist
+    const glow=cvTex(64,64,(x,W2,H2)=>{const g=x.createRadialGradient(W2/2,H2/2,0,W2/2,H2/2,W2/2);g.addColorStop(0,'rgba(255,90,80,1)');g.addColorStop(0.25,'rgba(255,30,20,0.55)');g.addColorStop(1,'rgba(120,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W2,H2);});
+    const coneT=cvTex(16,64,(x,W2,H2)=>{const g=x.createLinearGradient(0,0,0,H2);g.addColorStop(0,'rgba(255,40,30,0.9)');g.addColorStop(1,'rgba(255,0,0,0)');x.fillStyle=g;x.fillRect(0,0,W2,H2);});
+    const haloM=new THREE.SpriteMaterial({map:glow,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false}),coneM=new THREE.MeshBasicMaterial({map:coneT,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,side:THREE.DoubleSide,opacity:0.13,fog:false});
+    const bulbM=new THREE.MeshBasicMaterial({color:0xff6a5a,fog:false}),cordM=new THREE.MeshBasicMaterial({color:0x050505});C9.bulbs=[];
+    const bulb=(x,y,z,inten,dist)=>{const l=pointLight(x,y-0.15,z,0xff1010,inten,dist);const b=mesh(new THREE.SphereGeometry(0.07,12,10),bulbM,x,y,z);mesh(new THREE.CylinderGeometry(0.006,0.006,8,4),cordM,x,y+4.05,z);
+      const h=new THREE.Sprite(haloM.clone());h.scale.setScalar(1.9);h.position.set(x,y,z);LVL.add(h);const h2=new THREE.Sprite(haloM.clone());h2.material.opacity=0.35;h2.scale.setScalar(5.5);h2.position.set(x,y-0.3,z);LVL.add(h2);
+      const cg=new THREE.CylinderGeometry(0.08,1.6,y+0.4,20,1,true);cg.translate(0,-(y+0.4)/2,0);const c=mesh(cg,coneM,x,y,z);c.receiveShadow=false;
+      // drifting mist in the light: a few soft puffs that wander slowly down through the cone
+      const puffs=[];for(let k=0;k<7;k++){const sp=new THREE.Sprite(haloM.clone());sp.material.opacity=0.12;const sc=0.8+rnd()*1.4;sp.scale.setScalar(sc);LVL.add(sp);puffs.push({sp,ph:rnd()*6.28,r:0.2+rnd()*0.9,sp0:0.05+rnd()*0.08});}
+      C9.bulbs.push({l,b,h,h2,puffs,x,y,z,base:inten,t:rnd()*3});};
+    for(let z=-6;z>L;z-=16)bulb(W/2,3.6,z,1.7,15);bulb(W/2,2.9,L-5,1.2,8);
     interDoor(1.5,L-7.9,MAT.dark);wblock(-0.5,0,L-8.2,1.35,2.45,L-7.9,MAT.dark);wblock(2.65,0,L-8.2,W+0.5,2.45,L-7.9,MAT.dark);
     const snd=interSound(55,0.04,500);
     const bend=(s,t,ph)=>{const p=s.p,b=s.base,oz=s.m.position.z;for(let i=0;i<p.count;i++){const z=b[i*3+2]+oz,x=b[i*3];p.array[i*3+1]=c9wave(z,t+ph)+c9roll(z,t+ph)*x;}p.needsUpdate=true;s.g.computeVertexNormals();};
     CH.step=dt=>{snd();const t=performance.now()/1000;bend(C9.main,t,0);
+      for(const B of C9.bulbs){B.t-=dt;let k=1;if(B.t<=0){B.t=0.05+rnd()*(rnd()<0.85?2.5:0.15);B.f=rnd()<0.12?0.35+rnd()*0.3:0.9+rnd()*0.1;}k=B.f||1;
+        B.l.intensity=B.base*k;B.h.material.opacity=k;B.h2.material.opacity=0.35*k;B.b.position.x=B.x+Math.sin(t*0.6+B.z)*0.03;
+        for(const q of B.puffs){const u=(t*q.sp0+q.ph/6.28)%1;q.sp.position.set(B.x+Math.cos(q.ph+t*0.2)*q.r*(0.3+u),B.y-0.3-u*(B.y+0.2),B.z+Math.sin(q.ph+t*0.17)*q.r*(0.3+u));q.sp.material.opacity=0.13*k*Math.sin(u*Math.PI);}}
       for(const f of C9.seg){const z=(f.z0+f.z1)/2;f.y=c9wave(z,t)+c9roll(z,t)*(P.pos.x-W/2);}
       for(const s of C9.others)bend(s,t,s.ph);
       for(const w of C9.walls){if(w.s){const yy=c9wave(w.z,t+w.s.ph);w.g.position.y=yy;continue;}const yy=c9wave(w.z,t);w.g.position.y=yy;w.g.rotation.z=c9roll(w.z,t);w.W.y0=yy;w.W.y1=yy+2.7;}};}};
