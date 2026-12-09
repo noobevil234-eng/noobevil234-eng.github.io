@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 46 · LIGHTER SCHOOL</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 47 · SMOOTHER</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -61,8 +61,8 @@ const $=s=>document.querySelector(s),V3=THREE.Vector3,clamp=(v,a,b)=>v<a?a:v>b?b
 const COARSE=matchMedia('(pointer:coarse)').matches;
 const renderer=new THREE.WebGLRenderer({canvas:$('#c'),antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,COARSE?1.5:2));renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.xr.enabled=true;
-try{renderer.xr.setFramebufferScaleFactor(1.35);}catch(e){}
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.xr.enabled=true;
+try{renderer.xr.setFramebufferScaleFactor(1.0);}catch(e){}
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;   // filmic contrast, no harsh clipping
 // slate blue-grey ambient + light fog: rooms, walls and doorways stay faintly readable without the torch
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x14171d);scene.fog=new THREE.FogExp2(0x14171d,0.025);
@@ -113,7 +113,7 @@ function mesh(geo,mat,x,y,z,cast){const m=new THREE.Mesh(geo,mat);m.position.set
 function block(x0,y0,z0,x1,y1,z1,mat,solid=true,uv=1){const w=x1-x0,h=y1-y0,d=z1-z0;const g=box(w,h,d);
   if(mat&&mat.map){const uvA=g.attributes.uv,pos=g.attributes.position,nor=g.attributes.normal;for(let i=0;i<uvA.count;i++){const nx=Math.abs(nor.getX(i)),ny=Math.abs(nor.getY(i));const px=pos.getX(i)+x0+w/2,py=pos.getY(i)+y0+h/2,pz=pos.getZ(i)+z0+d/2;
     if(ny>.5)uvA.setXY(i,px/2*uv,pz/2*uv);else if(nx>.5)uvA.setXY(i,pz/2*uv,py/2.8*uv);else uvA.setXY(i,px/2*uv,py/2.8*uv);}}
-  const m=mesh(g,mat,x0+w/2,y0+h/2,z0+d/2);if(solid)WALLS.push({x0,y0,z0,x1,y1,z1});return m;}
+  const m=mesh(g,mat,x0+w/2,y0+h/2,z0+d/2);m.userData.blk=1;if(solid)WALLS.push({x0,y0,z0,x1,y1,z1});return m;}
 const WT=0.15;
 // walls taller than a room (the gym): the texture's skirting band would repeat halfway up, so above 2.8 m the wall uses
 // only the plain upper part of its texture
@@ -326,7 +326,7 @@ const PHONE=(()=>{const g=new THREE.Group();
   const ocv=document.createElement('canvas');ocv.width=64;ocv.height=40;const otex=new THREE.CanvasTexture(ocv);const outer=new THREE.Mesh(new THREE.PlaneGeometry(0.022,0.014),new THREE.MeshBasicMaterial({map:otex}));outer.position.set(0,0.04,-0.0117);outer.rotation.set(0,Math.PI,Math.PI);lid.add(outer);
   const lens=new THREE.Mesh(new THREE.CylinderGeometry(0.0035,0.0035,0.002,12),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xfff8e0,emissiveIntensity:0}));lens.rotation.x=Math.PI/2;lens.position.set(0,0.07,-0.0118);lid.add(lens);
   const spot=new THREE.SpotLight(0xf4f2ff,0,16,0.48,0.55,1.6);const tgt=new THREE.Object3D();spot.target=tgt;
-  spot.castShadow=true;spot.shadow.mapSize.set(1024,1024);spot.shadow.camera.near=0.08;spot.shadow.bias=-0.0008;spot.shadow.radius=2;
+  spot.castShadow=true;spot.shadow.mapSize.set(512,512);spot.shadow.camera.near=0.08;spot.shadow.bias=-0.0008;spot.shadow.radius=2;
   const glow=new THREE.PointLight(0x99bbff,0.25,1.2,2);glow.position.set(0,0.05,0.05);lid.add(glow);
   return {g,lid,cv,tex,ocv,otex,spot,glow,lens,keys,keyGlow,held:false,msgs:[],open:0,want:0,wasOpen:false};})();
 // how open the phone is: 0 = shut, 1 = open (the lid tips back a little past straight, like a real one)
@@ -2483,7 +2483,20 @@ function clearLevel(){if(CH.onClear){try{CH.onClear();}catch(_){}CH.onClear=null
 function loadChapter(n){clearLevel();
   // the long recordings (the song, the announcement, the alarm, the screaming) only stay in memory while you're in the school
   if(n!==7&&typeof SONG!=='undefined')for(const X of [SONG,ANNOUNCE,ALARM,SCREAM]){X.buf=null;X.req=false;}const C=CHAPTERS[n];CH.n=n;CH.name=C.name;P.flags.chapter=n;CH.spawn=C.spawn.clone();CH.yaw=C.yaw;
-  NAVB=C.nav;setEnv(C.env);C.build();if(n>1)spawnLoot(n);fixLevel();placeAt(CH.spawn,CH.yaw);warmLevel();}
+  NAVB=C.nav;setEnv(C.env);C.build();if(n>1)spawnLoot(n);fixLevel();mergeStatic();lightPoolScan();placeAt(CH.spawn,CH.yaw);warmLevel();}
+function mergeStatic(){if(CH.n===9)return;const groups=new Map();
+  for(const o of LVL.children.slice()){if(!o.isMesh||!o.userData.blk||o.children.length||!o.visible)continue;const m=o.material,g=o.geometry;
+    if(!m||Array.isArray(m)||m.transparent||!g.index||!g.attributes.uv||!g.attributes.normal)continue;
+    const key=m.map?'t'+m.uuid:[m.type,m.color.getHex(),m.roughness,m.metalness,m.emissive?m.emissive.getHex():0,m.emissiveIntensity,m.side,m.flatShading].join('|');
+    let G=groups.get(key);if(!G)groups.set(key,G={mat:m,list:[]});G.list.push(o);}
+  const nm=new THREE.Matrix3(),tv=new V3();
+  for(const {mat,list} of groups.values()){if(list.length<2)continue;let nv=0,ni=0;for(const o of list){nv+=o.geometry.attributes.position.count;ni+=o.geometry.index.count;}
+    const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),uv=new Float32Array(nv*2),idx=nv>65535?new Uint32Array(ni):new Uint16Array(ni);let v=0,k=0;
+    for(const o of list){o.updateMatrix();const g=o.geometry,Pa=g.attributes.position,N=g.attributes.normal,U=g.attributes.uv,I=g.index,M=o.matrix;nm.getNormalMatrix(M);
+      for(let i=0;i<Pa.count;i++){tv.fromBufferAttribute(Pa,i).applyMatrix4(M);pos.set([tv.x,tv.y,tv.z],(v+i)*3);tv.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();nor.set([tv.x,tv.y,tv.z],(v+i)*3);uv[(v+i)*2]=U.getX(i);uv[(v+i)*2+1]=U.getY(i);}
+      for(let i=0;i<I.count;i++)idx[k+i]=I.getX(i)+v;v+=Pa.count;k+=I.count;LVL.remove(o);g.dispose();}
+    const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));G.setAttribute('normal',new THREE.BufferAttribute(nor,3));G.setAttribute('uv',new THREE.BufferAttribute(uv,2));G.setIndex(new THREE.BufferAttribute(idx,1));G.computeBoundingSphere();G.computeBoundingBox();
+    const mm=new THREE.Mesh(G,mat);mm.receiveShadow=true;mm.userData.merged=1;LVL.add(mm);}}
 function warmLevel(){try{const T=new Set();scene.traverse(o=>{const ms=Array.isArray(o.material)?o.material:o.material?[o.material]:[];for(const m of ms)for(const k in m){const v=m[k];if(v&&v.isTexture&&v.image)T.add(v);}});for(const t of T)renderer.initTexture(t);renderer.compile(scene,camera);}catch(e){}}
 // ---------- tidy a freshly built level: nothing sunk into, floating over or poking through anything ----------
 // 1) signs and posters that ended up inside a wall come out to its surface
@@ -2517,16 +2530,20 @@ function fixLevel(){if(CH.n===9)return;LVL.updateMatrixWorld(true);const en=new 
   const RC=new THREE.Raycaster(),DN=new V3(0,-1,0),hit=(o,d,far)=>{RC.set(o,d);RC.far=far;const h=RC.intersectObjects(meshes,false);return h.length?h[0]:null;};
   const surf=(x,y,z)=>{const h=hit(new V3(x,y,z),DN,6);return h?y-h.distance:-99;};
   for(const p of PROPS){if(p.hand>=0||p.slot>=0||p.chest||p.holster||p.sling||!p.rest)continue;
-    for(let pass=0;pass<2;pass++){p.m.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(p.m),cc=bb.getCenter(new V3()),hh=bb.max.y-bb.min.y;
+    for(let pass=0;pass<4;pass++){p.m.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(p.m),cc=bb.getCenter(new V3()),hh=bb.max.y-bb.min.y;
       let sy=surf(cc.x,bb.max.y+0.03,cc.z),gap=bb.min.y-sy;
       if(sy>-50&&gap>=0.12&&pass===0){   // left in mid-air: look for a surface at the height it was meant to be at
         let best=null;for(let r=0.15;r<=1.21&&!best;r+=0.15)for(let a=0;a<6.28;a+=0.52){const x=cc.x+Math.cos(a)*r,z=cc.z+Math.sin(a)*r,y2=surf(x,bb.min.y+0.12,z);if(y2>-50&&Math.abs(y2-bb.min.y)<0.1){best={x,z};break;}}
         if(best){p.m.position.x+=best.x-cc.x;p.m.position.z+=best.z-cc.z;continue;}}
       if(sy>-50&&gap>-0.12&&Math.abs(gap)>0.002)p.m.position.y-=gap-0.002;
-      // poking into a wall: step back out of it
-      p.m.updateMatrixWorld(true);const b2=new THREE.Box3().setFromObject(p.m),c2=b2.getCenter(new V3()),sz=b2.getSize(new V3()),mid=new V3(c2.x,(b2.min.y+b2.max.y)/2,c2.z);let moved=false;
-      for(const [dx,dz,half] of [[1,0,sz.x/2],[-1,0,sz.x/2],[0,1,sz.z/2],[0,-1,sz.z/2]]){const h=hit(mid,new V3(dx,0,dz),2);if(h&&h.distance<half+0.005){const back=half-h.distance+0.01;p.m.position.x-=dx*back;p.m.position.z-=dz*back;moved=true;}}
-      if(!moved)break;}}}
+      // poking into a wall: step back out of it (a long thing that can't fit that way round gets turned)
+      const pokes=()=>{p.m.updateMatrixWorld(true);const b2=new THREE.Box3().setFromObject(p.m),c2=b2.getCenter(new V3()),sz=b2.getSize(new V3()),mid=new V3(c2.x,(b2.min.y+b2.max.y)/2,c2.z),out=[];
+        for(const [dx,dz,half] of [[1,0,sz.x/2],[-1,0,sz.x/2],[0,1,sz.z/2],[0,-1,sz.z/2]]){const h=hit(mid,new V3(dx,0,dz),2);if(h&&h.distance<half+0.005)out.push([dx,dz,half-h.distance+0.01]);}return out;};
+      let pk=pokes();if(!pk.length)break;
+      const both=pk.some(a=>pk.some(b=>a[0]===-b[0]&&a[1]===-b[1]&&(a[0]||a[1])));
+      if(both){const y0=p.m.rotation.y;let ok=false;for(const dy of [Math.PI/2,Math.PI/4,-Math.PI/4,Math.PI/8,-Math.PI/8]){p.m.rotation.y=y0+dy;if(!pokes().length){ok=true;break;}}if(!ok)p.m.rotation.y=y0;pk=pokes();}
+      for(const [dx,dz,back] of pk){p.m.position.x-=dx*back;p.m.position.z-=dz*back;}
+      if(!pk.length)break;}}}
 // fade to black around your head (chapter changes, endings)
 const FADE=(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(0.25,16,12),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0,side:THREE.BackSide,depthTest:false,depthWrite:false,fog:false}));
   m.renderOrder=1002;m.visible=false;camera.add(m);return {m,a:0,to:0};})();
@@ -2570,6 +2587,16 @@ function fence(x0,y0,z0,x1,y1,z1){WALLS.push({x0,y0,z0,x1,y1,z1,ghost:true});}  
 // a ramp along x: floor height goes from ya at xa to yb at xb
 function rampX(z0,z1,xa,xb,ya,yb,mat){const x0=Math.min(xa,xb),x1=Math.max(xa,xb);FLOORS.push({x0,z0,x1,z1,rampX:true,xa,xb,ya,yb});
   const n=Math.max(1,Math.round(Math.abs(yb-ya)/0.2));for(let i=0;i<n;i++){const t0=i/n,t1=(i+1)/n,xx0=xa+(xb-xa)*t0,xx1=xa+(xb-xa)*t1,yy=ya+(yb-ya)*(t0+t1)/2;block(Math.min(xx0,xx1),Math.min(ya,yb)-0.3,z0,Math.max(xx0,xx1),yy,z1,mat||MAT.conc,false);}}
+// Every light in the scene costs every pixel on the headset, and the school alone has over 30 lamps. So only 8 real
+// lights exist: each frame they take on the settings of the 8 lamps that matter most where you are. The lamps themselves
+// stay in the level (hidden) so everything that flickers or switches them still works.
+const LPOOL={n:8,L:[],src:[],h:new V3()};
+for(let i=0;i<LPOOL.n;i++){const l=new THREE.PointLight(0xffffff,0,1,2);scene.add(l);LPOOL.L.push(l);}
+function lightPoolScan(){LPOOL.src.length=0;LVL.traverse(o=>{if(o.isPointLight){LPOOL.src.push(o);o.visible=false;if(!o.userData.wp)o.userData.wp=new V3();}});}
+function lightPoolStep(){const S=LPOOL.src,h=playerHead(LPOOL.h);
+  for(const o of S){if(o.visible)o.visible=false;o.getWorldPosition(o.userData.wp);o.userData.sc=o.intensity>0.001?o.userData.wp.distanceTo(h)-Math.min(o.distance||10,12)*0.6:1e9;}
+  S.sort((a,b)=>a.userData.sc-b.userData.sc);
+  for(let i=0;i<LPOOL.n;i++){const l=LPOOL.L[i],o=S[i];if(o&&o.userData.sc<1e8){l.position.copy(o.userData.wp);l.color.copy(o.color);l.intensity=o.intensity;l.distance=o.distance;l.decay=o.decay;}else l.intensity=0;}}
 function pointLight(x,y,z,col,inten,dist){const l=new THREE.PointLight(col,inten,dist,2);l.position.set(x,y,z);LVL.add(l);return l;}
 // a glowing panel (signs, windows, screens)
 function glow(w,h,col,x,y,z,ry){const m=mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:col,fog:true}),x,y,z);m.rotation.y=ry||0;m.receiveShadow=false;return m;}
@@ -3765,7 +3792,7 @@ function c9door(){const S=C9.st,segs=C9.segs;let k=S.k,i=S.i+48;if(i>segs[k].len
   const fr=colMat(0x1a0606,{roughness:0.5});for(const [x,w] of [[-0.62,0.15],[0.62,0.15]]){const b=new THREE.Mesh(box(w,2.4,0.24),fr);b.position.set(x,1.2,0);g.add(b);}const tp=new THREE.Mesh(box(1.4,0.2,0.24),fr);tp.position.set(0,2.4,0);g.add(tp);
   const D=makeDoor(0,0,0,'x',1,{locked:true,front:true,metal:true});LVL.remove(D.pivot);D.pivot.position.set(-0.5,0,0);g.add(D.pivot);EXIT.door=D;EXIT.try=interExit;
   const l=new THREE.PointLight(0xff3020,1.2,7,2);l.position.set(0,2.2,1.2);g.add(l);
-  C9.door={g,k:0};stinger();sms('UNKNOWN','fine. there. go on then, get the fuck out.');setTimeout(()=>say('door9',true),3000);}
+  C9.door={g,k:0};lightPoolScan();stinger();sms('UNKNOWN','fine. there. go on then, get the fuck out.');setTimeout(()=>say('door9',true),3000);}
 
 // ---------- your own voice: you talk to yourself, out loud, when things happen (spoken if the device can, always subtitled) ----------
 const VL={
@@ -3847,17 +3874,17 @@ function autoVR(n){setTimeout(()=>{if(XR.on||renderer.xr.isPresenting)return;if(
 $('#bvr').onclick=()=>startGame(true);
 let vrPending=false;
 async function enterVR(){if(vrPending||renderer.xr.isPresenting)return;vrPending=true;setTimeout(()=>vrPending=false,2400);try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);
-  camera.position.set(0,0,0);XR.on=true;try{renderer.xr.setFoveation&&renderer.xr.setFoveation(0.2);}catch(e){}const wake=()=>{try{ac&&ac.resume();}catch(_){}};s.addEventListener('selectstart',wake);s.addEventListener('squeezestart',wake);s.addEventListener('end',()=>{XR.on=false;if(state==='play'||state==='dead'){location.reload();}});setTimeout(attachWatch,500);}catch(e){showErr('VR could not start: '+e.message);}}
+  camera.position.set(0,0,0);XR.on=true;try{if(renderer.xr.setFoveation)renderer.xr.setFoveation(1);const bl=s.renderState&&s.renderState.baseLayer;if(bl&&'fixedFoveation' in bl)bl.fixedFoveation=1;}catch(e){}const wake=()=>{try{ac&&ac.resume();}catch(_){}};s.addEventListener('selectstart',wake);s.addEventListener('squeezestart',wake);s.addEventListener('end',()=>{XR.on=false;if(state==='play'||state==='dead'){location.reload();}});setTimeout(attachWatch,500);}catch(e){showErr('VR could not start: '+e.message);}}
 
 // ---------- film grain ----------
 
 
 // ---------- main loop ----------
 for(const c of scene.children)if(c!==LVL)KEEP3D.add(c);   // everything that lives for the whole game
-buildLevel();detailRooms();buildKeypad(22.25,L4+1.25,1.85,-Math.PI/2,'0413',()=>{P.flags.ch1_stair_open=true;sms('UNKNOWN','down is the only way out. it always fucking was.');});setupStory();fixLevel();
-const clock=new THREE.Clock();let stepAcc=0,hbT=0,grainT=0,uiT=0;
+buildLevel();detailRooms();buildKeypad(22.25,L4+1.25,1.85,-Math.PI/2,'0413',()=>{P.flags.ch1_stair_open=true;sms('UNKNOWN','down is the only way out. it always fucking was.');});setupStory();fixLevel();mergeStatic();lightPoolScan();
+const clock=new THREE.Clock();let stepAcc=0,hbT=0,grainT=0,uiT=0,ENFRM=0;
 renderer.setAnimationLoop(()=>{try{frame();}catch(e){showErr(e);try{renderer.render(scene,camera);}catch(_){}}});
-function frame(){const dt=Math.min(clock.getDelta(),0.05);const wdt=dt*worldScale();unSway();if(P.place&&XR_ON())doPlace();fadeStep(dt);
+function frame(){const dt=Math.min(clock.getDelta(),0.05);lightPoolStep();const wdt=dt*worldScale();unSway();if(P.place&&XR_ON())doPlace();fadeStep(dt);
   if(state==='play'&&!readerOpen)playStep(dt);else if(state==='play'&&XR_ON())xrInput(dt);
   if(state==='dead'&&XR_ON()){const g=XR.src[XR.right]&&XR.src[XR.right].gamepad;if(g&&g.buttons[0]&&g.buttons[0].pressed)restart();}
   doorStep(wdt);dropStep(wdt);goreStep(wdt);
@@ -3895,7 +3922,12 @@ function playStep(dt){let mx=0,my=0;
     PHONE.spot.intensity=P.light&&PHONE.open>0.6?(2.4*(P.battery<10?(rnd()<0.1?0.2:0.8):1)):0;}
   phoneStep(dt);
   if((uiT-=dt)<=0){uiT=0.25;drawPhone();$('#stat').innerHTML=(PHONE.held?'BATTERY '+Math.round(P.battery)+'%<br>':'')+'HEALTH '+Math.max(0,Math.round(P.hp))+(P.run?'<br>RUNNING':'');}
-  drugStep(dt);scratchStep(dt);for(const E of ENEMIES)enemyStep(E,dt*worldScale());for(let i=NOISES.length-1;i>=0;i--){NOISES[i].t-=dt;if(NOISES[i].t<=0)NOISES.splice(i,1);}
+  drugStep(dt);scratchStep(dt);
+  // the Audience and the teachers out of sight (past the draw distance) only think every fourth frame
+  {const ws=dt*worldScale(),R2=CH.cullR?(CH.cullR+4)*(CH.cullR+4):0;ENFRM=(ENFRM+1)&1023;
+    for(const E of ENEMIES){if(R2&&!E.dead&&(E.type==='audience'||E.type==='teacher')){const dx=E.pos.x-P.pos.x,dz=E.pos.z-P.pos.z;
+        if(dx*dx+dz*dz>R2){if(E._ph==null)E._ph=(Math.random()*4)|0;E._acc=(E._acc||0)+ws;if(((ENFRM+E._ph)&3)!==0)continue;const d2=Math.min(E._acc,0.1);E._acc=0;enemyStep(E,d2);continue;}E._acc=0;}
+      enemyStep(E,ws);}}for(let i=NOISES.length-1;i>=0;i--){NOISES[i].t-=dt;if(NOISES[i].t<=0)NOISES.splice(i,1);}
   storyStep();if(CH.step)CH.step(dt);if(CH.rain)rainStep(dt);
   // fear: heartbeat when hurt or something is close
   let near=99;for(const E of ENEMIES)if(!E.dead&&E.state==='chase')near=Math.min(near,E.pos.distanceTo(P.pos));dread=Math.max(dread*Math.exp(-dt*0.25),near<10?1-near/10:0);

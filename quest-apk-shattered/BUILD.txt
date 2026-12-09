@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 46: 60 Audience in the school; chapters swap cleanly.
+# Shattered Static Quest app (Bubblewrap). Build for Update 47: performance (resolution, foveation, light pool, merged level, cheaper shadows).
