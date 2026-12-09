@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 37: red bulbs in mist.
+# Shattered Static Quest app (Bubblewrap). Build for Update 38: glowing red mist.
