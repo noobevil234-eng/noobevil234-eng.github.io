@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 34: faint song in the school.
+# Shattered Static Quest app (Bubblewrap). Build for Update 35: random interludes between chapters.

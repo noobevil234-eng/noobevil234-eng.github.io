@@ -1,7 +1,7 @@
 // Keeps Shattered Static on the headset so it plays with no internet.
 // The page itself is always fetched fresh when online, past the browser's own cache too (so updates show up straight away);
 // the saved copy is used only when there's no connection. Other files are served from the saved copy.
-const CACHE='shattered-v34';
+const CACHE='shattered-v35';
 const FILES=['./','./index.html','./three.min.js','./manifest.webmanifest','./icon-192.png','./icon-512.png','./laugh.mp3','./scream.mp3','./announce.mp3','./alarm.mp3','./ar_shot.mp3','./ar_burst.mp3','./ar_back.mp3','./ar_fwd.mp3','./ar_magin.mp3','./ar_magout.mp3','./school_song.mp3'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).catch(()=>{}).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});

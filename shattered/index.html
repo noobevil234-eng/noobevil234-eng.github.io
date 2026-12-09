@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 34 · SCHOOL SONG</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 35 · SOMEWHERE ELSE</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2448,7 +2448,7 @@ const ENV1={bg:0x14171d,fog:0x14171d,fogD:0.025,sky:0x2c3446,ground:0x0b0a09,hem
 const AMBL=scene.children.find(o=>o.isAmbientLight);
 function setEnv(e){scene.background=new THREE.Color(e.bg);scene.fog.color.setHex(e.fog);scene.fog.density=e.fogD;FOG0.setHex(e.fog);FOGD=e.fogD;
   if(HEMI){HEMI.color.setHex(e.sky);HEMI.groundColor.setHex(e.ground);HEMI.intensity=e.hemi;HEMI_C.setHex(e.sky);HEMI_I=e.hemi;}if(AMBL){AMBL.color.setHex(e.amb);AMBL.intensity=e.ambI;}}
-function clearLevel(){
+function clearLevel(){if(CH.onClear){try{CH.onClear();}catch(_){}CH.onClear=null;}
   for(const p of PROPS.slice())if(p.hand<0&&p.slot<0&&!p.chest&&!p.holster&&!p.sling)consumeProp(p);   // things you didn't take stay behind (a holstered or slung gun comes with you)
   INJ.p=null;for(const D of DOORS)D.grab=null;
   scene.remove(LVL);LVL.traverse(o=>{if(o.geometry)o.geometry.dispose();});LVL=new THREE.Group();scene.add(LVL);
@@ -2470,9 +2470,12 @@ const CARD=(()=>{const cv=document.createElement('canvas');cv.width=1024;cv.heig
 function showCard(title,sub,lines,secs){const x=CARD.cv.getContext('2d');x.clearRect(0,0,1024,512);x.textAlign='center';x.fillStyle='#e6e6e6';x.shadowColor='#600';x.shadowOffsetX=4;
   x.font='bold 64px "Courier New",monospace';x.fillText(title,512,150);x.shadowOffsetX=0;x.fillStyle='#bfc6cc';x.font='34px "Courier New",monospace';x.fillText(sub||'',512,215);
   x.font='26px "Courier New",monospace';x.fillStyle='#9aa4aa';let y=300;for(const l of (lines||[]))for(const ln of wrap(l,52)){x.fillText(ln,512,y);y+=36;}CARD.tex.needsUpdate=true;CARD.T=CARD.t=secs||6;}
-function goChapter(n){if(state==='trans')return;state='trans';FADE.to=1;stinger();
+function goChapter(n,direct){if(state==='trans')return;
+  // now and then the way to the next chapter goes through somewhere else first
+  if(!direct&&n!==5&&CHAPTERS[CH.n]&&!CHAPTERS[CH.n].inter&&Math.random()<INTER_CHANCE){P.flags.interNext=n;n=Math.random()<0.5?8:9;}
+  state='trans';FADE.to=1;stinger();
   setTimeout(()=>{try{loadChapter(n);P.hp=Math.max(P.hp,70);writeSave();}catch(e){showErr(e);}
-    setTimeout(()=>{FADE.to=0;state='play';const C=CHAPTERS[n];showCard(n!==5?'CHAPTER '+(CHNUM[n]||n):'EPILOGUE',C.name,C.cardLines||[],7);if(C.intro)C.intro();},400);},1300);}
+    setTimeout(()=>{FADE.to=0;state='play';const C=CHAPTERS[n];if(C.inter)showCard('...',C.name,C.cardLines||[],6);else showCard(n!==5?'CHAPTER '+(CHNUM[n]||n):'EPILOGUE',C.name,C.cardLines||[],7);if(C.intro)C.intro();},400);},1300);}
 // ---------- rain (outdoors): streaks that fall around you, and the hiss of it ----------
 const RAIN={g:null,pos:null,n:900,snd:null};
 function rainStep(dt){if(!RAIN.g){const pos=new Float32Array(RAIN.n*6);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
@@ -3534,9 +3537,112 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     CH.restore=()=>{if(P.flags.c7_jan&&C7.jan){C7.jan.locked=false;C7.jan.msg=null;}if(P.flags.c7_cut)C7.chain.visible=false;};}};
 LOOT[7]=[[1.5,0.55],[12,0.72,9.2],[20.4,0.72,10.5],[26,0.02,11],[35,0.57,12],[16,0.82,-1],[24,0.02,-1],[38,0.02,-8],[6,0.97,0.8],[31,0.02,5]];
 
+// ---------- interludes: sometimes, between two chapters, you end up somewhere else first. Long halls with one door at the end. ----------
+const INTER_CHANCE=0.4;
+function interExit(){const n=P.flags.interNext||2;delete P.flags.interNext;goChapter(n,true);}
+function interDoor(x,z,mat){block(x-0.15,0,z-0.12,x,2.3,z+0.12,mat);block(x+1,0,z-0.12,x+1.15,2.3,z+0.12,mat);block(x-0.15,2.15,z-0.12,x+1.15,2.45,z+0.12,mat);
+  EXIT.door=makeDoor(x,0,z,'x',1,{locked:true,front:true,metal:true});EXIT.try=interExit;}
+function interDrone(f0,vol,lp){if(!ac)return null;const g=ac.createGain();g.gain.setValueAtTime(0.0001,ac.currentTime);g.gain.exponentialRampToValueAtTime(vol,ac.currentTime+4);const fl=ac.createBiquadFilter();fl.type='lowpass';fl.frequency.value=lp;fl.connect(g);g.connect(master);
+  const os=[f0,f0*1.007,f0*1.5].map((f,i)=>{const o=ac.createOscillator();o.type=i===2?'sine':'sawtooth';o.frequency.value=f;o.connect(fl);o.start();return o;});
+  return ()=>{try{g.gain.setTargetAtTime(0.0001,ac.currentTime,0.3);os.forEach(o=>o.stop(ac.currentTime+1.5));}catch(_){}};}
+function interSound(f0,vol,lp){let stop=null;CH.onClear=()=>{if(stop)stop();};return ()=>{if(!stop&&ac)stop=interDrone(f0,vol,lp);};}
+
+// ----- a reaching hand and arm: the arm hangs down from the wrist, so the group's origin is the wrist -----
+const IHAND_MAT=new THREE.MeshStandardMaterial({color:0x8c8078,roughness:0.85});
+function ihand(sc){const g=new THREE.Group(),M=IHAND_MAT;g.scale.setScalar(sc||1);
+  const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.038,0.05,1.6,8),M);arm.position.y=-0.8;g.add(arm);
+  const palm=new THREE.Mesh(box(0.085,0.1,0.032),M);palm.position.y=0.055;g.add(palm);const F=[];
+  for(let i=0;i<4;i++){let par=new THREE.Group();par.position.set(-0.03+i*0.02,0.105,0);g.add(par);const segs=[];
+    for(let j=0;j<3;j++){const s=new THREE.Group();if(j)s.position.y=[0,0.042,0.032][j];par.add(s);const b=new THREE.Mesh(box(0.016,[0.045,0.034,0.026][j],0.016),M);b.position.y=[0.045,0.034,0.026][j]/2;s.add(b);segs.push(s);par=s;}F.push(segs);}
+  const th=new THREE.Group();th.position.set(0.045,0.03,0.01);th.rotation.z=-0.7;g.add(th);const tb=new THREE.Mesh(box(0.018,0.06,0.018),M);tb.position.y=0.03;th.add(tb);
+  g.userData={F,th};return g;}
+function ihandPose(h,c){for(const segs of h.userData.F)segs.forEach((s,j)=>{s.rotation.x=c*(j?1.1:0.8);});h.userData.th.rotation.x=c*0.6;}
+
+// ----- the chain-link hall: the floor is a fence laid flat over nothing, and the hands come up through it -----
+function chainTex(){return cvTex(128,128,(x,W,H)=>{x.clearRect(0,0,W,H);x.strokeStyle='#9aa0a4';x.lineWidth=9;
+  for(let k=-2;k<=2;k++){x.beginPath();x.moveTo(k*W/2,0);x.lineTo(k*W/2+W,H);x.stroke();x.beginPath();x.moveTo(k*W/2+W,0);x.lineTo(k*W/2,H);x.stroke();}},[12,220]);}
+const C8={};
+CHAPTERS[8]={name:'Somewhere Else',inter:true,cardLines:['This isn\'t where the stairs go.'],spawn:new V3(1.7,0,1.0),yaw:0,nav:{x0:-1,z0:-64,w:6,h:68},
+  env:{bg:0x020203,fog:0x070506,fogD:0.07,sky:0x3a2c2c,ground:0x080404,hemi:0.55,amb:0x1c1416,ambI:1.3},
+  intro(){setTimeout(()=>{if(CH.n===8)sms('UNKNOWN','don\'t look down. they don\'t like being looked at.');},6000);},
+  build(){const L=-60,W=3.4,cm=colMat(0x1a1918,{roughness:0.95}),tex=chainTex();
+    // the fence floor (you walk on it), the steel it's tied to, and nothing at all underneath
+    const fm=new THREE.MeshStandardMaterial({map:tex,transparent:true,alphaTest:0.35,side:THREE.DoubleSide,metalness:0.6,roughness:0.5});
+    const fl=mesh(new THREE.PlaneGeometry(W,62),fm,W/2,0.01,(L+2)/2);fl.rotation.x=-Math.PI/2;fl.receiveShadow=false;FLOORS.push({x0:0,z0:L,x1:W,z1:2,y:0});
+    for(let z=2;z>=L;z-=2)mesh(box(W,0.06,0.06),MAT.metal,W/2,-0.04,z);mesh(box(0.08,0.12,62),MAT.metal,0.04,-0.06,(L+2)/2);mesh(box(0.08,0.12,62),MAT.metal,W-0.04,-0.06,(L+2)/2);
+    ground(-0.5,1.6,W+0.5,4,0,MAT.conc);ground(-0.5,L-3,W+0.5,L,0,MAT.conc);
+    // walls and a low ceiling; it goes on a long way
+    wblock(-0.3,-6,L-3,0,3,4,cm);wblock(W,-6,L-3,W+0.3,3,4,cm);block(-0.3,3,L-3,W+0.3,3.2,4,cm,false);wblock(-0.3,0,4,W+0.3,3,4.3,cm);
+    interDoor(1.2,L-3.1,cm);wblock(-0.3,0,L-3.25,1.05,3,L-3,cm);wblock(2.35,0,L-3.25,W+0.3,3,L-3,cm);block(1.05,2.45,L-3.25,2.35,3,L-3,cm);
+    // the lights: a few cages along the ceiling that can't decide whether to work, and a red glow from the pit
+    C8.lights=[];for(let z=-4;z>L;z-=11){const l=pointLight(W/2,2.8,z,0xffe0c0,0.9,9);const fix=mesh(box(0.5,0.06,0.18),new THREE.MeshBasicMaterial({color:0xfff0d8}),W/2,2.96,z);C8.lights.push({l,fix,t:rnd()*2});}
+    pointLight(W/2,-3.5,-18,0x801010,1.6,16);pointLight(W/2,-3.5,-44,0x801010,1.6,16);
+    mesh(box(W,0.1,64),new THREE.MeshBasicMaterial({color:0x0a0101}),W/2,-6,(L+2)/2);
+    // the hands: some always deep down there, slowly reaching; the rest come up through the fence and go back under
+    C8.hands=[];C8.deep=[];for(let i=0;i<34;i++){const h=ihand(1.2);h.visible=false;LVL.add(h);C8.hands.push({h,st:0,t:0.5+rnd()*4,x:0,z:0,top:0,rattled:false});}
+    for(let i=0;i<16;i++){const h=ihand(1.1);h.position.set(0.3+rnd()*(W-0.6),-1.4-rnd()*1.6,-2-rnd()*56);h.rotation.set((rnd()-0.5)*0.4,rnd()*6,(rnd()-0.5)*0.4);LVL.add(h);C8.deep.push({h,y0:h.position.y,ph:rnd()*6});}
+    const snd=interSound(41,0.05,300);
+    CH.step=dt=>{snd();const t=performance.now()/1000,pz=P.pos.z,px=P.pos.x;
+      for(const L2 of C8.lights){L2.t-=dt;if(L2.t<=0){const on=rnd()<0.7;L2.t=on?0.4+rnd()*2.5:0.05+rnd()*0.2;L2.l.intensity=on?0.9:0;L2.fix.visible=on;}}
+      for(const d of C8.deep){if(Math.abs(d.h.position.z-pz)>22)continue;d.h.position.y=d.y0+Math.sin(t*0.7+d.ph)*0.25;ihandPose(d.h,0.5+0.45*Math.sin(t*1.3+d.ph));}
+      for(const H of C8.hands){H.t-=dt;const h=H.h;
+        if(H.st===0){if(H.t>0)continue;   // pick a place to come up: often just ahead of you
+          const near=rnd()<0.45;H.z=near?pz-0.6-rnd()*3.5:pz+4-rnd()*20;H.x=near?clamp(px+(rnd()-0.5)*1.6,0.25,3.15):0.25+rnd()*2.9;if(H.z>1.4||H.z<-59)continue;
+          H.top=0.25+rnd()*0.75;h.position.set(H.x,-1.4,H.z);h.rotation.set((rnd()-0.5)*0.5,rnd()*6.28,(rnd()-0.5)*0.5);h.visible=true;H.st=1;H.t=0.35+rnd()*0.4;H.T=H.t;H.rattled=false;}
+        else if(H.st===1){const k=1-Math.max(0,H.t)/H.T,e=1-Math.pow(1-k,3);h.position.y=-1.4+(H.top+1.4)*e;ihandPose(h,0.1);
+          if(!H.rattled&&h.position.y>-0.05){H.rattled=true;if(ac&&Math.abs(H.z-pz)<9){const pan=clamp((H.x-px)/3,-1,1);nz(now(),0.18,3800,6,0.09*(1-Math.abs(H.z-pz)/9));tone(now(),620+rnd()*300,0.12,0.03,'square');}
+            if(Math.hypot(H.x-px,H.z-pz)<0.6){for(let i=0;i<2;i++)vrHaptic(i,0.7,120);dread=Math.min(1,dread+0.25);}}
+          if(H.t<=0){H.st=2;H.t=1+rnd()*2.4;}}
+        else if(H.st===2){const c=0.5+0.5*Math.sin(t*(5+rnd())+H.x*7);ihandPose(h,c);h.rotation.y+=Math.sin(t*3+H.z)*dt*1.5;h.position.y=H.top+Math.sin(t*4+H.x)*0.04;if(H.t<=0){H.st=3;H.t=0.5+rnd()*0.4;H.T=H.t;H.rattled=false;}}
+        else if(H.st===3){const k=1-Math.max(0,H.t)/H.T;h.position.y=H.top-(H.top+1.6)*k*k;ihandPose(h,0.2);
+          if(!H.rattled&&h.position.y<0){H.rattled=true;if(ac&&Math.abs(H.z-pz)<9)nz(now(),0.14,3400,6,0.06*(1-Math.abs(H.z-pz)/9));}
+          if(H.t<=0){H.st=0;h.visible=false;H.t=rnd()*1.6;}}}};}};
+
+// ----- the black hall: a long black floor that rolls like water, and more floors on every side of you, upside down -----
+const C9={};
+const SAYS=[['YOU\'RE','USELESS'],['NOBODY','LIKES YOU'],['YOU RUIN','EVERYTHING'],['IT\'S YOUR','FAULT'],['PATHETIC'],['YOU\'LL NEVER','BE ENOUGH'],['NO ONE','IS COMING'],['YOU\'RE A','DISAPPOINTMENT'],['STOP','PRETENDING'],['THEY ALL','LAUGH AT YOU'],['WORTHLESS'],['YOU NEVER','FINISH ANYTHING']];
+function c9wave(z,t){const L=C9.L,env=clamp((2-z)/10,0,1)*clamp((z-L-4)/10,0,1),a=(0.18+0.5*clamp((2-z)/(2-L),0,1))*env;
+  return a*Math.sin(z*0.42-t*1.15)+a*0.35*Math.sin(z*0.17+t*0.6);}
+function c9roll(z,t){const env=clamp((2-z)/10,0,1)*clamp((z-C9.L-4)/10,0,1);return 0.07*env*Math.sin(z*0.23+t*0.8);}
+function c9tex(){return cvTex(128,128,(x,W,H)=>{x.fillStyle='#020202';x.fillRect(0,0,W,H);x.strokeStyle='#1d1d22';x.lineWidth=2;x.strokeRect(1,1,W-2,H-2);},[2,36]);}
+CHAPTERS[9]={name:'Somewhere Else',inter:true,cardLines:['The floor isn\'t where you left it.'],spawn:new V3(2,0,1.0),yaw:0,nav:{x0:-1,z0:-80,w:7,h:84},
+  env:{bg:0x000000,fog:0x000000,fogD:0.05,sky:0x46464e,ground:0x000000,hemi:0.6,amb:0x1a1a20,ambI:1.4},
+  intro(){setTimeout(()=>{if(CH.n===9)sms('UNKNOWN','read them. all of them. they\'re true.');},5000);},
+  build(){const L=C9.L=-72,W=4,tex=c9tex(),fm=new THREE.MeshStandardMaterial({map:tex,roughness:0.25,metalness:0.2,side:THREE.DoubleSide});
+    // a deforming strip: rows of vertices along z, bent each frame
+    const strip=(w,len,rows,mat)=>{const g=new THREE.PlaneGeometry(w,len,4,rows);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat);m.receiveShadow=false;LVL.add(m);
+      const p=g.attributes.position,base=new Float32Array(p.array);return {m,g,p,base};};
+    C9.main=strip(W,(4-L)+4,((4-L)+4)*2,fm);C9.main.m.position.set(W/2,0,(L+2)/2-1);
+    // the walkable floor is cut into half-metre slices that follow the same wave
+    C9.seg=[];for(let z=4;z>L-4;z-=0.5){const f={x0:0,z0:z-0.5,x1:W,z1:z,y:0};FLOORS.push(f);C9.seg.push(f);}
+    ground(-0.5,4,W+0.5,7,0,MAT.dark);ground(-0.5,L-8,W+0.5,L-4,0,MAT.dark);
+    // you can't step off the edge (it's further down than you'd think)
+    WALLS.push({x0:-0.4,y0:-9,z0:L-8,x1:0,y1:9,z1:7},{x0:W,y0:-9,z0:L-8,x1:W+0.4,y1:9,z1:7},{x0:-0.4,y0:-9,z0:7,x1:W+0.4,y1:9,z1:7.4});
+    // the other floors: overhead and upside down, on their sides, tipped over in the dark, all rolling the same way
+    C9.others=[];for(const [x,y,z,rx,rz,ph] of [[W/2,6.5,0,0,Math.PI,1.3],[-4,2.5,0,0,-Math.PI/2,2.1],[W+4,2.5,0,0,Math.PI/2,0.7],[-9,7,-6,0.15,2.4,3.2],[W+9,-5,-4,-0.1,0.6,4.4],[W/2,-9,-10,0.08,0.1,5.1],[-7,-4,-12,-0.12,-0.9,2.6],[W+8,8,-14,0.1,-2.6,1.8]]){
+      const s=strip(W,(4-L),Math.round((4-L)),fm);s.m.position.set(x,y,z+(L+2)/2);s.m.rotation.set(rx,0,rz);s.ph=ph;C9.others.push(s);}
+    // a few walls standing on the floor (and on the ones upside down), and what's written on them
+    const wm=colMat(0x0c0c0e,{roughness:0.6}),says=SAYS.slice().sort(()=>Math.random()-0.5);C9.walls=[];let si=0;
+    for(const [z,side] of [[-8,0],[-15,1],[-23,0],[-31,1],[-38,0],[-46,1],[-53,0],[-61,1]]){const w=1.6+rnd()*0.6,x0=side?W-w:0,g=new THREE.Group();g.position.set(x0+w/2,0,z);LVL.add(g);
+      const sl=new THREE.Mesh(box(w,2.7,0.22),wm);sl.position.y=1.35;g.add(sl);const tx=says[si++%says.length];
+      const sg=new THREE.Mesh(new THREE.PlaneGeometry(w-0.2,0.9),new THREE.MeshBasicMaterial({map:signTex(tx,'#d8d0d0','#0c0c0e',384,160),fog:true}));sg.position.set(0,1.6,0.115);g.add(sg);
+      const W2={x0:x0,y0:0,z0:z-0.11,x1:x0+w,y1:2.7,z1:z+0.11};WALLS.push(W2);C9.walls.push({g,W:W2,z,x:x0+w/2});}
+    for(const s of C9.others.slice(0,3))for(let k=0;k<3;k++){const z=-10-k*20-rnd()*6,g=new THREE.Group(),sl=new THREE.Mesh(box(1.8,2.7,0.22),wm);sl.position.y=1.35;g.add(sl);
+      const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.6,0.9),new THREE.MeshBasicMaterial({map:signTex(says[si++%says.length],'#d8d0d0','#0c0c0e',384,160),fog:true}));sg.position.set(0,1.6,0.115);g.add(sg);
+      g.position.set((rnd()-0.5)*1.5,0,z-(L+2)/2);s.m.add(g);C9.walls.push({g,z:z,x:null,s});}
+    // pale strips of light far above, and one over the door
+    for(let z=-6;z>L;z-=16)pointLight(W/2,4.5,z,0xd8dcff,1.0,14);pointLight(W/2,3,L-5,0xffffff,0.9,7);
+    interDoor(1.5,L-7.9,MAT.dark);wblock(-0.5,0,L-8.2,1.35,2.45,L-7.9,MAT.dark);wblock(2.65,0,L-8.2,W+0.5,2.45,L-7.9,MAT.dark);
+    const snd=interSound(55,0.04,500);
+    const bend=(s,t,ph)=>{const p=s.p,b=s.base,oz=s.m.position.z;for(let i=0;i<p.count;i++){const z=b[i*3+2]+oz,x=b[i*3];p.array[i*3+1]=c9wave(z,t+ph)+c9roll(z,t+ph)*x;}p.needsUpdate=true;s.g.computeVertexNormals();};
+    CH.step=dt=>{snd();const t=performance.now()/1000;bend(C9.main,t,0);
+      for(const f of C9.seg){const z=(f.z0+f.z1)/2;f.y=c9wave(z,t)+c9roll(z,t)*(P.pos.x-W/2);}
+      for(const s of C9.others)bend(s,t,s.ph);
+      for(const w of C9.walls){if(w.s){const yy=c9wave(w.z,t+w.s.ph);w.g.position.y=yy;continue;}const yy=c9wave(w.z,t);w.g.position.y=yy;w.g.rotation.z=c9roll(w.z,t);w.W.y0=yy;w.W.y1=yy+2.7;}};}};
+
 // ---------- the title screen knows where your last tape is ----------
 $('#title .sub').textContent='A VR HORROR IN SEVEN CHAPTERS';try{const e=JSON.parse(localStorage.getItem('shattered_endings')||'[]');if(e.length)$('#title .sub').textContent+=' · ENDINGS FOUND: '+e.map(k=>k==='morning'?'MORNING':'STATIC').join(', ')+' (of 2)';}catch(_){}
-(()=>{const s=save0();if(s&&(s.ch||1)>1)$('#bcont').textContent='CONTINUE: '+((s.ch||1)!==5?'CHAPTER '+(CHNUM[s.ch||1]||s.ch):'EPILOGUE');})();
+(()=>{const s=save0();if(s&&(s.ch||1)>1){const c=(s.ch>=8&&s.flags&&s.flags.interNext)?s.flags.interNext:(s.ch||1);$('#bcont').textContent='CONTINUE: '+(c!==5?'CHAPTER '+(CHNUM[c]||c):'EPILOGUE');}})();
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
