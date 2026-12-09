@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 43: no soft lock under Ashgrove; levels fully cleared.
+# Shattered Static Quest app (Bubblewrap). Build for Update 44: archive keypad visible.

@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 43 · CLEAN SLATE</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 44 · ARCHIVE KEYPAD</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -3358,12 +3358,13 @@ CHAPTERS[6]={name:'Under Ashgrove',cardLines:['The stairs come out under the hos
     // ----- doors -----
     makeDoor(6,0,2.5,'z',1,{ajar:0.3});makeDoor(10,0,4.5,'x',1,{});makeDoor(19,0,4.5,'x',1,{ajar:0.4});makeDoor(38,0,4.5,'x',1,{metal:true});
     makeDoor(11,0,1.5,'x',1,{ajar:-0.4});makeDoor(20,0,1.5,'x',1,{metal:true});makeDoor(28,0,1.5,'x',1,{ajar:0.5});makeDoor(38,0,1.5,'x',1,{});
-    KEYPAD.door=makeDoor(28,0,4.5,'x',1,{locked:true,metal:true});buildKeypad(27.6,1.25,4.4,Math.PI,'0311',()=>{sms('UNKNOWN','the eleventh of march. you remembered that one all on your own.');});
+    KEYPAD.door=makeDoor(28,0,4.5,'x',1,{locked:true,metal:true});buildKeypad(27.6,1.25,4.32,Math.PI,'0311',()=>{sms('UNKNOWN','the eleventh of march. you remembered that one all on your own.');});
     EXIT.door=makeDoor(38.5,0,-6,'x',1,{locked:true,front:true,metal:true});
     EXIT.try=()=>{const f=P.flags;if(!f.c6_key&&carrying('key')){useUp('key');f.c6_key=true;click();c6panel();}
       if(!f.c6_pw1||!f.c6_pw2){sms('','The fucking lift is dead. The panel says it needs power: '+(!f.c6_pw1?'a fuse in the electrical room':'')+(!f.c6_pw1&&!f.c6_pw2?' and ':'')+(!f.c6_pw2?'the pump room breaker':'')+'.',true);return;}
       if(!f.c6_key){sms('','There\'s a keyhole under the button. It won\'t move without the key.',true);return;}
       tone(now(),180,1.2,0.15,'sawtooth',90);goChapter(7);};
+    sign(['ARCHIVE','CODE: SEE MORGUE'],0.5,0.25,28.5,2.35,4.33,Math.PI,'#d8d0a0','#2a2418');   // over the archive door, corridor side
     // ----- the landing -----
     sign(['B','BASEMENT'],0.6,0.4,0.08,1.9,3,Math.PI/2,'#d8d0a0','#2a2418');pointLight(3,2.2,3,0xffb070,0.5,6);
     // ----- the morgue: steel tables, the drawer wall, a toe tag -----
