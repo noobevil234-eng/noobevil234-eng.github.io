@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 47: performance (resolution, foveation, light pool, merged level, cheaper shadows).
+# Shattered Static Quest app (Bubblewrap). Build for Update 48: real gun grips, guns on your body, bag inventory, reach, bodies, self-harm, teachers, empty school.

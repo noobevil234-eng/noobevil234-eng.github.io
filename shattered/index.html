@@ -37,9 +37,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 47 · SMOOTHER</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 48 · HANDS ON</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
-<div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
+<div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
 Left stick: move (click it to run) · Right stick: turn<br>Grip: grab / use / open doors · Left trigger: phone torch<br>Right trigger: use item · Swing your hand to stab · B: switch item · A: close notes</div></div>
 <div id="hud"></div><div id="cross"></div><div id="prompt"></div><div id="sms"></div><div id="stat"></div><div id="inv"></div>
@@ -1233,6 +1233,7 @@ function ragSub(E,R,h){const P=R.P,G=9.8*h*h;let mv=0;if((R.wallT-=h)<=0)ragWall
     if(R.stiff)for(const s of R.stiff)ragDist(P,s.a,s.b,s.L0+(s.L1-s.L0)*kS,null,null);
     ragHinges(R);
     if(R.pin){const q=P[R.pin.i];q.p.lerp(R.pin.t,0.4);}
+    if(R.gr)for(const k in R.gr){const g=R.gr[k];if(g)P[g.i].p.lerp(g.t,0.5);}   // hands holding it
     for(const q of P){if(q.gy>-50&&q.p.y<q.gy+q.r){q.p.y=q.gy+q.r;q.c=true;}
       for(const w of R.walls){const r=q.r;if(q.p.x<w.x0-r||q.p.x>w.x1+r||q.p.y<w.y0-r||q.p.y>w.y1+r||q.p.z<w.z0-r||q.p.z>w.z1+r)continue;
         const a=q.p.x-(w.x0-r),b=(w.x1+r)-q.p.x,c=q.p.y-(w.y0-r),d=(w.y1+r)-q.p.y,e=q.p.z-(w.z0-r),f=(w.z1+r)-q.p.z,m=Math.min(a,b,c,d,e,f);
@@ -1256,6 +1257,7 @@ function ragStep(E,dt){const R=E.rag,T=E.T;R.t+=dt;
   if(!R.stiff&&R.tw>0&&R.t<12){R.twT-=dt;if(R.twT<=0){R.twT=0.7+rnd()*2;R.tw--;const ends=R.sp.kind==='human'?[...R.sp.arms.map(a=>a.h),...R.sp.legs.map(g=>g.ft)]:R.sp.limbs.map(l=>l.h);const i=ends[Math.floor(rnd()*ends.length)];
       if(i!=null){R.P[i].o.add(new V3((rnd()-0.5)*0.9,rnd()*0.7,(rnd()-0.5)*0.9).multiplyScalar(1/60));R.sleep=false;R.still=0;}}}
   if(!R.pool&&R.t>1.1){const c=R.P[R.sp.kind==='human'?R.sp.che:R.sp.front];if(c.c||c.p.y-c.gy<0.3){R.pool=true;gorePool(c.p,bloodCol(T),0.42+rnd()*0.35);}}
+  if(R.gr&&(R.gr[0]||R.gr[1])){R.sleep=false;R.still=0;}
   if(R.sleep)return;R.acc+=Math.min(dt,0.05);const h=1/60;let n=0;while(R.acc>=h&&n<3){R.acc-=h;n++;ragSub(E,R,h);}if(n)ragApply(E,R);}
 // bullets hitting a body: it jerks, bleeds, and the head can still come off
 function ragRaySeg(o,d,a,b,r,maxT){const vx=b.x-a.x,vy=b.y-a.y,vz=b.z-a.z,wx=o.x-a.x,wy=o.y-a.y,wz=o.z-a.z,Bv=d.x*vx+d.y*vy+d.z*vz,C=vx*vx+vy*vy+vz*vz||1e-9,D=d.x*wx+d.y*wy+d.z*wz,Ev=vx*wx+vy*wy+vz*wz,den=C-Bv*Bv;
@@ -1456,7 +1458,7 @@ function knifeStep(dt){if(dt<=0)return;
     K.dc.copy(K.tip).sub(K.lag);if(K.pc)K.dc.sub(K.pc);else{K.pc=new V3();K.dc.set(0,0,0);}K.pc.copy(K.tip).sub(K.lag);
     if(K.pt){K.vt.copy(K.tip).sub(K.pt).divideScalar(dt);K.vb.copy(K.base).sub(K.pb).divideScalar(dt);}else{K.pt=new V3();K.pb=new V3();K.vt.set(0,0,0);K.vb.set(0,0,0);}
     K.cd-=dt;K.ripT-=dt;if(K.vt.length()>3.2&&swingCD<=0){swish();swingCD=0.18;}
-    for(const [k,v] of K.scd)K.scd.set(k,v-dt);for(const [k,v] of K.ecd)K.ecd.set(k,v-dt);knifeBlood(p,dt,K.tip);if(K.stuck)knifeHeld(K,i,dt);else{if(K.pend)knifePendStep(K,i,dt);if(!K.stuck)knifeContacts(K,i,dt,edge);}if(K.stuck&&K.stuck.E)kRes(K,K.stuck.cap,0);knifeLag(K,i,dt);K.pt.copy(K.tip);K.pb.copy(K.base);}}
+    for(const [k,v] of K.scd)K.scd.set(k,v-dt);for(const [k,v] of K.ecd)K.ecd.set(k,v-dt);knifeBlood(p,dt,K.tip);if(K.stuck)knifeHeld(K,i,dt);else{if(K.pend)knifePendStep(K,i,dt);if(!K.stuck)knifeContacts(K,i,dt,edge);if(!K.stuck)selfKnife(K,i,dt);}if(K.stuck&&K.stuck.E)kRes(K,K.stuck.cap,0);knifeLag(K,i,dt);K.pt.copy(K.tip);K.pb.copy(K.base);}}
 function knifeState(p,stuck){return {p,tip:new V3(),base:new V3(),pt:null,pb:null,vt:new V3(),vb:new V3(),stuck,pend:null,strokes:new Map(),scd:new Map(),ecd:new Map(),touch:new Map(),cd:0,ripT:0,hapT:0,lag:new V3(),dc:new V3(),pc:null,res:0,resN:0,resKind:null,wasIn:false,dragT:0,sndT:0};}
 // letting go while it's in someone: it stays in them; grab the handle to take it back
 function knifeLeave(i){const K=KN[i],p=XR.held[i];if(!K||!K.stuck||!p||p.id!=='knife')return false;const S=K.stuck;KN[i]=null;if(S.E.rag)S.E.rag.pin=null;
@@ -1829,28 +1831,73 @@ function bossAnim(E,dt,c){if(c.dead){if(!E.rag)E.g.visible=false;return;}
 // with something shining behind them. She doesn't walk, she doesn't attack, she doesn't make a sound. She just watches
 // you: her head follows you everywhere, further round than a head should go, and her body slowly turns to face you.
 // (You can hurt her. She still won't do anything.)
+let TEACHN=0;
+// [shoulder x,y,z, elbow x,y,z] for the left and right arm, and how far forward the body stoops
+const TPOSE=[{hunch:0.03,a:[[-0.45,0,0.22,-1.15,0,0],[-0.45,0,-0.22,-1.15,0,0]]},
+  {hunch:0.0,a:[[-0.55,0,0.18,-1.25,0,0],[-0.55,0,-0.12,-1.25,0,0]]},
+  {hunch:-0.02,a:[[-0.55,0.35,0.15,-1.7,0,0.9],[-0.6,-0.35,-0.15,-1.7,0,-0.9]]},
+  {hunch:0.02,a:[[0.05,0,0.08,-0.15,0,0],[-0.3,0.3,-0.05,-1.95,0,-0.5]]},
+  {hunch:0.05,a:[[0.3,1.5,0.05,-1.5,0,0],[0.3,-1.5,-0.05,-1.5,0,0]]},
+  {hunch:0.3,a:[[0.1,0,0.1,-0.3,0,0],[-0.55,0,-0.05,-0.35,0,0]]}];
 ETYPE.teacher={hp:90,eye:1.72,cy:1.2,height:2.0,hitR:0.27,headAt:0.86,sight:99,sightK:0,hear:0,forget:999,walk:0,run:0,reach:0,dmg:0,atkT:1,hitAt:0,alert:0,stride:2,stagT:0,rad:0.28,front:0.2,
+  // six different teachers: the cardigan one with the ruler, the headmaster with his clipboard, the PE teacher with her
+  // arms folded, the young one holding a book, the science teacher with his hands behind his back, and the old one on a stick
   build(E){const g=E.g,M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r||0.85}),pick=a=>a[Math.floor(rnd()*a.length)];
-    const skin=M(pick([0xd8b8a0,0xb08868,0x8a6248,0xe8ccb4])),card=M(pick([0x4a4a50,0x3a4048,0x504438,0x3e3a44])),skirt=M(pick([0x1e1e24,0x2a2018,0x1a2228])),hair=M(pick([0x6a6a6a,0x3a2a1e,0x9a9a96,0x1a1410]),0.95),shoe=M(0x141414,0.6);
-    const glass=new THREE.MeshBasicMaterial({color:0x101010}),eyeM=new THREE.MeshBasicMaterial({color:0xf0f0e8,fog:true});
+    const V=(TEACHN++)%6;E.tv=V;
+    const skin=M(pick([0xd8b8a0,0xb08868,0x8a6248,0xe8ccb4,0x6a4a36])),shoe=M(0x141414,0.6),glass=new THREE.MeshBasicMaterial({color:0x101010}),eyeM=new THREE.MeshBasicMaterial({color:0xf0f0e8,fog:true});
     const bx=(par,w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(box(w,h,d),m);o.position.set(x,y,z);par.add(o);return o;},hang=(par,w,l,d,m,y0)=>{const gm=box(w,l,d);gm.translate(0,-l/2-(y0||0),0);const o=new THREE.Mesh(gm,m);par.add(o);return o;};
+    const sph=(par,r,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,8,6),m);o.position.set(x,y,z);par.add(o);return o;};
+    // what they wear
+    const C=[
+      {top:pick([0x4a4a50,0x3a4048,0x504438,0x3e3a44]),low:pick([0x1e1e24,0x2a2018,0x1a2228]),hair:pick([0x6a6a6a,0x3a2a1e,0x9a9a96,0x1a1410]),skirt:0.92,tw:0.34,sc:1.0},
+      {top:pick([0x3a3a3e,0x4a3a2a,0x2a3040]),low:pick([0x2e2e32,0x3a2e22]),hair:0x9a9a96,skirt:0,tw:0.42,sc:0.97},
+      {top:pick([0x1c2a4a,0x5a1a22,0x1e3a2a]),low:null,hair:pick([0x2a1a10,0x1a1410,0x6a4a2a]),skirt:0,tw:0.38,sc:1.02},
+      {top:pick([0xd8c8d8,0xc8d8e0,0xe0d8c0]),low:pick([0x3a3a5a,0x2a2a2a,0x5a3a3a]),hair:pick([0x3a2a1e,0x8a6a3a,0x1a1410,0xa0583a]),skirt:0.5,tw:0.32,sc:0.98},
+      {top:0xe6e6e0,low:pick([0x2a2a30,0x3a3228]),hair:0xb8b8b4,skirt:0,tw:0.36,sc:1.0},
+      {top:pick([0x5a4a6a,0x4a5a4a,0x6a4a3a]),low:null,hair:0xe8e8e4,skirt:0.98,tw:0.33,sc:0.93}][V];
+    const top=M(C.top),low=M(C.low||C.top),hair=M(C.hair,0.95);g.scale.setScalar(C.sc);
     const hips=new THREE.Group();hips.position.y=1.0;g.add(hips);
-    const sk=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.26,0.92,10),skirt);sk.position.y=-0.42;hips.add(sk);   // the long skirt hides the legs
-    const torso=new THREE.Group();torso.position.y=0.04;hips.add(torso);bx(torso,0.34,0.58,0.2,card,0,0.3,0);bx(torso,0.12,0.4,0.01,M(0xd8d4c8),0,0.33,0.101);
+    if(C.skirt){const sk=new THREE.Mesh(new THREE.CylinderGeometry(0.17,V===3?0.21:0.26,C.skirt,10),V===5?top:low);sk.position.y=0.04-C.skirt/2;hips.add(sk);}
+    const torso=new THREE.Group();torso.position.y=0.04;hips.add(torso);bx(torso,C.tw,0.58,0.2+(V===1?0.04:0),top,0,0.3,0);
     const neck=new THREE.Group();neck.position.y=0.6;torso.add(neck);bx(neck,0.07,0.12,0.07,skin,0,0.05,0);
     const head=new THREE.Group();head.position.y=0.1;neck.add(head);bx(head,0.17,0.24,0.19,skin,0,0.12,0);
-    bx(head,0.19,0.07,0.21,hair,0,0.245,-0.005);bx(head,0.19,0.16,0.05,hair,0,0.17,-0.085);const bun=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,8),hair);bun.position.set(0,0.24,-0.12);head.add(bun);
-    // glasses, and the eyes behind them that catch the light
-    for(const s of [-1,1]){const r=new THREE.Mesh(new THREE.TorusGeometry(0.03,0.005,5,14),glass);r.position.set(s*0.042,0.135,0.098);head.add(r);const e=new THREE.Mesh(new THREE.SphereGeometry(0.009,8,6),eyeM);e.position.set(s*0.042,0.135,0.093);head.add(e);}
-    bx(head,0.03,0.006,0.006,glass,0,0.14,0.1);bx(head,0.05,0.008,0.004,M(0x5a2a2a),0,0.065,0.097);
-    const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.2,0.54,0);torso.add(sh);hang(sh,0.09,0.31,0.09,card);const el=new THREE.Group();el.position.y=-0.31;sh.add(el);hang(el,0.075,0.27,0.075,card);
+    const eyes=(z)=>{for(const s of [-1,1])sph(head,0.009,eyeM,s*0.042,0.135,z||0.093);};
+    const roundGlasses=(r)=>{for(const s of [-1,1]){const o=new THREE.Mesh(new THREE.TorusGeometry(r,0.005,5,14),glass);o.position.set(s*0.042,0.135,0.098);head.add(o);}bx(head,0.03,0.006,0.006,glass,0,0.14,0.1);};
+    let hold=null;
+    if(V===0){   // cardigan, blouse, hair in a bun, round glasses, a ruler in both hands
+      bx(torso,0.12,0.4,0.01,M(0xd8d4c8),0,0.33,0.101);bx(head,0.19,0.07,0.21,hair,0,0.245,-0.005);bx(head,0.19,0.16,0.05,hair,0,0.17,-0.085);sph(head,0.07,hair,0,0.24,-0.12);
+      eyes();roundGlasses(0.03);bx(head,0.05,0.008,0.004,M(0x5a2a2a),0,0.065,0.097);hold='ruler';}
+    if(V===1){   // the headmaster: suit, tie, a bit of a belly, bald on top, grey at the sides, a moustache, square glasses
+      bx(torso,0.12,0.4,0.01,M(0xe8e6e0),0,0.33,0.121);bx(torso,0.05,0.32,0.012,M(pick([0x7a1a1a,0x1a2a5a,0x2a4a2a])),0,0.31,0.128);bx(torso,0.36,0.2,0.06,top,0,0.12,0.12);
+      for(const s of [-1,1])bx(head,0.02,0.08,0.15,hair,s*0.093,0.14,-0.01);bx(head,0.17,0.1,0.03,hair,0,0.13,-0.098);bx(head,0.08,0.02,0.02,hair,0,0.085,0.098);
+      eyes();for(const s of [-1,1]){bx(head,0.055,0.006,0.006,glass,s*0.042,0.155,0.1);bx(head,0.055,0.006,0.006,glass,s*0.042,0.118,0.1);bx(head,0.006,0.04,0.006,glass,s*0.07,0.136,0.1);bx(head,0.006,0.04,0.006,glass,s*0.014,0.136,0.1);}hold='clipboard';}
+    if(V===2){   // PE: a tracksuit with white stripes, a whistle on a lanyard, short hair
+      const wh=M(0xf0f0f0);bx(torso,0.006,0.5,0.004,M(0xc8c8c8),0,0.3,0.101);bx(head,0.18,0.05,0.2,hair,0,0.245,-0.005);bx(head,0.18,0.12,0.04,hair,0,0.19,-0.085);
+      for(const s of [-1,1]){const l=bx(torso,0.006,0.2,0.004,wh,s*0.025,0.48,0.103);l.rotation.z=s*0.3;}const wst=new THREE.Mesh(new THREE.CylinderGeometry(0.011,0.011,0.035,8),MAT.metal);wst.rotation.x=Math.PI/2;wst.position.set(0,0.36,0.115);torso.add(wst);
+      eyes();bx(head,0.05,0.008,0.004,M(0x6a3a3a),0,0.065,0.097);hold='folded';}
+    if(V===3){   // the young one: a blouse with a collar, a knee-length skirt, tights, shoulder-length hair, a book held to her chest
+      bx(torso,0.2,0.04,0.03,M(0xf4f0ea),0,0.58,0.09);bx(head,0.19,0.06,0.21,hair,0,0.245,-0.005);bx(head,0.19,0.34,0.06,hair,0,0.1,-0.085);for(const s of [-1,1])bx(head,0.03,0.28,0.17,hair,s*0.095,0.12,-0.01);bx(head,0.17,0.05,0.03,hair,0,0.21,0.09);
+      eyes();bx(head,0.05,0.008,0.004,M(0x9a3a4a),0,0.065,0.097);hold='book';}
+    if(V===4){   // science: a long white lab coat over shirt and tie, wild grey hair, round glasses, hands behind his back
+      bx(torso,0.1,0.4,0.01,M(0x8aa0c0),0,0.33,0.101);bx(torso,0.04,0.3,0.012,M(0x3a3a4a),0,0.31,0.108);const coat=bx(hips,C.tw+0.03,0.55,0.23,top,0,-0.24,0);
+      for(let k=0;k<9;k++)bx(head,0.05+rnd()*0.04,0.04+rnd()*0.04,0.05+rnd()*0.04,hair,(rnd()-0.5)*0.18,0.21+rnd()*0.06,(rnd()-0.6)*0.18);eyes();roundGlasses(0.034);hold='behind';}
+    if(V===5){   // the oldest: stooped, a long dress and a knitted shawl, white curls, little glasses on the end of her nose, a walking stick
+      bx(torso,C.tw+0.06,0.2,0.24,M(pick([0x7a6a5a,0x8a7a6a,0x5a5a6a])),0,0.5,0);for(let k=0;k<12;k++)sph(head,0.035+rnd()*0.02,hair,(rnd()-0.5)*0.17,0.2+rnd()*0.08,(rnd()-0.55)*0.18);
+      eyes();for(const s of [-1,1]){const o=new THREE.Mesh(new THREE.TorusGeometry(0.017,0.0035,5,12),glass);o.position.set(s*0.034,0.112,0.1);head.add(o);}hold='stick';}
+    const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*(C.tw/2+0.03),0.54,0);torso.add(sh);hang(sh,0.09,0.31,0.09,top);
+      if(V===2){const st=hang(sh,0.006,0.3,0.004,M(0xf0f0f0));st.position.x=s*0.046;}const el=new THREE.Group();el.position.y=-0.31;sh.add(el);hang(el,0.075,0.27,0.075,top);
       const hand=new THREE.Group();hand.position.y=-0.28;el.add(hand);hang(hand,0.05,0.09,0.03,skin);return {s,sh,el,hand};});
-    // a ruler, held in both hands
-    const ruler=new THREE.Mesh(box(0.03,0.004,0.32),M(0xb89a60,0.6));ruler.position.set(0,-0.07,0.05);ruler.rotation.y=Math.PI/2;arms[1].hand.add(ruler);
-    const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.08,-0.02,0);hips.add(hp);hang(hp,0.09,0.48,0.09,M(0x2a2420));const kn=new THREE.Group();kn.position.y=-0.48;hp.add(kn);hang(kn,0.07,0.44,0.07,M(0x2a2420));bx(kn,0.08,0.05,0.2,shoe,0,-0.47,0.04);return {hp,kn};});
+    if(hold==='ruler'){const r=new THREE.Mesh(box(0.03,0.004,0.32),M(0xb89a60,0.6));r.position.set(0,-0.07,0.05);r.rotation.y=Math.PI/2;arms[1].hand.add(r);}
+    if(hold==='clipboard'){const cb=bx(arms[1].hand,0.24,0.32,0.012,M(0x7a5a3a,0.7),-0.1,-0.1,0.04);bx(cb,0.2,0.26,0.004,M(0xf0ece0),0,-0.01,0.008);cb.rotation.set(0.25,0,0.08);}
+    if(hold==='book'){const b=bx(arms[1].hand,0.17,0.24,0.035,M(pick([0x8a2a2a,0x2a4a7a,0x3a6a3a])),-0.05,-0.09,0.03);b.rotation.set(0,0,0.15);}
+    if(hold==='stick'){const st=new THREE.Mesh(new THREE.CylinderGeometry(0.011,0.011,0.82,6),M(0x4a3020,0.6));st.position.set(0,-0.47,0.02);arms[1].hand.add(st);bx(arms[1].hand,0.1,0.02,0.025,M(0x4a3020,0.6),-0.03,-0.06,0.02);}
+    const legC=C.low?low:(V===5?M(0x3a3434):top);
+    const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.08,-0.02,0);hips.add(hp);hang(hp,0.09,0.48,0.09,V===3?M(0x2a2228):legC);const kn=new THREE.Group();kn.position.y=-0.48;hp.add(kn);
+      hang(kn,0.07,0.44,0.07,V===3?M(0x2a2228):legC);if(V===2){const st=hang(hp,0.004,0.46,0.006,M(0xf0f0f0));st.position.x=s*0.046;}bx(kn,0.08,0.05,0.2,V===2?M(0xf0f0f0,0.5):shoe,0,-0.47,0.04);return {hp,kn};});
     Object.assign(E,{hips,torso,neck,head,arms,legs,eyes:eyeM,jaw:null});
     for(const q of [hips,torso,neck,head,...arms.flatMap(a=>[a.sh,a.el,a.hand]),...legs.flatMap(l=>[l.hp,l.kn])])audMerge(q);},
   init(E){E.tc={glint:0};E.speed=0;},
+
   pre(E,dt,d,head){const C=E.tc;
     // she turns to face you, slowly, when she can see you
     const see=d<16&&los(new V3(E.pos.x,E.pos.y+1.7,E.pos.z),head);if(see)faceToward(E,P.pos,dt,0.5);
@@ -1858,9 +1905,9 @@ ETYPE.teacher={hp:90,eye:1.72,cy:1.2,height:2.0,hitR:0.27,headAt:0.86,sight:99,s
   onHurt(){},onDie(){},
   anim(E,dt,c){if(c.dead){if(!E.rag)E.g.visible=false;return;}
     if(CH.cullR&&Math.hypot(E.pos.x-P.pos.x,E.pos.z-P.pos.z)>CH.cullR+3){E.g.visible=false;return;}E.g.visible=true;
-    const t=E.t;E.hips.position.y=1.0;E.torso.rotation.set(0.03+0.01*Math.sin(t*0.9),0,0);
-    // hands together in front, holding the ruler
-    E.arms[0].sh.rotation.set(-0.45,0,0.22);E.arms[0].el.rotation.set(-1.15,0,0);E.arms[1].sh.rotation.set(-0.45,0,-0.22);E.arms[1].el.rotation.set(-1.15,0,0);
+    const t=E.t,TP=TPOSE[E.tv||0];E.hips.position.y=1.0;E.torso.rotation.set(TP.hunch+0.01*Math.sin(t*0.9),0,0);
+    // how each of them stands: the ruler, the clipboard, arms folded, the book, hands behind the back, leaning on the stick
+    for(let k=0;k<2;k++){const A=E.arms[k],q=TP.a[k];A.sh.rotation.set(q[0],q[1],q[2]);A.el.rotation.set(q[3],q[4],q[5]);}
     for(const L of E.legs){L.hp.rotation.set(0,0,0);L.kn.rotation.set(0,0,0);}
     // the head follows you, all the way round, a little too far
     E.g.updateMatrixWorld(true);const hd=E.torso.worldToLocal(playerHead(new V3())),want=c.see?clamp(Math.atan2(hd.x,hd.z),-2.3,2.3):0,pitch=c.see?clamp(-Math.atan2(hd.y-0.72,Math.hypot(hd.x,hd.z)),-0.5,0.5):0.2;
@@ -1880,6 +1927,27 @@ function swing(){if(swingCD>0)return;swingCD=0.45;swingT=0.3;swish();const head=
   for(const E of ENEMIES){if(E.dead)continue;const c=E.pos.clone();c.y+=E.T.cy;const to=c.sub(head);const d=to.length();if(d<1.9&&to.normalize().dot(f)>0.5){hurtEnemy(E,20,{d:to.clone(),knife:true,f:1.6});vrHaptic(XR.right,0.9,80);}}}
 function hurt(n){if(P.dead||state!=='play')return;n*=1-0.35*Math.min(DRUG.k,1);P.hp-=n;P.hurtT=0.6;hurtFlash(1);hitSnd();vrHaptic(XR.left,1,150);vrHaptic(XR.right,1,150);
   if(n>=4){addScratch(Math.random()<0.5?0:1);if(n>=12&&Math.random()<0.6)addScratch(Math.random()<0.5?0:1);}if(P.hp<=0)die();}
+// ---------- hurting yourself ----------
+// Shoot yourself in the head and that's the end of you. In the body or the legs it hurts badly, and more each time.
+// Stab or slash yourself with the knife and it cuts you. It isn't a joke, and the game doesn't treat it as one.
+function selfCaps(){const h=playerHead(new V3()),f=lookDir(),fh=new V3(f.x,0,f.z);if(fh.lengthSq()<1e-6)fh.set(0,0,-1);fh.normalize();
+  const hc=h.clone().addScaledVector(fh,-0.07).add(new V3(0,-0.03,0)),neck=h.clone().addScaledVector(fh,-0.06).add(new V3(0,-0.25,0)),pel=new V3(neck.x,Math.max(P.pos.y+0.72,h.y-0.85),neck.z);
+  return {hc,hr:0.115,neck,pel,tr:0.16,feet:new V3(neck.x,P.pos.y+0.08,neck.z),lr:0.12};}
+function segDist(p,a,b){const ab=b.clone().sub(a),t=clamp(p.clone().sub(a).dot(ab)/Math.max(1e-9,ab.lengthSq()),0,1);return a.clone().addScaledVector(ab,t).distanceTo(p);}
+// what a shot from o along d hits of you first (within maxT): 'head', 'body', 'leg' or nothing
+function selfShot(o,d,maxT){const C=selfCaps(),m=Math.min(maxT,1.6),oc=o.clone().sub(C.hc),b=oc.dot(d),c=oc.lengthSq()-C.hr*C.hr;
+  if(c<0)return {kind:'head',p:o.clone()};const disc=b*b-c;if(disc>=0){const t=-b-Math.sqrt(disc);if(t>=0&&t<m)return {kind:'head',p:o.clone().addScaledVector(d,t)};}
+  for(let t=0;t<m;t+=0.02){const q=o.clone().addScaledVector(d,t);if(segDist(q,C.neck,C.pel)<C.tr)return {kind:'body',p:q};if(segDist(q,C.pel,C.feet)<C.lr)return {kind:'leg',p:q};}return null;}
+function selfHarm(kind,at,dir){if(P.dead||state!=='play')return;const n=P.flags.selfN=(P.flags.selfN||0)+1,col=bloodCol(null);
+  goreSpray(at,(dir||new V3(0,0.3,0)).clone().normalize(),kind==='head'?40:18,kind==='head'?3:1.8,0.5,col,0.004,0.012,0.5);
+  if(kind==='head'){vrHaptic(XR.left,1,400);vrHaptic(XR.right,1,400);hurt(9999);if(P.dead){$('#ctitle').textContent='YOU SHOT YOURSELF';$('#ctext').textContent='Was that funny?';vrToast('YOU SHOT YOURSELF. Was that funny? Pull the trigger to try again.',60);}return;}
+  const base={body:45,leg:28,cut:16,cuthead:30,cutneck:40}[kind]||20;hurt(base*(1+0.5*(n-1)));if(P.dead)return;
+  if(typeof say==='function')say(kind.startsWith('cut')?'selfcut':'selfshot',true);
+  setTimeout(()=>sms('UNKNOWN',n===1?'did you just do that to yourself? fucking idiot.':n===2?'again? keep going. save me the trouble.':'i don\'t even need to write you out. you\'re doing it for me.'),1600);}
+// the knife: its point going into you (moving, not just resting against you)
+function selfKnife(K,i,dt){if((K.selfCD=(K.selfCD||0)-dt)>0)return;const v=K.vt.length();if(v<1.1)return;const C=selfCaps(),t=K.tip;let kind=null;
+  if(t.distanceTo(C.hc)<C.hr)kind='cuthead';else if(segDist(t,C.neck,C.neck.clone().add(new V3(0,0.1,0)))<0.07)kind='cutneck';else if(segDist(t,C.neck,C.pel)<C.tr-0.02)kind='cut';else if(segDist(t,C.pel,C.feet)<C.lr-0.02)kind='cut';
+  if(!kind)return;K.selfCD=0.8;vrHaptic(i,1,120);selfHarm(kind,t.clone(),K.vt.clone().negate());}
 // ---------- claw scratches on your forearms from Twitcher hits ----------
 // A swipe leaves 3-4 ragged diagonal gouges with a bruise around them and a drip of blood. They fade as you heal.
 const SCR_RED=new THREE.MeshStandardMaterial({color:0x7a0d0b,roughness:0.35,flatShading:true}),SCR_DARK=new THREE.MeshStandardMaterial({color:0x420605,roughness:0.5,flatShading:true});
@@ -2053,7 +2121,7 @@ function bodyStep(dt){const B=BODY;B.on=XR_ON();B.g.visible=B.on;if(!B.on)return
 function armIK(i){const h=XR.hands[i],B=BODY;if(!B.on||!h||!h.userData.armG)return;const u=h.userData,G=u.armG,A=B.arms[u.s<0?0:1];
   const rq=rig.quaternion.clone().invert(),W=G.getWorldPosition(new V3()).sub(rig.position).applyQuaternion(rq);
   const hqL=rq.clone().multiply(h.getWorldQuaternion(new THREE.Quaternion())),Lf=u.foreLen+0.02,Lu=0.28*B.k;
-  const pole=W.clone().addScaledVector(u.dir0.clone().applyQuaternion(hqL),Lf).addScaledVector(new V3(0,1,0),-0.1).addScaledVector(B.r,A.s*0.08).addScaledVector(B.f,-0.04);
+  const pole=W.clone().addScaledVector(u.armDir?u.armDir.clone().applyQuaternion(rq):u.dir0.clone().applyQuaternion(hqL),Lf).addScaledVector(new V3(0,1,0),-0.1).addScaledVector(B.r,A.s*0.08).addScaledVector(B.f,-0.04);
   ik2(A.sh,W,Lu,Lf,pole,_e);
   // wrist -> elbow, turned into the hand's own space; the forearm block twists with your wrist
   const dH=_e.sub(W).normalize().applyQuaternion(hqL.invert());
@@ -2100,14 +2168,15 @@ function armCross(dt){const H=XR.hands;if(!H[0]||!H[1]||!H[0].userData.armG||!H[
         tq.premultiply(PQ[i].clone().invert()).multiply(PQ[i]);}}   // into the hand's own space
     u.bend.slerp(tq,k);u.armG.quaternion.copy(u.bend).multiply(u.armQ0);}}
 function handPose(i,dt){const h=XR.hands[i];if(!h)return;const u=h.userData,gp=XR.src[i]&&XR.src[i].gamepad;
-  let gv=gp&&gp.buttons[1]?gp.buttons[1].value:0,tv=gp&&gp.buttons[0]?gp.buttons[0].value:0;if(XR.held&&XR.held[i])gv=1;
+  let gv=gp&&gp.buttons[1]?gp.buttons[1].value:0,tv=gp&&gp.buttons[0]?gp.buttons[0].value:0;if(XR.held&&XR.held[i]||XR.body&&XR.body[i]||BAGUI.hand===i)gv=1;
   const k=1-Math.exp(-dt*18);u.grip+=(gv-u.grip)*k;u.trig+=(tv-u.trig)*k;
   // reach toward the keypad or a button with an empty hand and it makes a pointing finger
   let wantPoint=0;if(!(XR.held&&XR.held[i])&&XR.grip[i]){const hp=XR.grip[i].getWorldPosition(new V3());if(KP.btns.length&&KP.btns[0].m.getWorldPosition(new V3()).distanceTo(hp)<0.45)wantPoint=1;else for(const it of INTER)if(it.poke&&it.pos.distanceTo(hp)<0.4){wantPoint=1;break;}}
   u.point+=(wantPoint-u.point)*k;
   // on a gun, the fingers take the shape the gun code asks for (a firing grip, a hand on the slide or the handguard)
   u.pk=(u.pk||0)+((u.pose?1:0)-(u.pk||0))*Math.min(1,dt*25);if(u.pose)u.lastPose=u.pose;const PZ=u.pk>0.001?u.lastPose:null;
-  u.fingers.forEach((F,fi)=>{let c=Math.max(0.12,F.trig?u.trig*0.9+u.grip*0.25:u.grip);c=fi===0?c*(1-u.point):Math.max(c,u.point*1.1);if(PZ)c+=(PZ.c[fi]-c)*u.pk;F.segs[0].rotation.x=-c*1.15;F.segs[1].rotation.x=-c*1.45;F.segs[2].rotation.x=-c*1.0;});
+  u.fingers.forEach((F,fi)=>{let c=Math.max(0.12,F.trig?u.trig*0.9+u.grip*0.25:u.grip);c=fi===0?c*(1-u.point):Math.max(c,u.point*1.1);if(PZ)c+=(PZ.c[fi]-c)*u.pk;F.segs[0].rotation.x=-c*1.15;F.segs[1].rotation.x=-c*1.45;F.segs[2].rotation.x=-c*1.0;
+    F.segs[0].parent.rotation.y=PZ&&PZ.sp?PZ.sp[fi]*u.s*u.pk:0;});
   let tc=Math.max(0.1,Math.max(u.trig,u.grip*0.6,u.point*0.8));if(PZ)tc+=(PZ.t-tc)*u.pk;u.thumb.forEach((sg,j)=>{sg.rotation.y=-tc*(j?0.5:0.35)*u.s;sg.rotation.x=-tc*(j?0.35:0.2);if(PZ&&PZ.th){const T=PZ.th[j];sg.rotation.x+=(T[0]-sg.rotation.x)*u.pk;sg.rotation.y+=(T[1]*u.s-sg.rotation.y)*u.pk;}});}
 for(let i=0;i<2;i++){const grip=renderer.xr.getControllerGrip(i);rig.add(grip);XR.grip.push(grip);const c=renderer.xr.getController(i);rig.add(c);XR.ctrl.push(c);
   const h=makeHand(i===0?-1:1);grip.add(h);XR.hands.push(h);
@@ -2180,8 +2249,10 @@ function holdProp(p,i){if(p.slot>=0){SLOTS[p.slot].prop=null;p.slot=-1;}p.chest=
 function releaseProp(i){const p=XR.held[i];if(!p)return;XR.held[i]=null;p.hand=-1;const wp=p.m.getWorldPosition(new V3()),wq=p.m.getWorldQuaternion(new THREE.Quaternion());
   // phone over your chest: clip it on as a hands-free torch
   if(p.id==='phone'&&wp.distanceTo(CHEST.w)<0.22){dockPhone(p);vrHaptic(i,0.6,50);return;}
+  // over an empty box of the open bag: in it goes
+  {const k=bagCellAt(wp);if(k>=0){p.slot=k;SLOTS[k].prop=p;scene.add(p.m);bagSound(true);vrHaptic(i,0.6,50);return;}}
   // over the bag's opening: into the first free space
-  if(wp.distanceTo(BAG.open)<0.24){const k=SLOTS.findIndex(s=>!s.prop);if(k>=0){p.slot=k;SLOTS[k].prop=p;scene.add(p.m);bagSound(true);vrHaptic(i,0.6,50);return;}vrToast('The bag is full.',2);}
+  if(BAGUI.hand<0&&wp.distanceTo(BAG.open)<0.24){const k=SLOTS.findIndex(s=>!s.prop);if(k>=0){p.slot=k;SLOTS[k].prop=p;scene.add(p.m);bagSound(true);vrHaptic(i,0.6,50);return;}vrToast('The bag is full.',2);}
   if(p.id==='phone')p.retT=0.75;   // a dropped phone finds its way back to your chest
   scene.add(p.m);p.m.position.copy(wp);p.m.quaternion.copy(wq);p.vel.copy(XR.hv[i]||new V3()).multiplyScalar(1.1);p.rest=false;p.spin=new V3((rnd()-0.5)*8,(rnd()-0.5)*8,(rnd()-0.5)*8).multiplyScalar(Math.min(1,p.vel.length()/3));}
 function dockPhone(p){p.chest=true;p.slot=-1;p.hand=-1;p.retT=0;p.rest=true;scene.add(p.m);p.m.scale.setScalar(1);if(PHONE.held&&!P.light&&P.battery>0){P.light=true;click();}tone(now(),700,0.05,0.12,'triangle');}
@@ -2195,9 +2266,47 @@ function magRigStep(yaw){if(!MAGRIG.g){const g=new THREE.Group();scene.add(g);KE
   for(const id in MAGRIG.vis)MAGRIG.vis[id].getWorldPosition(MAGRIG.pts[id]);g.visible=XR_ON()||state==='play';
   // don't let pulled-out magazines pile up on the floor: the oldest loose ones go
   if((MAGRIG.ct=(MAGRIG.ct||0)-1)<=0){MAGRIG.ct=120;MAGRIG.loose=MAGRIG.loose.filter(p=>PROPS.includes(p));let free=MAGRIG.loose.filter(p=>p.hand<0&&p.slot<0);while(free.length>10){const p=free.shift();MAGRIG.loose.splice(MAGRIG.loose.indexOf(p),1);consumeProp(p);}}}
-function magRigGrab(i,h){let best=null,bd=0.12;for(const id in MAGRIG.pts){const d=MAGRIG.pts[id].distanceTo(h);if(d<bd){bd=d;best=id;}}if(!best)return false;
+function magRigGrab(i,h){let best=null,bd=0.17;for(const id in MAGRIG.pts){const d=MAGRIG.pts[id].distanceTo(h);if(d<bd){bd=d;best=id;}}if(!best)return false;
+  // holding a gun in the other hand? you get the magazine that fits it
+  {const o=XR.held[1-i];if(o&&o.gun){const want=o.gun.def.kind==='p'?'pmag':'rmag';if(MAGRIG.pts[want].distanceTo(h)<0.2)best=want;}}
   const p=pickup(best,h.x,h.y,h.z,best==='pmag'?'magazine':'rifle magazine');magAmmo(p,MAGCAP[best]);p.taken=true;holdProp(p,i);MAGRIG.loose.push(p);
   tone(now(),900,0.03,0.08,'square');nz(now(),0.08,2000,2,0.1);vrHaptic(i,0.5,40);return true;}
+// ---------- the bag as an inventory ----------
+// Grab the bag at your hip and lift it: a panel opens above it with a box for each thing inside, each showing what it is.
+// Reach into a box with your other hand to take that thing out; let go of something over an empty box to put it in.
+const BAGUI=(()=>{const g=new THREE.Group();g.visible=false;scene.add(g);
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(0.42,0.3),new THREE.MeshBasicMaterial({color:0x0c0e12,transparent:true,opacity:0.72,depthWrite:false}));back.position.z=-0.004;g.add(back);
+  const cells=[];for(let k=0;k<6;k++){const c=document.createElement('canvas');c.width=128;c.height=128;const t=new THREE.CanvasTexture(c);
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(0.118,0.118),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));m.position.set(((k%3)-1)*0.13,0.065-Math.floor(k/3)*0.13,0);g.add(m);cells.push({m,c,t,sig:null,w:new V3()});}
+  return {g,cells,hand:-1};})();
+function bagCellTex(C,p,hot){const sig=(p?p.id+'|'+(p.ammo!=null?p.ammo:'')+'|'+(p.gun&&p.gun.mag?p.gun.mag.ammo:''):'-')+(hot?'*':'');if(C.sig===sig)return;C.sig=sig;const x=C.c.getContext('2d');x.clearRect(0,0,128,128);
+  x.fillStyle=hot?'rgba(120,190,255,0.28)':'rgba(255,255,255,0.08)';x.fillRect(4,4,120,120);x.strokeStyle=hot?'#9fd8ff':'rgba(220,230,255,0.55)';x.lineWidth=4;x.strokeRect(4,4,120,120);
+  if(p){const nm={pmag:'PISTOL MAG',rmag:'RIFLE MAG',morphine:'MORPHINE',battery:'BATTERY',tape:'TAPE',note:'NOTE',photo:'PHOTO',key:'KEY',knife:'KNIFE',pistol:'PISTOL',rifle:'RIFLE',phone:'PHONE',pen:'PEN',fuse:'FUSE',cutters:'CUTTERS'}[p.id]||String(p.label||p.id).toUpperCase().slice(0,11);
+    x.fillStyle='#e8eef8';x.font='bold 15px monospace';x.textAlign='center';x.fillText(nm,64,116);const am=p.ammo!=null?p.ammo:(p.gun&&p.gun.mag?p.gun.mag.ammo:null);if(am!=null){x.font='bold 18px monospace';x.fillText(am+'',104,26);}}
+  else{x.fillStyle='rgba(220,230,255,0.35)';x.font='14px monospace';x.textAlign='center';x.fillText('empty',64,70);}C.t.needsUpdate=true;}
+// an empty box near this point (for putting something in), or -1
+function bagCellAt(wp){if(BAGUI.hand<0)return -1;let best=-1,bd=0.085;BAGUI.cells.forEach((C,k)=>{if(SLOTS[k].prop)return;const d=C.w.distanceTo(wp);if(d<bd){bd=d;best=k;}});return best;}
+function bagUIStep(){const hb=BAGUI.hand;BAGUI.g.visible=hb>=0;if(hb<0)return false;const g=XR.grip[hb];if(!g){BAGUI.hand=-1;return false;}
+  const hp=g.getWorldPosition(new V3()),head=playerHead(new V3());
+  // the bag hangs from your hand; the panel sits above it, turned to face you
+  BAG.g.position.copy(hp).add(new V3(0,-0.16,0));const to=head.clone().sub(hp);BAG.g.rotation.set(0,Math.atan2(to.x,to.z)+Math.PI/2,0);BAG.open.copy(BAG.g.localToWorld(new V3(0,0.09,0)));
+  BAGUI.g.position.copy(hp).add(new V3(0,0.2,0)).addScaledVector(to.setY(0).normalize(),0.05);BAGUI.g.lookAt(head);BAGUI.g.updateMatrixWorld(true);
+  const other=XR.grip[1-hb]?XR.grip[1-hb].getWorldPosition(new V3()):null;
+  BAGUI.cells.forEach((C,k)=>{C.m.getWorldPosition(C.w);const p=SLOTS[k].prop,hot=!!(other&&C.w.distanceTo(other)<0.085);bagCellTex(C,p,hot);
+    if(p){p.binR=p.binR||new THREE.Box3().setFromObject(p.m).getBoundingSphere(new THREE.Sphere()).radius/Math.max(0.01,p.m.scale.x);const k2=Math.min(0.9,0.042/Math.max(0.01,p.binR));
+      p.m.position.copy(C.w).addScaledVector(BAGUI.g.getWorldDirection(new V3()),0.025);p.m.quaternion.copy(BAGUI.g.quaternion);p.m.rotateY(performance.now()/1600+k);p.m.scale.setScalar(k2);}});return true;}
+// ---------- a longer reach: point an open hand at something up to 1.4 m away and grab, and it comes to your hand ----------
+const REACH={fly:[null,null],mark:[0,1].map(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.strokeStyle='#bfe6ff';x.lineWidth=5;x.beginPath();x.arc(32,32,24,0,Math.PI*2);x.stroke();
+  const m=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:0.8,depthTest:false,fog:false}));m.scale.setScalar(0.09);m.renderOrder=30;m.visible=false;scene.add(m);return m;}),tgt:[null,null]};
+function reachTarget(i){const c=XR.ctrl[i],g=XR.grip[i];if(!c||!g)return null;const o=c.getWorldPosition(new V3()),d=new V3(0,0,-1).applyQuaternion(c.getWorldQuaternion(new THREE.Quaternion())),h=g.getWorldPosition(new V3());
+  let best=null,bs=9;for(const p of PROPS){if(p.hand>=0||p.slot>=0||p.chest||p.holster||p.sling||p.flying)continue;const w=p.m.getWorldPosition(new V3()),dd=w.distanceTo(h);if(dd<0.24||dd>1.4)continue;
+    const v=w.clone().sub(o),L=v.length();if(L<1e-3)continue;const cs=v.dot(d)/L;if(cs<0.965)continue;const sc=(1-cs)*30+dd;if(sc<bs&&los(o,w)){bs=sc;best=p;}}return best;}
+function reachStep(dt){for(let i=0;i<2;i++){const F=REACH.fly[i];
+    if(F){const g=XR.grip[i];if(!g||F.p.hand>=0||!PROPS.includes(F.p)){REACH.fly[i]=null;continue;}F.t+=dt/0.16;const hp=g.getWorldPosition(new V3()),k=Math.min(1,F.t),e=k*k*(3-2*k);
+      F.p.m.position.copy(F.from).lerp(hp,e);if(k>=1){F.p.flying=false;REACH.fly[i]=null;holdProp(F.p,i);}}
+    // a ring shows what an open hand is pointing at
+    const M=REACH.mark[i];let t=null;if(XR_ON()&&!XR.held[i]&&!(XR.body&&XR.body[i])&&!REACH.fly[i]&&BAGUI.hand!==i&&(!XR.gunGrab||!XR.gunGrab[i]))t=reachTarget(i);REACH.tgt[i]=t;M.visible=!!t;if(t)t.m.getWorldPosition(M.position);}}
+function reachStart(p,i){REACH.fly[i]={p,t:0,from:p.m.getWorldPosition(new V3())};p.flying=true;p.rest=true;p.vel.set(0,0,0);if(p.m.parent!==scene)scene.attach(p.m);nz(now(),0.1,1800,2,0.08);vrHaptic(i,0.35,30);}
 function bagSound(inn){nz(now(),0.12,inn?600:900,1.5,0.18);tone(now()+0.03,inn?240:320,0.06,0.08,'triangle');}
 function propsStep(dt){
   // the bag and chest mount ride along with your body: they turn when you turn, not every time you look around
@@ -2211,8 +2320,9 @@ function propsStep(dt){
   magRigStep(yaw);
   let nearBag=false,nearChest=false;for(let i=0;i<2;i++){const p=XR.held[i];if(!p||!XR.grip[i])continue;const gp=XR.grip[i].getWorldPosition(new V3());if(gp.distanceTo(BAG.open)<0.32)nearBag=true;if(p.id==='phone'&&gp.distanceTo(CHEST.w)<0.32)nearChest=true;}
   BAG.glow.visible=nearBag;CHEST.mark.visible=nearChest;CHEST.mark.position.copy(CHEST.w);CHEST.mark.rotation.set(0,yaw,0);
+  const bagOpen=bagUIStep();reachStep(dt);
   BAG.g.updateMatrixWorld(true);
-  SLOTS.forEach(s=>{s.w.copy(BAG.g.localToWorld(s.o.clone()));
+  SLOTS.forEach(s=>{s.w.copy(BAG.g.localToWorld(s.o.clone()));if(bagOpen)return;
     if(s.prop){const m=s.prop.m;m.position.copy(s.w);m.rotation.set(0,yaw,0);if(s.prop.id!=='phone')m.rotateX(-Math.PI/2.4);m.scale.setScalar(0.6);}});
   for(const p of PROPS){
     if(p.chest){p.m.position.copy(CHEST.w);p.m.rotation.set(-1.2,yaw,0,'YXZ');continue;}
@@ -2327,23 +2437,37 @@ function doPlace(){const q=P.place;if(!q)return;const head=playerHead(new V3());
   if(q.yaw!=null){const f=lookDir(),hy=Math.atan2(-f.x,-f.z);snapTurn(Math.atan2(Math.sin(q.yaw-hy),Math.cos(q.yaw-hy)));playerHead(head);}
   rig.position.x+=P.pos.x-head.x;rig.position.z+=P.pos.z-head.z;rig.position.y=P.pos.y;rig.updateMatrixWorld(true);if(--q.n<=0)P.place=null;}
 function snapTurn(a){const head=playerHead(new V3());rig.position.sub(head);rig.position.applyAxisAngle(new V3(0,1,0),a);rig.position.add(head);rig.rotation.y+=a;}
-function handGrab(i){const g=XR.grip[i];if(!g||XR.held[i])return;const h=g.getWorldPosition(new V3());
+function handGrab(i){const g=XR.grip[i];if(!g||XR.held[i]||XR.body[i])return;const h=g.getWorldPosition(new V3());
   if(gunGrabTry(i,h))return;
-  // 1) reach into the bag: take the item nearest your hand
-  if(h.distanceTo(BAG.open)<0.24){let bs=null,bd=9;for(const s of SLOTS){if(!s.prop)continue;const d=s.w.distanceTo(h);if(d<bd){bd=d;bs=s;}}if(bs){holdProp(bs.prop,i);bagSound(false);return;}}
-  // a magazine from the pouches on your chest (there's always another)
-  if(magRigGrab(i,h))return;
-  // the phone clipped on your chest
-  {const ph=PROPS.find(q=>q.chest);if(ph&&h.distanceTo(CHEST.w)<0.2){holdProp(ph,i);return;}}
+  // 1) the open bag: take whatever is in the box your hand is in
+  if(BAGUI.hand>=0&&BAGUI.hand!==i){let bk=-1,bd=0.085;BAGUI.cells.forEach((C,k)=>{if(!SLOTS[k].prop)return;const d=C.w.distanceTo(h);if(d<bd){bd=d;bk=k;}});if(bk>=0){const p=SLOTS[bk].prop;holdProp(p,i);bagSound(false);vrHaptic(i,0.5,40);return;}}
+  //    or the bag itself, at your hip: lift it and it opens
+  if(BAGUI.hand<0&&h.distanceTo(BAG.open)<0.26&&XR_ON()){BAGUI.hand=i;BAGUI.cells.forEach(C=>C.sig=null);bagSound(false);vrHaptic(i,0.5,50);return;}
+  if(!XR_ON()&&h.distanceTo(BAG.open)<0.24){let bs=null,bd=9;for(const s of SLOTS){if(!s.prop)continue;const d=s.w.distanceTo(h);if(d<bd){bd=d;bs=s;}}if(bs){holdProp(bs.prop,i);bagSound(false);return;}}
+  // the phone clipped on your chest, or a magazine from the pouches below it (there's always another): whichever is nearer
+  {const ph=PROPS.find(q=>q.chest),dp=ph?h.distanceTo(CHEST.w):9;let dm=9;for(const id in MAGRIG.pts)dm=Math.min(dm,MAGRIG.pts[id].distanceTo(h));
+    if(ph&&dp<0.2&&dp<=dm){holdProp(ph,i);return;}if(magRigGrab(i,h))return;}
   // 2) something lying around
   let best=null,bd=0.24;for(const p of PROPS){if(p.hand>=0||p.slot>=0)continue;const d=p.m.getWorldPosition(new V3()).distanceTo(h);if(d<bd){bd=d;best=p;}}if(best){holdProp(best,i);return;}
+  // 2b) a dead body: take hold of whatever part is nearest (a wrist, an ankle, the collar, the head) and drag it
+  {let bE=null,bk=-1,bb=0.2;for(const E of ENEMIES){const R=E.rag;if(!E.dead||!R||R.gone)continue;if(R.P[R.sp.heavy].p.distanceTo(h)>2.5)continue;R.P.forEach((q,k)=>{const d=q.p.distanceTo(h)-q.r*0.6;if(d<bb){bb=d;bE=E;bk=k;}});}
+    if(bE){const R=bE.rag;XR.body[i]={E:bE,k:bk};(R.gr||(R.gr={}))[i]={i:bk,t:h.clone()};R.sleep=false;R.still=0;vrHaptic(i,0.6,60);nz(now(),0.12,500,1.5,0.15);return;}}
   // 3) a door handle
   let dd=null,dbd=0.2;for(const D of DOORS){const k=D.knob.getWorldPosition(new V3()),k2=D.knob2.getWorldPosition(new V3());const d=Math.min(k.distanceTo(h),k2.distanceTo(h));if(d<dbd){dbd=d;dd=D;}}
   if(dd){if(dd.front){EXIT.try();return;}dd.grab=i;vrHaptic(i,0.4,40);if(dd.locked){creak(0.3);sms('',dd===KEYPAD.door?'Locked. There\'s a keypad on the wall.':(dd.msg||'It won\'t open.'),true);}return;}
   // 4) anything else you can use with a grab
-  let it=null,ib=0.3;for(const q of INTER){if(q.poke||q.door||q.kp)continue;const d=q.pos.distanceTo(h);if(d<ib){ib=d;it=q;}}if(it){it.act();vrHaptic(i,0.5,40);}}
+  let it=null,ib=0.3;for(const q of INTER){if(q.poke||q.door||q.kp)continue;const d=q.pos.distanceTo(h);if(d<ib){ib=d;it=q;}}if(it){it.act();vrHaptic(i,0.5,40);return;}
+  // 5) out of arm's reach: point an open hand at it and it comes to you
+  {const far=reachTarget(i);if(far)reachStart(far,i);}}
 function attachWatch(){const g=XR.grip[XR.left>=0?XR.left:0];if(!g)return;g.add(WATCH.g);WATCH.g.position.set(0,0.0,0.07);WATCH.g.rotation.set(0,0,Math.PI/2);}
-function handRelease(i){for(const D of DOORS)if(D.grab===i)D.grab=null;gunRelease(i);releaseProp(i);}
+function handRelease(i){for(const D of DOORS)if(D.grab===i)D.grab=null;if(BAGUI.hand===i){BAGUI.hand=-1;BAGUI.g.visible=false;bagSound(true);}
+  if(REACH.fly[i]){const F=REACH.fly[i];REACH.fly[i]=null;F.p.flying=false;F.p.rest=false;}bodyRelease(i);gunRelease(i);releaseProp(i);}
+XR.body=[null,null];
+// letting go of a body: it carries on the way your hand was moving (you can throw a small one)
+function bodyRelease(i){const B=XR.body[i];if(!B)return;XR.body[i]=null;const R=B.E.rag;if(!R)return;if(R.gr)R.gr[i]=null;const q=R.P[B.k],v=XR.hv&&XR.hv[i]?XR.hv[i]:new V3();q.o.copy(q.p).addScaledVector(v,-1/60*0.8);R.sleep=false;R.still=0;}
+function bodyHoldStep(dt){for(let i=0;i<2;i++){const B=XR.body[i];if(!B)continue;const R=B.E.rag,g=XR.grip[i];if(!R||R.gone||!g||!PROPS||!ENEMIES.includes(B.E)){XR.body[i]=null;continue;}
+    const h=g.getWorldPosition(new V3());if(R.P[B.k].p.distanceTo(h)>0.9){bodyRelease(i);vrHaptic(i,0.5,40);continue;}   // pulled too hard: it slips out of your hand
+    (R.gr||(R.gr={}))[i]={i:B.k,t:h};R.sleep=false;R.still=0;if(rnd()<dt*3)vrHaptic(i,0.15,20);}}
 function handTrigger(i){if(XR.held[i]){useHeld(i);return;}const D=doorFor(i);if(D)triggerDoor(D,i);}
 // Point at a door with an empty hand (or touch it) and pull the trigger: it swings open, away from you, or shut.
 const _dray=new THREE.Raycaster(),DLASER=[0,1].map(()=>{const g=new THREE.BufferGeometry().setFromPoints([new V3(),new V3(0,0,-1)]);const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:0x9fd0ff,transparent:true,opacity:0.6}));l.visible=false;scene.add(l);return l;});
@@ -2469,7 +2593,7 @@ function setEnv(e){scene.background=new THREE.Color(e.bg);scene.fog.color.setHex
 const KEEP3D=new Set();
 function disposeTree(o){const T=new Set();o.traverse(c=>{if(c.geometry)c.geometry.dispose();const ms=Array.isArray(c.material)?c.material:c.material?[c.material]:[];
     for(const m of ms){for(const k in m){const v=m[k];if(v&&v.isTexture)T.add(v);}m.dispose();}});for(const t of T)t.dispose();}
-function clearLevel(){if(CH.onClear){try{CH.onClear();}catch(_){}CH.onClear=null;}
+function clearLevel(){if(XR.body)XR.body=[null,null];if(CH.onClear){try{CH.onClear();}catch(_){}CH.onClear=null;}
   for(const p of PROPS.slice())if(p.hand<0&&p.slot<0&&!p.chest&&!p.holster&&!p.sling)consumeProp(p);   // things you didn't take stay behind (a holstered or slung gun comes with you)
   INJ.p=null;for(const D of DOORS)D.grab=null;
   scene.remove(LVL);disposeTree(LVL);LVL=new THREE.Group();scene.add(LVL);
@@ -2674,7 +2798,7 @@ function memToast(){vrToast('Memory found ('+P.memories+'/4)',4);}
 //  - Rifle: grab the handguard with your other hand to aim with two hands (it steadies the recoil). It has a red-dot sight;
 //    the pistol has glowing night sights.
 //  - B / Y on the gun hand switches the gun's light on and off.
-//  - Let go of the pistol by your right hip to holster it; let go of the rifle behind your right shoulder to sling it on your back.
+//  - Let go of a gun and it stays on you: the pistol goes into the holster on your right hip, the rifle onto your back.
 // Your hands close round the gun: a firing grip with your finger on the trigger, your other hand on the slide or the handguard.
 // Gunshots are LOUD: everything within about 30 m hears them. Ammo is scarce. Headshots do double damage.
 const GUN={pistol:{kind:'p',cap:17,dmg:26,rate:0.12,auto:false,travel:0.035,kick:0.2,yaw:0.05,climb:0,tilt:-0.39,gc:new V3(0,-0.0285,0.014),hu:0.016,
@@ -2884,8 +3008,9 @@ const offOf=i=>i===XR.left?XR.right:XR.left,twoHand=(p,i)=>{const g=XR.gunGrab[o
 function fireGun(p,i){const G=p.gun,D=G.def;if(G.cool>0)return;G.cool=D.rate;p.m.updateWorldMatrix(true,false);
   if(!G.ch||G.slide>0.2){gunClick();vrHaptic(i,0.25,20);G.cool=0.2;return;}
   G.ch=false;const o=p.m.localToWorld(D.muzzle.clone()),q=p.m.getWorldQuaternion(new THREE.Quaternion()),d=new V3(0,0,-1).applyQuaternion(q);
-  const w=rayWalls(o,d,80),e=rayEnemy(o,d,w.t),rg=ragRay(o,d,e?e.t:w.t),onBody=rg&&(!e||rg.t<e.t),end=o.clone().addScaledVector(d,onBody?rg.t:e?e.t:w.t);
-  if(e&&!onBody){const mh=enemyMeshHit(e.E,o,d,e.t+1.4),head=mh?mh.head:e.head;hurtEnemy(e.E,D.dmg*(head?2:1),{o,d,p:mh?mh.first.point:end.clone(),mh,head,rifle:D.auto,f:D.auto?2.2:2.7,gun:true});hitSndE();if(head&&!e.E.dead)e.E.stag=Math.max(e.E.stag,0.8);}
+  const w=rayWalls(o,d,80),me=selfShot(o,d,w.t),e=me?null:rayEnemy(o,d,w.t),rg=me?null:ragRay(o,d,e?e.t:w.t),onBody=rg&&(!e||rg.t<e.t),end=me?me.p.clone():o.clone().addScaledVector(d,onBody?rg.t:e?e.t:w.t);
+  if(me){selfHarm(me.kind,me.p,d);}   // you pointed it at yourself
+  else if(e&&!onBody){const mh=enemyMeshHit(e.E,o,d,e.t+1.4),head=mh?mh.head:e.head;hurtEnemy(e.E,D.dmg*(head?2:1),{o,d,p:mh?mh.first.point:end.clone(),mh,head,rifle:D.auto,f:D.auto?2.2:2.7,gun:true});hitSndE();if(head&&!e.E.dead)e.E.stag=Math.max(e.E.stag,0.8);}
   else if(onBody){ragShot(rg,o,d,D.auto?2.2:2.7,D.auto);hitSndE();}
   else if(w.n)bulletHole(end,w.n);
   if(D.auto)tracer(o.clone().addScaledVector(d,0.3),end);
@@ -2909,8 +3034,8 @@ function gunMode(p){const G=p.gun;if(!G||!G.def.auto)return false;G.mode=G.mode=
 function gunLight(p){const G=p.gun;if(!G)return;G.light=!G.light;tone(now(),G.light?1800:1200,0.025,0.1,'square');}
 const GTIPS={};
 function gunTip(p){if(GTIPS[p.id])return;GTIPS[p.id]=true;
-  if(p.id==='pistol')vrToast('PISTOL. Trigger fires. A/X drops the magazine; push one up into the grip. Grab the back of the slide with your other hand, pull it back and let go to load a round. B/Y: light. Let go by your right hip to holster it.',14);
-  else if(p.id==='rifle')vrToast('RIFLE. Hold the trigger: full auto. Click the thumbstick to switch to semi-auto or 3-round burst. A/X drops the magazine; push one into the well in front of the trigger. Pull the charging handle (top, at the back) with your other hand. Grab the front to aim with two hands. B/Y: light. Let go behind your right shoulder to sling it.',16);
+  if(p.id==='pistol')vrToast('PISTOL. Trigger fires. A/X drops the magazine; push one up into the grip. Grab the back of the slide with your other hand, pull it back and let go to load a round. B/Y: light. Let go of it and it goes into the holster on your right hip; grab it from there.',14);
+  else if(p.id==='rifle')vrToast('RIFLE. Hold the trigger: full auto. Click the thumbstick to switch to semi-auto or 3-round burst. A/X drops the magazine; push one into the well in front of the trigger. Pull the charging handle (top, at the back) with your other hand. Grab the front to aim with two hands. B/Y: light. Let go of it and it goes on your back; reach over your right shoulder to grab it.',16);
   else vrToast((p.id==='pmag'?'Pistol':'Rifle')+' magazine: '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds. Push it into a matching gun.',5);}
 // ----- your other hand on the gun: the slide, the charging handle, or the rifle's handguard -----
 XR.gunGrab=[null,null];
@@ -2933,12 +3058,17 @@ function mainHold(id,s){const k=id+s;if(MAINHOLD[k])return MAINHOLD[k];const D=G
 function offHold(p,s,g){const D=p.gun.def,sl=p.gun.slide*D.travel;
   if(g.part==='fore')return handInGun(s,new V3(s*0.022,0.04,g.z),new V3(0.3*s,-1,0),new V3(-s,0.2,0));            // under the handguard, fingers round the far side
   if(D.kind==='p')return handInGun(s,new V3(s*0.015,0.064,0.024+sl),new V3(0.3*s,1,0),new V3(-s,-0.4,0));             // overhand on the back of the slide
-  return handInGun(s,new V3(s*0.018,0.124,0.075+sl),new V3(0.3*s,1,0.25),new V3(-s,-0.3,-0.2));}                       // fingers hooked over the charging handle
+  return handInGun(s,new V3(0.02*s,0.121,0.101+sl),new V3(0,1,0.12),new V3(0,-0.16,-1));}                               // palm on the stock, two fingers hooked over the wings
 // the thumb on the gun hand wraps behind the grip and lies along the far side of the frame: [x curl, y swing] per bone
 const GRIPTH=[[-1.3,-0.4],[0.9,0],[0.2,0]];
-const POSE={fore:{c:[0.84,0.86,0.86,0.86],t:0.75},slide:{c:[0.6,0.66,0.7,0.72],t:0.9},charge:{c:[0.72,0.76,0.76,0.74],t:0.6}};
+const POSE={fore:{c:[0.84,0.86,0.86,0.86],t:0.75},slide:{c:[0.6,0.66,0.7,0.72],t:0.9},charge:{c:[0.62,0.62,0.98,0.98],t:0.85,sp:[0.24,-0.24,-0.05,-0.1]}};
+// which way each forearm runs back from a hand on a gun (in the gun's own space): a pistol held like a pistol has the forearm
+// in line with the barrel, the rifle's trigger hand drops back and down to the elbow, the other hand comes in from the side
+const ARMDIR={pmain:new V3(0,-0.1,1).normalize(),rmain:new V3(0.18,-0.75,0.64),slide:new V3(0.4,-0.45,0.8),charge:new V3(0.3,-0.35,0.89),fore:new V3(0.35,-0.75,0.55)};
+function setArmDir(i,p,key,s){const h=XR.hands[i];if(!h)return;const u=h.userData,d=ARMDIR[key].clone();if(key!=='pmain')d.x*=s;u.armDir=(u.armDir||new V3()).copy(d.normalize()).applyQuaternion(p.m.getWorldQuaternion(new THREE.Quaternion()));
+  if(!BODY.on){h.updateWorldMatrix(true,false);const lq=h.getWorldQuaternion(new THREE.Quaternion()).invert();u.armG.quaternion.setFromUnitVectors(new V3(0,0,1),u.armDir.clone().applyQuaternion(lq));}}
 function setHandRoot(i,q,pos){const h=XR.hands[i];if(!h)return;h.quaternion.copy(q);h.position.copy(pos);h.userData.posed=true;}
-function clearHand(i){const h=XR.hands[i];if(!h||!h.userData.posed)return;h.quaternion.identity();h.position.set(0,0,0);h.userData.posed=false;h.userData.pose=null;}
+function clearHand(i){const h=XR.hands[i];if(!h||!h.userData.posed)return;h.quaternion.identity();h.position.set(0,0,0);h.userData.posed=false;h.userData.pose=null;h.userData.armDir=null;if(!BODY.on)h.userData.armG.quaternion.setFromUnitVectors(new V3(0,0,1),h.userData.dir0);}
 // ----- the red dot: drawn separately for each eye, where a line from that eye parallel to the barrel crosses the sight's glass -----
 // That puts it "at infinity", like a real reflex sight: wherever your eye is behind the glass, the dot sits on the point of aim.
 const RDOT=(()=>{const m=new THREE.Mesh(new THREE.CircleGeometry(1,10),new THREE.MeshBasicMaterial({color:0xff2a10,fog:false,depthTest:false,transparent:true}));m.matrixAutoUpdate=false;m.frustumCulled=false;m.renderOrder=20;m.visible=false;scene.add(m);
@@ -2951,8 +3081,10 @@ const WLIGHT=new THREE.SpotLight(0xfff2dc,0,20,0.32,0.45,1.4);WLIGHT.castShadow=
 const HOLSTER={w:new V3(),slingW:new V3(),m:(()=>{const g=new THREE.Group();const lea=colMat(0x241a12,{roughness:0.8});gbox(g,0.042,0.15,0.06,lea,0,0,0);gbox(g,0.046,0.016,0.064,colMat(0x120d09),0,0.07,0);gbox(g,0.012,0.08,0.03,lea,0,0.09,0.03);g.visible=false;scene.add(g);return g;})()};
 const _rel1=releaseProp;releaseProp=function(i){const p=XR.held[i];
   if(p&&p.gun){const o=offOf(i);if(XR.gunGrab[o]&&XR.gunGrab[o].p===p)XR.gunGrab[o]=null;
-    if(BODY.on){const wp=p.m.getWorldPosition(new V3()),pis=p.id==='pistol',spot=pis?HOLSTER.w:HOLSTER.slingW;
-      if(wp.distanceTo(spot)<(pis?0.22:0.3)){XR.held[i]=null;p.hand=-1;scene.add(p.m);p.m.scale.setScalar(1);p.rest=true;p.vel.set(0,0,0);if(pis)p.holster=true;else p.sling=true;
+    // a gun you let go of stays with you: the pistol goes into the holster on your right hip, the rifle onto your back
+    // (unless you're putting it in the bag, or there's already one there)
+    if(BODY.on){const wp=p.m.getWorldPosition(new V3()),pis=p.id==='pistol',intoBag=(BAGUI.hand<0&&wp.distanceTo(BAG.open)<0.24&&SLOTS.some(q=>!q.prop))||bagCellAt(wp)>=0,full=PROPS.some(q=>q!==p&&(pis?q.holster:q.sling));
+      if(!intoBag&&!full){XR.held[i]=null;p.hand=-1;scene.add(p.m);p.m.scale.setScalar(1);p.rest=true;p.vel.set(0,0,0);if(pis)p.holster=true;else p.sling=true;
         tone(now(),500,0.05,0.12,'triangle');nz(now(),0.1,900,1.5,0.12);vrHaptic(i,0.5,40);clearHand(i);holsterStep();return;}}}
   _rel1(i);if(p&&p.gun)clearHand(i);};
 const _hz=new THREE.Matrix4();
@@ -2976,11 +3108,11 @@ function gunAim(dt){gunAimed=true;
     _rq.setFromEuler(_ex.set(G.rx+G.climb,G.ry,0));p.m.quaternion.copy(_gq).multiply(_rq);p.m.position.set(0,0,0);u.body.position.z=G.rz;p.m.updateWorldMatrix(true,false);
     // your gun hand closes round the grip, finger on the trigger
     const hu=XR.hands[i]&&XR.hands[i].userData;
-    if(hu){const mh=mainHold(p.id,hu.s);setHandRoot(i,p.m.quaternion.clone().multiply(mh.q),mh.p.clone().add(new V3(0,0,G.rz)).applyQuaternion(p.m.quaternion));hu.pose={c:[0.66+0.22*hu.trig,0.9,0.92,0.95],t:0.95,th:GRIPTH};}
+    if(hu){const mh=mainHold(p.id,hu.s);setHandRoot(i,p.m.quaternion.clone().multiply(mh.q),mh.p.clone().add(new V3(0,0,G.rz)).applyQuaternion(p.m.quaternion));hu.pose={c:[0.66+0.22*hu.trig,0.9,0.92,0.95],t:0.95,th:GRIPTH};setArmDir(i,p,D.kind==='p'?'pmain':'rmain',hu.s);}
     // and your other hand onto the slide, the charging handle or the handguard
     if(og&&og.p===p&&XR.hands[o]&&XR.grip[o]){const os=XR.hands[o].userData.s,oh=offHold(p,os,og);_hm.compose(oh.p,oh.q,ONE3);XR.grip[o].updateWorldMatrix(true,false);
       _hm2.copy(XR.grip[o].matrixWorld).invert().multiply(p.m.matrixWorld).multiply(_hm);const pos=new V3(),q=new THREE.Quaternion(),sc=new V3();_hm2.decompose(pos,q,sc);setHandRoot(o,q,pos);
-      XR.hands[o].userData.pose=og.part==='fore'?POSE.fore:D.kind==='p'?POSE.slide:POSE.charge;}}
+      XR.hands[o].userData.pose=og.part==='fore'?POSE.fore:D.kind==='p'?POSE.slide:POSE.charge;setArmDir(o,p,og.part==='fore'?'fore':D.kind==='p'?'slide':'charge',os);}}
   for(let i=0;i<2;i++){const p=XR.held[i],gg=XR.gunGrab[i];if(!(p&&p.gun)&&!(gg&&XR.held[offOf(i)]===gg.p))clearHand(i);}}
 // ----- every frame, after: full auto, magazines going in, the slide, effects, the sight, the light, the holster -----
 function gunStep(dt,trigDown){if(!gunAimed)gunAim(dt);gunAimed=false;
@@ -3539,7 +3671,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     // ----- doors -----
     makeDoor(0,0,4.5,'z',1,{locked:true,msg:'The front doors are chained from outside.'});makeDoor(8,0,4.5,'z',1,{ajar:0.8});
     makeDoor(11,0,6.5,'x',1,{});makeDoor(19,0,6.5,'x',1,{ajar:0.5});makeDoor(28,0,6.5,'x',1,{});makeDoor(36,0,6.5,'x',1,{ajar:-0.4});
-    C7.jan=makeDoor(9.5,0,3.5,'x',1,{locked:true,msg:'JANITOR. Locked. The key isn\'t in it.'});makeDoor(15.5,0,3.5,'x',1,{});makeDoor(22.5,0,3.5,'x',1,{ajar:0.3});
+    C7.jan=makeDoor(9.5,0,3.5,'x',1,{locked:true,msg:'JANITOR. Locked. The key isn\'t in it.'});sign(['JANITOR','spare key: Mr. Hart','(music room, new wing)'],0.5,0.3,10.85,1.55,3.68,0,'#202020','#e8e0c8');makeDoor(15.5,0,3.5,'x',1,{});makeDoor(22.5,0,3.5,'x',1,{ajar:0.3});
     EXIT.door=makeDoor(33,0,-10,'x',1,{locked:true,front:true,metal:true});
     EXIT.try=()=>{if(!P.flags.c7_cut){if(carrying('cutters')){P.flags.c7_cut=true;C7.chain.visible=false;nz(now(),0.2,2600,2,0.3);tone(now(),900,0.08,0.2,'square',300);sms('','The chain snaps and slithers to the floor.',true);noise(new V3(33.5,0,-9.5),20);}
         else{sms('','The basement door is chained shut. Shit. You\'d need something to cut it.',true);return;}}goChapter(4);};
@@ -3552,28 +3684,27 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     for(const x of [11,19,27,35])tubeLight(x,2.78,5,x===19||x===35?'flicker':x===27?'dead':'on',0xfff0d8,0.8,8);
     // ----- 4A -----
     const desks=(x0,z0,n,m)=>{for(let i=0;i<n;i++)for(let j=0;j<m;j++){block(x0+i*1.4,0,z0+j*1.3,x0+i*1.4+0.7,0.7,z0+j*1.3+0.5,MAT.wood);block(x0+i*1.4+0.15,0,z0+j*1.3+0.65,x0+i*1.4+0.55,0.42,z0+j*1.3+0.95,MAT.metal);}};
-    desks(9,8,5,3);block(9,0,12.8,15.5,0.9,13.6,MAT.wood);pickup('morphine',12,0.92,13.2,'morphine');pointLight(12,2.3,10,0x9ab0ff,0.35,6);
+    desks(9,8,5,3);block(9,0,12.8,15.5,0.9,13.6,MAT.wood);pointLight(12,2.3,10,0x9ab0ff,0.35,6);
     // ----- 4B: your class. Your desk, and the notebook -----
     desks(17,8,5,3);mesh(box(5.5,1.4,0.04),colMat(0x1a2a20),20,1.6,13.9).receiveShadow=false;
     sign(['4B','Mrs. Okafor'],0.6,0.3,19.5,2.3,6.58,0,'#202020','#e8e0c0');
-    C7.notebook=pickup('note',17.35,0.71,8.25,'old notebook',()=>{sms('UNKNOWN','your first page. the first time you let me hold the pen.');stinger();},{key:'kid'});
-    pickup('note',22,0.92,13.3,'note to parents',()=>sms('UNKNOWN','nobody came. not one fucking person. i did. i always do.'),{key:'okafor'});block(19.5,0,12.8,23.5,0.9,13.6,MAT.wood);
+    block(19.5,0,12.8,23.5,0.9,13.6,MAT.wood);
     pointLight(17.6,1.6,8.4,0xffe0a0,0.7,3.5);
     // ----- library: shelves, a reading corner, the recorder -----
     for(let r=0;r<3;r++)block(25,0,8+r*1.9,30.5,2.0,8.5+r*1.9,MAT.wood);block(31,0,12.6,33.8,1.9,13.8,MAT.wood);
-    block(31.5,0,8,33.5,0.75,10,MAT.wood);makeRecorder(32.5,0.8,9);pickup('tape',32,0.78,8.6,'cassette tape');pickup('tape',33,0.78,9.5,'cassette tape');pickup('battery',31.8,0.78,9.6,'AA battery');
+    block(31.5,0,8,33.5,0.75,10,MAT.wood);makeRecorder(32.5,0.8,9);
     pointLight(32.5,2.2,9.2,0xffb070,0.8,6);
     // ----- nurse's office -----
     block(34.3,0,11.5,36.3,0.55,13.7,MAT.white);block(38.2,0,12.5,39.8,1.4,13.8,MAT.white);
-    pickup('key',58,1.02,13.2,'janitor\'s key',()=>sms('UNKNOWN','mr. hart let you play the piano at lunch. you stopped going. i told you it was shit.'),{tagCol:0x2060c0});pickup('morphine',38.6,1.42,13.3,'morphine');
+    pickup('key',58,1.02,13.2,'janitor\'s key',()=>sms('UNKNOWN','mr. hart let you play the piano at lunch. you stopped going. i told you it was shit.'),{tagCol:0x2060c0});
     pointLight(37,2.2,10,0xd0f0ff,0.45,5);
     // ----- janitor's closet: bolt cutters -----
     block(8.2,0,-3.8,11.8,1.9,-3.2,MAT.metal);pickup('cutters',10,0.02,-1.5,'bolt cutters',()=>sms('UNKNOWN','the basement. you never went down there. you were told not to.'));
-    pickup('note',8.6,1.92,-3.5,'janitor\'s note',null,{key:'janitor'});pointLight(10,2.1,-1,0xffd890,0.4,4);
+    pointLight(10,2.1,-1,0xffd890,0.4,4);
     // ----- principal's office -----
     block(14,0,-1.5,18,0.8,-0.5,MAT.wood);block(12.2,0,-3.8,13.6,1.9,-2.4,MAT.wood);pointLight(16,2.2,-1,0xffc890,0.5,5);
     // ----- toilets -----
-    for(let i=0;i<3;i++){block(20.2,0,-3.8+i*1.3,21.6,1.8,-3.75+i*1.3,MAT.white);}pointLight(23,2.2,0,0xc0ffe0,0.3,5);pickup('morphine',25.4,0.02,-3.6,'morphine');
+    for(let i=0;i<3;i++){block(20.2,0,-3.8+i*1.3,21.6,1.8,-3.75+i*1.3,MAT.white);}pointLight(23,2.2,0,0xc0ffe0,0.3,5);
     // ----- the gym: high ceiling, bleachers, the Audience waiting for the show -----
     for(let s=0;s<4;s++)block(26.2,0,-9.8+s*0,30-s*0.9,0.4+s*0.45,3.2,PL);
     for(const x of [30,36])pointLight(x,4.6,-3,0xfff0d0,0.5,10);mesh(new THREE.TorusGeometry(0.23,0.02,6,16),colMat(0xd05020),39.3,3.05,-3).rotation.y=Math.PI/2;mesh(box(0.05,1.0,1.4),MAT.white,39.9,3.4,-3);
@@ -3601,8 +3732,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     block(59,0,-5.8,71.8,0.95,-4.8,MAT.metal);block(70.8,0,-4.8,71.8,0.95,3,MAT.metal);pointLight(64,2.3,-2,0xd0ffe0,0.4,7);
     sign(['CAFETERIA'],1.4,0.3,48,2.4,3.42,Math.PI,'#f0e0a0','#1e3a6a');
     // ammo and morphine: you'll need it
-    for(const [x,y,z] of [[42,0.77,9],[46,0.77,12],[52,0.47,8.7],[62,0.72,8.3],[44,0.77,-8.9],[52,0.77,-5.9],[60,0.97,-5.3],[30,0.02,5],[13,0.02,5],[36,0.57,12.5]])pickup('pmag',x,y,z,'magazine');
-    for(const [x,y,z] of [[48,0.02,4.5],[66,0.92,13.2],[46,0.77,-2.9],[20,0.72,9.5]])pickup('morphine',x,y,z,'morphine');if(!P.flags.got_pistol)pickup('pistol',6.6,0.97,0.8,'pistol');
+
     // ----- the Audience: the whole school is full of them. Each room is its own crowd: kill one and that room stops
     // laughing, freezes, then cries and crowds round you until every one of them in that room is dead
     const crowd=(n,x0,z0,x1,z1,ty)=>{const pts=[];for(let k=0;k<n*40&&pts.length<n;k++){const p=new V3(x0+0.6+rnd()*(x1-x0-1.2),0,z0+0.6+rnd()*(z1-z0-1.2)),q=p.clone();collide(q,0.3,1.8);if(q.distanceTo(p)>0.01)continue;if(pts.some(o=>o.distanceTo(p)<0.85))continue;if(p.distanceTo(CH.spawn)<4)continue;pts.push(p);}
@@ -3619,7 +3749,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     desks(73.5,8.6,7,3);desks(87.5,8.6,7,3);desks(73.5,-3.8,7,3);desks(87.5,-3.8,7,3);
     board(82.5,6.64,0,'6A');board(96.5,6.64,0,'6B');board(79,-5.86,0,'3A');board(93,-5.86,0,'3B');
     for(const [x,z] of [[79,10],[93,10],[79,-1.5],[93,-1.5]])pointLight(x,2.3,z,0xb0c0ff,0.4,8);
-    for(const [x,y,z] of [[80,0.72,9.2],[94,0.72,11.8],[78,0.72,-2.5],[92,0.72,-0.2],[85,0.02,5],[99,0.02,4]])pickup('pmag',x,y,z,'magazine');pickup('morphine',96,0.72,9.2,'morphine');pickup('morphine',75,0.72,-3.2,'morphine');
+
     // seated: an Audience at a desk, facing the board. They stay sat (heads turning to follow you) until the room wakes
     const seated=(x0,z0,n,m,k,zone)=>{const seats=[];for(let i=0;i<n;i++)for(let j=0;j<m;j++)seats.push([x0+i*1.4+0.35,0,z0+j*1.3+0.95,Math.PI]);seats.sort(()=>rnd()-0.5);
       const G=makeAudience(seats.slice(0,k),zone);for(const E of G.m){E.sit=true;E.g.traverse(o=>{if(o.isMesh)o.castShadow=false;});}return G;};
@@ -3627,7 +3757,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     seated(73.5,8.6,7,3,4,[72,6.5,86,14,0]);seated(87.5,8.6,7,3,3,[86,6.5,100,14,0]);seated(73.5,-3.8,7,3,4,[72,-6,86,3.5,0]);seated(87.5,-3.8,7,3,4,[86,-6,100,3.5,0]);
     crowd(2,72,3.5,100,6.5);
     // and at the front of every classroom, a Teacher. She only watches
-    for(const [x,z,yaw] of [[12.5,12.2,Math.PI],[18.2,12.4,Math.PI],[64,12.2,Math.PI],[82.5,7.4,0],[96.5,7.4,0],[79,-4.9,0],[93,-4.9,0]])makeEnemy('teacher',x,0,z,[],{yaw});
+    TEACHN=0;for(const [x,z,yaw] of [[12.5,12.2,Math.PI],[18.2,12.4,Math.PI],[64,12.2,Math.PI],[82.5,7.4,0],[96.5,7.4,0],[79,-4.9,0],[93,-4.9,0]])makeEnemy('teacher',x,0,z,[],{yaw});
     CH.cullR=11;CH.panicAll=true;   // and kill one anywhere in here: the whole school panics   // a whole school of them: only the ones near you are drawn (and they cast no shadows)
     // ----- story -----
     trigger('c7_corr',8.2,0,3.5,40,6.5,()=>sms('UNKNOWN','you ran down this corridor every morning so you wouldn\'t be late. i liked you then.'));
@@ -3636,7 +3766,7 @@ CHAPTERS[7]={name:'Lindell Primary',cardLines:['The lift doors open on a school 
     CH.step=dt=>{audPanicStep(dt);if(!SONG.src)songStart();if(C7.jan&&C7.jan.locked){const i=heldNear('key',C7.jan.knob.getWorldPosition(new V3()),0.35);if(i>=0){C7.jan.locked=false;C7.jan.msg=null;const p=XR.held[i];consumeProp(p);XR.held[i]=null;click();vrHaptic(i,0.6,80);sms('','The key turns. The closet opens.',true);P.flags.c7_jan=true;}}};
     CH.useHeld=(p,i)=>{if(p.id==='key'){vrToast('Hold the key to the janitor\'s closet door handle (south side of the corridor).',4);return true;}if(p.id==='cutters'){vrToast('Grab the chained basement door in the gym while you carry these.',4);return true;}return false;};
     CH.restore=()=>{if(P.flags.c7_jan&&C7.jan){C7.jan.locked=false;C7.jan.msg=null;}if(P.flags.c7_cut)C7.chain.visible=false;};}};
-LOOT[7]=[[1.5,0.55],[12.15,0.72,9.55],[20.15,0.72,10.85],[26,0.02,11],[35,0.57,12],[16,0.82,-1],[24,0.02,-1],[38,0.02,-8],[6,0.97,0.8],[31,0.02,5]];
+// (nothing to find lying around in the school: no LOOT[7])
 
 // ---------- interludes: sometimes, between two chapters, you end up somewhere else first. Long halls with one door at the end. ----------
 const INTER_CHANCE=0.4;
@@ -3812,7 +3942,7 @@ const VL={
   locked:['Locked. Of course it\'s locked.','Come on, open!','Fuck this door.'],
   panic:['What did I do... what the fuck did I just do?'],teacher:['Miss? Why are you just staring at me?','Don\'t look at me like that.'],
   boss:['That\'s... that\'s me. That\'s fucking me.'],boss2:['Where\'d you get my gun?!'],boss3:['What the hell are you?!'],bossdie:['Okay. Okay. It\'s over. It\'s over.'],
-  grab:['Get off me! Get the fuck off!','Something grabbed my ankle!'],door9:['A door. Finally. Fucking finally.'],
+  grab:['Get off me! Get the fuck off!','Something grabbed my ankle!'],selfshot:['Fuck! Why the fuck did I do that?!'],selfcut:['Agh! Fuck, what am I doing?'],door9:['A door. Finally. Fucking finally.'],
   idle:['Keep moving. Just keep moving.','Don\'t think about it.','I hate this. I hate all of this.','Is anyone there?','Breathe. Just breathe.','What time is it? 3 AM. It\'s always 3 AM.']};
 const VCD={hurt:5,spot:12,kill:9,empty:8,locked:6,grab:6,lowhp:40,morph:20,teacher:60};
 const VOICE={cd:{},g:0,last:'',idle:120,ch:null,chT:0,morph:null,bat:null,v:null};
@@ -3936,7 +4066,7 @@ function playStep(dt){let mx=0,my=0;
   P.hurtT-=dt;if(P.hp<100&&P.hp>0)P.hp+=dt*0.15;$('#hurt').style.opacity=P.hurtT>0?1:Math.max(0,(60-P.hp)/120);
   // knife swing animation (flat screen)
   swingCD-=dt;
-  propsStep(dt*worldScale());if((WATCH.t-=dt)<=0){WATCH.t=0.3;drawWatch();}
+  propsStep(dt*worldScale());bodyHoldStep(dt);if((WATCH.t-=dt)<=0){WATCH.t=0.3;drawWatch();}
   // put a cassette tape into the recorder to save
   if(REC.pos)for(const p of PROPS){if(p.id==='tape'&&p.hand>=0&&p.m.getWorldPosition(new V3()).distanceTo(REC.pos)<0.25){saveGame(p);break;}}
   // focus + prompt
