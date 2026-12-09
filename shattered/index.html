@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 40 · NO FILTER</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 41 · THE MANUSCRIPT IS YOU</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -336,7 +336,8 @@ function takePhone(){PHONE.held=true;PHONE.glow.intensity=0.22;buzz();setTimeout
 (()=>{const sp=PHONE.spot,tg=sp.target;PHONE.g.add(sp);PHONE.g.add(tg);sp.position.set(0,0.085,0.0);tg.position.set(0,0.84*3,-0.54*3);})();
 function toggleLight(){if(!PHONE.held)return;if(P.battery<=0){sms('','Battery is dead. Shit.',true);return;}P.light=!P.light;click();}
 let smsQ=[];
-function sms(from,text,sys){if(!sys){PHONE.msgs.push({from,text});buzz();}const el=document.createElement('div');el.className='smsm';el.innerHTML=(from?'<b>'+from+'</b>':'')+text;$('#sms').appendChild(el);setTimeout(()=>el.remove(),sys?3500:8000);
+function sms(from,text,sys){if(!sys&&from&&P.battery<=0)return;   // a dead phone gets no texts
+  if(!sys){PHONE.msgs.push({from,text});buzz();}const el=document.createElement('div');el.className='smsm';el.innerHTML=(from?'<b>'+from+'</b>':'')+text;$('#sms').appendChild(el);setTimeout(()=>el.remove(),sys?3500:8000);
   vrToast((from?from+': ':'')+text);}
 
 // ---------- audio (all generated) ----------
@@ -1645,7 +1646,7 @@ function thStain(E,S){const w=S.w.getWorldPosition(new V3()),f=new V3(Math.sin(E
   const mh=enemyMeshHit(E,o,f.clone().negate(),0.8);if(mh)goreWound(E,mh.first,0.028+rnd()*0.012,false,new V3(0,-1,0),true);}
 
 // ---------- the last fight: you ----------
-// Out of the Manuscript steps someone in your clothes, your gloves, your walk, with static where your face should be.
+// The Manuscript is you: someone in your clothes, your gloves, your walk, with static where your face should be.
 // It knows what you're about to do: it sidesteps when you aim at it, and when you circle it, it circles the other way,
 // like a mirror. Three phases, by how hurt it is:
 //  1 (full to 2/3): a knife. It stalks you, circles, then winds up and lunges (step aside).
@@ -1689,7 +1690,7 @@ ETYPE.double={hp:900,eye:1.62,cy:1.15,height:1.85,hitR:0.28,headAt:0.85,sight:99
     // a health bar that floats over it
     const cv=document.createElement('canvas');cv.width=512;cv.height=64;const tx=new THREE.CanvasTexture(cv);
     const bar=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.1125),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,fog:false}));bar.renderOrder=5;bar.visible=false;LVL.add(bar);E.bar={m:bar,cv,tx,shown:-1};},
-  init(E){E.bs={phase:'wait',t:0,ph:1,cd:{lunge:1.5,shoot:2,dodge:0,blink:4,echo:6,talk:6},lunge:null,shot:null,dodge:null,blink:0,stun:0,circ:1,circT:3,pp:null,pv:new V3(),stuck:0,unstick:0,lastHp:E.T.hp,dmg:[],echoes:[]};E.g.visible=false;E.subY=-2;},
+  init(E){E.bs={phase:'wait',t:0,ph:1,cd:{lunge:1.5,shoot:2,dodge:0,blink:4,echo:6,talk:6},lunge:null,shot:null,dodge:null,blink:0,stun:0,circ:1,circT:3,pp:null,pv:new V3(),stuck:0,unstick:0,lastHp:E.T.hp,dmg:[],echoes:[]};E.g.visible=true;E.subY=0;},
   reset(E){bossClear(E);E.hp=E.T.hp;E.T.init(E);E.pos.copy(E.home);E.g.position.copy(E.pos);},
   immune(E){const B=E.bs;return !B||B.phase!=='fight'||B.blink>0;},
   pre(E,dt,d,head){return bossStep(E,dt,d,head);},
@@ -1703,13 +1704,13 @@ ETYPE.echo={hp:1,noRag:true,noThroat:true,noSever:true,eye:1.62,cy:1.15,height:1
   onHurt(){},onDie(E){echoPop(E);},anim(E,dt,c){if(c.dead){E.g.visible=false;return;}bossAnim(E,dt,c);}};
 function bossSay(line){sms('YOU',line);}
 function bossClear(E){const B=E.bs;if(B)for(const e of B.echoes)if(!e.dead){e.dead=true;e.deadT=99;e.g.visible=false;}if(E.bar)E.bar.m.visible=false;}
-function bossStart(E){const B=E.bs;if(B.phase!=='wait')return;B.phase='intro';B.t=0;E.g.visible=true;E.subY=-2;dread=1;stinger();bossSay(BOSS_LINES.start);
+function bossStart(E){const B=E.bs;if(B.phase!=='wait')return;B.phase='intro';B.t=0;E.g.visible=true;E.subY=0;dread=1;stinger();bossSay(BOSS_LINES.start);
   if(ac){const t=now();tone(t,55,3,0.3,'sawtooth',40);nz(t,3,400,0.6,0.2,'lowpass');}}
 // how the fight's going: 1, 2 or 3
 function bossPhase(E){const k=E.hp/E.T.hp;return k>0.66?1:k>0.33?2:3;}
 function bossBar(E){const b=E.bar;if(!b)return;const k=Math.max(0,E.hp/E.T.hp),q=Math.round(k*200);b.m.visible=E.bs.phase==='fight'&&!E.dead&&E.bs.blink<=0;
   if(q!==b.shown){b.shown=q;const x=b.cv.getContext('2d');x.clearRect(0,0,512,64);x.fillStyle='rgba(0,0,0,0.6)';x.fillRect(0,18,512,30);x.fillStyle='#5a0a0a';x.fillRect(4,22,504,22);x.fillStyle='#d8d8d0';x.fillRect(4,22,504*k,22);
-    x.fillStyle='#fff';x.font='bold 16px "Courier New",monospace';x.textAlign='center';x.fillText('Y O U',256,14);for(const m of [0.33,0.66]){x.fillStyle='#000';x.fillRect(4+504*m,20,3,26);}b.tx.needsUpdate=true;}
+    x.fillStyle='#fff';x.font='bold 16px "Courier New",monospace';x.textAlign='center';x.fillText('Y O U  -  T H E   M A N U S C R I P T',256,14);for(const m of [0.33,0.66]){x.fillStyle='#000';x.fillRect(4+504*m,20,3,26);}b.tx.needsUpdate=true;}
   if(b.m.visible){E.head.getWorldPosition(b.m.position);b.m.position.y+=0.42;camera.getWorldQuaternion(b.m.quaternion);}}
 // a free spot near p, on this floor, that you can see (for blinking behind you and for echoes)
 function bossSpot(p,ang,dist){for(let k=0;k<10;k++){const a=ang+(k%2?1:-1)*Math.ceil(k/2)*0.5,q=new V3(P.pos.x+Math.sin(a)*dist,P.pos.y,P.pos.z+Math.cos(a)*dist),q0=q.clone();
@@ -1718,8 +1719,9 @@ function bossMove(E,v,dt){const ox=E.pos.x,oz=E.pos.z;E.pos.x+=v.x*dt;E.pos.z+=v
   const want=Math.hypot(v.x,v.z)*dt,got=Math.hypot(E.pos.x-ox,E.pos.z-oz);E.speed+=((dt>0?got/dt:0)-E.speed)*Math.min(1,dt*10);return want<1e-4?1:got/want;}
 function bossStep(E,dt,d,head){const B=E.bs,T=E.T;
   if(E.face&&(B.ft=(B.ft||0)-dt)<=0){B.ft=0.07;bossFace().draw(B.flick>0?1:0.75);}if(B.flick>0)B.flick-=dt;
-  if(B.phase==='wait'){E.g.visible=false;bossBar(E);return true;}
-  if(B.phase==='intro'){B.t+=dt;E.g.visible=true;E.subY=-2*(1-easeO(Math.min(1,B.t/2.6)));faceToward(E,P.pos,dt,3);E.speed=0;
+  // before the fight: it stands at the lectern with its back to you, writing your story in the book
+  if(B.phase==='wait'){E.g.visible=true;E.subY=0;faceToward(E,_bs1.set(E.home.x,E.pos.y,E.home.z-3),dt,6);E.speed=0;bossBar(E);bossPose(E,dt);return true;}
+  if(B.phase==='intro'){B.t+=dt;E.g.visible=true;E.subY=0;faceToward(E,P.pos,dt,3);E.speed=0;
     if(rnd()<dt*20)goreDrop(new V3(E.pos.x+(rnd()-0.5)*0.6,E.pos.y+0.05,E.pos.z+(rnd()-0.5)*0.6),new V3((rnd()-0.5)*0.5,1+rnd(),(rnd()-0.5)*0.5),0.006,new THREE.Color(0xbdb39a),0);
     if(B.t>3){B.phase='fight';E.subY=0;E.aware=2;E.state='chase';}bossPose(E,dt);return true;}
   // ---------------- the fight ----------------
@@ -2520,7 +2522,7 @@ CHAPTERS[1]={name:'The Apartment Block',spawn:new V3(1.1,L4,2.8),yaw:-0.52,nav:{
 // ==== CHAPTERS 2-5 ====
 // ================= CHAPTERS 2-5 =================
 // Built from the same pieces as chapter 1 (rooms, walls, blocks, ramps, doors, tube lights, Twitchers, notes, tapes).
-// Story: the UNKNOWN texts come from the Manuscript, the voice that keeps writing your story for you. There are four
+// Story: the UNKNOWN texts come from the Manuscript, the voice that keeps writing your story for you: your doppelganger. There are four
 // memories in the whole game (the pier photo, Sam's voicemail, your intake form, the piece of the photo you cut away).
 // At the end, if you found at least three, you can write the last page yourself.
 
@@ -3166,11 +3168,11 @@ function c4drawBook(mode){const x=C4.bookTex.image.getContext('2d'),W=1024,H=512
   for(const l of last){for(const ln of wrap(l,34)){x.fillText(ln,W/2+40,y);y+=30;}y+=12;}c4ink(x);C4.bookTex.needsUpdate=true;}
 function c4write(){if(C4.written)return;
   if(P.memories>=3){C4.written=true;P.flags.ending='morning';c4drawBook('mine');click();tone(now(),220,2.5,0.12,'sine',440);tone(now()+0.4,330,2.2,0.08,'sine',660);
-    sms('THE MANUSCRIPT','no. no no no. that isn\'t how it ends. that isn\'t how it fucking...');setTimeout(()=>sms('','The pen moves on its own. No. It moves because you\'re moving it.',true),3000);
+    sms('YOU','no. no no no. that isn\'t how it ends. that isn\'t how it fucking...');setTimeout(()=>sms('','The pen moves on its own. No. It moves because you\'re moving it.',true),3000);
     C4.burn=1;for(const E of ENEMIES)if(!E.dead){E.dead=true;E.deadT=0;}setTimeout(()=>goChapter(5),9000);}
   else{if((C4.trying-=1)>0)return;C4.trying=180;vrHaptic(XR.right,0.4,80);
     if(!P.flags.c4_dry){P.flags.c4_dry=true;sms('','The pen won\'t write. You don\'t remember enough of it to write it differently.',true);
-      setTimeout(()=>sms('THE MANUSCRIPT','see? you can\'t even remember, you useless shit. let me finish it for you. i always do.'),3500);
+      setTimeout(()=>sms('YOU','see? you can\'t even remember, you useless shit. let me finish it for you. i always do.'),3500);
       setTimeout(()=>{C4.written=true;P.flags.ending='static';c4drawBook('its');stinger();setTimeout(()=>goChapter(5),5000);},9000);}}}
 // writing: wherever the nib touches the last page it leaves ink (and you feel it scratch). Write enough and it's your
 // ending, if you remember enough to write it differently; if not, the pen is dry
@@ -3213,20 +3215,14 @@ CHAPTERS[4]={name:'The Inner Abyss',cardLines:['The stairs keep going down long 
     C4.ink=[];C4.inkLen=0;C4.pst=null;C4.wrote1=false;C4.bookTex=new THREE.CanvasTexture(document.createElement('canvas'));C4.bookTex.image.width=1024;C4.bookTex.image.height=512;c4drawBook();
     C4.book=mesh(new THREE.PlaneGeometry(1.5,0.75),new THREE.MeshBasicMaterial({map:C4.bookTex,fog:false,side:THREE.DoubleSide}),4.5,1.32,-45.55);C4.book.rotation.x=-1.0;
     mesh(box(1.58,0.8,0.05),colMat(0x3a1a10),4.5,1.29,-45.57).rotation.x=-1.0;
-    C4.pen=pickup('pen',5.1,1.08,-45.0,'pen',()=>sms('THE MANUSCRIPT','careful. that\'s mine, asshole.'));
-    // the last fight: it steps out of the Manuscript when you set foot on the island. Broken pillars to hide behind, and
+    C4.pen=pickup('pen',5.1,1.08,-45.0,'pen',()=>sms('YOU','careful. that\'s mine, asshole.'));
+    // the last fight: the Manuscript (you) turns round from the book when you set foot on the island. Broken pillars to hide behind, and
     // a pistol, magazines and morphine left at the edge
     C4.boss=makeEnemy('double',4.5,0,-43.2,[],{yaw:0});
     for(const [x,z] of [[-1,-41],[10,-41],[-1,-50.5],[10,-50.5],[4.5,-40.2]]){block(x-0.5,0,z-0.5,x+0.5,2.2+rnd()*0.6,z+0.5,MAT.dark);mesh(box(1.1,0.25,1.1),MAT.conc,x,0.12,z);}
     pickup('pistol',2.6,0.02,-37.2,'pistol');pickup('pmag',3.0,0.02,-37.0,'magazine');pickup('pmag',3.3,0.02,-37.3,'magazine');pickup('morphine',6.0,0.02,-37.1,'morphine');pickup('morphine',6.4,0.02,-37.4,'morphine');
     pointLight(4.5,3.2,-44.5,0xff4030,1.3,12);pointLight(4.5,1.8,-44.0,0xffe8c8,0.5,3);
-    // the Manuscript: a towering shape of torn pages with a blank page for a face
-    const fig=new THREE.Group();fig.position.set(4.5,0,-50);LVL.add(fig);C4.fig=fig;const PM=new THREE.MeshStandardMaterial({color:0xcfc6aa,roughness:1,side:THREE.DoubleSide}),IM=new THREE.MeshBasicMaterial({color:0x0a0505});
-    for(let i=0;i<70;i++){const t=i/70,r=1.4*(1-t*0.75)+0.2,a=rnd()*6.3,pg=new THREE.Mesh(new THREE.PlaneGeometry(0.5+rnd()*0.4,0.7+rnd()*0.5),PM);pg.position.set(Math.cos(a)*r,0.3+t*5.2,Math.sin(a)*r*0.7);pg.rotation.set((rnd()-0.5)*0.8,a+Math.PI/2,(rnd()-0.5)*0.8);fig.add(pg);}
-    const face=new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.4),new THREE.MeshBasicMaterial({map:signTex(['','•   •','','~~~~'],'#120808','#d9cfb2',256,320),fog:true}));face.position.set(0,5.4,0.75);fig.add(face);C4.face=face;
-    for(const s of [-1,1]){const arm=new THREE.Group();arm.position.set(s*1.1,4.2,0.2);fig.add(arm);for(let k=0;k<8;k++){const pg=new THREE.Mesh(new THREE.PlaneGeometry(0.35,0.5),PM);pg.position.set(s*k*0.32,-k*0.28,0.3+k*0.12);pg.rotation.set(0.3,s*0.6,(rnd()-0.5));arm.add(pg);}fig.userData['arm'+s]=arm;}
-    const quill=new THREE.Mesh(new THREE.ConeGeometry(0.06,1.6,6),IM);quill.position.set(2.4,2.6,1.4);quill.rotation.z=0.6;fig.add(quill);
-    WALLS.push({x0:2.6,y0:0,z0:-51.6,x1:6.4,y1:6,z1:-48.6});
+    // the Manuscript is the one standing at the lectern in your clothes, writing (the double, above)
     // pages drifting through the dark, and pieces of the places you've been
     const PG=new THREE.PlaneGeometry(0.21,0.28),pm=new THREE.MeshBasicMaterial({color:0xbfb498,side:THREE.DoubleSide,fog:true,transparent:true,opacity:0.85});
     C4.pages=new THREE.InstancedMesh(PG,pm,160);C4.pd=[];for(let i=0;i<160;i++)C4.pd.push({c:new V3(-8+rnd()*24,rnd()*6-1,-50+rnd()*58),r:1+rnd()*4,a:rnd()*6.3,s:(0.1+rnd()*0.3)*(rnd()<0.5?1:-1),y:rnd()*6.3,sp:rnd()*2+1});LVL.add(C4.pages);
@@ -3242,7 +3238,7 @@ CHAPTERS[4]={name:'The Inner Abyss',cardLines:['The stairs keep going down long 
     makeAudience([[3.0,0,-15.0,2.42],[5.8,0,-14.8,-2.48],[2.6,0,-17.6,1.06],[6.4,0,-17.4,-1.19],[4.4,0,-19.0,0.00]],[-2,-22,10,-10,0]);
     // story
     trigger('c4_a',-2,0,-22,10,-10,()=>sms('UNKNOWN','every damn door you walked through. i built them all.'));
-    trigger('c4_c',-6,0,-54,14,-37,()=>{stinger();dread=Math.max(dread,0.6);sms('THE MANUSCRIPT','yes. it was me texting you. i wrote every word of you: the rooms, the rain, the things in the dark. i even wrote the ending. come and read it.');});
+    trigger('c4_c',-6,0,-54,14,-37,()=>{stinger();dread=Math.max(dread,0.6);sms('YOU','yes. it was me texting you. look up. see me at the book? that\'s you. i\'m the you that writes the ending. every fucking word of it: the rooms, the rain, the things in the dark. come and read it.');});
     trigger('c4_book',2.5,0,-47.5,6.5,-43.5,()=>{setTimeout(()=>sms('','The last page isn\'t finished. The pen is right there.',true),1500);if(P.memories<3)setTimeout(()=>sms('UNKNOWN','you only remember '+P.memories+' of the 4. not enough to change a word.'),6000);});
     CH.killY=-12;
     CH.step=dt=>{c4pages(dt);const t=performance.now()/1000,m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),sc=new V3(1,1,1);

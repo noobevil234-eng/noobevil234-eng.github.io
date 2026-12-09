@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 40: swearing in the dialogue.
+# Shattered Static Quest app (Bubblewrap). Build for Update 41: the Manuscript is you; a dead phone gets no texts.
