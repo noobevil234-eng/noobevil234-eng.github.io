@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 42 · YOUR VOICE</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 43 · CLEAN SLATE</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · fingers curl with grip and trigger<br>BAG on your left hip: let go of an item over it to store it (6 spaces), reach in and grip to take one out<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go by your right hip to holster the pistol, behind your right shoulder to sling the rifle<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2174,7 +2174,7 @@ function dockPhone(p){p.chest=true;p.slot=-1;p.hand=-1;p.retT=0;p.rest=true;scen
 // ---------- endless magazines: two pouches on the front of your chest (pistol on the left, rifle on the right). Reach to one
 // and grab: you pull out a full magazine, and another is already there. Every chapter.
 const MAGRIG={g:null,pts:{pmag:new V3(),rmag:new V3()},vis:{},loose:[]};
-function magRigStep(yaw){if(!MAGRIG.g){const g=new THREE.Group();scene.add(g);MAGRIG.g=g;const pm=colMat(0x1c1e1a,{roughness:0.95});
+function magRigStep(yaw){if(!MAGRIG.g){const g=new THREE.Group();scene.add(g);KEEP3D.add(g);MAGRIG.g=g;const pm=colMat(0x1c1e1a,{roughness:0.95});
     for(const [id,x] of [['pmag',-0.085],['rmag',0.085]]){const p=new THREE.Group();p.position.x=x;g.add(p);const pouch=new THREE.Mesh(box(id==='pmag'?0.045:0.07,0.11,0.035),pm);p.add(pouch);
       const mg=magMesh(id);mg.scale.setScalar(id==='pmag'?0.9:0.62);mg.position.set(0,0.07,0);if(id==='rmag')mg.rotation.y=Math.PI/2;p.add(mg);MAGRIG.vis[id]=p;}}
   const g=MAGRIG.g;g.position.copy(CHEST.w).add(new V3(0,-0.17,0.02).applyAxisAngle(new V3(0,1,0),yaw));g.rotation.set(0,yaw,0);g.updateMatrixWorld(true);
@@ -2254,7 +2254,7 @@ function syringeStep(dt,stickDown,trigDown){let mark=null;
     INJ_MARK.position.copy(c).addScaledVector(n,0.033);INJ_MARK.lookAt(mark.tip);INJ_MARK.scale.setScalar(1-0.55*Math.min(1,mark.press));
     INJ_MARK.material.opacity=0.25+0.5*clamp(1-(mark.d-INJ_TOUCH)/0.1,0,1)+0.15*Math.sin(performance.now()/180);INJ_MARK.visible=true;}
   else INJ_MARK.visible=false;}
-function consumeProp(p){if(p.hand>=0)XR.held[p.hand]=null;if(p.slot>=0)SLOTS[p.slot].prop=null;p.m.parent&&p.m.parent.remove(p.m);const k=PROPS.indexOf(p);if(k>=0)PROPS.splice(k,1);}
+function consumeProp(p){if(p.hand>=0)XR.held[p.hand]=null;if(p.slot>=0)SLOTS[p.slot].prop=null;p.m.parent&&p.m.parent.remove(p.m);disposeTree(p.m);const k=PROPS.indexOf(p);if(k>=0)PROPS.splice(k,1);}
 // trigger with something in your hand
 function useHeld(i){const p=XR.held[i];if(!p)return;const other=XR.grip[i===XR.left?XR.right:XR.left];const op=other?other.getWorldPosition(new V3()):null;
   if(p.id==='phone')return toggleLight();
@@ -2450,10 +2450,18 @@ const ENV1={bg:0x14171d,fog:0x14171d,fogD:0.025,sky:0x2c3446,ground:0x0b0a09,hem
 const AMBL=scene.children.find(o=>o.isAmbientLight);
 function setEnv(e){scene.background=new THREE.Color(e.bg);scene.fog.color.setHex(e.fog);scene.fog.density=e.fogD;FOG0.setHex(e.fog);FOGD=e.fogD;
   if(HEMI){HEMI.color.setHex(e.sky);HEMI.groundColor.setHex(e.ground);HEMI.intensity=e.hemi;HEMI_C.setHex(e.sky);HEMI_I=e.hemi;}if(AMBL){AMBL.color.setHex(e.amb);AMBL.intensity=e.ambI;}}
+// free everything a level made on the GPU (meshes, materials, textures). Things still in use elsewhere just get sent
+// to the GPU again the next time they're drawn, so it's safe to be thorough.
+const KEEP3D=new Set();
+function disposeTree(o){const T=new Set();o.traverse(c=>{if(c.geometry)c.geometry.dispose();const ms=Array.isArray(c.material)?c.material:c.material?[c.material]:[];
+    for(const m of ms){for(const k in m){const v=m[k];if(v&&v.isTexture)T.add(v);}m.dispose();}});for(const t of T)t.dispose();}
 function clearLevel(){if(CH.onClear){try{CH.onClear();}catch(_){}CH.onClear=null;}
   for(const p of PROPS.slice())if(p.hand<0&&p.slot<0&&!p.chest&&!p.holster&&!p.sling)consumeProp(p);   // things you didn't take stay behind (a holstered or slung gun comes with you)
   INJ.p=null;for(const D of DOORS)D.grab=null;
-  scene.remove(LVL);LVL.traverse(o=>{if(o.geometry)o.geometry.dispose();});LVL=new THREE.Group();scene.add(LVL);
+  scene.remove(LVL);disposeTree(LVL);LVL=new THREE.Group();scene.add(LVL);
+  // anything else the last place left lying around in the world (casings, tracers, smoke, spatter) goes too
+  for(const c of scene.children.slice())if(c!==LVL&&!KEEP3D.has(c)&&!PROPS.some(p=>p.m===c)){scene.remove(c);disposeTree(c);}
+  CASINGS.length=0;TRACERS.length=0;
   WALLS.length=FLOORS.length=INTER.length=DOORS.length=LIGHTS.length=TRIG.length=ENEMIES.length=NOISES.length=0;
   for(const k in NAV)delete NAV[k];KP.btns=[];KEYPAD.door=null;KEYPAD.entered='';EXIT.door=null;EXIT.try=()=>{};REC.l=null;REC.pos=null;
   for(const d of DROPS)scene.remove(d.m);DROPS.length=0;goreClear();
@@ -2481,7 +2489,7 @@ function goChapter(n,direct){if(state==='trans')return;
 // ---------- rain (outdoors): streaks that fall around you, and the hiss of it ----------
 const RAIN={g:null,pos:null,n:900,snd:null};
 function rainStep(dt){if(!RAIN.g){const pos=new Float32Array(RAIN.n*6);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
-    RAIN.g=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x8a9aae,transparent:true,opacity:0.35,fog:true}));RAIN.g.frustumCulled=false;scene.add(RAIN.g);RAIN.pos=pos;
+    RAIN.g=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x8a9aae,transparent:true,opacity:0.35,fog:true}));RAIN.g.frustumCulled=false;scene.add(RAIN.g);KEEP3D.add(RAIN.g);RAIN.pos=pos;
     for(let i=0;i<RAIN.n;i++){pos[i*6]=(rnd()-0.5)*16;pos[i*6+1]=rnd()*9;pos[i*6+2]=(rnd()-0.5)*16;}}
   const head=playerHead(new V3()),cover=CH.rainCover?CH.rainCover(head):false;RAIN.g.visible=!cover;
   if(ac){if(!RAIN.snd){const s=ac.createBufferSource();s.buffer=noiseBuf(3);s.loop=true;const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=1800;const g2=ac.createGain();g2.gain.value=0;s.connect(f).connect(g2).connect(master);s.start();RAIN.snd=g2;}
@@ -3332,6 +3340,7 @@ const C6={panel:null,panelTex:null,lights:[],box:new V3(23.75,1.3,-3.5)};
 function c6panel(){if(!C6.panelTex)return;const f=P.flags,x=C6.panelTex.image.getContext('2d');x.fillStyle='#050807';x.fillRect(0,0,256,128);x.font='bold 20px "Courier New",monospace';x.textAlign='left';
   const row=(y,t,ok)=>{x.fillStyle=ok?'#40ff80':'#ff4030';x.fillText((ok?'■ ':'□ ')+t,14,y);};row(34,'FUSE  (ELEC)',f.c6_pw1);row(64,'PUMPS (PUMP RM)',f.c6_pw2);row(94,'KEY',f.c6_key);
   x.fillStyle='#ccc';x.font='14px "Courier New",monospace';x.fillText(f.c6_pw1&&f.c6_pw2&&f.c6_key?'READY':'SERVICE LIFT',14,118);C6.panelTex.needsUpdate=true;}
+function c6fuse(i){P.flags.c6_pw1=true;if(i>=0)vrHaptic(i,0.8,120);C6.fuseIn.visible=true;C6.led.material.color.setHex(0x30ff60);click();tone(now(),60,1.4,0.22,'sawtooth',62);sms('UNKNOWN','one down.');noise(C6.box,12);c6power();}
 function c6power(){if(P.flags.c6_pw1&&P.flags.c6_pw2){for(const l of C6.lights)l.intensity=l.userData.on;sms('UNKNOWN','the lights. shit. now they can see you too.');}c6panel();}
 CHAPTERS[6]={name:'Under Ashgrove',cardLines:['The stairs come out under the hospital. Somewhere a pump is dripping.'],spawn:new V3(2.5,0,3),yaw:-Math.PI/2,nav:{x0:-1,z0:-7,w:46,h:21},
   env:{bg:0x0b0d0d,fog:0x0d1010,fogD:0.036,sky:0x2a3230,ground:0x080808,hemi:0.42,amb:0x161b1a,ambI:1.25},
@@ -3365,8 +3374,8 @@ CHAPTERS[6]={name:'Under Ashgrove',cardLines:['The stairs come out under the hos
     makeEnemy('crawler',13,0,10.5,[new V3(13,0,10.5),new V3(8,0,10),new V3(11,0,6)],{yaw:Math.PI});
     // ----- laundry: machines, carts, the spare fuses -----
     for(let i=0;i<4;i++){block(16.3+i*1.0,0,12.0,17.1+i*1.0,1.0,12.85,MAT.white);mesh(new THREE.CircleGeometry(0.25,16),MAT.dark,16.7+i*1.0,0.6,11.99).rotation.y=Math.PI;}
-    block(21.5,0,12.3,23.8,1.9,12.85,MAT.wood);block(17,0,6,18.2,0.9,7.2,MAT.fabric);block(20.5,0,8,21.7,0.9,9.2,MAT.fabric);
-    pickup('fuse',22.6,1.92,12.55,'fuse',()=>sms('','A spare fuse. The electrical room is across the corridor.',true));pickup('morphine',17.4,0.92,6.5,'morphine');
+    block(21.5,0,12.3,23.8,1.1,12.85,MAT.wood);block(17,0,6,18.2,0.9,7.2,MAT.fabric);block(20.5,0,8,21.7,0.9,9.2,MAT.fabric);
+    pickup('fuse',22.6,1.12,12.55,'fuse',()=>sms('','A spare fuse. The electrical room is across the corridor.',true));pickup('fuse',18.6,1.02,12.4,'fuse');pickup('morphine',17.4,0.92,6.5,'morphine');
     pointLight(20,2.3,9,0xffd8a0,0.45,6);
     // ----- the archive (locked): shelves, a desk, the lift key -----
     for(let r=0;r<3;r++)block(25,0,7+r*1.8,31,2.2,7.5+r*1.8,MAT.wood);block(31.5,0,10.5,33.6,0.8,12.6,MAT.wood);
@@ -3384,7 +3393,7 @@ CHAPTERS[6]={name:'Under Ashgrove',cardLines:['The stairs come out under the hos
     // ----- electrical room: the fuse box -----
     mesh(box(0.1,0.6,0.45),MAT.metal,23.9,1.3,-3.5);C6.led=mesh(new THREE.SphereGeometry(0.025,8,6),new THREE.MeshBasicMaterial({color:0xff2010}),23.84,1.55,-3.3);
     C6.fuseIn=mesh(new THREE.CylinderGeometry(0.011,0.011,0.07,10),new THREE.MeshStandardMaterial({color:0xcfe6ff,transparent:true,opacity:0.6}),23.82,1.25,-3.5);C6.fuseIn.visible=false;
-    addInter({pos:C6.box.clone(),r:0.35,label:'Fuse box',act:()=>{if(!P.flags.c6_pw1)sms('','The fuse is blown. Damn it. There are spares in the laundry.',true);}});
+    addInter({pos:C6.box.clone(),r:0.35,label:'Fuse box',act:()=>{if(P.flags.c6_pw1)return;if(carrying('fuse')){useUp('fuse');c6fuse(-1);return;}sms('','The fuse is blown. Damn it. There are spares in the laundry.',true);}});
     for(let i=0;i<5;i++)mesh(box(0.05,0.05,2.5),MAT.dark,23.85,2.2-i*0.15,-2.5);pointLight(20.5,2.2,-2,0x80a8ff,0.4,5);
     // ----- staff room: somewhere to rest (a recorder) -----
     block(26,0,-3.5,30,0.78,-2,MAT.wood);makeRecorder(28,0.83,-2.75);pickup('tape',27,0.8,-2.6,'cassette tape');pickup('tape',29,0.8,-2.9,'cassette tape');
@@ -3404,8 +3413,14 @@ CHAPTERS[6]={name:'Under Ashgrove',cardLines:['The stairs come out under the hos
     trigger('c6_corr',8,0,1.5,44,4.5,()=>sms('UNKNOWN','long corridor. you hate long fucking corridors. i remember for you.'));
     trigger('c6_morg',6.2,0,4.6,16,13,()=>sms('UNKNOWN','you used to think about this room. who\'d come. who wouldn\'t.'));
     trigger('c6_lobby',34.2,0,-6,44,1.4,()=>sms('UNKNOWN','the lift goes down further than the building does. you\'ll see.'));
-    CH.step=dt=>{if(!P.flags.c6_pw1){const i=heldNear('fuse',C6.box,0.32);if(i>=0){const p=XR.held[i];consumeProp(p);XR.held[i]=null;vrHaptic(i,0.8,120);P.flags.c6_pw1=true;C6.fuseIn.visible=true;C6.led.material.color.setHex(0x30ff60);click();
-          tone(now(),60,1.4,0.22,'sawtooth',62);sms('UNKNOWN','one down.');noise(C6.box,12);c6power();}}};
+    C6.chk=0;C6.liftT=0;
+    CH.step=dt=>{const f=P.flags;if(!f.c6_pw1){const i=heldNear('fuse',C6.box,0.32);if(i>=0){const p=XR.held[i];consumeProp(p);XR.held[i]=null;vrHaptic(i,0.8,120);c6fuse(i);}}
+      // nothing you need can be lost for good: a fuse or the key that falls out of the world (or vanishes) turns up again where it started
+      if((C6.chk-=dt)<=0){C6.chk=2;
+        if(!f.c6_pw1){const fs=PROPS.filter(p=>p.id==='fuse');for(const p of fs)if(p.hand<0&&p.slot<0&&!p.chest&&p.m.position.y<-3){p.m.position.set(22.6,1.12,12.55);p.vel&&p.vel.set(0,0,0);p.rest=false;}if(!fs.length)pickup('fuse',22.6,1.12,12.55,'fuse');}
+        if(!f.c6_key){const ks=PROPS.filter(p=>p.id==='key');for(const p of ks)if(p.hand<0&&p.slot<0&&!p.chest&&p.m.position.y<-3){p.m.position.set(32.4,0.82,11.6);p.vel&&p.vel.set(0,0,0);p.rest=false;}if(!ks.length)pickup('key',32.4,0.82,11.6,'lift key',null,{tagCol:0x20a040});}}
+      // with the power on and the key on you, walking up to the lift is enough
+      if(f.c6_pw1&&f.c6_pw2&&(f.c6_key||carrying('key'))&&state==='play'){const d=Math.hypot(P.pos.x-39,P.pos.z+5.4);if(d<1.3){C6.liftT+=dt;if(C6.liftT>0.6){C6.liftT=-99;EXIT.try();}}else if(C6.liftT>0)C6.liftT=0;}};
     CH.useHeld=(p,i)=>{if(p.id==='fuse'){vrToast('Hold the fuse up to the fuse box in the electrical room.',4);return true;}if(p.id==='key'){vrToast('Grab the lift door with the key in your other hand (or in your bag).',4);return true;}return false;};
     CH.restore=()=>{if(P.flags.c6_pw1){C6.fuseIn.visible=true;C6.led.material.color.setHex(0x30ff60);}if(P.flags.c6_pw2&&C6.lev){C6.lev.on=true;C6.lev.arm.rotation.x=-0.6;}c6power();};}};
 LOOT[6]=[[1.5,0.5],[17.6,0.92,6.9],[21.1,0.92,8.6],[13.2,1.06,7.4],[31.8,0.82,11.2],[27.4,0.8,-3.2],[15.5,0.02,-0.5],[42.5,0.02,-5],[3.5,0.02,1],[22,0.02,-5.5]];
@@ -3767,6 +3782,7 @@ async function enterVR(){if(vrPending||renderer.xr.isPresenting)return;vrPending
 
 
 // ---------- main loop ----------
+for(const c of scene.children)if(c!==LVL)KEEP3D.add(c);   // everything that lives for the whole game
 buildLevel();detailRooms();buildKeypad(22.25,L4+1.25,1.85,-Math.PI/2,'0413',()=>{P.flags.ch1_stair_open=true;sms('UNKNOWN','down is the only way out. it always fucking was.');});setupStory();
 const clock=new THREE.Clock();let stepAcc=0,hbT=0,grainT=0,uiT=0;
 renderer.setAnimationLoop(()=>{try{frame();}catch(e){showErr(e);try{renderer.render(scene,camera);}catch(_){}}});

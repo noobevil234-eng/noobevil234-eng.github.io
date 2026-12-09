@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 42: the player's voice lines.
+# Shattered Static Quest app (Bubblewrap). Build for Update 43: no soft lock under Ashgrove; levels fully cleared.
