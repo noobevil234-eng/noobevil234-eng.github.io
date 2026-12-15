@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 52 · YOUR FACE</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 53 · HEAVY</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2937,7 +2937,7 @@ function rackSnd(back,rifle){if(!ac)return;if(rifle&&arPlay(back?'back':'fwd',0.
 function magSnd(inn,rifle){if(!ac)return;if(rifle&&arPlay(inn?'magin':'magout',0.9,0.08))return;tone(now(),inn?700:500,0.04,0.18,'square');tone(now()+0.05,inn?1100:300,0.05,0.14,'square');nz(now(),0.08,1500,2,0.12);}
 function hitSndE(){if(!ac)return;tone(now(),160,0.08,0.22,'sine',70);nz(now(),0.07,900,1.5,0.22);}
 // ----- firing -----
-const offOf=i=>i===XR.left?XR.right:XR.left,twoHand=(p,i)=>{const g=XR.gunGrab[offOf(i)];return !!(g&&g.p===p&&(g.part==='fore'||g.part==='sup'));};
+const offOf=i=>i===XR.left?XR.right:XR.left,twoHand=(p,i)=>{const g=XR.gunGrab[offOf(i)];return !!(g&&g.p===p&&(g.part==='fore'||g.part==='sup'||(g.part==='rack'&&p.gun&&p.gun.def.kind==='s')));};
 function fireGun(p,i){const G=p.gun,D=G.def;if(G.cool>0)return;G.cool=D.rate;p.m.updateWorldMatrix(true,false);
   if(!G.ch||G.slide>0.2){gunClick();vrHaptic(i,0.25,20);G.cool=0.2;return;}
   G.ch=false;const o=p.m.localToWorld(D.muzzle.clone()),q=p.m.getWorldQuaternion(new THREE.Quaternion()),d=new V3(0,0,-1).applyQuaternion(q);
@@ -3000,6 +3000,7 @@ function supHold(id,s){const k=id+s;if(SUPHOLD[k])return SUPHOLD[k];const D=GUN[
 function offHold(p,s,g){const D=p.gun.def,sl=p.gun.slide*D.travel;
   if(g.part==='sup')return supHold(p.id,s);
   if(g.part==='fore')return handInGun(s,new V3(s*0.022,0.04,g.z),new V3(0.3*s,-1,0),new V3(-s,0.2,0));            // under the handguard, fingers round the far side
+  if(D.kind==='s')return handInGun(s,new V3(s*0.012,-0.056,-0.325+sl),new V3(0.3*s,-1,0),new V3(-s,0.2,0));               // round the shotgun's pump, from underneath
   if(D.kind==='p')return handInGun(s,new V3(s*0.015,0.064,0.024+sl),new V3(0.3*s,1,0),new V3(-s,-0.4,0));             // overhand on the back of the slide
   return handInGun(s,new V3(0.02*s,0.121,0.101+sl),new V3(0,1,0.12),new V3(0,-0.16,-1));}                               // palm on the stock, two fingers hooked over the wings
 // the thumb on the gun hand wraps behind the grip and lies along the far side of the frame: [x curl, y swing] per bone
@@ -3060,11 +3061,11 @@ function gunAim(dt){gunAimed=true;
     // your gun hand closes round the grip. Your trigger finger does what your real one does: resting on the controller's
     // trigger it's on the gun's trigger; lift it off and it lies straight along the frame, outside the trigger guard
     if(hu){setHandRoot(i,p.m.quaternion.clone().multiply(mh.q),mh.p.clone().add(new V3(0,0,G.rz)).applyQuaternion(p.m.quaternion).add(p.m.position));
-      const on=Math.max(hu.tt||0,clamp((hu.trig-0.02)/0.1,0,1));hu.pose={c:[0.05+on*(0.55+0.35*hu.trig),0.9,0.92,0.95],t:0.95,th:GRIPTH,sp:[0.2+0.42*(1-on),0,0,0]};setArmDir(i,p,D.kind==='p'?'pmain':'rmain',hu.s);}
+      const on=Math.max(hu.tt||0,clamp((hu.trig-0.02)/0.1,0,1));hu.pose={c:[0.05+on*(0.55+0.35*hu.trig),0.9,0.92,0.95],t:0.95,th:GRIPTH,sp:[0.2+0.42*(1-on),0,0,0]};setArmDir(i,p,D.kind==='r'?'rmain':'pmain',hu.s);}
     // and your other hand onto the slide, the charging handle or the handguard
     if(og&&og.p===p&&XR.hands[o]&&XR.grip[o]){const os=XR.hands[o].userData.s,oh=offHold(p,os,og);_hm.compose(og.part==='sup'?oh.p.clone().add(new V3(0,0,G.rz)):oh.p,oh.q,ONE3);XR.grip[o].updateWorldMatrix(true,false);
       _hm2.copy(XR.grip[o].matrixWorld).invert().multiply(p.m.matrixWorld).multiply(_hm);const pos=new V3(),q=new THREE.Quaternion(),sc=new V3();_hm2.decompose(pos,q,sc);setHandRoot(o,q,pos);
-      XR.hands[o].userData.pose=og.part==='fore'?POSE.fore:og.part==='sup'?POSE.sup:D.kind==='p'?POSE.slide:POSE.charge;setArmDir(o,p,og.part==='fore'?'fore':og.part==='sup'?'sup':D.kind==='p'?'slide':'charge',os);}}
+      XR.hands[o].userData.pose=og.part==='fore'||D.kind==='s'?POSE.fore:og.part==='sup'?POSE.sup:D.kind==='p'?POSE.slide:POSE.charge;setArmDir(o,p,og.part==='fore'||D.kind==='s'?'fore':og.part==='sup'?'sup':D.kind==='p'?'slide':'charge',os);}}
   for(let i=0;i<2;i++){const p=XR.held[i],gg=XR.gunGrab[i];if(!(p&&p.gun)&&!(gg&&XR.held[offOf(i)]===gg.p))clearHand(i);}}
 // ----- every frame, after: full auto, magazines going in, the slide, effects, the sight, the light, the holster -----
 function gunStep(dt,trigDown){if(!gunAimed)gunAim(dt);gunAimed=false;
@@ -3098,13 +3099,121 @@ function spawnLoot(n){const L=LOOT[n];if(!L)return;const [nMagMin,rifleChance]=[
   if(avail.length){gid=avail.length>1?(rnd()<rifleChance?'rifle':'pistol'):avail[0];const gp=place(gid,spots[k++]);gunSetMag(gp,Math.floor(GUN[gid].cap*(0.3+rnd()*0.4)));}
   // and a few spare magazines, mostly for that gun (or one you're already carrying)
   const have=PROPS.filter(q=>q.gun&&(q.hand>=0||q.slot>=0||q.holster||q.sling)).map(q=>q.id);const nm=Math.min(spots.length-1,Math.floor(nMagMin+rnd()*1.6));
-  for(let j=0;j<nm;j++){const want=gid&&rnd()<0.7?gid:(have.length&&rnd()<0.75?have[Math.floor(rnd()*have.length)]:(rnd()<0.5?'pistol':'rifle')),id=want==='rifle'?'rmag':'pmag',mp=place(id,spots[k++]);magAmmo(mp,Math.floor(MAGCAP[id]*(0.35+rnd()*0.65)));}}
+  for(let j=0;j<nm;j++){const want=gid&&rnd()<0.7?gid:(have.length&&rnd()<0.75?have[Math.floor(rnd()*have.length)]:(rnd()<0.5?'pistol':'rifle')),id=want==='rifle'?'rmag':want==='shotgun'?'shells':'pmag',mp=place(id,spots[k++]);magAmmo(mp,Math.floor(MAGCAP[id]*(0.35+rnd()*0.65)));}}
 // ----- saving: what's in each gun and magazine, and whether it's holstered or slung -----
 function propState(p){if(p.gun)return {mag:p.gun.mag?p.gun.mag.ammo:null,ch:p.gun.ch,lock:p.gun.lock,holster:!!p.holster,sling:!!p.sling};if(MAGOF[p.id])return {ammo:p.ammo==null?MAGCAP[p.id]:p.ammo};return {};}
 function propLoad(p,w){if(GUN[p.id]){gunSetMag(p,w.mag==null?null:w.mag);p.gun.ch=!!w.ch;p.gun.lock=!!w.lock;p.holster=!!w.holster;p.sling=!!w.sling;}if(MAGOF[p.id])magAmmo(p,w.ammo==null?MAGCAP[p.id]:w.ammo);}
 // picking one up (from the floor, the bag, the holster or the sling): get it ready and show how it works (the first time)
 const _hold1=holdProp;holdProp=function(p,i){p.holster=false;p.sling=false;_hold1(p,i);if(GUN[p.id])gunInit(p);if(GUN[p.id]||MAGOF[p.id])gunTip(p);};
 const _uh1=useHeld;useHeld=function(i){const p=XR.held[i];if(p&&p.gun){const G=p.gun;if(G.bq>0)return;if(fireGun(p,i)&&G.mode==='burst')G.bq=2;return;}if(p&&MAGOF[p.id]){vrToast((p.id==='pmag'?'Pistol':'Rifle')+' magazine: '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds.',3);return;}return _uh1(i);};
+// ---------- more weapons: a pump shotgun with a pistol grip, a sledgehammer, a hatchet ----------
+// The shotgun: five shells in a tube under the barrel, one in the chamber. Fire, then pull the pump back and push it home
+// with your other hand. Feed it by holding a box of shells up to the loading port under the gun. Eight pellets a shot:
+// terrible far away, devastating close. It kicks like hell unless your other hand is on the pump.
+GUN.shotgun={kind:'s',cap:5,dmg:13,pellets:8,spread:0.055,rate:0.32,auto:false,travel:0.09,kick:0.95,yaw:0.09,climb:0,tilt:-0.32,gc:new V3(0,-0.06,0.075),hu:0.009,
+  muzzle:new V3(0,0.026,-0.505),port:new V3(0.026,0.026,-0.05),well:new V3(0,-0.02,-0.08),loadPt:new V3(0,-0.03,-0.08),rack:[new V3(0,-0.004,-0.39),new V3(0,-0.004,-0.26)],light:new V3(0,-0.004,-0.48)};
+// (no light on the shotgun: B/Y does nothing with it)
+const _lightW=gunLight;gunLight=function(p){if(p.gun&&p.gun.def.kind==='s')return;return _lightW(p);};
+MAGOF.shells='s';MAGCAP.shells=6;HOLD.shells={p:[0,-0.01,-0.05],r:[-0.3,0,0]};
+function shotgunMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(body);const K=colMat(0x141516,{metalness:0.35,roughness:0.55}),PL=colMat(0x101010,{roughness:0.85}),RB=colMat(0x0d0d0d,{roughness:0.95});
+  // the receiver: flat-topped and black, an ejection port on the right, the loading port underneath, the safety on top at the back
+  gbox(body,0.042,0.06,0.2,K,0,0.014,-0.04);gbox(body,0.034,0.009,0.2,K,0,0.0475,-0.04);gbox(body,0.002,0.02,0.065,GM.hole,0.0212,0.024,-0.065);gbox(body,0.03,0.006,0.075,GM.hole,0,-0.017,-0.075);gbox(body,0.012,0.006,0.018,PL,0,0.054,0.045);
+  // a short barrel over the magazine tube, clamped together near the muzzle, a bead on the end
+  gcyl(body,0.0115,0.36,K,0,0.026,-0.32,12);gcyl(body,0.011,0.34,K,0,-0.004,-0.31,10);gcyl(body,0.0122,0.02,K,0,-0.004,-0.485,10);gbox(body,0.026,0.05,0.02,K,0,0.011,-0.468);
+  gdisc(body,0.0085,GM.hole,0,0.026,-0.5005);const bd=new THREE.Mesh(new THREE.SphereGeometry(0.0035,8,6),GM.brass);bd.position.set(0,0.04,-0.494);body.add(bd);
+  // a rubber pistol grip with finger grooves, raked back, joined to the back of the receiver
+  const gr=new THREE.Group();gr.position.set(0,-0.062,0.078);gr.rotation.x=-0.32;body.add(gr);gbox(gr,0.032,0.12,0.048,RB,0,0,0);for(let k=0;k<3;k++)gbox(gr,0.033,0.012,0.012,RB,0,0.03-k*0.026,-0.027);
+  gbox(gr,0.034,0.018,0.052,RB,0,-0.066,0.004);gbox(body,0.026,0.02,0.04,K,0,-0.01,0.065);
+  // a big polymer trigger guard; the trigger moves
+  gbox(body,0.012,0.006,0.075,PL,0,-0.047,0.008);const tf=gbox(body,0.012,0.032,0.006,PL,0,-0.032,-0.03);tf.rotation.x=-0.3;
+  const trg=new THREE.Group();trg.position.set(0,-0.017,0.022);body.add(trg);gbox(trg,0.005,0.022,0.005,GM.steel,0,-0.011,0,0.25);
+  // the pump: a ribbed corncob forend on the tube, the action bars running back into the receiver, a hand strap looped on the left
+  const slide=new THREE.Group();body.add(slide);gcyl(slide,0.0222,0.17,PL,0,-0.004,-0.325,12);for(let k=0;k<10;k++)gcyl(slide,0.0246,0.009,PL,0,-0.004,-0.248-k*0.0172,12);
+  for(const sx of [-1,1])gbox(slide,0.003,0.004,0.12,K,sx*0.009,0.01,-0.2);
+  const NY=colMat(0x121212,{roughness:0.9});gbox(slide,0.002,0.02,0.17,NY,-0.0262,-0.004,-0.325);for(const [z,rx] of [[-0.262,0.12],[-0.29,-0.12]]){const s=gbox(slide,0.002,0.085,0.014,NY,-0.027,-0.05,z);s.rotation.x=rx;}gbox(slide,0.002,0.008,0.04,NY,-0.027,-0.093,-0.276);   // a wrist strap looped off the back of the pump
+  // no light on this one (the lens is only there so the gun code has one to dim)
+  const lt=new THREE.Group();lt.position.set(0,-0.004,-0.47);body.add(lt);const lens=new THREE.Mesh(new THREE.CircleGeometry(0.001,4),GM.lens.clone());lens.visible=false;lt.add(lens);
+  // nothing to take out: a red shell shows in the loading port while there's any in the tube
+  const mag=new THREE.Group();body.add(mag);mag.userData.top=gcyl(mag,0.0095,0.03,colMat(0x8a1a14,{roughness:0.6}),0,-0.013,-0.08,10);
+  for(const o of [slide,lt,mag,trg])o.userData.keep=true;gmerge(body);gmerge(slide);
+  m.userData={body,slide,mag,lens,trg,muzzleFX:muzzleFX(m,GUN.shotgun.muzzle)};return m;}
+// a box of shells (how many are left shows as red shells in the open top)
+function shellsMesh(){const g=new THREE.Group(),b=new THREE.Group();g.add(b);gbox(b,0.07,0.045,0.09,colMat(0x2a4a1a,{roughness:0.8}),0,0,0);gbox(b,0.072,0.012,0.04,colMat(0xd8c060),0,0.005,0.0);
+  const top=new THREE.Group();b.add(top);for(let i=0;i<3;i++){const s=gcyl(top,0.009,0.03,colMat(0x9a1a14,{roughness:0.5}),-0.022+i*0.022,0.03,0.02,8);s.rotation.x=0;}b.userData.top=top;return g;}
+// ----- the sledgehammer and the hatchet: held like a knife, the business end forward; what hurts is how fast you swing it -----
+HOLD.hammer={p:[0,-0.012,-0.01],r:[-0.4,0,0]};HOLD.hatchet={p:[0,-0.01,-0.015],r:[-0.4,0,0]};
+const MELEE={hammer:{a:new V3(0,0,-0.52),b:new V3(0,0,-0.8),r:0.1,v0:2.2,base:20,k:22,max:140,head:1.5,cd:0.45,snd:'crunch'},hatchet:{a:new V3(0,-0.04,-0.27),b:new V3(0,-0.05,-0.38),r:0.07,v0:1.8,base:15,k:15,max:85,head:1.7,cd:0.3,snd:'hit'}};
+// a long pale-wood handle, scorched dark in streaks, swelling at the butt; a black forged head with its corners knocked off
+const HAMMER_WOOD=(()=>{let t=null;return ()=>t||(t=cvTex(64,256,(x,w,h)=>{x.fillStyle='#a87844';x.fillRect(0,0,w,h);for(let i=0;i<30;i++){x.strokeStyle=`rgba(${90+rnd()*40},${60+rnd()*30},${30+rnd()*20},${0.25+rnd()*0.3})`;x.lineWidth=0.6+rnd()*1.4;const xx=rnd()*w;x.beginPath();x.moveTo(xx,0);x.bezierCurveTo(xx+rnd()*6-3,h*0.3,xx+rnd()*6-3,h*0.7,xx+rnd()*4-2,h);x.stroke();}
+  for(let i=0;i<24;i++){const y=rnd()<0.6?rnd()*h*0.5:rnd()*h,g=x.createRadialGradient(rnd()*w,y,1,rnd()*w,y,8+rnd()*24);g.addColorStop(0,'rgba(26,14,6,0.85)');g.addColorStop(1,'rgba(30,18,8,0)');x.fillStyle=g;x.fillRect(0,y-30,w,60);}}));})();
+function hammerMesh(){const g=new THREE.Group(),wood=new THREE.MeshStandardMaterial({map:HAMMER_WOOD(),roughness:0.7});
+  const sh=new THREE.CylinderGeometry(0.0165,0.0165,0.9,10);sh.scale(0.8,1,1);const s=new THREE.Mesh(sh,wood);s.rotation.x=Math.PI/2;s.position.z=-0.37;g.add(s);
+  const knob=new THREE.CylinderGeometry(0.0175,0.021,0.04,10);knob.scale(0.85,1,1);const kb=new THREE.Mesh(knob,wood);kb.rotation.x=Math.PI/2;kb.position.z=0.08;g.add(kb);
+  const swell=new THREE.CylinderGeometry(0.0205,0.0165,0.07,10);swell.scale(0.82,1,1);const sw=new THREE.Mesh(swell,wood);sw.rotation.x=Math.PI/2;sw.position.z=-0.715;g.add(sw);
+  const hm=colMat(0x1c1d20,{metalness:0.55,roughness:0.6}),face=colMat(0x3a3c40,{metalness:0.7,roughness:0.45});
+  const hd=new THREE.Mesh(new THREE.CylinderGeometry(0.043,0.043,0.19,8),hm);hd.rotation.y=Math.PI/8;hd.position.z=-0.78;g.add(hd);
+  for(const sy of [-1,1]){const f=new THREE.Mesh(new THREE.CircleGeometry(0.036,8),face);f.position.set(0,sy*0.0952,-0.78);f.rotation.set(sy*-Math.PI/2,0,Math.PI/8);g.add(f);}
+  const end=new THREE.Mesh(new THREE.CircleGeometry(0.0165,10),wood);end.scale.x=0.8;end.position.z=-0.8235;end.rotation.y=Math.PI;g.add(end);gmerge(g);return g;}
+function hatchetMesh(){const g=new THREE.Group(),wood=colMat(0x8a6038,{roughness:0.7});gbox(g,0.026,0.03,0.4,wood,0,0,-0.15);
+  const hd=colMat(0x2a2c30,{metalness:0.7,roughness:0.4});gbox(g,0.022,0.05,0.07,hd,0,0.0,-0.33);gbox(g,0.018,0.07,0.075,hd,0,-0.055,-0.335);gbox(g,0.008,0.012,0.09,GM.steel,0,-0.095,-0.335);gbox(g,0.024,0.025,0.04,hd,0,0.035,-0.33);gmerge(g);return g;}
+const _propMeshW=propMesh;propMesh=function(id,o){if(id==='shotgun')return shotgunMesh();if(id==='shells')return shellsMesh();if(id==='hammer')return hammerMesh();if(id==='hatchet')return hatchetMesh();return _propMeshW(id,o);};
+function shotgunSnd(){if(!ac)return;const t=now(),wet=CH.n===4?1:CH.n===2?0.35:0.65;nz(t,0.5,700,0.6,0.85,'lowpass');nz(t,0.12,3200,0.8,0.5);tone(t,62,0.45,0.5,'sine',34);nz(t+0.05,1.6*wet,500,0.5,0.22*wet,'lowpass');}
+function pumpSnd(back){if(!ac)return;const t=now();nz(t,0.08,back?1500:2100,2.2,0.3);tone(t+0.01,back?420:620,0.05,0.14,'square');nz(t+0.06,0.06,back?900:3000,3,0.18);}
+// fire: eight pellets in a cone, each with its own line; what they hit adds up per body
+function fireShotgun(p,i){const G=p.gun,D=G.def;if(G.cool>0)return false;G.cool=D.rate;p.m.updateWorldMatrix(true,false);
+  if(!G.ch||G.slide>0.2){gunClick();vrHaptic(i,0.25,20);G.cool=0.2;return false;}
+  G.ch=false;G.spent=true;const o=p.m.localToWorld(D.muzzle.clone()),q=p.m.getWorldQuaternion(new THREE.Quaternion()),base=new V3(0,0,-1).applyQuaternion(q),hits=new Map();let me=null;
+  for(let k=0;k<D.pellets;k++){const d=base.clone().add(new V3((rnd()-0.5)*2,(rnd()-0.5)*2,(rnd()-0.5)*2).multiplyScalar(D.spread)).normalize();
+    const w=rayWalls(o,d,60),sh=selfShot(o,d,w.t);if(sh){me=me||sh;continue;}const e=rayEnemy(o,d,w.t),rg=ragRay(o,d,e?e.t:w.t),onBody=rg&&(!e||rg.t<e.t),end=o.clone().addScaledVector(d,onBody?rg.t:e?e.t:w.t);
+    if(e&&!onBody){const h=hits.get(e.E)||{dmg:0,p:end.clone(),head:false,d};h.dmg+=D.dmg*(e.head?1.6:1)*Math.max(0.3,1-e.t/22);h.head=h.head||e.head;hits.set(e.E,h);}
+    else if(onBody)ragShot(rg,o,d,1.3,false);else if(w.n&&rnd()<0.5)bulletHole(end,w.n);}
+  if(me)selfHarm(me.kind,me.p,base);
+  for(const [E,h] of hits){hurtEnemy(E,h.dmg,{o,d:h.d,p:h.p,head:h.head,f:3.4,gun:true});if(!E.dead)E.stag=Math.max(E.stag,h.dmg>40?1.1:0.6);}if(hits.size)hitSndE();
+  shotgunSnd();noise(o,36);vrHaptic(i,1,120);const other=offOf(i);if(XR.gunGrab[other]&&XR.gunGrab[other].p===p)vrHaptic(other,0.85,90);
+  MFLASH.position.copy(o);MFLASH.intensity=4.6;mflashT=0.07;const fx=p.m.userData.muzzleFX;fx.visible=true;fx.rotation.z=rnd()*6;fx.scale.setScalar(1.5+rnd()*0.6);puff(o,base.clone().multiplyScalar(0.9),4,true);
+  const two=twoHand(p,i)?0.5:1;G.vx+=D.kick*30*two;G.vy+=(rnd()-0.5)*D.yaw*60*two;G.rz=Math.min(0.05,G.rz+0.045*two);gunSetMag(p,G.mag?G.mag.ammo:0);return true;}
+const _fireW=fireGun;fireGun=function(p,i){if(p.gun&&p.gun.def.kind==='s')return fireShotgun(p,i);return _fireW(p,i);};
+const _dropW=dropMag;dropMag=function(p,i){if(p.gun&&p.gun.def.kind==='s')return;return _dropW(p,i);};
+// every frame: the pump throws out the empty, a box of shells feeds the tube, and the melee weapons hit what they hit
+const MW={prev:[new V3(),new V3()],has:[false,false],cd:new Map(),load:0};
+function weaponStep(dt){if(dt<=0)return;
+  for(let i=0;i<2;i++){const p=XR.held[i];
+    if(p&&p.gun&&p.gun.def.kind==='s'){const G=p.gun,D=G.def;
+      if(G.racked&&G.spent){G.spent=false;ejectCasing(p,false);}if(G.slide>0.5&&!G._pb){G._pb=true;pumpSnd(true);}else if(G.slide<0.2&&G._pb){G._pb=false;pumpSnd(false);}
+      // a box of shells held up to the loading port: one shell every third of a second until it's full
+      const o=XR.held[offOf(i)];if(o&&o.id==='shells'&&G.mag&&G.mag.ammo<D.cap&&(o.ammo==null?MAGCAP.shells:o.ammo)>0){p.m.updateWorldMatrix(true,false);o.m.updateWorldMatrix(true,false);
+        if(o.m.getWorldPosition(new V3()).distanceTo(p.m.localToWorld(D.loadPt.clone()))<0.12){MW.load-=dt;if(MW.load<=0){MW.load=0.32;const left=(o.ammo==null?MAGCAP.shells:o.ammo)-1;magAmmo(o,left);gunSetMag(p,G.mag.ammo+1);
+          tone(now(),1500,0.03,0.1,'square');nz(now(),0.05,2600,3,0.12);vrHaptic(i,0.4,25);vrHaptic(offOf(i),0.4,25);if(left<=0){consumeProp(o);XR.held[offOf(i)]=null;}}}else MW.load=0;}}
+    // melee: the head of the weapon, how fast it's moving, what it touches
+    const M=p&&MELEE[p.id];if(!M){MW.has[i]=false;continue;}p.m.updateWorldMatrix(true,false);const a=p.m.localToWorld(M.a.clone()),b=p.m.localToWorld(M.b.clone());
+    const vel=MW.has[i]?b.clone().sub(MW.prev[i]).divideScalar(dt):new V3(),v=vel.length();MW.prev[i].copy(b);MW.has[i]=true;if(v<M.v0)continue;const vd=vel.clone().normalize();
+    for(const E of ENEMIES){if(E.dead||(E.T.immune&&E.T.immune(E)))continue;if(Math.hypot(E.pos.x-b.x,E.pos.z-b.z)>2.2)continue;const k=E;const t=MW.cd.get(k)||0;if(performance.now()/1000<t)continue;const caps=bodyCaps(E);if(!caps)continue;
+      for(const cap of caps){kSegSeg(a,b,cap.A,cap.B,_kA);if(_kA.d2>(cap.r+M.r)*(cap.r+M.r))continue;
+        const head=cap.k==='head'||cap.kind==='head',dmg=Math.min(M.max,M.base+(v-M.v0)*M.k)*(head?M.head:1),hp=_kA.c2.clone();
+        hurtEnemy(E,dmg,{o:a.clone(),d:vd,p:hp,head,f:1+v*0.35});if(!E.dead)E.stag=Math.max(E.stag,p.id==='hammer'?1.0:0.6);
+        goreSnd(v>4.5?'crunch':M.snd,Math.min(1.2,0.5+v*0.12),hp);vrHaptic(i,Math.min(1,0.45+v*0.1),60);MW.cd.set(k,performance.now()/1000+M.cd);break;}}}
+  // a thrown hatchet bites into whatever it flies into
+  for(const p of PROPS){if(p.id!=='hatchet'||p.hand>=0||p.slot>=0||p.rest)continue;const sp=p.vel.length();if(sp<4)continue;const c=p.m.position;
+    for(const E of ENEMIES){if(E.dead||Math.hypot(E.pos.x-c.x,E.pos.z-c.z)>1.4)continue;const caps=bodyCaps(E);if(!caps)continue;let hit=null;
+      for(const cap of caps){kSegSeg(c,c,cap.A,cap.B,_kA);if(_kA.d2<(cap.r+0.12)*(cap.r+0.12)){hit=cap;break;}}if(!hit)continue;
+      const head=hit.k==='head'||hit.kind==='head';hurtEnemy(E,(head?70:40)*Math.min(1.4,sp/8),{o:c.clone(),d:p.vel.clone().normalize(),p:c.clone(),head,f:2});if(!E.dead)E.stag=Math.max(E.stag,0.9);
+      goreSnd('crunch',1,c);p.vel.multiplyScalar(-0.15);break;}}}
+const _gunStepW=gunStep;gunStep=function(dt,trig){_gunStepW(dt,trig);weaponStep(dt);};
+// the melee weapons stay on you when you let go (unless it's into the bag): the hatchet on your left hip, the hammer across your back
+const _relW=releaseProp;releaseProp=function(i){const p=XR.held[i];
+  if(p&&MELEE[p.id]&&BODY.on){const wp=p.m.getWorldPosition(new V3()),intoBag=(BAGUI.hand<0&&wp.distanceTo(BAG.open)<0.24&&SLOTS.some(q=>!q.prop))||bagCellAt(wp)>=0;
+    if(!intoBag){XR.held[i]=null;p.hand=-1;scene.add(p.m);p.m.scale.setScalar(1);p.rest=true;p.vel.set(0,0,0);if(p.id==='hatchet')p.belt=true;else p.back=true;tone(now(),400,0.05,0.1,'triangle');vrHaptic(i,0.4,30);return;}}
+  _relW(i);};
+const _holdW=holdProp;holdProp=function(p,i){p.belt=false;p.back=false;_holdW(p,i);if(p.id==='hammer'||p.id==='hatchet'||p.id==='shotgun')P.flags['got_'+p.id]=true;
+  if(p.id==='shotgun'&&!GTIPS.shotgun){GTIPS.shotgun=true;vrToast('SHOTGUN. Trigger fires. Pull the pump back and push it forward with your other hand to load the next shell. Hold a box of shells up to the port under the gun to feed it. Keep your other hand on the pump: it kicks.',14);}
+  if((p.id==='hammer'||p.id==='hatchet')&&!GTIPS[p.id]){GTIPS[p.id]=true;vrToast((p.id==='hammer'?'SLEDGEHAMMER':'HATCHET')+'. Swing it: the harder you swing, the more it hurts.'+(p.id==='hatchet'?' You can throw it.':'')+' Let go of it and it stays on you ('+(p.id==='hatchet'?'left hip':'your back')+').',9);}};
+const _holsW=holsterStep;holsterStep=function(){_holsW();const B=BODY;if(!B.on)return;const k=B.k,yaw=B.yaw+rigYaw(),UP=new V3(0,1,0),fw=new V3(-Math.sin(yaw),0,-Math.cos(yaw)),rw=new V3(Math.cos(yaw),0,-Math.sin(yaw));
+  for(const p of PROPS){if(p.hand>=0)continue;
+    if(p.belt){p.m.position.copy(toWorld(B.hips.position.clone().addScaledVector(B.r,-0.2*k).addScaledVector(UP,-0.05*k)));p.m.rotation.set(Math.PI/2,yaw,0,'YXZ');}
+    else if(p.back){p.m.position.copy(toWorld(B.S0.clone().addScaledVector(B.f,-0.14*k).addScaledVector(B.r,-0.12*k).addScaledVector(UP,-0.1*k)));const z=UP.clone().multiplyScalar(0.85).addScaledVector(rw,-0.5).normalize(),x=fw.clone().negate(),y=new V3().crossVectors(z,x);_hz.makeBasis(x,y,z);p.m.quaternion.setFromRotationMatrix(_hz);}}};
+const _psW=propState;propState=function(p){const r=_psW(p);if(p.belt)r.belt=true;if(p.back)r.back=true;return r;};
+const _plW=propLoad;propLoad=function(p,w){_plW(p,w);if(w.belt)p.belt=true;if(w.back)p.back=true;};
+
 // ---------- chapter 1, taller: you live on the top floor now, and you fight your way down ----------
 // 7 (y 20) your flat and Mrs. Lund's: the stairwell code is by her phone (as before).
 // 6 (y 16) burned out. The east stairs below it have come down; the west fire door is chained: bolt cutters in the
@@ -3164,6 +3273,8 @@ function c1Floors(){const ch=colMat(0x161311,{roughness:0.96}),soot=new THREE.Me
   const pl=mesh(box(0.06,0.09,0.03),MAT.metal,0.1,Y6+0.95,9.0);C1.chain.attach(pl);
   tubeLight(6,Y6+2.78,9.2,'flicker',0xffd0a0,0.5,7);tubeLight(15,Y6+2.78,9.2,'dead');tubeLight(21.2,Y6+2.78,4,'dead');
   sign(['6D','JANITOR'],0.5,0.3,19,Y6+2.3,10.37,Math.PI,'#d8d0b0','#202020');
+  // a fire-axe box on the wall by the stairwell door, its glass long gone
+  block(20.0,Y6+0.85,5.4,20.3,Y6+0.9,6.8,MAT.metal);block(20.0,Y6+0.85,5.35,20.3,Y6+1.6,5.4,MAT.metal);block(20.0,Y6+0.85,6.8,20.3,Y6+1.6,6.85,MAT.metal);block(20.0,Y6+1.55,5.4,20.3,Y6+1.6,6.8,MAT.metal);sign(['FIRE AXE'],0.5,0.12,20.31,Y6+1.72,6.1,Math.PI/2,'#ffffff','#a01010');
   // ----- 5: no lights -----
   const Y5=12;C1.d5=c1Floor(Y5,{west:true,doors:{E:[22.4,Y5,0.5,'z',1,{metal:true,locked:true,msg:'Locked. There\'s a lock with four number dials next to it.'}],B:[7.5,Y5,8,'x',1,{ajar:0.4}]}});
   block(0.3,Y5,0.3,3.2,Y5+0.5,1.3,MAT.fabric);block(1,Y5,3,2.6,Y5+0.45,4.2,MAT.wood);block(6,Y5,0.2,9.8,Y5+0.9,0.8,MAT.wood);   // 5B: sofa, coffee table, kitchen
@@ -3203,6 +3314,7 @@ function c1FloorsStory(){
   pickup('cutters',17.4,16.93,15.5,'bolt cutters');pickup('tape',1.0,16.77,14.4,'cassette tape');pickup('tape',1.7,16.77,15.4,'cassette tape');pickup('morphine',6.4,16.62,15.2,'morphine');
   makeRecorder(1.3,16.8,15.0);const mp=pickup('pmag',18.0,16.92,15.5,'magazine');magAmmo(mp,8);
   makeTwitcher(12,16,9.2,[new V3(2,16,9.2),new V3(19,16,9.2),new V3(21.2,16,3)]);makeEnemy('crawler',12,16,13.4,[new V3(9.5,16,12),new V3(14.8,16,14.6)]);
+  if(!P.flags.got_hatchet){const h=pickup('hatchet',20.35,16.92,6.1,'hatchet');h.m.rotation.set(0,0,Math.PI/2);}
   trigger('f6',0,16,0,22.4,16,()=>sms('UNKNOWN','somebody had a fire. you smelled it for weeks and never called anyone. very you.'));
   trigger('f6w',-5.6,16,8,0,10,()=>sms('UNKNOWN','one floor at a time. you\'re good at going down.'));
   // ----- 5 -----
@@ -3301,7 +3413,9 @@ function c2Town(){const B=xmat('brick'),A=xmat('asphalt'),C=MAT.conc,TL=MAT.tile
   addInter({pos:new V3(-0.3,1.3,2),r:1.0,label:'Gate',act:()=>{if(!P.flags.c2_gate)sms('','An electric gate, dead. A sticker on the box: NO POWER - SEE COUNCIL NOTICE.',true);}});
   // things to pick up
   pickup('note',-15.2,0.47,-2.55,'council notice',null,{key:'council'});pickup('morphine',-48.6,0.97,10.7,'morphine');pickup('battery',-33.6,1.02,-8.2,'AA battery');pickup('note',-36.5,0.77,-4.7,'menu',null,{key:'menu'});
-  pickup('tape',-21.9,0.87,10.2,'cassette tape');pickup('morphine',-36,0.97,-14.4,'morphine');
+  pickup('tape',-21.9,0.87,10.2,'cassette tape');
+  // roadworks outside the shut shops, and a sledgehammer someone left leaning on the barrier
+  block(-13,0,5.6,-10.6,0.9,5.8,colMat(0xd06010,{roughness:0.6}));for(const x of [-12.9,-10.7])block(x,0,5.5,x+0.08,0.9,5.9,MAT.metal);if(!P.flags.got_hammer){const hm=pickup('hammer',-11.8,0.06,6.15,'sledgehammer');hm.m.rotation.set(0,Math.PI/2+0.2,Math.PI/2);}pickup('morphine',-36,0.97,-14.4,'morphine');
   // what's out in the rain with you
   makeTwitcher(-30,0,2,[new V3(-55,0,2),new V3(-5,0,2.5),new V3(-34,0,1)]);makeTwitcher(-36,0,-9.5,[new V3(-38.5,0,-9.5),new V3(-30,0,-6),new V3(-31,0,-13)]);
   makeEnemy('crawler',-18,0,1.5,[new V3(-18,0,1.5),new V3(-12,0,4.5),new V3(-24,0,-1)]);makeEnemy('hush',-25,0,14.5,[new V3(-28.5,0,14.8),new V3(-21.5,0,14.8)]);makeEnemy('drowned',-44,0,-8.5,[]);
@@ -3937,6 +4051,8 @@ CHAPTERS[10]={name:'The Line',cardLines:['The train is moving. Nobody is driving
     block(1.1,0,1.15,1.55,0.5,1.85,FAB);block(1.45,0.5,1.15,1.55,1.1,1.85,FAB);   // the driver's seat
     block(2.3,0,W-0.45,2.95,0.85,W,MAT.metal);makeRecorder(2.62,0.9,W-0.22);pickup('tape',2.42,0.87,W-0.32,'cassette tape');
     pickup('note',1.3,0.51,1.5,'ticket',null,{key:'ticket'});
+    // the driver kept a shotgun under the desk
+    if(!P.flags.got_shotgun){const sg=pickup('shotgun',1.4,0.03,0.6,'shotgun');gunSetMag(sg,3);sg.gun.ch=true;sg.m.rotation.set(0,0.4,Math.PI/2);}const sb=pickup('shells',2.75,0.87,W-0.15,'box of shells');magAmmo(sb,6);
     wallZ(3,0,W,0,[[1.0,2.0]],2.35,IN);makeDoor(3,0,1.0,'z',1,{});
     let nL=LIGHTS.length;tubeLight(1.6,2.33,W/2,'flicker',0xffe0c0,0.6,6);for(let i=nL;i<LIGHTS.length;i++){LIGHTS[i].car=0;C10.lights.push(LIGHTS[i]);}
     // ----- four carriages -----
@@ -4173,24 +4289,26 @@ function c9door(){const S=C9.st,segs=C9.segs;let k=S.k,i=S.i+48;if(i>segs[k].len
 
 // ---------- your own voice: you talk to yourself, out loud, when things happen (spoken if the device can, always subtitled) ----------
 const VL={
-  ch1:['Where... where the fuck am I? This is my building.'],ch2:['It\'s pouring. Of course it\'s fucking pouring.'],ch3:['Ashgrove. I swore I\'d never come back here.'],
-  ch6:['Under the hospital. Great. Just great.'],ch10:['A train with nobody driving it. Perfect. Love that for me.'],ch4:['This isn\'t a place. This is... inside me, isn\'t it?'],
-  ch5m:['It\'s morning. It\'s actually morning.'],ch5s:['3:12. Again. Fuck.'],ch8:['What the hell is under there? Don\'t look down. Don\'t look down.'],ch9:['Which way is up? Which way is fucking up?'],
-  hurt:['Fuck!','Agh! Shit!','Son of a bitch!','Ow, fuck me...','Shit, shit, shit!'],
-  lowhp:['I\'m bleeding bad...','I need morphine. Now.','Can\'t... keep this up...'],
-  spot:['Oh shit. It sees me.','Nope. Nope nope nope.','Fuck, fuck, fuck...','Here it comes.','Stay back! Stay the fuck back!'],
-  spot_hush:['It can\'t see. Quiet... be quiet.'],spot_drowned:['Something\'s in the water...'],spot_crawler:['What the fuck is that thing?'],
-  kill:['Stay the fuck down.','Is it dead? Please be dead.','Fuck you.','Don\'t get up. Don\'t you dare get up.'],
-  empty:['Empty. Shit!','I\'m out! I\'m out!','No, no, no... reload, reload!'],
-  gun:['Okay. This\'ll do.','A gun. Thank God.','Hope I remember how to use this.'],knife:['Better than nothing.','Sharp. Good.'],
-  morphine:['Morphine. Save it... maybe.'],battery:['Batteries. Thank fuck.'],tape:['A tape. Maybe I can save this mess.'],
-  morph:['Oh... oh, that\'s better.','Everything\'s... soft.'],
-  phonedead:['No, no, no, come on! Not now!','Phone\'s dead. I\'m fucking blind.'],
-  locked:['Locked. Of course it\'s locked.','Come on, open!','Fuck this door.'],
-  panic:['What did I do... what the fuck did I just do?'],teacher:['Miss? Why are you just staring at me?','Don\'t look at me like that.'],
-  boss:['That\'s... that\'s me. That\'s fucking me.'],boss2:['Where\'d you get my gun?!'],boss3:['What the hell are you?!'],bossdie:['Okay. Okay. It\'s over. It\'s over.'],
-  grab:['Get off me! Get the fuck off!','Something grabbed my ankle!'],selfshot:['Fuck! Why the fuck did I do that?!'],selfcut:['Agh! Fuck, what am I doing?'],door9:['A door. Finally. Fucking finally.'],
-  idle:['Keep moving. Just keep moving.','Don\'t think about it.','I hate this. I hate all of this.','Is anyone there?','Breathe. Just breathe.','What time is it? 3 AM. It\'s always 3 AM.']};
+  ch1:['Top floor. Long way down. Story of my life.'],ch2:['Rain. Great. Now I\'m scared AND damp.'],ch3:['Ashgrove. Hi. Remember me? You tried to fix me. How\'d that go?'],
+  ch6:['Under the hospital. Where they keep the mistakes. Hello, family.'],ch10:['A train with nobody driving it. Perfect. Love that for me.'],ch4:['This isn\'t a place. It\'s the inside of my head. Explains the decor.'],
+  ch5m:['Morning. Huh. I forgot those existed.'],ch5s:['3:12. Again. Of course it is.'],ch8:['Hands. Sure. Why not. Don\'t look down. Don\'t look down.'],ch9:['Which way is up? Doesn\'t matter. Down always finds me.'],
+  hurt:['Fuck!','Agh! Shit!','Oh, that\'s gonna scar. Good.','Ow. Rude.','Shit, shit, shit!'],
+  lowhp:['I\'m leaking. That\'s fine. Everything\'s fine.','Morphine. Now. Before I start enjoying this.','Can\'t... keep... doing this...'],
+  spot:['Oh good. Company.','Nope. Nope nope nope.','Hi. Please go away.','Here it comes. Lucky me.','Come on, then. I\'ve had worse dates.'],
+  spot_hush:['It can\'t see. Shh. Be nothing. You\'re good at that.'],spot_drowned:['Something\'s in the water. Of course something\'s in the water.'],spot_crawler:['What the fuck is that? Actually, don\'t tell me.'],
+  kill:['Stay down. You were never real anyway.','That one was for me.','Shh. Sleep.','Huh. That felt good. That\'s a bad sign.'],
+  empty:['Empty. Shit!','Click. Great. Love that sound.','No, no, no... reload, reload!'],
+  gun:['A gun. Finally, a way out. Of the building. I meant the building.','Okay. This\'ll do.','Hope I remember which end goes bang.'],knife:['Better than nothing.','Sharp. Good. Very good.'],
+  melee:['Oh, this is going to be loud.','Heavy. Satisfying. A little worrying.'],
+  morphine:['Morphine. For emergencies. Or Tuesdays.'],battery:['Batteries. My phone gets to live. Lucky phone.'],tape:['A tape. Maybe I can save this mess. Maybe.'],
+  morph:['Oh... oh, that\'s better.','Everything\'s soft. Even me.'],
+  phonedead:['No, no, no, come on! Not now!','Phone\'s dead. Just me and the dark again. Like old times.'],
+  locked:['Locked. Of course it\'s locked.','Come on, open. Please. I\'ll be good.','Doors hate me. It\'s mutual.'],
+  panic:['What did I do... what the fuck did I just do?'],
+  boss:['That\'s me. That\'s my face. Why is it smiling like that?'],boss2:['Where\'d you get my gun?!'],boss3:['What the hell are you?! ...Don\'t answer that.'],bossdie:['Okay. Okay. It\'s over. Is it over? It\'s over.'],
+  grab:['Get off me! Get the fuck off!','Hands! Why is it always hands?!'],selfshot:['Fuck! Why did I do that?! ...Don\'t answer.'],selfcut:['Agh! Okay. Note to self: other way.'],door9:['A door. Finally. Fucking finally.'],
+  idle:['Keep moving. Standing still is how they get you.','Don\'t think about it. Thinking is how they get you too.','I hate this. I hate all of this. I hate me a little.','Is anyone there? No? Cool. Cool cool cool.',
+    'Breathe. In. Out. Don\'t scream.','What time is it? 3 AM. It\'s always 3 AM.','Talking to myself again. At least someone listens.','If I die here, does the story end? Or does it just start again?']};
 const VCD={hurt:5,spot:12,kill:9,empty:8,locked:6,grab:6,lowhp:40,morph:20,teacher:60};
 const VOICE={cd:{},g:0,last:'',idle:120,ch:null,chT:0,morph:null,bat:null,v:null};
 function voicePick(){try{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));VOICE.v=vs.find(v=>/male|david|daniel|guy|fred/i.test(v.name)&&!/female/i.test(v.name))||vs[0]||null;}catch(_){}}
