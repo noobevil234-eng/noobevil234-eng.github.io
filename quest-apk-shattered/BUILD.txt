@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 65: the app asks for the microphone when it opens (voice chat).
+# Shattered Static Quest app (Bubblewrap). Build for Update 66: the microphone only starts from a button press, with clear errors.

@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 65 · BODY LANGUAGE</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 66 · MIC FIXES</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -5422,9 +5422,9 @@ function netStart(code,host){netClose(true);NET.on=true;NET.host=host;NET.code=c
   NET.stage='sig';NET.status=host?'Opening the lobby...':'Looking for game '+code+'...';NET.joinT=performance.now();
   NET.sigs=netSigOpen(NET.me);if(host)NET.alias=netSigOpen(netAliasId(code));termDirty();
   const ep=NET.epoch;setTimeout(()=>{if(NET.epoch!==ep||NET.stage!=='sig')return;if(!netSigReady()){NET.err='Can\'t reach the game servers. Check the headset\'s internet, then try again.';NET.stage='idle';NET.on=false;netSigCloseAll(NET.sigs);netSigCloseAll(NET.alias);NET.sigs=[];NET.alias=[];termDirty();}},12000);}
-function netHost(){netMicStart();netStart(netCode(),true);}
+function netHost(){NET.wantMic=NET.micState!=='on';netStart(netCode(),true);}
 function netHostRetry(){const ep=NET.epoch;setTimeout(()=>{if(NET.epoch===ep)netStart(netCode(),true);},300);}
-function netJoin(code){code=(code||'').toUpperCase().replace(/[^A-Z]/g,'');if(code.length!==4){NET.err='A code is 4 letters.';termDirty();return;}netMicStart();netStart(code,false);}
+function netJoin(code){code=(code||'').toUpperCase().replace(/[^A-Z]/g,'');if(code.length!==4){NET.err='A code is 4 letters.';termDirty();return;}NET.wantMic=NET.micState!=='on';netStart(code,false);}
 function netAfterSig(){if(NET.stage!=='sig')return;
   if(NET.host){NET.stage='lobby';NET.status='Lobby open. Tell your friends the code.';termDirty();return;}
   NET.stage='joining';NET.status='Connecting to game '+NET.code+'...';termDirty();netConnect(netAliasId(NET.code),true);}
@@ -5504,8 +5504,17 @@ async function netMicStart(){if(NET.micState==='on'||NET.micState==='asking')ret
     NET.mic=s;NET.micTrack=s.getAudioTracks()[0];NET.micTrack.enabled=NET.micOn;NET.micState='on';
     try{const src=ac.createMediaStreamSource(s);NET.micAn=ac.createAnalyser();NET.micAn.fftSize=512;NET.micBuf=new Float32Array(NET.micAn.fftSize);src.connect(NET.micAn);}catch(_){}
     for(const R of [...NET.peers.values(),...NET.pend.values()])if(R.tx)R.tx.sender.replaceTrack(NET.micTrack).catch(()=>{});}
-  catch(e){NET.micState='blocked';vrToast('No microphone: you can hear the others, but they can\'t hear you. (Allow the microphone for this site, then rejoin.)',8);}
+  catch(e){NET.micState='blocked';const n=e&&e.name;
+    NET.micErr=!window.isSecureContext?'The microphone needs a secure (https) page.':
+      n==='NotAllowedError'||n==='SecurityError'?'Microphone permission denied. Allow it in Settings > Apps > Shattered Static > Permissions, then press MIC.':
+      n==='NotFoundError'||n==='OverconstrainedError'?'No microphone found on this headset.':n==='NotReadableError'?'Another app is using the microphone.':'The microphone could not start ('+(n||'unknown error')+').';
+    vrToast(NET.micErr+' You can still hear the others.',9);}
   termDirty();}
+// the microphone and the sound only ever start from a real press of a button (a trigger pull in VR is one):
+// Android and the Quest keep both locked until the player does something.
+function netGesture(){try{if(ac&&ac.state!=='running')ac.resume();}catch(_){}netKick();if(NET.wantMic&&NET.micState!=='on'&&NET.micState!=='asking'&&NET.micState!=='blocked'){NET.wantMic=false;netMicStart();}}
+renderer.xr.addEventListener('sessionstart',()=>{const s=renderer.xr.getSession();if(s){s.addEventListener('selectstart',netGesture);s.addEventListener('squeezestart',netGesture);}});
+window.addEventListener('pointerdown',netGesture);window.addEventListener('keydown',netGesture);
 function netMicToggle(){NET.micOn=!NET.micOn;if(NET.micTrack)NET.micTrack.enabled=NET.micOn;termDirty();}
 function netMicLevel(){if(!NET.micAn||!NET.micOn){NET.micLvl=0;return;}NET.micAn.getFloatTimeDomainData(NET.micBuf);let s=0;for(let i=0;i<NET.micBuf.length;i++)s+=NET.micBuf[i]*NET.micBuf[i];
   const r=Math.sqrt(s/NET.micBuf.length);NET.micLvl=Math.max(NET.micLvl*0.85,clamp((r-0.008)*14,0,1));}
@@ -5665,7 +5674,7 @@ function termDraw(x,P){vuiBack(P,'#04080a');const W=P.px,G='#8fe0b0',DIM='#5f8a7
     vuiBtn(P,'host',40,214,452,120,'HOST A GAME',{dis:busy,font:'bold 40px "Courier New",monospace'});vuiBtn(P,'join',532,214,452,120,'JOIN WITH A CODE',{dis:busy,font:'bold 36px "Courier New",monospace'});
     vuiText(P,'Host: you get a 4-letter code to share.',40,376,'22px "Courier New",monospace',DIM);vuiText(P,'Join: type the code a friend gives you.',532,376,'22px "Courier New",monospace',DIM);
     if(busy){vuiText(P,NET.status,40,436,'bold 28px "Courier New",monospace','#ffd25a');vuiBtn(P,'cancel',40,462,240,58,'CANCEL',{font:'bold 26px "Courier New",monospace'});}
-    else if(NET.err)vuiWrap(P,NET.err,40,436,W-80,32,'bold 26px "Courier New",monospace','#ff9a8a');
+    else if(NET.err||NET.micErr)vuiWrap(P,NET.err||NET.micErr,40,436,W-80,32,'bold 26px "Courier New",monospace','#ff9a8a');
     else vuiWrap(P,'Up to 4 players. Voice chat is on: talk normally and anyone near you hears you, quieter the further away they are. Y mutes your microphone.',40,436,W-80,32,'24px "Courier New",monospace','#9fb8a8');}
   else{// in a lobby
     vuiText(P,NET.host?'LOBBY CODE':'GAME',40,118,'22px "Courier New",monospace',DIM);
@@ -5697,7 +5706,7 @@ function termClick(id,P){
   if(id==='name'){HUB.scr='type';HUB.field='name';HUB.buf=(NET.name||netName()).slice(0,14);return;}
   if(id==='join'){NET.err='';HUB.scr='type';HUB.field='code';HUB.buf='';return;}
   if(id==='host'){NET.err='';netHost();HUB.scr='home';return;}
-  if(id==='mic'){if(NET.micState==='on')netMicToggle();else netMicStart();return;}
+  if(id==='mic'){if(NET.micState==='on')netMicToggle();else{NET.micState='off';NET.wantMic=true;}return;}   // the trigger pull that pressed this starts it
   if(id==='leavelobby'){netClose();HUB.scr='home';return;}
   if(id==='leave'){onlineLeave();return;}}
 // typing on a real keyboard works too (desktop, tests)
@@ -5712,7 +5721,7 @@ window.addEventListener('keydown',e=>{if(HUB.scr!=='type'||CH.n!==20||!HUB.term)
 function onlineEnter(){if(state==='trans')return;state='trans';FADE.to=1;stinger();audioInit();netVoiceBus();NET.name=NET.name||netName();
   try{const s=renderer.xr.getSession&&renderer.xr.getSession();if(s){s.addEventListener('selectstart',netKick);s.addEventListener('squeezestart',netKick);}}catch(_){}
   setTimeout(()=>{try{loadChapter(20);P.hp=100;P.dead=false;SKEY='shattered-static-online';netWearMyLook();}catch(e){showErr(e);}
-    setTimeout(()=>{FADE.to=0;state='play';$('#hud').style.display='block';showCard('ONLINE','Wexler St. Precinct',CHAPTERS[20].cardLines,5);CHAPTERS[20].intro();netMicStart();},400);},1300);}
+    setTimeout(()=>{FADE.to=0;state='play';$('#hud').style.display='block';showCard('ONLINE','Wexler St. Precinct',CHAPTERS[20].cardLines,5);CHAPTERS[20].intro();NET.wantMic=true;},400);},1300);}
 function onlineLeave(){if(state==='trans')return;netClose();state='trans';FADE.to=1;
   setTimeout(()=>{const s=XR_ON()?renderer.xr.getSession():null;try{if(s)s.end();}catch(_){}setTimeout(()=>location.reload(),700);},1100);}
 // nothing online writes over your story tape
