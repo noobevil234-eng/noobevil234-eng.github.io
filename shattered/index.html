@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 51 · TOP FLOOR</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 52 · YOUR FACE</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -1659,7 +1659,7 @@ function thStain(E,S){const w=S.w.getWorldPosition(new V3()),f=new V3(Math.sin(E
   const mh=enemyMeshHit(E,o,f.clone().negate(),0.8);if(mh)goreWound(E,mh.first,0.028+rnd()*0.012,false,new V3(0,-1,0),true);}
 
 // ---------- the last fight: you ----------
-// The Manuscript is you: someone in your clothes, your gloves, your walk, with static where your face should be.
+// The Manuscript is you: your clothes, your gloves, your walk, your face, with blood running down it and a grin far too wide.
 // It knows what you're about to do: it sidesteps when you aim at it, and when you circle it, it circles the other way,
 // like a mirror. Three phases, by how hurt it is:
 //  1 (full to 2/3): a knife. It stalks you, circles, then winds up and lunges (step aside).
@@ -1672,12 +1672,33 @@ const BOSS_LINES={start:"you came all this way to finish it. let me.",p2:"you al
   hurt:["that's what you always do.","you can't even look at me.","go on. you've wanted to for years.","i'm the one who kept you alive."],die:"...then write it yourself."};
 const _bs1=new V3(),_bs2=new V3(),_bs3=new V3(),_bsQ=new THREE.Quaternion();
 let BOSS_FACE=null;
-// the face: a little square of TV static, shared by it and its echoes
+// static, for when it comes apart (phase 3) and for the TVs round the room
 function bossFace(){if(!BOSS_FACE){BOSS_FACE=staticTex();BOSS_FACE.draw(1);}return BOSS_FACE;}
+// faces, painted: 'me' is yours (tired, flat), 'you' is the same face with blood running down it and a grin far too wide
+const FACES={};
+function faceTex(kind){if(FACES[kind])return FACES[kind];const cv=document.createElement('canvas');cv.width=128;cv.height=144;const x=cv.getContext('2d'),Y=kind==='you';
+  const sk=x.createRadialGradient(64,70,20,64,72,84);sk.addColorStop(0,'#cfa68e');sk.addColorStop(1,'#9a7462');x.fillStyle=sk;x.fillRect(0,0,128,144);
+  // brows (angled in, hard, on YOU), eyes, the shadows under them, a nose
+  x.strokeStyle='#3a2a20';x.lineWidth=6;x.lineCap='round';for(const s of [-1,1]){x.beginPath();x.moveTo(64+s*14,Y?50:44);x.lineTo(64+s*40,Y?38:42);x.stroke();}
+  for(const s of [-1,1]){const cx=64+s*27;x.fillStyle='rgba(60,30,40,0.35)';x.beginPath();x.ellipse(cx,Y?66:62,17,Y?12:9,0,0,6.3);x.fill();
+    x.fillStyle='#ece6dc';x.beginPath();x.ellipse(cx,58,Y?14:12,Y?10:6.5,0,0,6.3);x.fill();x.fillStyle=Y?'#1a0a06':'#4a3424';x.beginPath();x.arc(cx+(Y?0:1),58,Y?3.2:5,0,6.3);x.fill();
+    if(!Y){x.fillStyle='rgba(120,90,80,0.9)';x.fillRect(cx-12,51,24,4);}}
+  x.strokeStyle='rgba(90,60,50,0.8)';x.lineWidth=3;x.beginPath();x.moveTo(62,64);x.lineTo(58,86);x.lineTo(68,88);x.stroke();
+  if(Y){// the grin: cheek to cheek, every tooth showing
+    x.fillStyle='#2a0505';x.beginPath();x.moveTo(14,92);x.quadraticCurveTo(64,138,114,92);x.quadraticCurveTo(64,112,14,92);x.fill();
+    x.fillStyle='#e8e2c8';for(let i=0;i<13;i++){const t=(i+0.5)/13,tx=14+t*100,ty=92+Math.sin(t*Math.PI)*12;x.fillRect(tx-3.2,ty-1,6.4,7);x.fillRect(tx-3.2,ty+9+Math.sin(t*Math.PI)*5,6.4,-6);}
+    x.strokeStyle='#5a1010';x.lineWidth=3;x.beginPath();x.moveTo(14,92);x.quadraticCurveTo(64,138,114,92);x.stroke();x.beginPath();x.moveTo(14,92);x.quadraticCurveTo(64,112,114,92);x.stroke();
+    for(const s of [-1,1]){x.strokeStyle='rgba(80,40,30,0.6)';x.lineWidth=2;x.beginPath();x.moveTo(64+s*50,86);x.quadraticCurveTo(64+s*58,94,64+s*52,104);x.stroke();}
+    // blood: from a gash at the hairline, down over the eyes and cheeks, dripping off the chin
+    x.fillStyle='#5a0404';x.fillRect(30,0,70,9);for(const [sx,w,len] of [[38,7,120],[52,5,80],[63,9,144],[77,6,100],[90,8,130],[46,3,60],[84,3,70]]){const g=x.createLinearGradient(0,0,0,len);g.addColorStop(0,'#6a0505');g.addColorStop(1,'#3a0202');x.fillStyle=g;
+      x.beginPath();x.moveTo(sx-w/2,0);x.lineTo(sx+w/2,0);x.lineTo(sx+w*0.3,len);x.lineTo(sx-w*0.3,len);x.fill();x.beginPath();x.arc(sx,len,w*0.45,0,6.3);x.fill();}
+    x.fillStyle='rgba(110,8,8,0.85)';for(const s of [-1,1]){x.beginPath();x.arc(64+s*48,96,4,0,6.3);x.fill();x.fillRect(64+s*48-2,96,4,24);}}
+  else{x.strokeStyle='#6a3a34';x.lineWidth=4;x.beginPath();x.moveTo(48,106);x.quadraticCurveTo(64,103,80,106);x.stroke();}
+  const t=new THREE.CanvasTexture(cv);return FACES[kind]=t;}
 // you, more or less: a hoodie with the hood up, jeans, trainers, the fingerless gloves you can see on your own hands
-function buildYou(E,ghost){const g=E.g,M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r||0.85});
+function buildYou(E,ghost,kind){const g=E.g,M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r||0.85});
   const ghostM=ghost?new THREE.MeshBasicMaterial({color:0x9aa0a8,transparent:true,opacity:0.42,depthWrite:false,fog:true}):null,G=m=>ghostM||m;
-  const hood=G(M(0x23262b)),jeans=G(M(0x2c3a4e)),skin=G(M(0xc8a088)),shoe=G(M(0x1a1a1a,0.7)),glove=G(LP_GLOVE),face=new THREE.MeshBasicMaterial({map:bossFace().t,fog:true,transparent:!!ghost,opacity:ghost?0.6:1});
+  const hood=G(M(0x23262b)),jeans=G(M(0x2c3a4e)),skin=G(M(0xc8a088)),shoe=G(M(0x1a1a1a,0.7)),glove=G(LP_GLOVE),face=new THREE.MeshBasicMaterial({map:faceTex(kind||'you'),fog:true,transparent:!!ghost,opacity:ghost?0.6:1});
   const bx=(par,w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(box(w,h,d),m);o.position.set(x,y,z);par.add(o);return o;},hang=(par,w,l,d,m,y0)=>{const gm=box(w,l,d);gm.translate(0,-l/2-(y0||0),0);const o=new THREE.Mesh(gm,m);par.add(o);return o;};
   const hips=new THREE.Group();hips.position.y=0.95;g.add(hips);bx(hips,0.33,0.17,0.2,jeans,0,0,0);
   const torso=new THREE.Group();torso.position.y=0.06;hips.add(torso);bx(torso,0.38,0.52,0.23,hood,0,0.27,0);bx(torso,0.3,0.07,0.2,hood,0,0.52,0);
@@ -1731,7 +1752,8 @@ function bossSpot(p,ang,dist){for(let k=0;k<10;k++){const a=ang+(k%2?1:-1)*Math.
 function bossMove(E,v,dt){const ox=E.pos.x,oz=E.pos.z;E.pos.x+=v.x*dt;E.pos.z+=v.z*dt;collide(E.pos,E.T.rad,1.8);const gh=groundAt(E.pos.x,E.pos.z,E.pos.y+0.3);if(gh>-50)E.pos.y=gh;
   const want=Math.hypot(v.x,v.z)*dt,got=Math.hypot(E.pos.x-ox,E.pos.z-oz);E.speed+=((dt>0?got/dt:0)-E.speed)*Math.min(1,dt*10);return want<1e-4?1:got/want;}
 function bossStep(E,dt,d,head){const B=E.bs,T=E.T;
-  if(E.face&&(B.ft=(B.ft||0)-dt)<=0){B.ft=0.07;bossFace().draw(B.flick>0?1:0.75);}if(B.flick>0)B.flick-=dt;
+  // its face is yours, grinning; as it comes apart (the last third, or a flicker when it's hit hard) the static shows through
+  if(E.face&&(B.ft=(B.ft||0)-dt)<=0){B.ft=0.07;bossFace().draw(B.flick>0?1:0.75);const st=B.flick>0||(B.phase==='fight'&&bossPhase(E)===3&&rnd()<0.35);E.face.material.map=st?bossFace().t:faceTex('you');}if(B.flick>0)B.flick-=dt;
   // before the fight: it stands at the lectern with its back to you, writing your story in the book
   if(B.phase==='wait'){E.g.visible=true;E.subY=0;faceToward(E,_bs1.set(E.home.x,E.pos.y,E.home.z-3),dt,6);E.speed=0;bossBar(E);bossPose(E,dt);return true;}
   if(B.phase==='intro'){B.t+=dt;E.g.visible=true;E.subY=0;faceToward(E,P.pos,dt,3);E.speed=0;
@@ -1924,7 +1946,7 @@ const SLEEVE=(()=>{const t=cvTex(128,128,(x,w,h)=>{x.fillStyle='#34402f';x.fillR
 const LP_SKIN=new THREE.MeshStandardMaterial({color:0xa87a64,roughness:0.9,flatShading:true});
 const LP_GLOVE=new THREE.MeshStandardMaterial({color:0x5a3a22,roughness:0.85,flatShading:true});
 const LP_GLOVE2=new THREE.MeshStandardMaterial({color:0x3e2816,roughness:0.85,flatShading:true});
-const LP_SHIRT=new THREE.MeshStandardMaterial({color:0x4e535c,roughness:0.95,flatShading:true});
+const LP_SHIRT=new THREE.MeshStandardMaterial({color:0x23262b,roughness:0.92,flatShading:true});   // the hoodie (the same one YOU wears)
 function makeHand(s){const root=new THREE.Group(),g=new THREE.Group();root.add(g);
   g.rotation.set(0.35,0,-Math.PI/2*s);g.position.set(0,-0.012,0.035);   // palm faces in toward the other hand, thumb on top
   // gloved palm + wrist strap
@@ -1939,7 +1961,7 @@ function makeHand(s){const root=new THREE.Group(),g=new THREE.Group();root.add(g
   // forearm: one straight block from the wrist to the elbow, a little wider toward the elbow
   const a=new V3(0,-0.012,0.05),b=new V3(0,-0.035,0.3),len=a.distanceTo(b),dir=b.clone().sub(a).normalize();
   const fg=box(0.05,0.056,len);fg.translate(0,0,len/2);{const pa=fg.attributes.position;for(let i=0;i<pa.count;i++){const t=pa.getZ(i)/len;pa.setX(i,pa.getX(i)*(1+0.18*t));pa.setY(i,pa.getY(i)*(1+0.14*t));}fg.computeVertexNormals();}
-  const arm=new THREE.Mesh(fg,LP_SKIN);
+  const arm=new THREE.Mesh(fg,LP_SHIRT);   // the hoodie sleeve
   // the elbow end of the forearm (the upper arm, with the t-shirt sleeve, is part of the body)
   const elbow=new THREE.Mesh(box(0.06,0.064,0.05),LP_SKIN);elbow.position.z=len+0.02;
   const tip=new THREE.Object3D();tip.position.z=-lens[0]*0.26;fingers[0].segs[2].add(tip);
@@ -1951,10 +1973,10 @@ function makeHand(s){const root=new THREE.Group(),g=new THREE.Group();root.add(g
 // below your eyes, the shoulders under that, the hips under them, and the legs reach the floor (the knees bend when you
 // crouch, the feet step when you walk). Each arm is shoulder, upper arm, elbow, forearm, and bends at the elbow to reach
 // your controller. Your own head isn't drawn: you're looking out of it. Everything is in the rig's space, so it turns with you.
-const LP_PANTS=new THREE.MeshStandardMaterial({color:0x25272d,roughness:0.95,flatShading:true});
-const LP_BOOT=new THREE.MeshStandardMaterial({color:0x5b3b1d,roughness:0.85,flatShading:true});
-const LP_BOOT2=new THREE.MeshStandardMaterial({color:0x7b5632,roughness:0.85,flatShading:true});
-const LP_SOLE=new THREE.MeshStandardMaterial({color:0x24170c,roughness:0.9,flatShading:true});
+const LP_PANTS=new THREE.MeshStandardMaterial({color:0x2c3a4e,roughness:0.9,flatShading:true});   // jeans
+const LP_BOOT=new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:0.7,flatShading:true});   // black trainers
+const LP_BOOT2=new THREE.MeshStandardMaterial({color:0x2a2a2a,roughness:0.7,flatShading:true});
+const LP_SOLE=new THREE.MeshStandardMaterial({color:0xd8d8d0,roughness:0.8,flatShading:true});
 const _bx=new V3(),_by=new V3(),_bz=new V3(),_bm=new THREE.Matrix4(),_e=new V3();
 // put o at a with its +z pointing at b (and its +y as close to `up` as it can be); returns the distance a to b
 function aimZ(o,a,b,up){_bz.subVectors(b,a);const L=_bz.length();o.position.copy(a);if(L<1e-6)return 0;_bz.divideScalar(L);
@@ -1978,9 +2000,9 @@ const BODY=(()=>{const g=new THREE.Group();g.visible=false;rig.add(g);
     const boot=grp();M(box(0.13,0.12,0.15),LP_BOOT,boot).position.set(0,-0.015,0.015);M(box(0.136,0.032,0.156),LP_BOOT2,boot).position.set(0,0.055,0.015);
     M(box(0.13,0.075,0.27),LP_BOOT,boot).position.set(0,-0.0375,-0.06);M(box(0.138,0.022,0.285),LP_SOLE,boot).position.set(0,-0.064,-0.062);
     return {s,thigh,knee,shin,boot,hip:new V3(),k:new V3(),f:new V3()};});
-  // upper arm: elbow at z 0, shoulder at z 1. Bare skin below, the grey t-shirt sleeve over the top half
-  const arms=[-1,1].map(s=>{const up=grp();seg(0.052,0.056,0,0.56,LP_SKIN,up);seg(0.082,0.086,0.46,1.04,LP_SHIRT,up);
-    const elbow=grp();M(box(0.062,0.064,0.064),LP_SKIN,elbow);const shoulder=grp();M(box(0.1,0.1,0.11),LP_SHIRT,shoulder);
+  // upper arm: elbow at z 0, shoulder at z 1, all hoodie sleeve
+  const arms=[-1,1].map(s=>{const up=grp();seg(0.084,0.088,-0.02,1.04,LP_SHIRT,up);
+    const elbow=grp();M(box(0.09,0.092,0.092),LP_SHIRT,elbow);const shoulder=grp();M(box(0.1,0.1,0.11),LP_SHIRT,shoulder);
     return {s,up,elbow,shoulder,sh:new V3()};});
   return {g,torso,hips,legs,arms,on:false,init:false,yaw:0,es:0,k:1,ph:0,spd:0,mdir:new V3(0,0,-1),prev:null,f:new V3(),r:new V3(),S0:new V3(),chestL:new V3(),bagL:new V3()};})();
 const toWorld=v=>v.clone().applyQuaternion(rig.quaternion).add(rig.position);   // rig space to world, right now (even if the rig moved this frame)
@@ -3539,7 +3561,7 @@ function c4write(){if(C4.written)return;
 // writing: wherever the nib touches the last page it leaves ink (and you feel it scratch). Write enough and it's your
 // ending, if you remember enough to write it differently; if not, the pen is dry
 function c4ink(x){x.strokeStyle='#14102a';x.lineCap='round';x.lineWidth=3.2;for(const s of (C4.ink||[])){x.beginPath();x.moveTo(s[0],s[1]);x.lineTo(s[2],s[3]);x.stroke();}}
-function c4pen(i,p,dt){if(!P.flags.c4_boss_won){if(C4.boss&&C4.boss.bs&&C4.boss.bs.phase==='wait')bossStart(C4.boss);return;}const st=C4.pst||(C4.pst=[null,null]),L=C4.book.worldToLocal(p.m.localToWorld(new V3(0,0,-0.09)));
+function c4pen(i,p,dt){if(!P.flags.c4_boss_won){if(C4.boss&&C4.boss.bs&&C4.boss.bs.phase==='wait')c4Cutscene(C4.boss);return;}const st=C4.pst||(C4.pst=[null,null]),L=C4.book.worldToLocal(p.m.localToWorld(new V3(0,0,-0.09)));
   if(!(L.z<0.018&&L.z>-0.04&&L.x>0.03&&L.x<0.72&&Math.abs(L.y)<0.355)){st[i]=null;return;}   // the right-hand page only
   if(P.memories<3){st[i]=null;c4write();if(rnd()<dt*6)vrHaptic(i,0.15,20);return;}
   const cx=(L.x+0.75)/1.5*1024,cy=(1-(L.y+0.375)/0.75)*512,was=st[i];st[i]=[cx,cy];if(!was)return;const d=Math.hypot(cx-was[0],cy-was[1]);if(d<1.5||d>80)return;
@@ -3552,6 +3574,52 @@ function c4pen(i,p,dt){if(!P.flags.c4_boss_won){if(C4.boss&&C4.boss.bs&&C4.boss.
 function c4pages(dt){const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),sc=new V3(1,1,1),p=new V3();
   for(let i=0;i<C4.pd.length;i++){const d=C4.pd[i];d.a+=d.s*dt*0.3;d.y+=dt*d.sp;p.set(d.c.x+Math.cos(d.a)*d.r,d.c.y+Math.sin(d.y*0.3)*0.6,d.c.z+Math.sin(d.a)*d.r);e.set(Math.sin(d.y)*0.8,d.a*2,Math.cos(d.y*0.7)*0.6);q.setFromEuler(e);m.compose(p,q,sc);C4.pages.setMatrixAt(i,m);}
   C4.pages.instanceMatrix.needsUpdate=true;}
+// ----- the TVs round the last island: static, and now and then your face, grinning -----
+const C4TV={tvs:[],t:0,grin:false};
+function c4TVs(){C4TV.tvs=[];const plast=colMat(0x1c1a18,{roughness:0.6});C4TV.scr=new THREE.MeshBasicMaterial({map:bossFace().t,fog:true});C4TV.grinM=new THREE.MeshBasicMaterial({map:faceTex('you'),fog:true});
+  for(const [x,y,z] of [[-4,0,-39.4],[-4.6,0,-44],[-4.6,0.75,-44],[-4,0,-49.5],[13,0,-39.6],[13.2,0,-44.5],[13.2,0.75,-44.5],[12.6,0,-50],[1,0,-52.8],[4.5,0,-53],[4.5,0.75,-53],[8,0,-52.8],[0.5,0,-37.2],[9.2,0,-37.0]]){
+    const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=Math.atan2(4.5-x,-44.5-z)+(rnd()-0.5)*0.4;g.scale.setScalar(1.5);LVL.add(g);gbox(g,0.62,0.5,0.48,plast,0,0.25,0);
+    const sc=new THREE.Mesh(new THREE.PlaneGeometry(0.46,0.36),C4TV.scr);sc.position.set(0,0.27,0.242);g.add(sc);for(const s of [-1,1]){const a=gbox(g,0.02,0.3,0.02,MAT.metal,s*0.1,0.62,-0.08);a.rotation.z=-s*0.5;}
+    if(y===0)WALLS.push({x0:x-0.5,y0:0,z0:z-0.5,x1:x+0.5,y1:1.5,z1:z+0.5});C4TV.tvs.push({sc,t:0});}
+  for(const [x,z] of [[-3.4,-44],[12.4,-44.5]]){const l=pointLight(x,1.1,z,0xb8c8ff,0.45,6);l.userData.tv=1;C4TV.lights=(C4TV.lights||[]).concat(l);}}
+function c4TVStep(dt){if((C4TV.t-=dt)>0)return;C4TV.t=0.08;bossFace().draw(0.8);
+  for(const T of C4TV.tvs){if(T.t>0)T.t-=0.08;else if(rnd()<0.012)T.t=0.3+rnd()*0.5;T.sc.material=C4TV.grin||T.t>0?C4TV.grinM:C4TV.scr;}
+  if(C4TV.lights)for(const l of C4TV.lights)l.intensity=0.3+rnd()*0.25;}
+// ----- before the last fight, a scene you watch from across the island -----
+// You're taken out of your body: the camera's over by the edge, you're standing where you stepped onto the island, and
+// YOU turns from the book and walks over. You talk. Then you're back in your body, and it comes for you.
+const CUT={on:false};
+const CUT_ME=new V3(2.0,0,-38.9),CUT_YOU=new V3(2.3,0,-41.5),CUT_CAM=new V3(-0.7,1.95,-38.0),CUT_LOOK=new V3(2.2,1.45,-40.3);
+const CUT_LINES=[['YOU','Lukas. There you are. I was just writing the part where you show up.'],['ME','Yeah? How does it end?'],
+  ['YOU','Same as always. You run. I write. Everyone you love stops calling.'],['ME','You\'re not me. You\'re just the voice I never learned to shut up.'],
+  ['YOU','Look at my face. It\'s yours. I just smile more.'],['ME','Then I\'ll wipe that fucking smile off it.'],['YOU','Go on, then. Finish the page.']];
+function cutSpeak(who,line){try{if(!window.speechSynthesis)return;if(!VOICE.v)voicePick();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(line);if(VOICE.v)u.voice=VOICE.v;
+  if(who==='YOU'){u.rate=0.82;u.pitch=0.3;}else{u.rate=1.02;u.pitch=0.8;}u.volume=0.95;speechSynthesis.speak(u);}catch(_){}}
+function c4Cutscene(E){if(CUT.on||!E||!E.bs||E.bs.phase!=='wait')return;if(P.flags.c4_cut){bossStart(E);return;}
+  Object.assign(CUT,{on:true,E,t:0,stage:0,li:-1,lt:0,who:null});state='cut';FADE.to=1;try{speechSynthesis.cancel();}catch(_){}}
+// a puppet's pose: arms down, the head nodding while it talks, the legs walking while it moves
+function cutPose(M,talk,walk,t){for(const a of M.arms){a.sh.rotation.set(0,0,a.s*0.06);a.el.rotation.set(0,0,0);}
+  M.head.rotation.x=talk?Math.sin(t*9)*0.07:0;M.head.rotation.y=talk?Math.sin(t*2.3)*0.08:0;
+  M.legs.forEach((L,i)=>{L.hp.rotation.x=walk?Math.sin(t*7+i*Math.PI)*0.45:0;L.kn.rotation.x=walk?Math.max(0,Math.sin(t*7+i*Math.PI+1))*0.5:0;});}
+function cutStep(dt){const C=CUT;if(!C.on)return;C.t+=dt;const E=C.E;c4TVStep(dt);
+  if(C.stage===0&&C.t>0.9){// black: set the scene
+    C.stage=1;C.t=0;C.rig={p:rig.position.clone(),r:rig.rotation.y};
+    const me={g:new THREE.Group()};buildYou(me,false,'me');me.g.position.copy(CUT_ME);me.g.rotation.y=Math.atan2(CUT_YOU.x-CUT_ME.x,CUT_YOU.z-CUT_ME.z);LVL.add(me.g);C.me=me;
+    C.from=E.pos.clone();if(E.knife)E.knife.visible=true;if(E.gun)E.gun.visible=false;
+    for(let i=0;i<2;i++)if(XR.grip[i])XR.grip[i].visible=false;BODY.g.visible=false;
+    const f=lookDir(),hy=Math.atan2(-f.x,-f.z),want=Math.atan2(-(CUT_LOOK.x-CUT_CAM.x),-(CUT_LOOK.z-CUT_CAM.z));snapTurn(Math.atan2(Math.sin(want-hy),Math.cos(want-hy)));
+    const h=playerHead(new V3());rig.position.add(CUT_CAM.clone().sub(h));rig.updateMatrixWorld(true);
+    C4TV.grin=true;FADE.to=0;if(ac){const t=now();tone(t,45,5,0.18,'sawtooth',38);nz(t,4,300,0.5,0.1,'lowpass');}}
+  if(C.stage===1){// it walks over while you talk
+    const k=Math.min(1,C.t/4.5),s=k*k*(3-2*k);E.pos.lerpVectors(C.from,CUT_YOU,s);const yaw=Math.atan2(CUT_ME.x-E.pos.x,CUT_ME.z-E.pos.z);
+    E.g.position.copy(E.pos);E.g.rotation.y=yaw;E.yaw=yaw;cutPose(E,C.who==='YOU',k<1,C.t);E.head.rotation.z=C.who==='YOU'?0.22:0.1;cutPose(C.me,C.who==='ME',false,C.t);
+    if(C.li===CUT_LINES.length-1){for(const a of E.arms)if(a.s>0){a.sh.rotation.x=-Math.min(1,(C.lt>0?2.6-C.lt:2.6)/1.5)*0.9;}}   // the knife comes up on the last line
+    C.lt-=dt;if(C.lt<=0&&C.t>1.5){C.li++;if(C.li<CUT_LINES.length){const [who,line]=CUT_LINES[C.li];C.who=who;const d=Math.max(2.8,line.length*0.075+1.3);vrToast(who+': '+line,d);cutSpeak(who,line);C.lt=d;}
+      else{C.stage=2;C.t=0;C.who=null;FADE.to=1;}}}
+  if(C.stage===2&&C.t>0.9){// back into your body; it's already close, and it doesn't wait long
+    C.stage=3;LVL.remove(C.me.g);disposeTree(C.me.g);C.me=null;rig.position.copy(C.rig.p);rig.rotation.y=C.rig.r;rig.updateMatrixWorld(true);for(let i=0;i<2;i++)if(XR.grip[i])XR.grip[i].visible=true;
+    C4TV.grin=false;P.flags.c4_cut=true;state='play';placeAt(CUT_ME.clone(),Math.atan2(-(CUT_YOU.x-CUT_ME.x),-(CUT_YOU.z-CUT_ME.z)));
+    bossStart(E);E.bs.t=2.2;writeSave();FADE.to=0;C.on=false;}}
 CHAPTERS[4]={name:'The Inner Abyss',cardLines:['The lift opens on a stairwell. The stairs keep going down long after there should be any more building.'],spawn:new V3(4,0,6.2),yaw:0,nav:{x0:-24,z0:-56,w:40,h:66},
   env:{bg:0x050203,fog:0x0b0306,fogD:0.042,sky:0x501420,ground:0x050203,hemi:0.75,amb:0x240c12,ambI:1.75},
   intro(){setTimeout(()=>{if(CH.n===4)sms('UNKNOWN','you came all the way down. hello.');},5000);},
@@ -3580,7 +3648,7 @@ CHAPTERS[4]={name:'The Inner Abyss',cardLines:['The lift opens on a stairwell. T
     C4.pen=pickup('pen',5.1,1.08,-45.0,'pen',()=>sms('YOU','careful. that\'s mine, asshole.'));
     // the last fight: the Manuscript (you) turns round from the book when you set foot on the island. Broken pillars to hide behind, and
     // a pistol, magazines and morphine left at the edge
-    C4.boss=makeEnemy('double',4.5,0,-43.2,[],{yaw:0});
+    C4.boss=makeEnemy('double',4.5,0,-43.2,[],{yaw:0});c4TVs();
     for(const [x,z] of [[-1,-41],[10,-41],[-1,-50.5],[10,-50.5],[4.5,-40.2]]){block(x-0.5,0,z-0.5,x+0.5,2.2+rnd()*0.6,z+0.5,MAT.dark);mesh(box(1.1,0.25,1.1),MAT.conc,x,0.12,z);}
     if(!P.flags.got_pistol)pickup('pistol',2.6,0.02,-37.2,'pistol');pickup('pmag',3.0,0.02,-37.0,'magazine');pickup('pmag',3.3,0.02,-37.3,'magazine');pickup('morphine',6.0,0.02,-37.1,'morphine');pickup('morphine',6.4,0.02,-37.4,'morphine');
     pointLight(4.5,3.2,-44.5,0xff4030,1.3,12);pointLight(4.5,1.8,-44.0,0xffe8c8,0.5,3);
@@ -3609,7 +3677,8 @@ CHAPTERS[4]={name:'The Inner Abyss',cardLines:['The lift opens on a stairwell. T
       if(C4.fig){const f=C4.fig;f.scale.y=1+0.02*Math.sin(t*0.8);f.rotation.y=Math.atan2(P.pos.x-f.position.x,P.pos.z-f.position.z)*0.3;f.userData.arm1.rotation.z=0.15*Math.sin(t*0.6);f.userData['arm-1'].rotation.z=-0.15*Math.sin(t*0.6+1);
         if(C4.burn){C4.burn+=dt*0.25;f.scale.setScalar(Math.max(0.01,1-(C4.burn-1)*0.7));f.position.y=(C4.burn-1)*3;if(C4.burn>2.4){f.visible=false;}}}
       // it comes for you as soon as you're on the island
-      if(C4.boss&&!P.flags.c4_boss_won&&!C4.boss.dead&&C4.boss.bs&&C4.boss.bs.phase==='wait'&&state==='play'&&P.pos.z<-38.3&&P.pos.x>-6&&P.pos.x<14){writeSave();bossStart(C4.boss);}
+      if(C4.boss&&!P.flags.c4_boss_won&&!C4.boss.dead&&C4.boss.bs&&C4.boss.bs.phase==='wait'&&state==='play'&&P.pos.z<-38.3&&P.pos.x>-6&&P.pos.x<14){if(P.flags.c4_cut)writeSave();c4Cutscene(C4.boss);}
+      c4TVStep(dt);
       // write on the last page with the pen
       if(!C4.written)for(let i=0;i<2;i++){const p=XR.held[i];if(p&&p.id==='pen')c4pen(i,p,dt);}};
     CH.useHeld=(p,i)=>{if(p.id!=='pen')return false;vrToast('Write on the last page of the book (the right-hand page) with the pen.',5);return true;};
@@ -4194,6 +4263,7 @@ const clock=new THREE.Clock();let stepAcc=0,hbT=0,grainT=0,uiT=0,ENFRM=0;
 renderer.setAnimationLoop(()=>{try{frame();}catch(e){showErr(e);try{renderer.render(scene,camera);}catch(_){}}});
 function frame(){const dt=Math.min(clock.getDelta(),0.05);lightPoolStep();const wdt=dt*worldScale();unSway();if(P.place&&XR_ON())doPlace();fadeStep(dt);
   if(state==='play'&&!readerOpen)playStep(dt);else if(state==='play'&&XR_ON())xrInput(dt);
+  if(state==='cut'&&typeof cutStep==='function')cutStep(dt);
   if(state==='dead'&&XR_ON()){const g=XR.src[XR.right]&&XR.src[XR.right].gamepad;if(g&&g.buttons[0]&&g.buttons[0].pressed)restart();}
   doorStep(wdt);dropStep(wdt);goreStep(wdt);
   for(const L of LIGHTS){if(L.mode!=='flicker'||!L.L)continue;L.t-=dt;if(L.t<=0){L.t=rnd()<0.2?0.04+rnd()*0.08:0.3+rnd()*2.5;const on=rnd()<0.75;L.L.intensity=on?L.base*(0.6+rnd()*0.5):0;L.fix.material.emissiveIntensity=on?1.4:0.05;if(!on&&ac&&L.fix.position.distanceTo(rig.position)<8)nz(now(),0.05,4000,4,0.05);}}
