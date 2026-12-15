@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 69 · CLOSET + CHALLENGES</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 70 · LONGER CHAPTERS</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -6035,6 +6035,93 @@ function punchStep(dt){if(!XR_ON())return;const m=modeId(),mul=m==='unarmed'?1.8
 // ---------- beating a challenge: the reward ----------
 {const _eg=endGame;endGame=function(kind){const m=modeId();_eg(kind);if(!m)return;const c=CHAL.find(q=>q.id===m);lookUnlock(m);try{localStorage.removeItem(chalKey(m));}catch(_){}
   if(c)setTimeout(()=>showCard('CHALLENGE COMPLETE',c.name,['Unlocked: '+c.reward,'Find it in the closet.'],7),9500);};}
+
+// ==================== LONGER CHAPTERS: A NEW WING AT THE START OF 3, 6 AND 4 ====================
+// Each wing: a corridor, four rooms off it, things hunting the corridor, and a gate with four empty sockets. The four
+// pieces are somewhere in the rooms (one in the dark, one up high, one behind a monster's patrol, one in plain sight but
+// guarded). Put all four in and the gate opens; through it, the chapter as it was. Built far below the chapter itself.
+// Local layout (metres): corridor x 0..20, z 5..8; rooms A (x 2..8) and B (x 11..17) north (z 0..5), C and D south
+// (z 8..13); the gate across the corridor at x 20; past it a short passage to x 24.
+const WING={3:{ox:2,oz:1,Y:30,piece:'photop',pname:'piece of a photo',theme:'ward',
+    title:'THE OLD WARD',intro:'The door at the bottom of the station stairs opens onto a ward nobody uses. The way up is through the door at the far end, and it has a picture frame where the lock should be.',
+    gateMsg:'An empty frame, cut into four. Somewhere in here are the pieces of a photo.',doneMsg:'The pier, summer. All four pieces. Something clicks in the door.',
+    enemies:[['crawler',[[18,6.5],[3,6.5]]],['hush',[[14,2.5],[14,2.6]]],['crawler',[[5,10.5],[5,10.6]]]],
+    notes:[['A','A chart on the bed: "pt. 0612. Refuses to look at photos of himself. Tore one up in session. Kept the pieces."'],['D','Nurses\' note: "found photo pieces in his pockets again. put them back in the ward rooms. He will look if he wants to."']]},
+  6:{ox:2,oz:-6,Y:30,piece:'valve',pname:'valve wheel',theme:'pump',
+    title:'THE PUMP ROOMS',intro:'Under the hospital the water is up to the second step. The flood gate at the end of the pump rooms needs four valve wheels, and somebody has taken them all off.',
+    gateMsg:'Four bare valve stems on the flood gate. The wheels are somewhere in the pump rooms.',doneMsg:'Four wheels on, four turns. The water drains with a roar and the gate grinds open.',
+    enemies:[['drowned',[[17,6.5],[4,6.5]]],['drowned',[[14,10.5],[14,10.6]]],['crawler',[[5,2.5],[5,2.6]]]],
+    notes:[['B','Maintenance log: "wheels taken off the flood gate so nobody drains it by accident. Stored around the pump rooms. Don\'t lose them."'],['C','Scratched into the tile: SOMETHING\'S IN THE WATER. DON\'T GO IN THE WATER.']]},
+  4:{ox:-20,oz:-40,Y:30,piece:'mpage',pname:'manuscript page',theme:'stacks',
+    title:'THE STACKS',intro:'The stairs end in shelves. Somebody has been writing you down for a long time. The book on the lectern at the end is missing four pages, and the way on is behind it.',
+    gateMsg:'A book on a lectern, four pages torn out. The shelves won\'t let you past until it\'s whole.',doneMsg:'The last page goes in. The book closes on its own. The shelves behind it swing apart.',
+    enemies:[['blot',[[18,6.5],[3,6.5]]],['hush',[[14,2.5],[14,2.6]]],['weeper',[[5,10.5],[5,10.6]]]],
+    notes:[['A','A page in your handwriting: "chapter one. he wakes up. he always wakes up. that\'s the problem."'],['C','Another: "the stacks are where i keep the drafts. every version of you that didn\'t work."']]}};
+// where the pieces are (local), and what's special about each
+const WING_PIECES=[[5,1.5,0.9,'A'],[16.2,2.1,4.6,'B'],[4.0,0.05,11.5,'C'],[14,1.2,12.4,'D']];
+function wingOn(n){return !!WING[n]&&!P.flags['wing'+n];}
+function wingMats(theme){const c=(h,o)=>colMat(h,Object.assign({roughness:0.85},o||{}));
+  if(theme==='ward')return {floor:MAT.tile,wall:MAT.wall,trim:c(0x8a9a90),bed:c(0xc8c8c0),metal:MAT.metal,light:0xd8e8ff};
+  if(theme==='pump')return {floor:c(0x2a2c2a),wall:c(0x4a4e4a),trim:c(0x6a4a2a,{metalness:0.4}),bed:c(0x5a5e5a,{metalness:0.5}),metal:MAT.metal,light:0xffd8a0};
+  return {floor:c(0x2a1e16),wall:c(0x3a2a20),trim:c(0x5a3a22),bed:c(0x4a3020),metal:MAT.metal,light:0xffb070};}
+function wingBuild(n){const W=WING[n],{ox,oz,Y}=W,M=wingMats(W.theme),H=3,X=x=>ox+x,Z=z=>oz+z;W.sock=[];
+  const blk=(x0,y0,z0,x1,y1,z1,m,s)=>block(X(x0),Y+y0,Z(z0),X(x1),Y+y1,Z(z1),m,s);
+  room(X(0),Z(0),X(24),Z(13),Y,M.floor,H);
+  // outer walls
+  wallX(Z(0),X(0),X(24),Y,[],H);wallX(Z(13),X(0),X(24),Y,[],H);wallZ(X(0),Z(0),Z(13),Y,[],H);wallZ(X(24),Z(0),Z(13),Y,[],H);
+  // corridor walls with doorways into the four rooms
+  wallX(Z(5),X(0),X(20),Y,[[X(4.4),X(5.6)],[X(13.4),X(14.6)]],H);wallX(Z(8),X(0),X(20),Y,[[X(4.4),X(5.6)],[X(13.4),X(14.6)]],H);
+  wallZ(X(9.5),Z(0),Z(5),Y,[],H);wallZ(X(9.5),Z(8),Z(13),Y,[],H);wallZ(X(17.5),Z(0),Z(5),Y,[],H);wallZ(X(17.5),Z(8),Z(13),Y,[],H);
+  wallZ(X(20),Z(0),Z(5),Y,[],H);wallZ(X(20),Z(8),Z(13),Y,[],H);
+  // the gate: a slab across the corridor, sockets on its face
+  const G=new THREE.Group();LVL.add(G);const gm=new THREE.Mesh(box(0.25,H,3),W.theme==='stacks'?M.bed:M.metal);gm.position.set(X(20),Y+H/2,Z(6.5));G.add(gm);const gw={x0:X(19.87),y0:Y,z0:Z(5),x1:X(20.13),y1:Y+H,z1:Z(8)};WALLS.push(gw);W.gate={m:gm,g:G,w:gw,t:0};
+  for(let i=0;i<4;i++){const s=new THREE.Mesh(box(0.06,0.22,0.22),colMat(0x101010)),p=new V3(X(19.84),Y+1.15+(i>>1)*0.32,Z(6.15+(i&1)*0.7));s.position.copy(p);G.add(s);
+    const f=propMesh(W.piece);f.position.copy(p).add(new V3(-0.05,0,0));f.rotation.y=-Math.PI/2;f.visible=false;G.add(f);W.sock.push({p,f});}
+  {const sg=hubSign(W.title,X(19.85),Y+2.35,Z(6.5),-Math.PI/2,0xffd8a0);LVL.remove(sg);G.add(sg);}   // the sockets and the sign go up with the gate
+  // lights: the corridor, each room (one dark, one flickering)
+  tubeLight(X(5),Y+H-0.05,Z(6.5),'flicker',M.light,0.9,8);tubeLight(X(15),Y+H-0.05,Z(6.5),'on',M.light,0.9,8);tubeLight(X(22),Y+H-0.05,Z(6.5),'on',M.light,0.8,6);
+  tubeLight(X(5),Y+H-0.05,Z(2.5),'on',M.light,0.8,6);tubeLight(X(14),Y+H-0.05,Z(2.5),'flicker',M.light,0.7,6);tubeLight(X(14),Y+H-0.05,Z(10.5),'on',M.light,0.8,6);   // room C stays dark
+  // furniture, by theme: something to search around in every room
+  for(const [rx,rz] of [[2,0],[11,0],[2,8],[11,8]]){const S=rz===8;   // depth is measured from each room's far wall, so nothing stands in a doorway
+    const fb=(x0,y0,a,x1,y1,b,m,sol)=>blk(rx+x0,y0,S?rz+5-b:rz+a,rx+x1,y1,S?rz+5-a:rz+b,m,sol);
+    if(W.theme==='ward'){for(let k=0;k<2;k++){fb(0.4+k*3,0.4,0.4,2.4+k*3,0.6,1.3,M.bed);for(const lx of [0.45,2.3])fb(lx+k*3,0,0.45,lx+0.08+k*3,0.4,0.53,M.metal,false);}fb(5.3,0,0.3,5.9,1.2,1.4,M.trim);}
+    else if(W.theme==='pump'){fb(0.4,0,0.5,2.0,1.6,1.8,M.bed);fb(3.8,0,0.3,5.8,0.9,1.4,M.trim);for(let k=0;k<3;k++)fb(0.3,2.4,0.2+k*0.3,5.9,2.5,0.3+k*0.3,M.metal,false);}
+    else{for(let k=0;k<3;k++)fb(0.3+k*2,0,0.3,1.6+k*2,2.3,0.8,M.bed);fb(0.6,0,2.0,2.2,0.8,3.0,M.trim);}}
+  if(W.theme==='pump'){const wt=mesh(new THREE.PlaneGeometry(24,13),new THREE.MeshStandardMaterial({color:0x1a2a2a,transparent:true,opacity:0.55,roughness:0.05,metalness:0.3}),X(12),Y+0.04,Z(6.5));wt.rotation.x=-Math.PI/2;}   // shallow water over the whole floor
+  // the high shelf in room B (the piece up there needs a reach), and a cabinet in D
+  blk(15.6,1.95,4.1,17.4,2.05,4.9,M.trim);blk(13.2,0,12.0,14.8,1.1,12.9,M.trim);
+  // the pieces (unless they're already in the gate, or you have them)
+  const have=P.flags['wp'+n]||0;let k=0;for(const [x,y,z,rm] of WING_PIECES){if(k++<have)continue;pickup(W.piece,X(x),Y+y,Z(z),W.pname);}
+  // notes
+  for(const [rm,t] of W.notes){const r={A:[3,1.2],B:[12,1.2],C:[3,11.8],D:[12,11.8]}[rm];const rx=r[0]-1,rz=r[1]<6?0:8;trigger('wn'+n+rm,X(rx),Y,Z(rz),X(rx+6),Z(rz+5),()=>sms('',t,true));}   // what's written in this room
+  // monsters
+  for(const [ty,pts] of W.enemies){const pp=pts.map(([x,z])=>new V3(X(x),Y,Z(z)));makeEnemy(ty,pp[0].x,Y,pp[0].z,pp);}
+  // the way on: past the gate
+  trigger('wing_exit'+n,X(22.4),Y,Z(5),X(24),Z(8),()=>wingDone(n));}
+// the pieces: their meshes
+function wingPieceMesh(id){const g=new THREE.Group();
+  if(id==='photop'){const m=new THREE.Mesh(box(0.11,0.008,0.11),new THREE.MeshStandardMaterial({map:cvTex(32,32,(x,w,h)=>{x.fillStyle='#d8c8a0';x.fillRect(0,0,w,h);x.fillStyle='#5a7a9a';x.fillRect(0,0,w,h*0.5);x.fillStyle='#3a2a20';x.fillRect(w*0.3,h*0.4,w*0.2,h*0.5);x.strokeStyle='#fff';x.lineWidth=2;x.strokeRect(1,1,w-2,h-2);}),roughness:0.7}));m.rotation.x=Math.PI/2;g.add(m);}
+  else if(id==='valve'){const t=new THREE.Mesh(new THREE.TorusGeometry(0.09,0.014,8,16),colMat(0xa8281e,{metalness:0.5,roughness:0.4}));g.add(t);for(let i=0;i<3;i++){const s=new THREE.Mesh(box(0.17,0.012,0.012),t.material);s.rotation.z=i*Math.PI/3;g.add(s);}}
+  else{const m=new THREE.Mesh(box(0.13,0.17,0.004),new THREE.MeshStandardMaterial({map:cvTex(32,40,(x,w,h)=>{x.fillStyle='#e6dcc4';x.fillRect(0,0,w,h);x.fillStyle='#3a2a20';for(let i=0;i<9;i++)x.fillRect(3,4+i*4,w-6-rnd()*8,1);}),roughness:0.9}));g.add(m);}
+  return g;}
+{const _pm=propMesh;propMesh=function(id,o){if(id==='photop'||id==='valve'||id==='mpage')return wingPieceMesh(id);return _pm(id,o);};}
+// each frame: a piece brought to the gate snaps in; four in and the gate opens
+function wingStep(dt){const n=CH.n,W=WING[n];if(!W||!W.sock||!W.gate)return;const have=P.flags['wp'+n]||0;
+  W.sock.forEach((s,i)=>{s.f.visible=i<have;});
+  if(have<4)for(const p of PROPS){if(p.id!==W.piece||p.slot>=0)continue;const wp=p.m.getWorldPosition(new V3());const gc=W.sock[0].p.clone().add(W.sock[3].p).multiplyScalar(0.5);if(wp.distanceTo(gc)<(p.hand>=0?0.6:0.9)){
+      if(p.hand>=0&&XR.held[p.hand]===p)XR.held[p.hand]=null;consumeProp(p);P.flags['wp'+n]=have+1;if(ac){const t=now();tone(t,330+have*110,0.25,0.12,'triangle');nz(t,0.08,2000,1,0.1);}
+      vrToast(have+1<4?(have+1)+' of 4.':W.doneMsg,have+1<4?2.5:6);if(have+1>=4){stinger();writeSave();}break;}}
+  // near the gate with pieces missing: say what it wants (once a visit)
+  const gp=W.sock[0].p;const d=Math.hypot(P.pos.x-gp.x,P.pos.z-gp.z);if(d<1.8&&have<4&&!W.told){W.told=true;sms('',W.gateMsg+' ('+have+' of 4)',true);}else if(d>4)W.told=false;
+  // open: the gate slides up into the ceiling
+  if(have>=4&&W.gate.t<1){W.gate.t=Math.min(1,W.gate.t+dt/2.5);W.gate.g.position.y=W.gate.t*2.9;if(W.gate.t>0.5){const k=WALLS.indexOf(W.gate.w);if(k>=0){WALLS.splice(k,1);if(typeof navPatch==='function')navPatch(W.gate.w.x0-1,W.gate.w.z0-1,W.gate.w.x1+1,W.gate.w.z1+1,W.Y);}}}}
+// entering and leaving
+function wingEnter(n){const W=WING[n];placeAt(new V3(W.ox+1.2,W.Y,W.oz+6.5),-Math.PI/2);setTimeout(()=>{if(CH.n===n&&wingOn(n))showCard(W.title,'',[W.intro],8);},1200);}
+function wingDone(n){if(!wingOn(n))return;P.flags['wing'+n]=true;FADE.to=1;state='trans';
+  setTimeout(()=>{const C=CHAPTERS[n];placeAt(C.spawn.clone(),C.yaw);setTimeout(()=>{FADE.to=0;state='play';showCard(C.name,'',C.cardLines||[],6);writeSave();},500);},1200);}
+for(const n of [3,6,4]){const C=CHAPTERS[n],_b=C.build;C.build=function(){const r=_b.apply(this,arguments);if(wingOn(n))try{wingBuild(n);}catch(e){showErr(e);}return r;};}
+{const _lc=loadChapter;loadChapter=function(n){const r=_lc.apply(this,arguments);if(wingOn(n)&&!MODE.loading)wingEnter(n);return r;};}
+{const _ps=playStep;playStep=function(dt){_ps(dt);try{wingStep(dt);}catch(e){showErr(e);}};}
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
