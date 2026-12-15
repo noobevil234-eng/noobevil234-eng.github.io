@@ -37,9 +37,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 48 · HANDS ON</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 49 · BY THE HANDLE</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
-<div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grab the rifle's front to aim with two hands · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
+<div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
 Left stick: move (click it to run) · Right stick: turn<br>Grip: grab / use / open doors · Left trigger: phone torch<br>Right trigger: use item · Swing your hand to stab · B: switch item · A: close notes</div></div>
 <div id="hud"></div><div id="cross"></div><div id="prompt"></div><div id="sms"></div><div id="stat"></div><div id="inv"></div>
@@ -2170,6 +2170,7 @@ function armCross(dt){const H=XR.hands;if(!H[0]||!H[1]||!H[0].userData.armG||!H[
 function handPose(i,dt){const h=XR.hands[i];if(!h)return;const u=h.userData,gp=XR.src[i]&&XR.src[i].gamepad;
   let gv=gp&&gp.buttons[1]?gp.buttons[1].value:0,tv=gp&&gp.buttons[0]?gp.buttons[0].value:0;if(XR.held&&XR.held[i]||XR.body&&XR.body[i]||BAGUI.hand===i)gv=1;
   const k=1-Math.exp(-dt*18);u.grip+=(gv-u.grip)*k;u.trig+=(tv-u.trig)*k;
+  const tt=(gp&&gp.buttons[0]&&gp.buttons[0].touched)||tv>0.02?1:0;u.tt=(u.tt||0)+(tt-(u.tt||0))*Math.min(1,dt*14);
   // reach toward the keypad or a button with an empty hand and it makes a pointing finger
   let wantPoint=0;if(!(XR.held&&XR.held[i])&&XR.grip[i]){const hp=XR.grip[i].getWorldPosition(new V3());if(KP.btns.length&&KP.btns[0].m.getWorldPosition(new V3()).distanceTo(hp)<0.45)wantPoint=1;else for(const it of INTER)if(it.poke&&it.pos.distanceTo(hp)<0.4){wantPoint=1;break;}}
   u.point+=(wantPoint-u.point)*k;
@@ -2801,9 +2802,9 @@ function memToast(){vrToast('Memory found ('+P.memories+'/4)',4);}
 //  - Let go of a gun and it stays on you: the pistol goes into the holster on your right hip, the rifle onto your back.
 // Your hands close round the gun: a firing grip with your finger on the trigger, your other hand on the slide or the handguard.
 // Gunshots are LOUD: everything within about 30 m hears them. Ammo is scarce. Headshots do double damage.
-const GUN={pistol:{kind:'p',cap:17,dmg:26,rate:0.12,auto:false,travel:0.035,kick:0.2,yaw:0.05,climb:0,tilt:-0.39,gc:new V3(0,-0.0285,0.014),hu:0.016,
+const GUN={pistol:{kind:'p',cap:17,dmg:26,rate:0.12,auto:false,travel:0.035,kick:0.2,yaw:0.05,climb:0,tilt:-0.39,gc:new V3(0,-0.0285,0.014),hu:-0.004,
     muzzle:new V3(0,0.0366,-0.137),well:new V3(0,-0.08,0.035),rack:[new V3(0,0.04,0.0),new V3(0,0.04,0.055)],light:new V3(0,-0.007,-0.134),port:new V3(0.014,0.04,-0.012),name:'pistol'},
-  rifle:{kind:'r',cap:30,dmg:19,rate:0.085,auto:true,travel:0.07,kick:0.07,yaw:0.025,climb:0.04,tilt:-0.3,gc:new V3(0,-0.03,0.006),hu:0.008,
+  rifle:{kind:'r',cap:30,dmg:19,rate:0.085,auto:true,travel:0.07,kick:0.07,yaw:0.025,climb:0.04,tilt:-0.3,gc:new V3(0,-0.03,0.006),hu:0.011,
     muzzle:new V3(0,0.083,-0.678),well:new V3(0,-0.012,-0.135),rack:[new V3(0,0.1,0.02),new V3(0,0.1,0.06)],fore:[new V3(0,0.083,-0.21),new V3(0,0.083,-0.44)],
     light:new V3(0.034,0.083,-0.542),port:new V3(0.021,0.084,-0.115),sight:new V3(0,0.15,-0.026),sightR:0.0145,name:'rifle'}};
 const MAGOF={pmag:'p',rmag:'r'},MAGCAP={pmag:17,rmag:30};
@@ -2853,7 +2854,7 @@ function pistolMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(bod
   for(const sx of [-1,1])gbox(body,0.003,0.009,0.011,K,sx*0.0165,-0.0114,-0.0078,T);
   // a square-fronted trigger guard and a flat-faced trigger with its safety blade
   gbox(body,0.012,0.005,0.054,F,0,-0.0242,-0.047);gbox(body,0.012,0.0304,0.006,F,0,-0.0116,-0.0716);
-  gbox(body,0.006,0.026,0.005,K,0,-0.009,-0.0378,0.4);gbox(body,0.0025,0.014,0.003,GM.steel,0,-0.006,-0.0398,0.4);
+  const trg=new THREE.Group();trg.position.set(0,0.003,-0.0327);body.add(trg);gbox(trg,0.006,0.026,0.005,K,0,-0.012,-0.0051,0.4);gbox(trg,0.0025,0.014,0.003,GM.steel,0,-0.009,-0.0071,0.4);
   // controls on both sides: slide stop lever, takedown lever
   for(const sx of [-1,1]){gbox(body,0.003,0.005,0.018,K,sx*0.0145,0.0205,-0.007);gbox(body,0.003,0.006,0.004,K,sx*0.0143,0.0132,-0.0488);}
   // the slide (it moves): bevelled top, narrower nose, deep serrations front and back, ejection port with the barrel showing, sights with glowing dots
@@ -2869,13 +2870,13 @@ function pistolMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(bod
   gcyl(body,0.0056,0.006,GM.steel,0,0.0366,-0.1335);gdisc(body,0.0042,GM.hole,0,0.0366,-0.1366);gcyl(body,0.003,0.006,GM.steel,0,0.0245,-0.1335);
   const lt=new THREE.Group();lt.position.set(0,-0.007,-0.106);body.add(lt);gcyl(lt,0.0115,0.052,GM.poly,0,0,0,10);gbox(lt,0.02,0.007,0.03,GM.poly,0,0.0095,0.006);const lens=gdisc(lt,0.0095,GM.lens.clone(),0,0,-0.0262);
   const mag=magMesh('pmag');mag.position.set(0,-0.0346,0.0081);mag.rotation.x=T;body.add(mag);
-  for(const o of [slide,lt,mag])o.userData.keep=true;gmerge(body);gmerge(slide);gmerge(lt);
-  m.userData={body,slide,mag,lens,muzzleFX:muzzleFX(m,GUN.pistol.muzzle)};return m;}
+  for(const o of [slide,lt,mag,trg])o.userData.keep=true;gmerge(body);gmerge(slide);gmerge(lt);
+  m.userData={body,slide,mag,lens,trg,muzzleFX:muzzleFX(m,GUN.pistol.muzzle)};return m;}
 function rifleMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(body);const R=GM.rec,K=GM.dark,PL=GM.mag;
   // lower receiver: body, magwell and its flare, trigger guard and trigger, a raked pistol grip, safety, mag release, bolt catch, pins
   gbox(body,0.04,0.028,0.222,R,0,0.033,-0.074);gbox(body,0.04,0.02,0.03,R,0,0.03,0.026);
   gbox(body,0.046,0.054,0.086,R,0,0.014,-0.135);gbox(body,0.05,0.01,0.09,R,0,-0.011,-0.135);
-  gbox(body,0.012,0.005,0.064,R,0,-0.006,-0.062);gbox(body,0.006,0.024,0.006,GM.steel,0,0.009,-0.058,0.2);
+  gbox(body,0.012,0.005,0.064,R,0,-0.006,-0.062);const trg=new THREE.Group();trg.position.set(0,0.0208,-0.0556);body.add(trg);gbox(trg,0.006,0.024,0.006,GM.steel,0,-0.0118,-0.0024,0.2);
   gbox(body,0.03,0.1,0.048,GM.grip,0,-0.03,0.006,-0.3);gbox(body,0.032,0.012,0.05,PL,0,-0.078,0.022,-0.3);gbox(body,0.031,0.022,0.008,PL,0,-0.02,-0.018,-0.3);gbox(body,0.034,0.008,0.04,R,0,0.017,0.012);
   for(const sx of [-1,1])gbox(body,0.003,0.006,0.018,K,sx*0.021,0.036,0.016);
   gbox(body,0.003,0.01,0.01,K,0.0215,0.03,-0.088);gbox(body,0.003,0.014,0.008,K,-0.0215,0.034,-0.095);
@@ -2903,8 +2904,8 @@ function rifleMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(body
   // a weapon light on the right of the handguard, near the front
   const lt=new THREE.Group();lt.position.set(0.034,0.083,-0.5);body.add(lt);gcyl(lt,0.0125,0.08,PL,0,0,0,10);gbox(lt,0.012,0.016,0.03,PL,-0.01,0,0.01);const lens=gdisc(lt,0.0105,GM.lens.clone(),0,0,-0.0405);
   const mag=magMesh('rmag');mag.position.set(0,-0.022,-0.135);body.add(mag);
-  for(const o of [slide,cover,lt,mag,bolt])o.userData.keep=true;gmerge(body);gmerge(slide);gmerge(lt);
-  m.userData={body,slide,bolt,cover,mag,lens,muzzleFX:muzzleFX(m,GUN.rifle.muzzle)};return m;}
+  for(const o of [slide,cover,lt,mag,bolt,trg])o.userData.keep=true;gmerge(body);gmerge(slide);gmerge(lt);
+  m.userData={body,slide,bolt,cover,mag,lens,trg,muzzleFX:muzzleFX(m,GUN.rifle.muzzle)};return m;}
 function muzzleFX(m,at){const g=new THREE.Group();g.position.copy(at);m.add(g);const mat=new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:0.95,fog:false,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
   const c=new THREE.Mesh(new THREE.ConeGeometry(0.03,0.14,7,1,true),mat);c.rotation.x=-Math.PI/2;c.position.z=-0.07;g.add(c);
   for(let k=0;k<3;k++){const p=new THREE.Mesh(new THREE.PlaneGeometry(0.02,0.11),mat);p.position.z=-0.03;p.rotation.set(Math.PI/2,0,k*Math.PI/3);g.add(p);}g.visible=false;return g;}
@@ -3004,7 +3005,7 @@ function rackSnd(back,rifle){if(!ac)return;if(rifle&&arPlay(back?'back':'fwd',0.
 function magSnd(inn,rifle){if(!ac)return;if(rifle&&arPlay(inn?'magin':'magout',0.9,0.08))return;tone(now(),inn?700:500,0.04,0.18,'square');tone(now()+0.05,inn?1100:300,0.05,0.14,'square');nz(now(),0.08,1500,2,0.12);}
 function hitSndE(){if(!ac)return;tone(now(),160,0.08,0.22,'sine',70);nz(now(),0.07,900,1.5,0.22);}
 // ----- firing -----
-const offOf=i=>i===XR.left?XR.right:XR.left,twoHand=(p,i)=>{const g=XR.gunGrab[offOf(i)];return !!(g&&g.p===p&&g.part==='fore');};
+const offOf=i=>i===XR.left?XR.right:XR.left,twoHand=(p,i)=>{const g=XR.gunGrab[offOf(i)];return !!(g&&g.p===p&&(g.part==='fore'||g.part==='sup'));};
 function fireGun(p,i){const G=p.gun,D=G.def;if(G.cool>0)return;G.cool=D.rate;p.m.updateWorldMatrix(true,false);
   if(!G.ch||G.slide>0.2){gunClick();vrHaptic(i,0.25,20);G.cool=0.2;return;}
   G.ch=false;const o=p.m.localToWorld(D.muzzle.clone()),q=p.m.getWorldQuaternion(new THREE.Quaternion()),d=new V3(0,0,-1).applyQuaternion(q);
@@ -3018,7 +3019,7 @@ function fireGun(p,i){const G=p.gun,D=G.def;if(G.cool>0)return;G.cool=D.rate;p.m
   MFLASH.position.copy(o);MFLASH.intensity=3.4;mflashT=0.05;const fx=p.m.userData.muzzleFX;fx.visible=true;fx.rotation.z=rnd()*6;fx.scale.setScalar(0.8+rnd()*0.5);
   puff(o,d.clone().multiplyScalar(0.6),2,true);
   // recoil: the muzzle kicks up (and a little sideways) and the gun pushes back into your hand; the rifle climbs if you
-  // keep the trigger down. A second hand on the handguard tames all of it.
+  // keep the trigger down. A second hand (on the rifle's handguard, or wrapped round your pistol hand) tames all of it.
   const two=twoHand(p,i)?0.45:1;G.vx+=D.kick*30*two;G.vy+=(rnd()-0.5)*D.yaw*60*two;G.rz=Math.min(0.04,G.rz+0.025*two);G.climb=Math.min(0.3,G.climb+D.climb*two);
   ejectCasing(p,false);
   // the slide cycles: the next round comes up from the magazine, or it locks back when it's empty
@@ -3034,14 +3035,17 @@ function gunMode(p){const G=p.gun;if(!G||!G.def.auto)return false;G.mode=G.mode=
 function gunLight(p){const G=p.gun;if(!G)return;G.light=!G.light;tone(now(),G.light?1800:1200,0.025,0.1,'square');}
 const GTIPS={};
 function gunTip(p){if(GTIPS[p.id])return;GTIPS[p.id]=true;
-  if(p.id==='pistol')vrToast('PISTOL. Trigger fires. A/X drops the magazine; push one up into the grip. Grab the back of the slide with your other hand, pull it back and let go to load a round. B/Y: light. Let go of it and it goes into the holster on your right hip; grab it from there.',14);
+  if(p.id==='pistol')vrToast('PISTOL. Trigger fires. A/X drops the magazine; push one up into the grip. Grab the back of the slide with your other hand, pull it back and let go to load a round. Grip under it with your other hand to hold it two-handed: it kicks less. Lift your finger off the trigger and it rests on the frame. B/Y: light. Let go of it and it goes into the holster on your right hip; grab it from there.',14);
   else if(p.id==='rifle')vrToast('RIFLE. Hold the trigger: full auto. Click the thumbstick to switch to semi-auto or 3-round burst. A/X drops the magazine; push one into the well in front of the trigger. Pull the charging handle (top, at the back) with your other hand. Grab the front to aim with two hands. B/Y: light. Let go of it and it goes on your back; reach over your right shoulder to grab it.',16);
   else vrToast((p.id==='pmag'?'Pistol':'Rifle')+' magazine: '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds. Push it into a matching gun.',5);}
 // ----- your other hand on the gun: the slide, the charging handle, or the rifle's handguard -----
 XR.gunGrab=[null,null];
 function gunGrabTry(i,h){for(let j=0;j<2;j++){if(j===i)continue;const p=XR.held[j];if(!p||!p.gun)continue;p.m.updateWorldMatrix(true,false);const D=p.gun.def,lp=p.m.worldToLocal(h.clone());
     const segD=(a,b)=>{const ab=b.clone().sub(a),t=clamp(lp.clone().sub(a).dot(ab)/ab.lengthSq(),0,1);return a.clone().addScaledVector(ab,t).distanceTo(lp);};
-    if(segD(D.rack[0],D.rack[1])<0.075){XR.gunGrab[i]={p,part:'rack',z0:lp.z,s0:p.gun.slide};vrHaptic(i,0.4,25);return true;}
+    const dr=segD(D.rack[0],D.rack[1]);
+    if(D.kind==='p'){const U=new V3(0,Math.cos(D.tilt),Math.sin(D.tilt)),dg=segD(D.gc.clone().addScaledVector(U,0.045),D.gc.clone().addScaledVector(U,-0.05));
+      if(dg<0.075&&dg<dr){XR.gunGrab[i]={p,part:'sup'};vrHaptic(i,0.35,25);return true;}}
+    if(dr<0.075){XR.gunGrab[i]={p,part:'rack',z0:lp.z,s0:p.gun.slide};vrHaptic(i,0.4,25);return true;}
     if(D.fore&&segD(D.fore[0],D.fore[1])<0.1){XR.gunGrab[i]={p,part:'fore',z:clamp(lp.z,D.fore[1].z,D.fore[0].z)};vrHaptic(i,0.35,25);return true;}}return false;}
 function gunRelease(i){const g=XR.gunGrab[i];if(!g)return;XR.gunGrab[i]=null;if(g.part==='rack')rackRelease(g.p);}
 // ----- the hands close round the gun -----
@@ -3054,17 +3058,24 @@ function handInGun(s,palm,back,fingers){const z=fingers.clone().normalize().nega
 const MAINHOLD={};
 function mainHold(id,s){const k=id+s;if(MAINHOLD[k])return MAINHOLD[k];const D=GUN[id],X=new V3(1,0,0),U=new V3(0,1,0).applyAxisAngle(X,D.tilt),Bk=new V3().crossVectors(X,U);
   // palm flat on the outside of the grip, set back so the fingers wrap round the front; the index finger level with the trigger
-  return MAINHOLD[k]=handInGun(s,D.gc.clone().addScaledVector(X,0.031*s).addScaledVector(Bk,0.02).addScaledVector(U,D.hu),X.clone().multiplyScalar(s),Bk.clone().negate());}
+  const palm=D.gc.clone().addScaledVector(X,0.031*s).addScaledVector(Bk,0.02).addScaledVector(U,D.hu),d=HDEF[s<0?0:1],H=handInGun(s,palm,X.clone().multiplyScalar(s),Bk.clone().negate());
+  // (seat: where the palm of your empty hand is, in the controller's space; the gun is moved so its handle lands there)
+  H.palm=palm;H.seat=d.p.clone().add(new V3(0,0,0.005).applyQuaternion(d.q));return MAINHOLD[k]=H;}
+// your other hand wrapped round your pistol hand: palm over its fingertips, index finger tucked under the trigger guard, thumb forward along the frame
+const SUPHOLD={};
+function supHold(id,s){const k=id+s;if(SUPHOLD[k])return SUPHOLD[k];const D=GUN[id],X=new V3(1,0,0),U=new V3(0,1,0).applyAxisAngle(X,D.tilt),Bk=new V3().crossVectors(X,U);
+  return SUPHOLD[k]=handInGun(s,D.gc.clone().addScaledVector(X,0.047*s).addScaledVector(Bk,0.004).addScaledVector(U,D.hu-0.014),X.clone().multiplyScalar(s),Bk.clone().negate());}
 function offHold(p,s,g){const D=p.gun.def,sl=p.gun.slide*D.travel;
+  if(g.part==='sup')return supHold(p.id,s);
   if(g.part==='fore')return handInGun(s,new V3(s*0.022,0.04,g.z),new V3(0.3*s,-1,0),new V3(-s,0.2,0));            // under the handguard, fingers round the far side
   if(D.kind==='p')return handInGun(s,new V3(s*0.015,0.064,0.024+sl),new V3(0.3*s,1,0),new V3(-s,-0.4,0));             // overhand on the back of the slide
   return handInGun(s,new V3(0.02*s,0.121,0.101+sl),new V3(0,1,0.12),new V3(0,-0.16,-1));}                               // palm on the stock, two fingers hooked over the wings
 // the thumb on the gun hand wraps behind the grip and lies along the far side of the frame: [x curl, y swing] per bone
 const GRIPTH=[[-1.3,-0.4],[0.9,0],[0.2,0]];
-const POSE={fore:{c:[0.84,0.86,0.86,0.86],t:0.75},slide:{c:[0.6,0.66,0.7,0.72],t:0.9},charge:{c:[0.62,0.62,0.98,0.98],t:0.85,sp:[0.24,-0.24,-0.05,-0.1]}};
+const POSE={sup:{c:[0.8,0.84,0.86,0.88],t:0.4,th:[[-0.35,-0.37],[0.1,0],[0.05,0]]},fore:{c:[0.84,0.86,0.86,0.86],t:0.75},slide:{c:[0.6,0.66,0.7,0.72],t:0.9},charge:{c:[0.62,0.62,0.98,0.98],t:0.85,sp:[0.24,-0.24,-0.05,-0.1]}};
 // which way each forearm runs back from a hand on a gun (in the gun's own space): a pistol held like a pistol has the forearm
 // in line with the barrel, the rifle's trigger hand drops back and down to the elbow, the other hand comes in from the side
-const ARMDIR={pmain:new V3(0,-0.1,1).normalize(),rmain:new V3(0.18,-0.75,0.64),slide:new V3(0.4,-0.45,0.8),charge:new V3(0.3,-0.35,0.89),fore:new V3(0.35,-0.75,0.55)};
+const ARMDIR={pmain:new V3(0,-0.1,1).normalize(),sup:new V3(0.5,-0.3,0.8).normalize(),rmain:new V3(0.18,-0.75,0.64),slide:new V3(0.4,-0.45,0.8),charge:new V3(0.3,-0.35,0.89),fore:new V3(0.35,-0.75,0.55)};
 function setArmDir(i,p,key,s){const h=XR.hands[i];if(!h)return;const u=h.userData,d=ARMDIR[key].clone();if(key!=='pmain')d.x*=s;u.armDir=(u.armDir||new V3()).copy(d.normalize()).applyQuaternion(p.m.getWorldQuaternion(new THREE.Quaternion()));
   if(!BODY.on){h.updateWorldMatrix(true,false);const lq=h.getWorldQuaternion(new THREE.Quaternion()).invert();u.armG.quaternion.setFromUnitVectors(new V3(0,0,1),u.armDir.clone().applyQuaternion(lq));}}
 function setHandRoot(i,q,pos){const h=XR.hands[i];if(!h)return;h.quaternion.copy(q);h.position.copy(pos);h.userData.posed=true;}
@@ -3080,7 +3091,7 @@ const WLIGHT=new THREE.SpotLight(0xfff2dc,0,20,0.32,0.45,1.4);WLIGHT.castShadow=
 // ----- holster (right hip) and sling (behind your right shoulder, the rifle across your back) -----
 const HOLSTER={w:new V3(),slingW:new V3(),m:(()=>{const g=new THREE.Group();const lea=colMat(0x241a12,{roughness:0.8});gbox(g,0.042,0.15,0.06,lea,0,0,0);gbox(g,0.046,0.016,0.064,colMat(0x120d09),0,0.07,0);gbox(g,0.012,0.08,0.03,lea,0,0.09,0.03);g.visible=false;scene.add(g);return g;})()};
 const _rel1=releaseProp;releaseProp=function(i){const p=XR.held[i];
-  if(p&&p.gun){const o=offOf(i);if(XR.gunGrab[o]&&XR.gunGrab[o].p===p)XR.gunGrab[o]=null;
+  if(p&&p.gun){if(p.m.userData.trg)p.m.userData.trg.rotation.x=0;const o=offOf(i);if(XR.gunGrab[o]&&XR.gunGrab[o].p===p)XR.gunGrab[o]=null;
     // a gun you let go of stays with you: the pistol goes into the holster on your right hip, the rifle onto your back
     // (unless you're putting it in the bag, or there's already one there)
     if(BODY.on){const wp=p.m.getWorldPosition(new V3()),pis=p.id==='pistol',intoBag=(BAGUI.hand<0&&wp.distanceTo(BAG.open)<0.24&&SLOTS.some(q=>!q.prop))||bagCellAt(wp)>=0,full=PROPS.some(q=>q!==p&&(pis?q.holster:q.sling));
@@ -3098,21 +3109,30 @@ function holsterStep(){const B=BODY;HOLSTER.m.visible=B.on;if(!B.on)return;const
 // ----- every frame, before the arms are worked out: where the guns point and where the hands sit on them -----
 const _gq=new THREE.Quaternion(),_gq2=new THREE.Quaternion(),_gm=new THREE.Matrix4(),_rq=new THREE.Quaternion(),_ex=new THREE.Euler();let gunAimed=false;
 function gunAim(dt){gunAimed=true;
-  for(let i=0;i<2;i++){const p=XR.held[i];if(!p||!p.gun)continue;const G=p.gun,D=G.def,u=p.m.userData,g=XR.grip[i],o=offOf(i),og=XR.gunGrab[o];if(!g)continue;
+  for(let i=0;i<2;i++){const p=XR.held[i];if(!p||!p.gun)continue;
+    // a support hand that has wandered off the gun lets go of it
+    {const o2=offOf(i),s2=XR.gunGrab[o2];if(s2&&s2.p===p&&s2.part==='sup'&&XR.grip[o2]&&XR.grip[o2].getWorldPosition(new V3()).distanceTo(p.m.localToWorld(p.gun.def.gc.clone()))>0.25)XR.gunGrab[o2]=null;}
+    const G=p.gun,D=G.def,u=p.m.userData,g=XR.grip[i],o=offOf(i),og=XR.gunGrab[o];if(!g)continue;
     // aim: along the controller's pointing ray, or (two hands on the rifle) along the line between your hands
     if(og&&og.p===p&&og.part==='fore'&&XR.grip[o]){const a=g.getWorldPosition(new V3()),b=XR.grip[o].getWorldPosition(new V3()),dir=b.sub(a).normalize(),up=new V3(0,1,0).applyQuaternion(g.getWorldQuaternion(_gq));
       const zz=dir.clone().negate(),x=new V3().crossVectors(up,zz).normalize(),y=new V3().crossVectors(zz,x);_gm.makeBasis(x,y,zz);_gq2.setFromRotationMatrix(_gm);_gq.invert().multiply(_gq2);}
     else if(XR.ctrl[i]){XR.ctrl[i].getWorldQuaternion(_gq2);g.getWorldQuaternion(_gq);_gq.invert().multiply(_gq2);}else _gq.identity();
     // recoil springs: muzzle up and a little sideways, pushed back into your hand; the rifle's climb fades when you ease off
     G.climb=Math.max(0,G.climb-dt*(og&&og.p===p&&og.part==='fore'?1.4:0.35));G.vx+=(-G.rx*260-G.vx*26)*dt;G.rx+=G.vx*dt;G.vy+=(-G.ry*260-G.vy*26)*dt;G.ry+=G.vy*dt;G.rz*=Math.exp(-dt*22);
-    _rq.setFromEuler(_ex.set(G.rx+G.climb,G.ry,0));p.m.quaternion.copy(_gq).multiply(_rq);p.m.position.set(0,0,0);u.body.position.z=G.rz;p.m.updateWorldMatrix(true,false);
-    // your gun hand closes round the grip, finger on the trigger
-    const hu=XR.hands[i]&&XR.hands[i].userData;
-    if(hu){const mh=mainHold(p.id,hu.s);setHandRoot(i,p.m.quaternion.clone().multiply(mh.q),mh.p.clone().add(new V3(0,0,G.rz)).applyQuaternion(p.m.quaternion));hu.pose={c:[0.66+0.22*hu.trig,0.9,0.92,0.95],t:0.95,th:GRIPTH};setArmDir(i,p,D.kind==='p'?'pmain':'rmain',hu.s);}
+    _rq.setFromEuler(_ex.set(G.rx+G.climb,G.ry,0));p.m.quaternion.copy(_gq).multiply(_rq);
+    // the handle sits in your hand: the gun is placed so its grip is where your palm is (so it also pivots in your hand when it kicks)
+    const hu=XR.hands[i]&&XR.hands[i].userData,mh=mainHold(p.id,hu?hu.s:(i===XR.left?-1:1));
+    p.m.position.copy(mh.seat).sub(mh.palm.clone().applyQuaternion(p.m.quaternion));u.body.position.z=G.rz;p.m.updateWorldMatrix(true,false);
+    // the trigger moves back as you squeeze it
+    if(u.trg)u.trg.rotation.x=-0.3*(hu?hu.trig:0);
+    // your gun hand closes round the grip. Your trigger finger does what your real one does: resting on the controller's
+    // trigger it's on the gun's trigger; lift it off and it lies straight along the frame, outside the trigger guard
+    if(hu){setHandRoot(i,p.m.quaternion.clone().multiply(mh.q),mh.p.clone().add(new V3(0,0,G.rz)).applyQuaternion(p.m.quaternion).add(p.m.position));
+      const on=Math.max(hu.tt||0,clamp((hu.trig-0.02)/0.1,0,1));hu.pose={c:[0.05+on*(0.55+0.35*hu.trig),0.9,0.92,0.95],t:0.95,th:GRIPTH,sp:[0.2+0.42*(1-on),0,0,0]};setArmDir(i,p,D.kind==='p'?'pmain':'rmain',hu.s);}
     // and your other hand onto the slide, the charging handle or the handguard
-    if(og&&og.p===p&&XR.hands[o]&&XR.grip[o]){const os=XR.hands[o].userData.s,oh=offHold(p,os,og);_hm.compose(oh.p,oh.q,ONE3);XR.grip[o].updateWorldMatrix(true,false);
+    if(og&&og.p===p&&XR.hands[o]&&XR.grip[o]){const os=XR.hands[o].userData.s,oh=offHold(p,os,og);_hm.compose(og.part==='sup'?oh.p.clone().add(new V3(0,0,G.rz)):oh.p,oh.q,ONE3);XR.grip[o].updateWorldMatrix(true,false);
       _hm2.copy(XR.grip[o].matrixWorld).invert().multiply(p.m.matrixWorld).multiply(_hm);const pos=new V3(),q=new THREE.Quaternion(),sc=new V3();_hm2.decompose(pos,q,sc);setHandRoot(o,q,pos);
-      XR.hands[o].userData.pose=og.part==='fore'?POSE.fore:D.kind==='p'?POSE.slide:POSE.charge;setArmDir(o,p,og.part==='fore'?'fore':D.kind==='p'?'slide':'charge',os);}}
+      XR.hands[o].userData.pose=og.part==='fore'?POSE.fore:og.part==='sup'?POSE.sup:D.kind==='p'?POSE.slide:POSE.charge;setArmDir(o,p,og.part==='fore'?'fore':og.part==='sup'?'sup':D.kind==='p'?'slide':'charge',os);}}
   for(let i=0;i<2;i++){const p=XR.held[i],gg=XR.gunGrab[i];if(!(p&&p.gun)&&!(gg&&XR.held[offOf(i)]===gg.p))clearHand(i);}}
 // ----- every frame, after: full auto, magazines going in, the slide, effects, the sight, the light, the holster -----
 function gunStep(dt,trigDown){if(!gunAimed)gunAim(dt);gunAimed=false;

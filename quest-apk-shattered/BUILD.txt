@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 48: real gun grips, guns on your body, bag inventory, reach, bodies, self-harm, teachers, empty school.
+# Shattered Static Quest app (Bubblewrap). Build for Update 49: gun handle sits in your hand, high grip, trigger finger follows yours, moving trigger, two-handed pistol grip.
