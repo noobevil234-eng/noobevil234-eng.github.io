@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 70 · LONGER CHAPTERS</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 71 · THE PATIENT</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -954,15 +954,17 @@ function patFindHide(E,head){const p0=E.pos,c=new V3(),hp=new V3(),from=new V3(p
 // a shut door between him and where he's going: he barges it open (not a locked one)
 function patDoor(E){let best=null,bd=1.7;for(const D of DOORS){if(D.locked||Math.abs((D.y||0)-E.pos.y)>1)continue;const a=D.pivot.rotation.y,cx=D.pivot.position.x+Math.cos(a)*D.w/2,cz=D.pivot.position.z-Math.sin(a)*D.w/2,dd=Math.hypot(cx-E.pos.x,cz-E.pos.z);if(dd<bd){bd=dd;best=D;}}
   if(!best||Math.abs(best.ang)>1.0)return false;let sg=best.ang<0?-1:1;if(Math.abs(doorClamp(best,sg*1.5))<1.0)sg=-sg;best.target=sg*1.5;best.rattle=0.25;if(ac){const t=now();nz(t,0.22,280,0.8,0.4);nz(t+0.05,0.1,1800,2,0.12);}noise(E.pos,8);return true;}
-function patWind(E){patSet(E,'wind');E.cd=2.5;hiss(0.8);if(ac){const t=now();tone(t,180,0.4,0.06,'sawtooth',120);}}
+function patBehind(E,head){const to=new V3(E.pos.x-head.x,0,E.pos.z-head.z),L=to.length();if(L<1e-3)return false;const f=lookDir().clone();f.y=0;f.normalize();return to.dot(f)/L<-0.1;}   // more than ~95 degrees off your view
+function patWind(E){patSet(E,'wind');E.cd=2.5;hiss(0.25);}
 function patLaunch(E){const h=playerHead(new V3()),dir=new V3(h.x-E.pos.x,0,h.z-E.pos.z),L=dir.length();if(L<1e-3)dir.set(Math.sin(E.yaw),0,Math.cos(E.yaw));else dir.multiplyScalar(1/L);
-  E.lu={o:E.pos.clone(),dir,len:clamp(L+0.9,1.5,5.5),t:0,T:0};E.lu.T=E.lu.len/7.5;E.yaw=Math.atan2(dir.x,dir.z);patSet(E,'lunge');patScream(1);noise(E.pos,6);}
+  E.lu={o:E.pos.clone(),dir,len:clamp(L+1.2,1.5,6),t:0,T:0,home:true};E.lu.T=E.lu.len/8;E.yaw=Math.atan2(dir.x,dir.z);patSet(E,'lunge');patScream(1);noise(E.pos,6);}
 function patFly(E,dt){const lu=E.lu;lu.t+=dt;const k=Math.min(1,lu.t/lu.T);
+  if(lu.home&&k<0.9){const h=playerHead(new V3()),nd=new V3(h.x-E.pos.x,0,h.z-E.pos.z);if(nd.lengthSq()>1e-4){nd.normalize();lu.dir.lerp(nd,Math.min(1,dt*9)).normalize();const done=lu.len*Math.max(0,(lu.t-dt)/lu.T);lu.o.set(E.pos.x-lu.dir.x*done,lu.o.y,E.pos.z-lu.dir.z*done);E.yaw=Math.atan2(lu.dir.x,lu.dir.z);}}
   E.pos.x=lu.o.x+lu.dir.x*lu.len*k;E.pos.z=lu.o.z+lu.dir.z*lu.len*k;E.pos.y=lu.o.y+Math.sin(k*Math.PI)*0.32;
   const c=E.pos.clone();collide(c,0.24,1.2);const blocked=Math.hypot(c.x-E.pos.x,c.z-E.pos.z)>0.1;E.pos.x=c.x;E.pos.z=c.z;
   // his head leads: did it reach you?
   const h=playerHead(new V3()),fx=E.pos.x+lu.dir.x*0.45,fz=E.pos.z+lu.dir.z*0.45;
-  if(!P.dead&&state==='play'&&Math.hypot(h.x-fx,h.z-fz)<0.5&&Math.abs(P.pos.y-lu.o.y)<1.0){pinStart(E);return;}
+  if(!P.dead&&state==='play'&&Math.hypot(h.x-fx,h.z-fz)<0.75&&Math.abs(P.pos.y-lu.o.y)<1.0){pinStart(E);return;}
   if(k>=1||blocked)patCrash(E);}
 // he missed: face first into the floor, and he doesn't get up
 function patCrash(E){const dir=E.lu?E.lu.dir.clone():new V3(Math.sin(E.yaw),0,Math.cos(E.yaw));E.lu=null;E.hp=0;E.dead=true;E.deadT=0;E.speed=4;E._vsd=true;E.state='patrol';
@@ -977,17 +979,17 @@ function patStep(E,dt,d,head,same){const T=E.T;E.st+=dt;E.cd-=dt;if(E.stag>0)E.s
     if(same&&d<T.feel&&los(eyeP,head)){E.aw=2;E.seen2=0;}
     if(E.aw>=1&&E.state!=='chase'){E.state='chase';E.seen2=Math.min(E.seen2,2);whisper(0.7);dread=Math.max(dread,0.6);}
     if(E.state==='chase'&&E.seen2>T.forget){E.state='patrol';E.aw=0;}}
-  const watched=same&&d<22&&patWatched(E,head),canReach=same&&d<3.1&&E.cd<=0&&E.stag<=0&&los(eyeP,head);let sp=0;
+  const watched=same&&d<22&&patWatched(E,head),canReach=same&&d<3.4&&E.cd<=0&&E.stag<=0&&!watched&&patBehind(E,head)&&los(eyeP,head);let sp=0;
   switch(E.ps){
     case 'hide':case 'peek':{if(E.state!=='chase'){E.ps='hide';break;}if(canReach){patWind(E);break;}
       E.ps=watched?'hide':'peek';
-      if(watched){E.hideT+=dt;if(E.hideT>0.5&&d<14){E.hideT=0;if(patFindHide(E,head))patSet(E,'flee');}}
+      if(watched){E.hideT+=dt;if(E.hideT>0.25&&d<22){E.hideT=0;if(patFindHide(E,head))patSet(E,'flee');}}
       else{E.hideT=0;E.wait-=dt;if(E.wait<=0)patSet(E,'creep');}break;}
-    case 'creep':{if(canReach){patWind(E);break;}if(!E.pr||E.st<dt*1.5){E.pr=E.pos.clone();E.prT=0;}E.prT+=dt;if(E.prT>1.0){const stk=E.pos.distanceTo(E.pr)<0.2;E.pr.copy(E.pos);E.prT=0;if(stk){patSet(E,'hide');E.wait=2.5;break;}}if(watched&&d>3.1){if(patFindHide(E,head))patSet(E,'flee');else{patSet(E,'hide');E.wait=1.2;}break;}
-      sp=enemyMove(E,P.pos,T.walk,dt)?T.walk:0;break;}
+    case 'creep':{if(canReach){patWind(E);break;}if(!E.pr||E.st<dt*1.5){E.pr=E.pos.clone();E.prT=0;}E.prT+=dt;if(E.prT>1.0){const stk=E.pos.distanceTo(E.pr)<0.2;E.pr.copy(E.pos);E.prT=0;if(stk){patSet(E,'hide');E.wait=2.5;break;}}if(watched){if(patFindHide(E,head))patSet(E,'flee');else{patSet(E,'hide');E.wait=1.2;}break;}
+      {const f=lookDir();const bh=new V3(P.pos.x-f.x*1.8,P.pos.y,P.pos.z-f.z*1.8);sp=enemyMove(E,d<6?bh:P.pos,T.walk*0.8,dt)?T.walk*0.8:0;}break;}   // close in, then circle round behind you
     case 'flee':{if(canReach&&d<2.2){patWind(E);break;}const mv=!!E.hideP&&enemyMove(E,E.hideP,T.run,dt);sp=mv?T.run:0;if(!E.pr||E.st<dt*1.5){E.pr=E.pos.clone();E.prT=0;}E.prT+=dt;if(E.prT>0.7){E.stuck=E.pos.distanceTo(E.pr)<0.25?1:0;E.pr.copy(E.pos);E.prT=0;if(E.stuck&&patDoor(E))E.stuck=0;}
       if(!E.hideP||E.stuck>0.6||Math.hypot(E.pos.x-E.hideP.x,E.pos.z-E.hideP.z)<0.45||E.st>5){patSet(E,'hide');E.stuck=0;E.wait=1.5+rnd()*2;E.yaw=Math.atan2(E.pos.x-P.pos.x,E.pos.z-P.pos.z)+(rnd()-0.5)*0.9;}break;}
-    case 'wind':{faceToward(E,P.pos,dt,14);if(E.st>=0.45)patLaunch(E);break;}
+    case 'wind':{faceToward(E,P.pos,dt,14);if(E.st>=0.3)patLaunch(E);break;}   // once it's committed, turning round won't stop it
     case 'lunge':patFly(E,dt);if(E.dead)return;break;
     case 'pin':break;   // the struggle runs it (pinStep)
     case 'thrown':{E.tv.y-=9.8*dt;E.pos.addScaledVector(E.tv,dt);const c=E.pos.clone();collide(c,0.25,1.2);E.pos.x=c.x;E.pos.z=c.z;const gh=groundAt(E.pos.x,E.pos.z,E.pos.y+0.4);
@@ -3101,10 +3103,13 @@ function xrInput(dt){gunAim(dt);knifeWeight();bodyStep(dt);armIK(0);armIK(1);arm
   const ax=(g,k)=>g&&g.axes&&g.axes.length>k?(Math.abs(g.axes[k])<0.15?0:g.axes[k]):0,bt=(g,k)=>!!(g&&g.buttons[k]&&g.buttons[k].pressed);
   const press=(n,v)=>{const w=XR.prev[n];XR.prev[n]=v;return v&&!w;},release=(n,v)=>{const w=XR.prev[n];XR.prev[n]=v;return !v&&w;};
   const stickDown=[false,false];if(XR.left>=0)stickDown[XR.left]=bt(gl,3);if(XR.right>=0)stickDown[XR.right]=bt(gr,3);const injecting=h=>INJ.p&&INJ.hand===h;
-  const mx=ax(gl,2),my=ax(gl,3);if(press('ls',bt(gl,3))&&!injecting(XR.left)&&!(XR.held[XR.left]&&gunMode(XR.held[XR.left])))P.runT=!P.runT;P.run=P.runT&&Math.hypot(mx,my)>0.3;
+  // a thumb resting on the stick while you hold a weapon shouldn't walk or turn you: bigger dead zones, biggest on a weapon hand
+  const armed=i=>{const p=i>=0&&XR.held[i];return !!(p&&(GUN[p.id]||MELEE[p.id]||p.id==='knife'||p.id==='spear'));};
+  let mx=ax(gl,2),my=ax(gl,3);{const r=Math.hypot(mx,my),dz=armed(XR.left)?0.5:0.25;if(r<dz){mx=0;my=0;}else{const k=(r-dz)/(1-dz)/r;mx*=k;my*=k;}}
+  if(press('ls',bt(gl,3))&&!injecting(XR.left)&&!(XR.held[XR.left]&&gunMode(XR.held[XR.left])))P.runT=!P.runT;P.run=P.runT&&Math.hypot(mx,my)>0.3;
   // right stick: snap turn (click it to switch to smooth turning)
-  const rx=ax(gr,2);if(press('rs',bt(gr,3))&&!injecting(XR.right)&&!(XR.held[XR.right]&&gunMode(XR.held[XR.right]))){XR.smooth=!XR.smooth;vrToast(XR.smooth?'Smooth turning':'Snap turning',2);}
-  if(XR.smooth){if(rx)snapTurn(-rx*dt*2.4);}else{XR.snapCD-=dt;if(Math.abs(rx)>0.6&&XR.snapCD<=0){XR.snapCD=0.3;snapTurn(rx>0?-Math.PI/4:Math.PI/4);}if(!rx)XR.snapCD=0;}
+  let rx=ax(gr,2);{const dz=armed(XR.right)?0.55:0.3;rx=Math.abs(rx)<dz?0:Math.sign(rx)*(Math.abs(rx)-dz)/(1-dz);}if(press('rs',bt(gr,3))&&!injecting(XR.right)&&!(XR.held[XR.right]&&gunMode(XR.held[XR.right]))){XR.smooth=!XR.smooth;vrToast(XR.smooth?'Smooth turning':'Snap turning',2);}
+  if(XR.smooth){if(rx)snapTurn(-rx*dt*2.4);}else{XR.snapCD-=dt;if(Math.abs(rx)>0.5&&XR.snapCD<=0){XR.snapCD=0.3;snapTurn(rx>0?-Math.PI/4:Math.PI/4);}if(!rx)XR.snapCD=0;}
   // hand speed (for throwing and stabbing)
   for(let i=0;i<2;i++){const g=XR.grip[i];if(!g)continue;const h=g.getWorldPosition(new V3());if(XR.lastP[i])XR.hv[i].copy(h).sub(XR.lastP[i]).multiplyScalar(1/Math.max(dt,1e-3));XR.lastP[i]=h;}
   for(const [i,g,n] of [[XR.left,gl,'l'],[XR.right,gr,'r']]){if(i<0)continue;const gp=bt(g,1);const was=XR.prev['g'+n];XR.prev['g'+n]=gp;

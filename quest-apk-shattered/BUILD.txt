@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 70: chapters 3, 6 and 4 each start with a new wing and a four-piece puzzle.
+# Shattered Static Quest app (Bubblewrap). Build for Update 71: the patient hides and strikes from behind; no more drifting with a weapon out.
