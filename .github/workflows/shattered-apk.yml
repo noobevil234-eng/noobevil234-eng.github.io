@@ -96,7 +96,7 @@ jobs:
           grep -n "uses-permission" $M
       - name: Build the APK
         working-directory: quest-apk-shattered
-        run: bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json
+        run: bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json || (echo 'retrying the build once'; bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json)
       - name: Publish the APK as a Release
         env:
           GH_TOKEN: ${{ github.token }}

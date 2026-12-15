@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 63 · ONLINE + VOICE CHAT</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 64 · NO FACES</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -1969,7 +1969,10 @@ let BOSS_FACE=null;
 function bossFace(){if(!BOSS_FACE){BOSS_FACE=staticTex();BOSS_FACE.draw(1);}return BOSS_FACE;}
 // faces, painted: 'me' is yours (tired, flat), 'you' is the same face with blood running down it and a grin far too wide
 const FACES={};
-function faceTex(kind){if(FACES[kind])return FACES[kind];const cv=document.createElement('canvas');cv.width=128;cv.height=144;const x=cv.getContext('2d'),Y=kind==='you';
+function faceTex(kind){if(FACES[kind])return FACES[kind];const cv=document.createElement('canvas');cv.width=128;cv.height=144;const x=cv.getContext('2d');
+  // you, YOU, and the other players online have no face: just skin where a face should be
+  if(kind==='you'||kind==='me'||kind==='player'){const g=x.createRadialGradient(64,70,20,64,72,84);g.addColorStop(0,'#cfa68e');g.addColorStop(1,'#9a7462');x.fillStyle=g;x.fillRect(0,0,128,144);const t=new THREE.CanvasTexture(cv);FACES[kind]=t;return t;}
+  const Y=kind==='yougrin';
   const SK={sam:['#b8835f','#8a5a40'],lund:['#dcc6b6','#ac9482'],weeper:['#c8ccd0','#8a9094'],hale:['#d4aa90','#a07a64']}[kind]||['#cfa68e','#9a7462'];const sk=x.createRadialGradient(64,70,20,64,72,84);sk.addColorStop(0,SK[0]);sk.addColorStop(1,SK[1]);x.fillStyle=sk;x.fillRect(0,0,128,144);
   // brows (angled in, hard, on YOU), eyes, the shadows under them, a nose
   x.strokeStyle=kind==='lund'?'#b0a8a0':'#3a2a20';x.lineWidth=kind==='lund'?4:6;x.lineCap='round';if(kind!=='weeper')for(const s of [-1,1]){x.beginPath();x.moveTo(64+s*14,Y?50:44);x.lineTo(64+s*40,Y?38:kind==='sam'?40:42);x.stroke();}
@@ -2061,7 +2064,7 @@ function bossMove(E,v,dt){const ox=E.pos.x,oz=E.pos.z;E.pos.x+=v.x*dt;E.pos.z+=v
   const want=Math.hypot(v.x,v.z)*dt,got=Math.hypot(E.pos.x-ox,E.pos.z-oz);E.speed+=((dt>0?got/dt:0)-E.speed)*Math.min(1,dt*10);return want<1e-4?1:got/want;}
 function bossStep(E,dt,d,head){const B=E.bs,T=E.T;
   // its face is yours, grinning; as it comes apart (the last third, or a flicker when it's hit hard) the static shows through
-  if(E.face&&(B.ft=(B.ft||0)-dt)<=0){B.ft=0.07;bossFace().draw(B.flick>0?1:0.75);const st=B.flick>0||(B.phase==='fight'&&bossPhase(E)===3&&rnd()<0.35);E.face.material.map=st?bossFace().t:faceTex('you');}if(B.flick>0)B.flick-=dt;
+  if(E.face&&(B.ft=(B.ft||0)-dt)<=0){B.ft=0.07;bossFace().draw(B.flick>0?1:0.75);E.face.material.map=faceTex('you');}if(B.flick>0)B.flick-=dt;
   // before the fight: it stands at the lectern with its back to you, writing your story in the book
   if(B.phase==='wait'){E.g.visible=true;E.subY=0;faceToward(E,_bs1.set(E.home.x,E.pos.y,E.home.z-3),dt,6);E.speed=0;bossBar(E);bossPose(E,dt);return true;}
   if(B.phase==='intro'){B.t+=dt;E.g.visible=true;E.subY=0;faceToward(E,P.pos,dt,3);E.speed=0;
@@ -4625,7 +4628,7 @@ function c4pages(dt){const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new 
   C4.pages.instanceMatrix.needsUpdate=true;}
 // ----- the TVs round the last island: static, and now and then your face, grinning -----
 const C4TV={tvs:[],t:0,grin:false};
-function c4TVs(){C4TV.tvs=[];const plast=colMat(0x1c1a18,{roughness:0.6});C4TV.scr=new THREE.MeshBasicMaterial({map:bossFace().t,fog:true});C4TV.grinM=new THREE.MeshBasicMaterial({map:faceTex('you'),fog:true});
+function c4TVs(){C4TV.tvs=[];const plast=colMat(0x1c1a18,{roughness:0.6});C4TV.scr=new THREE.MeshBasicMaterial({map:bossFace().t,fog:true});C4TV.grinM=new THREE.MeshBasicMaterial({map:faceTex('yougrin'),fog:true});
   for(const [x,y,z] of [[-4,0,-39.4],[-4.6,0,-44],[-4.6,0.75,-44],[-4,0,-49.5],[13,0,-39.6],[13.2,0,-44.5],[13.2,0.75,-44.5],[12.6,0,-50],[1,0,-52.8],[4.5,0,-53],[4.5,0.75,-53],[8,0,-52.8],[0.5,0,-37.2],[9.2,0,-37.0]]){
     const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=Math.atan2(4.5-x,-44.5-z)+(rnd()-0.5)*0.4;g.scale.setScalar(1.5);LVL.add(g);gbox(g,0.62,0.5,0.48,plast,0,0.25,0);
     const sc=new THREE.Mesh(new THREE.PlaneGeometry(0.46,0.36),C4TV.scr);sc.position.set(0,0.27,0.242);g.add(sc);for(const s of [-1,1]){const a=gbox(g,0.02,0.3,0.02,MAT.metal,s*0.1,0.62,-0.08);a.rotation.z=-s*0.5;}
