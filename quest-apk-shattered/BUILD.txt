@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 60: the Sawman - chapter 2's headless chainsaw boss (alley chase, gate scene, ticket hall axe fight).
+# Shattered Static Quest app (Bubblewrap). Build for Update 61: the Sawman's axe fight - block his swings at different places.

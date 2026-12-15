@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 60 · THE SAWMAN</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 61 · THE SAWMAN</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2350,7 +2350,7 @@ function sparkStep(dt){for(const s of SPK.L){if(!s.on)continue;s.t-=dt;if(s.t<=0
 // [x,y,z, pitch,yaw,roll, lean,twist]
 const SAW_POSE={carry:[-0.08,0.2,0.26,-0.4,0.2,0.15,0.12,0],ready:[-0.07,0.26,0.27,-0.6,0.15,0.1,0.14,0],
   side:[0.04,0.24,0.14,-0.05,-1.25,0,0.1,-0.65],sweep:[0.16,0.28,0.36,-0.05,1.15,0,0.25,0.6],high:[-0.06,0.8,0.1,-1.85,0.05,0,-0.22,0],slam:[0,0.45,0.24,1.0,0,0,0.55,0],
-  lunge:[-0.05,0.26,0.22,-0.4,0.05,0.05,0.42,0],stuck:[-0.02,0.4,0.62,0.12,Math.PI,0,-0.12,0],sideL:[0.3,0.3,0.06,-0.05,1.6,0,0.1,0.65],point:[-0.04,0.32,0.22,-0.35,0.1,0,0.02,0.1],sweepL:[-0.16,0.28,0.36,-0.05,-1.15,0,0.25,-0.6]};
+  lunge:[-0.05,0.26,0.22,-0.4,0.05,0.05,0.42,0],stuck:[-0.02,0.4,0.62,0.12,Math.PI,0,-0.12,0],sideL:[0.3,0.3,0.06,-0.05,1.6,0,0.1,0.65],point:[-0.04,0.32,0.22,-0.35,0.1,0,0.02,0.1],lowR:[0.14,0.14,0.22,0.4,-0.7,0,0.35,-0.45],cock:[-0.1,0.2,0.06,-0.15,0.1,0,-0.05,-0.35],sweepL:[-0.16,0.28,0.36,-0.05,-1.15,0,0.25,-0.6]};
 const SAWB={E:null,adren:false,drop:null,tw:[]};
 function hasAxe(){return PROPS.some(p=>p.id==='axe'&&(p.hand>=0||p.slot>=0||p.back||p.belt||p.chest));}
 function sawSet(E,m){E.mode=m;E.mt=0;}
@@ -2499,61 +2499,79 @@ function sawPose(E,dt){const T=E.T;E.lastDt=dt;
     const tg=(i===0?SAW_RG:SAW_FG).clone().applyMatrix4(E.saw.matrix),pole=_swV3.set(A.s*0.55,-0.55,-0.45).normalize();
     const be=thIK(A.sh.position,tg,0.31,0.33,pole,-1,_swQ2);A.sh.quaternion.copy(_swQ2);A.el.rotation.set(be,0,0);A.hand.rotation.set(0.25,0,0);});}
 // ---- the axe against the saw: a quick-time fight ----
-// Push him off (mash), duck the swing he comes back with (left or right), then swing the axe into him.
-const AXQ={on:false},AXK={press:0,dir:0};
-addEventListener('keydown',e=>{if(!AXQ.on)return;if(e.code==='Space'||e.code==='KeyF'||e.code==='KeyE')AXK.press++;if(e.code==='KeyA'||e.code==='ArrowLeft')AXK.dir=-1;if(e.code==='KeyD'||e.code==='ArrowRight')AXK.dir=1;});
-addEventListener('mousedown',e=>{if(AXQ.on&&e.button===0)AXK.press++;});
-addEventListener('touchstart',e=>{if(!AXQ.on)return;AXK.press++;const t=e.touches&&e.touches[0];if(t)AXK.dir=t.clientX<innerWidth/2?-1:1;},{passive:true});
+// He comes at you again and again, at a different place each time: over your head, from your left, from your right, low
+// at your legs, straight at your chest. A yellow ring shows where the next one's coming; get the axe there before the
+// ring closes (in VR, with your hand; otherwise the arrow keys, or tap the ring). Five blocks and he's wide open: swing the
+// axe into him. Miss one and the saw goes through you.
+const AXQ={on:false},AXK={press:0,spot:null};
+const AXQ_SPOTS=['high','left','right','low','center'],AXQ_N=5,AXQ_WIN=[1.2,1.08,0.98,0.9,0.82];
+const AXQ_OFF={high:[0,0.2,0.42],left:[-0.38,-0.1,0.42],right:[0.38,-0.1,0.42],low:[0.04,-0.55,0.46],center:[0,-0.28,0.4]};   // [right, up, ahead] from your eyes
+// off a headset, the axe goes to the spot you pick (camera space: the butt of the haft, and its turn)
+const AXQ_AXE={high:[0.4,0.2,-0.45,0,Math.PI/2,0],center:[0.4,-0.26,-0.42,0,Math.PI/2,0.1],low:[0.36,-0.53,-0.5,0,Math.PI/2,0.3],left:[-0.38,-0.5,-0.42,Math.PI/2,0,0],right:[0.38,-0.5,-0.42,Math.PI/2,0,0],rest:[0.4,-0.22,-0.42,0.1,Math.PI/2,0.2]};
+const AXQ_WIND={high:'high',left:'side',right:'sideL',low:'lowR',center:'cock'};
+const AXQ_KEY={ArrowUp:'high',KeyW:'high',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'low',KeyS:'low',Space:'center',KeyF:'center',KeyE:'center'};
+const AXQ_NAME={high:'HIGH ▲',left:'◀ LEFT',right:'RIGHT ▶',low:'LOW ▼',center:'● CENTRE'},AXQ_KN={high:'↑ or W',left:'← or A',right:'→ or D',low:'↓ or S',center:'SPACE'};
+addEventListener('keydown',e=>{if(!AXQ.on)return;const s=AXQ_KEY[e.code];if(s)AXK.spot=s;if(e.code==='Space'||e.code==='KeyF'||e.code==='KeyE')AXK.press++;});
+addEventListener('mousedown',e=>{if(AXQ.on&&e.button===0){AXK.press++;AXK.spot='center';}});
+addEventListener('touchstart',e=>{if(!AXQ.on)return;AXK.press++;const t=e.touches&&e.touches[0];if(!t)return;const u=t.clientX/innerWidth,v=t.clientY/innerHeight;AXK.spot=u<0.33?'left':u>0.67?'right':v<0.33?'high':v>0.67?'low':'center';},{passive:true});
 function axqStart(E){if(AXQ.on)return;const h=playerHead(new V3());let dx=E.pos.x-P.pos.x,dz=E.pos.z-P.pos.z,l=Math.hypot(dx,dz);if(l<1e-3){dx=0;dz=1;l=1;}dx/=l;dz/=l;
-  E.pos.x=P.pos.x+dx*1.15;E.pos.z=P.pos.z+dz*1.15;E.yaw=Math.atan2(-dx,-dz);sawSet(E,'qte');E.crouch=0;
+  E.pos.x=P.pos.x+dx*1.2;E.pos.z=P.pos.z+dz*1.2;E.yaw=Math.atan2(-dx,-dz);sawSet(E,'qte');E.crouch=0;E.man=null;
   // turn you to face him
-  const f=lookDir(),hy=Math.atan2(-f.x,-f.z),want=Math.atan2(-dx,-dz);if(XR_ON())snapTurn(Math.atan2(Math.sin(want-hy),Math.cos(want-hy)));else{P.yaw=want;P.pitch=-0.05;}
-  Object.assign(AXQ,{on:true,E,t:0,ph:'push',pt:0,m:0.42,dn:0,want:0,pos:P.pos.clone(),rig:rig.position.clone(),rot:rig.rotation.y,trig:[false,false],hl:[new V3(),new V3()],h0:h.clone(),grT:0,fw:new V3(dx,0,dz)});
+  const f=lookDir(),hy=Math.atan2(-f.x,-f.z),want=Math.atan2(-dx,-dz);if(XR_ON())snapTurn(Math.atan2(Math.sin(want-hy),Math.cos(want-hy)));else{P.yaw=want;P.pitch=-0.16;}
+  let hand=-1;for(let i=0;i<2;i++)if(XR.held[i]&&XR.held[i].id==='axe')hand=i;if(hand<0)hand=XR.right>=0?XR.right:1;
+  Object.assign(AXQ,{on:true,E,t:0,ph:'block',pt:0,n:0,cur:null,gap:0.5,last:null,pos:P.pos.clone(),rig:rig.position.clone(),rot:rig.rotation.y,trig:[false,false],hl:[new V3(),new V3()],hand,fw:new V3(dx,0,dz),pick:'rest'});
   for(let i=0;i<2;i++)if(XR.grip[i])AXQ.hl[i].copy(XR.grip[i].position);for(const p of PROPS)if(p.id==='axe'&&p.hand>=0)p.m.visible=false;
-  axqUI(true);sawOne(E,'revup',1);sawClang(null,1.2);vrHaptic(0,1,200);vrHaptic(1,1,200);AXK.press=0;AXK.dir=0;}
-function axqEnd(){if(!AXQ.on&&!AXQ.ui)return;AXQ.on=false;axqUI(false);for(const p of PROPS)if(p.id==='axe')p.m.visible=true;const E=AXQ.E;if(E){E.poseOv=null;if(E.mode==='qte'&&!E.dead)sawSet(E,'fight'),E.fs='rec',E.ft=0,E.rt=1;}}
+  axqUI(true);sawClang(null,1.3);sparks(h.clone().addScaledVector(AXQ.fw,0.45),16,AXQ.fw);vrHaptic(0,1,200);vrHaptic(1,1,200);AXK.press=0;AXK.spot=null;}   // the first one: you got the axe up just in time
+function axqEnd(){if(!AXQ.on&&!AXQ.ui)return;AXQ.on=false;axqUI(false);for(const p of PROPS)if(p.id==='axe')p.m.visible=true;const E=AXQ.E;if(E){E.poseOv=null;if(E.mode==='qte'&&!E.dead){sawSet(E,'fight');E.fs='rec';E.ft=0;E.rt=1;}}}
 function axqUI(on){if(AXQ.ui){camera.remove(AXQ.ui);AXQ.ui.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material){if(c.material.map)c.material.map.dispose();c.material.dispose();}});AXQ.ui=null;}
-  if(AXQ.axe&&AXQ.axe.parent===camera){camera.remove(AXQ.axe);AXQ.axe=null;}if(!on)return;
+  if(AXQ.ring){scene.remove(AXQ.ring);AXQ.ring.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material)c.material.dispose();});AXQ.ring=null;}
+  if(AXQ.axe&&AXQ.axe.parent){AXQ.axe.parent.remove(AXQ.axe);AXQ.axe=null;}if(!on)return;
   const ui=new THREE.Group();ui.position.set(0,0,-0.6);camera.add(ui);AXQ.ui=ui;const ov=m=>{m.depthTest=false;m.depthWrite=false;m.transparent=true;return m;};
-  const cv=document.createElement('canvas');cv.width=512;cv.height=140;const tex=new THREE.CanvasTexture(cv),lab=new THREE.Mesh(new THREE.PlaneGeometry(0.34,0.093),ov(new THREE.MeshBasicMaterial({map:tex})));lab.position.set(0,0.12,0);lab.renderOrder=1000;ui.add(lab);
-  const bg=new THREE.Mesh(new THREE.PlaneGeometry(0.26,0.018),ov(new THREE.MeshBasicMaterial({color:0x200404,opacity:0.8})));bg.position.set(0,0.055,0);bg.renderOrder=1000;ui.add(bg);
-  const fgG=new THREE.PlaneGeometry(0.25,0.012);fgG.translate(0.125,0,0);const fg=new THREE.Mesh(fgG,ov(new THREE.MeshBasicMaterial({color:0xffc030})));fg.position.set(-0.125,0.055,0.001);fg.renderOrder=1001;ui.add(fg);
-  const tri=new THREE.Shape();tri.moveTo(0,0.035);tri.lineTo(0.05,0);tri.lineTo(0,-0.035);tri.lineTo(0,0.035);const arr=[-1,1].map(s=>{const m=new THREE.Mesh(new THREE.ShapeGeometry(tri),ov(new THREE.MeshBasicMaterial({color:0xffd040,side:THREE.DoubleSide})));m.scale.x=s;m.position.set(s*0.16,-0.02,0);m.renderOrder=1001;m.visible=false;ui.add(m);return m;});
-  AXQ.lab={cv,tex,txt:''};AXQ.bar={bg,fg};AXQ.arr=arr;
-  const ax=axeMesh();ax.position.set(0.4,-0.15,-0.42);ax.rotation.set(0.1,Math.PI/2,0.2);camera.add(ax);AXQ.axe=ax;}
+  const cv=document.createElement('canvas');cv.width=512;cv.height=140;const tex=new THREE.CanvasTexture(cv),lab=new THREE.Mesh(new THREE.PlaneGeometry(0.3,0.082),ov(new THREE.MeshBasicMaterial({map:tex})));lab.position.set(0,0.15,0);lab.renderOrder=1000;ui.add(lab);
+  AXQ.pips=[];for(let i=0;i<AXQ_N;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(0.014,0.014),ov(new THREE.MeshBasicMaterial({color:0x553311})));m.position.set((i-(AXQ_N-1)/2)*0.022,0.097,0);m.renderOrder=1001;ui.add(m);AXQ.pips.push(m);}
+  AXQ.lab={cv,tex,txt:''};
+  // the ring: where the next one's coming, closing in
+  const rg=new THREE.Group(),rm=ov(new THREE.MeshBasicMaterial({color:0xffd030,side:THREE.DoubleSide})),dm=ov(new THREE.MeshBasicMaterial({color:0xffd030,opacity:0.55,side:THREE.DoubleSide}));
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.075,0.092,28),rm);ring.renderOrder=1002;rg.add(ring);const dot=new THREE.Mesh(new THREE.CircleGeometry(0.05,24),dm);dot.renderOrder=1002;rg.add(dot);rg.visible=false;scene.add(rg);AXQ.ring=rg;AXQ.rr=ring;AXQ.rd=dot;
+  // the axe: in your hand (VR), or held up in front of you
+  const ax=axeMesh();if(XR_ON()&&XR.grip[AXQ.hand]){const H=HOLD.axe;ax.position.set(H.p[0],H.p[1],H.p[2]);ax.rotation.set(H.r[0],H.r[1],H.r[2]);XR.grip[AXQ.hand].add(ax);}
+  else{const a=AXQ_AXE.rest;ax.position.set(a[0],a[1],a[2]);ax.rotation.set(a[3],a[4],a[5]);camera.add(ax);}AXQ.axe=ax;}
 function axqLabel(txt,col){const L=AXQ.lab;if(!L||L.txt===txt+col)return;L.txt=txt+col;const x=L.cv.getContext('2d');x.clearRect(0,0,512,140);x.fillStyle='rgba(0,0,0,0.6)';x.fillRect(0,0,512,140);
   x.fillStyle=col||'#ffd040';x.textAlign='center';x.textBaseline='middle';const ls=txt.split('\n');ls.forEach((l,i)=>{x.font=i?'26px monospace':'bold 40px monospace';x.fillText(l,256,ls.length>1?(i?100:46):70);});L.tex.needsUpdate=true;}
-function axqInput(dt){const r={press:AXK.press,dir:AXK.dir,swing:false};AXK.press=0;AXK.dir=0;
-  if(XR_ON()){for(let i=0;i<2;i++){const s=XR.src[i],gp=s&&s.gamepad;if(gp){const tr=!!(gp.buttons[0]&&gp.buttons[0].pressed);if(tr&&!AXQ.trig[i])r.press++;AXQ.trig[i]=tr;const x=gp.axes&&gp.axes.length>2?gp.axes[2]:0;if(Math.abs(x)>0.6)r.dir=x<0?-1:1;}
-      const g=XR.grip[i];if(g){const v=g.position.distanceTo(AXQ.hl[i])/Math.max(dt,1e-3);AXQ.hl[i].copy(g.position);if(v>1.9)r.swing=true;}}
-    const h=playerHead(_swV),side=(h.x-AXQ.h0.x)*-AXQ.fw.z+(h.z-AXQ.h0.z)*AXQ.fw.x;if(Math.abs(side)>0.15)r.dir=side>0?1:-1;}   // or lean out of the way
+function axqInput(dt){const r={press:AXK.press,spot:AXK.spot,swing:false};AXK.press=0;AXK.spot=null;
+  if(XR_ON()){for(let i=0;i<2;i++){const g=XR.grip[i];if(g){const v=g.position.distanceTo(AXQ.hl[i])/Math.max(dt,1e-3);AXQ.hl[i].copy(g.position);if(v>1.9)r.swing=true;}}}
   else if(r.press)r.swing=true;return r;}
-const AXQ_TXT={push:XRT=>XRT?'BLOCK! PUSH HIM OFF\nsqueeze the triggers, fast':COARSE?'BLOCK! PUSH HIM OFF\ntap, fast':'BLOCK! PUSH HIM OFF\nmash SPACE or click',
-  dodge:(XRT,d)=>(d<0?'DUCK LEFT':'DUCK RIGHT')+(XRT?'\nlean, or push a stick':COARSE?'\ntap that side':'\npress '+(d<0?'A':'D')),swing:XRT=>'NOW! SWING THE AXE!'+(XRT?'\nswing your arm':COARSE?'\ntap':'\nclick')};
+// the spot in the world: from your eyes, toward him
+function axqSpot(s,out){const h=playerHead(_swV),f=AXQ.fw,o=AXQ_OFF[s];return out.copy(h).addScaledVector(f,o[2]).add(_swV2.set(-f.z*o[0],o[1],f.x*o[0]));}
+// how close the axe's haft is to a point
+function axqReach(pt){const ax=AXQ.axe;if(!ax)return 9;ax.updateWorldMatrix(true,false);const a=ax.localToWorld(_swV3.set(0,0,0.04)).clone(),b=ax.localToWorld(_swV3.set(0,0,-0.82)),ab=b.sub(a),k=clamp(pt.clone().sub(a).dot(ab)/ab.lengthSq(),0,1);return a.addScaledVector(ab,k).distanceTo(pt);}
 function axqStep(dt){if(!AXQ.on)return;const E=AXQ.E;if(!E||E.dead||P.dead||state!=='play'){axqEnd();return;}AXQ.t+=dt;AXQ.pt+=dt;const XRT=XR_ON();
   // you can't walk off; you're fighting for your life
   P.pos.copy(AXQ.pos);P.vel.set(0,0,0);if(XRT){rig.position.copy(AXQ.rig);rig.rotation.y=AXQ.rot;}else rig.position.copy(AXQ.pos);rig.updateMatrixWorld(true);
   for(const p of PROPS)if(p.gun&&p.hand>=0)p.gun.cool=Math.max(p.gun.cool,0.2);
-  const inp=axqInput(dt),ax=AXQ.axe;let fail=false;
-  if(AXQ.ph==='push'){AXQ.m=Math.min(1,Math.max(0,AXQ.m-dt*0.24)+inp.press*0.11);axqLabel(AXQ_TXT.push(XRT),'#ffd040');AXQ.bar.fg.scale.x=Math.max(0.001,AXQ.m);AXQ.bar.fg.material.color.setHex(AXQ.m<0.3?0xff3020:0xffc030);
-    if(inp.press){vrHaptic(0,0.5,30);vrHaptic(1,0.5,30);}
-    if((AXQ.gT=(AXQ.gT||0)-dt)<=0){AXQ.gT=0.07;if(ac){nz(now(),0.07,3200+rnd()*1500,3,0.16);tone(now(),1900+rnd()*400,0.06,0.03,'square');}vrHaptic(0,0.3,40);vrHaptic(1,0.3,40);}
-    if(AXQ.m>=1){AXQ.ph='dodge';AXQ.pt=0;AXQ.dn=0;AXQ.want=rnd()<0.5?-1:1;sawClang(null,1);whoosh(0.6);}else if(AXQ.m<=0||AXQ.pt>5.5)fail=true;}
-  else if(AXQ.ph==='dodge'){const d=AXQ.want;axqLabel(AXQ_TXT.dodge(XRT,d),'#ffd040');AXQ.arr[0].visible=d<0;AXQ.arr[1].visible=d>0;AXQ.bar.bg.visible=AXQ.bar.fg.visible=false;
-    if(inp.dir===d){AXQ.dn++;whoosh(1);AXQ.prev=d;AXQ.swT=0.32;AXQ.arr[0].visible=AXQ.arr[1].visible=false;if(AXQ.dn>=2){AXQ.ph='swing';AXQ.pt=0;}else{AXQ.want=rnd()<0.5?-1:1;AXQ.pt=0;}}
-    else if((inp.dir&&inp.dir!==d)||AXQ.pt>1.5)fail=true;}
-  else if(AXQ.ph==='swing'){axqLabel(AXQ_TXT.swing(XRT),'#ff5030');AXQ.arr[0].visible=AXQ.arr[1].visible=false;if(inp.swing&&AXQ.pt>0.12){axqWin();return;}if(AXQ.pt>1.7)fail=true;}
-  // him: pressing the saw down onto the axe; pulling back and swinging round for the dodges; wide open for the last
-  const h=playerHead(new V3()),f=AXQ.fw,C=new V3();if(ax){ax.position.y=-0.15-(AXQ.ph==='push'?(1-AXQ.m)*0.07:0);ax.position.z=-0.42+(AXQ.ph==='push'?(1-AXQ.m)*0.08:0);ax.updateWorldMatrix(true,false);ax.localToWorld(C.set(0,0.03,-0.4));}else C.copy(h).addScaledVector(f,0.4);
-  E.torso.updateWorldMatrix(true,false);const up=new V3(0,1,0),dir=f.clone().negate();
-  if(AXQ.ph==='push'){const zS=dir.clone().addScaledVector(up,-0.25).normalize(),wq=new THREE.Quaternion().setFromRotationMatrix(_swM.lookAt(new V3(),zS.clone().negate(),up)),yS=new V3(0,1,0).applyQuaternion(wq);
-    const wp=C.clone().addScaledVector(yS,0.11).addScaledVector(zS,-0.62);if((AXQ.sT=(AXQ.sT||0)-dt)<=0){AXQ.sT=0.03;sparks(C,3,f);}
-    const inv=new THREE.Matrix4().copy(E.torso.matrixWorld).invert(),tq=new THREE.Quaternion();E.torso.getWorldQuaternion(tq);E.poseOv={p:wp.applyMatrix4(inv),q:tq.invert().multiply(wq),lean:0.3};}
-  else{E.poseOv=null;E.poseK=16;if(AXQ.ph==='dodge'){if(AXQ.swT>0){AXQ.swT-=dt;E.pose=AXQ.prev<0?'sweepL':'sweep';E.poseK=30;}else E.pose=AXQ.want<0?'side':'sideL';}else E.pose='high';}
+  const inp=axqInput(dt),ax=AXQ.axe,f=AXQ.fw;let fail=false;
+  for(let i=0;i<AXQ.pips.length;i++)AXQ.pips[i].material.color.setHex(i<AXQ.n?0xffd030:0x553311);
+  if(!XRT&&ax){if(inp.spot)AXQ.pick=inp.spot;const a=AXQ_AXE[AXQ.pick]||AXQ_AXE.rest,k=Math.min(1,dt*22);ax.position.lerp(_swV.set(a[0],a[1],a[2]),k);ax.quaternion.slerp(_swQ.setFromEuler(_swE.set(a[3],a[4],a[5])),k);}   // the axe goes where you pick
+  if(AXQ.ph==='block'){
+    if(!AXQ.cur){AXQ.gap-=dt;E.poseOv=null;E.pose='ready';E.poseK=14;AXQ.ring.visible=false;
+      if(AXQ.gap<=0){let s;do s=AXQ_SPOTS[Math.floor(rnd()*AXQ_SPOTS.length)];while(s===AXQ.last);AXQ.last=s;AXQ.cur={s,t:0,T:AXQ_WIN[Math.min(AXQ.n,AXQ_WIN.length-1)],pt:new V3()};if(!XRT)AXQ.pick='rest';sawOne(E,'revup',0.7,1.1+AXQ.n*0.05);}}
+    else{const C=AXQ.cur;C.t+=dt;axqSpot(C.s,C.pt);const k=C.t/C.T,R=AXQ.ring;R.visible=true;R.position.copy(C.pt);R.quaternion.copy(camera.getWorldQuaternion(_swQ2));R.scale.setScalar(1);AXQ.rr.scale.setScalar(1+1.6*Math.max(0,1-k));
+      const inPlace=XRT?axqReach(C.pt)<0.2:AXQ.pick===C.s;AXQ.rr.material.color.setHex(inPlace?0x40ff60:0xffd030);AXQ.rd.material.color.setHex(inPlace?0x40ff60:0xffd030);
+      axqLabel('BLOCK '+AXQ_NAME[C.s]+(XRT?'\nput the axe on the ring':COARSE?'\ntap the ring':'\npress '+AXQ_KN[C.s]),inPlace?'#60ff80':'#ffd040');
+      // him: wound up for that one, then the saw comes in at the spot
+      if(k<0.85){E.poseOv=null;E.pose=AXQ_WIND[C.s];E.poseK=11;E.thr=1;}
+      else{if(!C.sw){C.sw=1;whoosh(1);}const ch=E.pos.clone().add(_swV.set(0,1.3,0)),zS=C.pt.clone().sub(ch);if(C.s==='high')zS.y-=0.5;zS.normalize();
+        const wq=new THREE.Quaternion().setFromRotationMatrix(_swM.lookAt(new V3(),zS.clone().negate(),new V3(0,1,0))),yS=new V3(0,1,0).applyQuaternion(wq),wp=C.pt.clone().addScaledVector(yS,0.11).addScaledVector(zS,-0.62);
+        E.torso.updateWorldMatrix(true,false);const inv=new THREE.Matrix4().copy(E.torso.matrixWorld).invert(),tq=new THREE.Quaternion();E.torso.getWorldQuaternion(tq);E.poseOv={p:wp.applyMatrix4(inv),q:tq.invert().multiply(wq),lean:C.s==='low'?0.5:0.25};}
+      if(C.t>=C.T){if(inPlace){AXQ.n++;sawClang(C.pt,1.3);sparks(C.pt,22,f.clone().negate());vrHaptic(0,1,120);vrHaptic(1,1,120);const a=E.sp.flx||(E.sp.flx={v:0,x:0});a.v+=5;AXQ.cur=null;AXQ.gap=0.42;R.visible=false;
+          if(AXQ.n>=AXQ_N){AXQ.ph='swing';AXQ.pt=0;const b=E.sp.flx;b.v+=8;sawScream(E,'pain');}}   // the last one knocks him off balance: he's wide open
+        else fail=true;}}}
+  else if(AXQ.ph==='swing'){axqLabel('NOW! SWING THE AXE!'+(XRT?'\nswing your arm':COARSE?'\ntap':'\nclick'),'#ff5030');AXQ.ring.visible=false;E.poseOv=null;E.pose='high';E.poseK=14;if(!XRT&&ax)AXQ.pick='rest';
+    if(inp.swing&&AXQ.pt>0.12){axqWin();return;}if(AXQ.pt>1.7)fail=true;}
   if(fail){axqEnd();sawKill(E);}}
 // the swing: the axe leaves your hands and goes into him, and he's done
 function axqWin(){const E=AXQ.E,ax=AXQ.axe;AXQ.on=false;for(const p of PROPS)if(p.id==='axe')p.m.visible=true;
-  if(ax){ax.updateWorldMatrix(true,false);const wp=ax.getWorldPosition(new V3()),wq=ax.getWorldQuaternion(new THREE.Quaternion());camera.remove(ax);AXQ.axe=null;scene.add(ax);ax.position.copy(wp);ax.quaternion.copy(wq);
+  if(ax){ax.updateWorldMatrix(true,false);const wp=ax.getWorldPosition(new V3()),wq=ax.getWorldQuaternion(new THREE.Quaternion());scene.attach(ax);AXQ.axe=null;
     E.torso.updateWorldMatrix(true,false);const chest=E.torso.localToWorld(new V3(0.02,0.4,0.12)),d=chest.clone().sub(playerHead(new V3()));d.y=Math.min(d.y,0);d.normalize();
     const yA=d.clone().negate(),right=new V3(-d.z,0,d.x),zA=right.multiplyScalar(0.8).add(new V3(0,0.45,0)).addScaledVector(d,-0.3);zA.addScaledVector(yA,-zA.dot(yA)).normalize();const xA=new V3().crossVectors(yA,zA);
     const q1=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA,yA,zA)),to=chest.clone().addScaledVector(d,-0.04).addScaledVector(zA,0.78),from=wp.clone(),q0=wq.clone();
