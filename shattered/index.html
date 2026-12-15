@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 59 · THE TWITCHER</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 60 · THE SAWMAN</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2287,6 +2287,293 @@ function mimicReveal(E){if(!E.disg)return;E.disg=false;E.aware=2;E.state='chase'
   E.head.rotation.y=0;dread=1;stinger();if(ac){const t=now();nz(t,0.8,2400,0.7,0.3);tone(t,60,1.0,0.12,'sawtooth',30);}
   setTimeout(()=>{if(state==='play')sms('UNKNOWN','that wasn\'t sam. sam doesn\'t come down here. nobody comes down here for you.');},2600);}
 
+// ===== the Sawman: the boss of chapter 2 =====
+// He has no head. A long quilted olive coat buttoned to the throat, a black roll-neck with nothing above it but a wet red
+// stump, baggy grey trousers bunched into black boots, a canvas bag slung across him. He carries a chainsaw in both hands.
+// The first time, he comes through a steel door in the alley and runs you down through the back lots. The second time he
+// drops from the ceiling of the ticket hall. Bullets, blades, the hammer: he bleeds, he doesn't care. Only the fire axe, at
+// the right moment: have it on you when he comes at you, hold the saw off, duck the next swing, and put the axe in him.
+// One touch of the saw kills you.
+const _sm=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.8},o||{}));
+const SAW_COAT_T=cvTex(128,256,(x,w,h)=>{x.fillStyle='#3c3826';x.fillRect(0,0,w,h);
+  for(let i=0;i<110;i++){const l=rnd()<0.6;x.fillStyle=`rgba(${l?30:84},${l?28:76},${l?18:52},${0.1+rnd()*0.16})`;x.fillRect(rnd()*w,rnd()*h,2+rnd()*12,1+rnd()*5);}   // the weave, faded patches
+  for(let y=9;y<h;y+=19){x.fillStyle='rgba(22,19,12,0.6)';x.fillRect(0,y,w,1.6);x.fillStyle='rgba(110,100,72,0.14)';x.fillRect(0,y+1.6,w,1.2);x.fillStyle='rgba(16,14,9,0.45)';for(let s=0;s<w;s+=4)x.fillRect(s,y-3,2,1);}   // quilting
+  grime(x,w,h,30,0.3);for(let i=0;i<5;i++){x.fillStyle=`rgba(58,7,5,${0.3+rnd()*0.35})`;x.beginPath();x.ellipse(rnd()*w,rnd()*h,3+rnd()*8,6+rnd()*22,0,0,7);x.fill();}});
+const SAW_TROU_T=cvTex(64,128,(x,w,h)=>{x.fillStyle='#303134';x.fillRect(0,0,w,h);for(let i=0;i<50;i++){const l=rnd()<0.5;x.fillStyle=`rgba(${l?18:78},${l?18:78},${l?20:82},0.22)`;x.fillRect(rnd()*w,rnd()*h,1+rnd()*2,6+rnd()*30);}grime(x,w,h,12,0.25);});
+const SAW_KNIT_T=cvTex(64,64,(x,w,h)=>{x.fillStyle='#141414';x.fillRect(0,0,w,h);x.fillStyle='rgba(64,64,64,0.5)';for(let i=0;i<w;i+=4)x.fillRect(i,0,1.5,h);});
+const SAW_BAG_T=cvTex(64,64,(x,w,h)=>{x.fillStyle='#5e604f';x.fillRect(0,0,w,h);for(let i=0;i<70;i++){const l=rnd()<0.5;x.fillStyle=`rgba(${l?40:112},${l?40:112},${l?30:92},0.2)`;x.fillRect(rnd()*w,rnd()*h,1,3+rnd()*6);}
+  x.strokeStyle='rgba(30,28,20,0.7)';x.setLineDash([2,2]);x.strokeRect(3,3,w-6,h-6);grime(x,w,h,10,0.3);});
+const SAW_CHAIN_T=cvTex(64,16,(x,w,h)=>{x.fillStyle='#1b1b1b';x.fillRect(0,0,w,h);for(let i=0;i<w;i+=8){x.fillStyle='#8e8e8a';x.fillRect(i,0,5,4);x.fillRect(i+2,h-4,5,4);x.fillStyle='#4e4e4e';x.fillRect(i+1,5,6,6);}},[9,1]);
+const SAWM={coat:new THREE.MeshStandardMaterial({map:SAW_COAT_T,roughness:0.95}),skirt:new THREE.MeshStandardMaterial({map:SAW_COAT_T,roughness:0.95,side:THREE.DoubleSide}),
+  knit:new THREE.MeshStandardMaterial({map:SAW_KNIT_T,roughness:1}),trou:new THREE.MeshStandardMaterial({map:SAW_TROU_T,roughness:0.95}),boot:_sm(0x121212,{roughness:0.5}),
+  skin:_sm(0xa6968a,{roughness:0.7}),meat:_sm(0x3a0405,{roughness:0.3,metalness:0.1}),bone:_sm(0xd6cab0,{roughness:0.6}),bag:new THREE.MeshStandardMaterial({map:SAW_BAG_T,roughness:0.95}),
+  strap:_sm(0x3b3426,{roughness:0.85}),metal:_sm(0x8a8478,{metalness:0.7,roughness:0.4}),btn:_sm(0x1a1712,{roughness:0.5}),
+  sawO:_sm(0xd0601a,{roughness:0.45}),sawK:_sm(0x141414,{roughness:0.6}),bar:_sm(0x9ba1a7,{metalness:0.85,roughness:0.3}),chain:new THREE.MeshStandardMaterial({map:SAW_CHAIN_T,metalness:0.6,roughness:0.45})};
+// ---- the chainsaw. In its own space the rear grip is the origin and the bar runs out along +z ----
+const SAW_RG=new V3(0,0,0),SAW_FG=new V3(0,0.07,0.33),SAW_EXH=new V3(-0.08,-0.1,0.3),SAW_BITE=new V3(0,-0.11,0.62);
+function sawMesh(){const g=new THREE.Group(),M=SAWM,add=(geo,m,x,y,z,rx,ry,rz)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx||0,ry||0,rz||0);g.add(o);return o;};
+  add(box(0.13,0.16,0.3),M.sawO,0,-0.1,0.23);add(box(0.136,0.05,0.22),M.sawK,0,0,0.24);add(box(0.03,0.09,0.2),M.sawK,-0.075,-0.1,0.24);   // the body, its black top, the muffler side
+  add(box(0.032,0.034,0.18),M.sawK,0,0,0);add(box(0.03,0.13,0.03),M.sawK,0,-0.065,-0.08);add(box(0.03,0.03,0.18),M.sawK,0,-0.13,0);   // the rear handle: a loop behind the body
+  add(twTube([[0.078,-0.17,0.33],[0.078,0,0.33],[0.05,0.07,0.33],[-0.02,0.07,0.33],[-0.07,0.02,0.33]],0.013,0.013,12,6).g,M.sawK,0,0,0);   // the front handle, arched over the top
+  add(box(0.12,0.12,0.012),M.sawK,0,0.02,0.4,-0.15);add(box(0.02,0.04,0.02),M.sawK,-0.075,-0.03,0.1);   // the hand guard; the pull-start
+  add(box(0.012,0.07,0.64),M.bar,0,-0.11,0.68);add(new THREE.CylinderGeometry(0.035,0.035,0.012,14),M.bar,0,-0.11,1.0,0,0,Math.PI/2);   // the bar
+  const ch=add(box(0.018,0.085,0.66),M.chain,0,-0.11,0.68);ch.userData.keep=true;audMerge(g);return {g,chain:ch};}
+// ---- sound: the engine (an idle loop and a revving loop crossfaded by the throttle), one-shots, his screams ----
+const SAWS={buf:null,req:false,off:0,slot:{idle:[0,2],rev:[2.3,2.6],revup:[5.2,3],cut:[8.5,3.4],far:[12.2,10.5],alert:[23,4.6],chase1:[27.9,2.7],chase2:[30.9,2.9],pain:[34.1,1.6],die:[36,5.2]}};
+function sawLoad(){if(SAWS.req||!ac)return;SAWS.req=true;fetch('sawman.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{
+  const d=b.getChannelData(0),lim=Math.min(d.length,Math.floor(b.sampleRate*0.2));let i=0;while(i<lim&&Math.abs(d[i])<1e-3)i++;SAWS.off=i<lim?i/b.sampleRate:0;SAWS.buf=b;}).catch(()=>{});}   // (skips any padding the decoder left at the front)
+const _swV=new V3(),_swV2=new V3(),_swV3=new V3(),_swQ=new THREE.Quaternion(),_swQ2=new THREE.Quaternion(),_swE=new THREE.Euler(),_swM=new THREE.Matrix4();
+function sawEng(E){if(E.eng)return E.eng;if(!ac||!SAWS.buf)return null;const o=SAWS.off,mk=k=>{const [a,l]=SAWS.slot[k],s=ac.createBufferSource();s.buffer=SAWS.buf;s.loop=true;s.loopStart=a+o;s.loopEnd=a+o+l;const g=ac.createGain();g.gain.value=0;s.connect(g);return {s,g,a:a+o};};
+  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=7000;const out=ac.createGain();out.gain.value=0;let pan=null;lp.connect(out);
+  if(ac.createStereoPanner){pan=ac.createStereoPanner();out.connect(pan);pan.connect(master);}else out.connect(master);
+  const I=mk('idle'),R=mk('rev');I.g.connect(lp);R.g.connect(lp);const t=now();I.s.start(t,I.a);R.s.start(t,R.a);return E.eng={I,R,lp,out,pan};}
+function sawEngOff(E){const e=E.eng;if(!e)return;E.eng=null;const t=now();try{e.out.gain.cancelScheduledValues(t);e.out.gain.setTargetAtTime(0,t,0.08);e.I.s.stop(t+0.6);e.R.s.stop(t+0.6);}catch(_){}}
+function sawEngStep(E,dt){if(!ac)return;sawLoad();if(!E.engOn||E.dead){if(E.eng)sawEngOff(E);return;}const e=sawEng(E);if(!e)return;
+  const h=playerHead(_swV),dd=Math.hypot(E.pos.x-h.x,E.pos.z-h.z)+Math.abs(E.pos.y-h.y)*1.5;if((E.losT=(E.losT||0)-dt)<=0){E.losT=0.2;E.losOk=los(h,_swV2.set(E.pos.x,E.pos.y+1.2,E.pos.z));}
+  const vol=clamp(1.3/(1+dd*0.3),0,1)*(E.engV==null?1:E.engV),t=now(),thr=clamp(E.thr,0,1);
+  e.out.gain.setTargetAtTime(vol,t,0.05);e.I.g.gain.setTargetAtTime(1-thr,t,0.05);e.R.g.gain.setTargetAtTime(thr,t,0.04);e.R.s.playbackRate.setTargetAtTime(0.9+0.16*thr+0.03*Math.sin(E.t*13),t,0.05);
+  e.lp.frequency.setTargetAtTime(E.losOk?7000:550,t,0.1);if(e.pan)e.pan.pan.setTargetAtTime(audPan(E.pos)*0.8,t,0.05);}
+function sawOne(E,k,v,rate){if(!ac)return null;sawLoad();if(!SAWS.buf)return null;const [a,l]=SAWS.slot[k],r=rate||1,real=l/r,t=now(),s=ac.createBufferSource();s.buffer=SAWS.buf;s.playbackRate.value=r;
+  const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(1,t+0.02);g.gain.setValueAtTime(1,t+real*0.85);g.gain.exponentialRampToValueAtTime(0.0001,t+real);s.connect(g);
+  let vol=v||1;if(E){const h=playerHead(_swV),dd=Math.hypot(E.pos.x-h.x,E.pos.z-h.z)+Math.abs(E.pos.y-h.y)*1.5;vol*=clamp(1.35/(1+dd*0.2),0,1);}if(vol<0.01)return null;
+  g.connect(audOut(vol,E?audPan(E.pos):0));s.start(t,a+SAWS.off,l);return {s,g};}
+function sawScream(E,k){const o=E.scr,t=now();if(o){try{o.g.gain.cancelScheduledValues(t);o.g.gain.setTargetAtTime(0,t,0.03);o.s.stop(t+0.15);}catch(_){}}E.scr=sawOne(E,k,0.72,0.96+rnd()*0.06);}
+function sawThud(v){if(!ac)return;const t=now();nz(t,0.35,180,0.7,0.5*v,'lowpass');tone(t,55,0.4,0.25*v,'sine',35);}
+function whoosh(v){if(!ac)return;nz(now(),0.3,1200,0.7,0.22*v);}
+function sawClang(p,v){if(!ac)return;v=(v||1)*(p?goreVol(p):1);const t=now();nz(t,0.25,1800,3,0.5*v);tone(t,420,0.5,0.12*v,'square',300);tone(t,1270,0.35,0.06*v,'triangle',900);nz(t,0.6,400,0.8,0.25*v,'lowpass');}
+// ---- sparks: little hot bits off the chain ----
+const SPK={L:[],m:null};
+function sparks(p,n,dir){if(!SPK.m)SPK.m=new THREE.MeshBasicMaterial({color:0xffc060});for(let i=0;i<n;i++){let s=SPK.L.find(q=>!q.on);if(!s){if(SPK.L.length>=60)break;s={m:new THREE.Mesh(box(0.008,0.008,0.03),SPK.m),v:new V3(),on:false,t:0};SPK.L.push(s);}
+  if(s.m.parent!==scene)scene.add(s.m);s.on=true;s.t=0.25+rnd()*0.3;s.m.visible=true;s.m.position.copy(p);s.v.set((rnd()-0.5)*3,rnd()*2.6,(rnd()-0.5)*3);if(dir)s.v.addScaledVector(dir,2);}}
+function sparkStep(dt){for(const s of SPK.L){if(!s.on)continue;s.t-=dt;if(s.t<=0){s.on=false;s.m.visible=false;continue;}s.v.y-=9.8*dt;s.m.position.addScaledVector(s.v,dt);s.m.lookAt(_swV.copy(s.m.position).add(s.v));}}
+// ---- poses: where the saw is held (its rear grip in the chest's space, and its turn), how far forward the body leans, how it twists ----
+// [x,y,z, pitch,yaw,roll, lean,twist]
+const SAW_POSE={carry:[-0.08,0.2,0.26,-0.4,0.2,0.15,0.12,0],ready:[-0.07,0.26,0.27,-0.6,0.15,0.1,0.14,0],
+  side:[0.04,0.24,0.14,-0.05,-1.25,0,0.1,-0.65],sweep:[0.16,0.28,0.36,-0.05,1.15,0,0.25,0.6],high:[-0.06,0.8,0.1,-1.85,0.05,0,-0.22,0],slam:[0,0.45,0.24,1.0,0,0,0.55,0],
+  lunge:[-0.05,0.26,0.22,-0.4,0.05,0.05,0.42,0],stuck:[-0.02,0.4,0.62,0.12,Math.PI,0,-0.12,0],sideL:[0.3,0.3,0.06,-0.05,1.6,0,0.1,0.65],point:[-0.04,0.32,0.22,-0.35,0.1,0,0.02,0.1],sweepL:[-0.16,0.28,0.36,-0.05,-1.15,0,0.25,-0.6]};
+const SAWB={E:null,adren:false,drop:null,tw:[]};
+function hasAxe(){return PROPS.some(p=>p.id==='axe'&&(p.hand>=0||p.slot>=0||p.back||p.belt||p.chest));}
+function sawSet(E,m){E.mode=m;E.mt=0;}
+// the saw reaches you: with the axe on you, a fight for your life; without it, that's it
+function sawHit(E){if(P.dead||state!=='play')return;if(E.mode==='fight'&&hasAxe()){axqStart(E);return;}sawKill(E);}
+function sawKill(E){if(P.dead||state!=='play')return;sawOne(E,'cut',1.2);const h=playerHead(new V3());
+  goreSpray(h.clone().add(new V3(0,-0.4,0)),new V3(Math.sin(E.yaw),0.5,Math.cos(E.yaw)).normalize(),40,3.2,0.6,bloodCol(null),0.004,0.012,0.5);goreMist(h.clone().add(new V3(0,-0.3,0)),new V3(0,0.4,0),bloodCol(null),0.6);
+  hurtFlash(1);vrHaptic(0,1,400);vrHaptic(1,1,400);E.thr=1;hurt(999);}
+ETYPE.sawman={hp:9999,eye:1.55,cy:1.2,height:1.72,headAt:2,hitR:0.32,sight:40,sightK:1,hear:1,forget:99,walk:1.5,run:3.3,reach:2.1,dmg:999,atkT:1,hitAt:0.5,alert:0,stride:2.4,stagT:0.0001,rad:0.26,front:0.3,turn:7,noThroat:true,noSever:true,
+  build(E){const g=E.g,M=SAWM,add=(par,geo,mat,x,y,z,rx,ry,rz,sx,sy,sz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x||0,y||0,z||0);m.rotation.set(rx||0,ry||0,rz||0);if(sx)m.scale.set(sx,sy||sx,sz||sx);par.add(m);return m;},sph=(r,a,b)=>new THREE.SphereGeometry(r,a||10,b||8);
+    const hips=new THREE.Group();hips.position.y=1.03;g.add(hips);const torso=new THREE.Group();hips.add(torso);
+    // ---- the coat over his chest and back, quilted, buttoned to the throat; the collar; the roll-neck; the stump ----
+    {const gc=new THREE.CylinderGeometry(0.175,0.205,0.58,14,1);gc.translate(0,0.29,0);add(torso,gc,M.coat,0,0,0,0,0,0,1,1,0.66);}
+    for(const s of [-1,1])add(torso,sph(0.075),M.coat,s*0.19,0.53,0,0,0,0,1,0.8,1.1);
+    add(torso,new THREE.TorusGeometry(0.1,0.025,6,16),M.coat,0,0.575,0,Math.PI/2,0,0,1,0.72,1);add(torso,box(0.035,0.56,0.012),M.coat,0.012,0.29,0.133,0.034);
+    for(let i=0;i<5;i++){const y=0.53-i*0.12;add(torso,new THREE.CylinderGeometry(0.011,0.011,0.008,8),M.btn,0.012,y,0.143-(y/0.58)*0.02,Math.PI/2);}
+    add(torso,twTube([[0.15,0.6,0.06],[0.07,0.48,0.125],[-0.03,0.32,0.136],[-0.13,0.17,0.13],[-0.23,0.04,0.085]],0.013,0.013,14,5).g,M.strap);   // the bag's strap, front and back
+    add(torso,twTube([[0.15,0.6,0.0],[0.06,0.46,-0.12],[-0.05,0.3,-0.135],[-0.16,0.14,-0.12],[-0.25,0.03,-0.05]],0.013,0.013,14,5).g,M.strap);
+    const neck=new THREE.Group();neck.position.set(0,0.56,0.01);torso.add(neck);add(neck,new THREE.CylinderGeometry(0.068,0.075,0.12,12),M.knit,0,0.06,0);add(neck,new THREE.TorusGeometry(0.072,0.022,6,14),M.knit,0,0.05,0,Math.PI/2);
+    const head=new THREE.Group();head.position.y=0.125;neck.add(head);
+    add(head,new THREE.CircleGeometry(0.062,14),M.meat,0,0,0,-Math.PI/2);add(head,new THREE.TorusGeometry(0.058,0.014,6,14),M.meat,0,0,0,Math.PI/2);add(head,new THREE.CylinderGeometry(0.016,0.018,0.03,8),M.bone,0,0.012,-0.012);
+    for(let i=0;i<3;i++){const a=rnd()*6.28;add(head,new THREE.CylinderGeometry(0.004,0.006,0.015+rnd()*0.02,5),M.meat,Math.cos(a)*0.03,0.02,Math.sin(a)*0.03,(rnd()-0.5)*0.6,0,(rnd()-0.5)*0.6);}   // torn tubes
+    for(let i=0;i<8;i++){const a=i/8*6.28+rnd()*0.3,L=0.04+rnd()*0.1,dg=new THREE.ConeGeometry(0.008,L,5);dg.rotateX(Math.PI);dg.translate(0,-L/2,0);add(head,dg,M.meat,Math.sin(a)*0.088,-0.02,Math.cos(a)*0.088);}   // blood run down the roll-neck
+    audMerge(torso);audMerge(neck);audMerge(head);
+    // ---- the bag on his right hip ----
+    const bag=new THREE.Group();bag.position.set(-0.26,-0.06,0.03);bag.rotation.set(0,-0.2,0.07);torso.add(bag);add(bag,box(0.08,0.22,0.3),M.bag,0,0,0);add(bag,box(0.086,0.11,0.306),M.bag,0.003,0.06,0);
+    for(const z of [-0.08,0.08]){add(bag,box(0.09,0.09,0.022),M.strap,0.002,0.03,z);add(bag,box(0.092,0.02,0.026),M.metal,0.002,-0.012,z);}audMerge(bag);
+    // ---- the coat's skirt: four quilted panels hanging from the waist; each swings with the leg on its side ----
+    const skirt=[];for(const [t0,t1,side,front] of [[0.07,Math.PI/2,1,true],[Math.PI*1.5,Math.PI*2-0.07,-1,true],[Math.PI/2,Math.PI,1,false],[Math.PI,Math.PI*1.5,-1,false]]){
+      const sg=new THREE.CylinderGeometry(0.205,0.275,0.66,5,3,true,t0,t1-t0);sg.translate(0,-0.33,0);sg.scale(1,1,0.68);const m=new THREE.Mesh(sg,M.skirt);m.position.y=0.04;hips.add(m);
+      if(front)for(const y of [-0.12,-0.3,-0.48]){const r=0.205+0.07*(-y/0.66),a=side>0?0.1:-0.1,b=new THREE.Mesh(new THREE.CylinderGeometry(0.011,0.011,0.008,8),M.btn);b.position.set(Math.sin(a)*r,y,Math.cos(a)*r*0.68+0.004);b.rotation.x=Math.PI/2;m.add(b);}
+      skirt.push({m,side,front});}
+    // ---- legs: baggy trousers into black boots ----
+    const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.1,-0.02,0);hips.add(hp);hp.add(limbG(0.088,0.072,0.47,M.trou));add(hp,sph(0.074),M.trou,0,-0.47,0.01);audMerge(hp);
+      const kn=new THREE.Group();kn.position.y=-0.47;hp.add(kn);kn.add(limbG(0.072,0.062,0.4,M.trou));add(kn,new THREE.CylinderGeometry(0.075,0.07,0.07,10),M.trou,0,-0.37,0);
+      add(kn,new THREE.CylinderGeometry(0.062,0.066,0.15,10),M.boot,0,-0.43,0);add(kn,box(0.115,0.11,0.26),M.boot,0,-0.49,0.055);add(kn,box(0.12,0.025,0.275),M.boot,0,-0.545,0.055);audMerge(kn);
+      return {hp,kn};});
+    // ---- arms in the coat's sleeves; bare, grey hands ----
+    const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.2,0.5,0);torso.add(sh);sh.add(limbG(0.068,0.058,0.31,M.coat));
+      const el=new THREE.Group();el.position.y=-0.31;sh.add(el);add(el,sph(0.058),M.coat,0,0,0);el.add(limbG(0.058,0.05,0.27,M.coat));add(el,new THREE.CylinderGeometry(0.052,0.055,0.04,10),M.btn,0,-0.262,0);audMerge(el);
+      const hand=new THREE.Group();hand.position.y=-0.28;el.add(hand);add(hand,box(0.05,0.085,0.028),M.skin,0,-0.045,0.004);add(hand,box(0.046,0.05,0.03),M.skin,0,-0.095,0.02,0.6);add(hand,box(0.018,0.05,0.02),M.skin,-s*0.03,-0.04,0.022,0.3,0,-s*0.4);audMerge(hand);
+      return {s,sh,el,hand};});
+    const SW=sawMesh();torso.add(SW.g);
+    Object.assign(E,{hips,torso,neck,head,arms,legs,skirt,bag,saw:SW.g,chain:SW.chain,mode:'lurk',mt:0,pose:'carry',poseK:8,thr:0,crouch:0,fall:0,lie:0,engOn:false,fs:'stalk',ft:0,cd:1,ccd:2,scrT:4,
+      sawP:new V3(),sawQ:new THREE.Quaternion(),lastP:new V3(),lean:0,twist:0});
+    E.rest=[hips,torso,neck,head,...arms.flatMap(a=>[a.sh,a.el,a.hand]),...legs.flatMap(l=>[l.hp,l.kn])].map(g=>({g,p:g.position.clone(),q:g.quaternion.clone()}));E.ntw=new V3();E.ntT=0;E.man=null;E.manT=3;
+    const p0=SAW_POSE.carry;E.sawP.set(p0[0],p0[1],p0[2]);E.sawQ.setFromEuler(_swE.set(p0[3],p0[4],p0[5]));SAWB.E=E;},
+  init(E){E.lastP.copy(E.pos);sawLoad();},
+  reset(E){if(typeof c2SawReset==='function')c2SawReset(E);},
+  // shoot him, cut him, beat him: he bleeds, and nothing else happens
+  onHurt(E){if(E.fin)return;E.hp=9999;E.stag=0;const a=E.sp.flx||(E.sp.flx={v:0,x:0}),b=E.sp.fly||(E.sp.fly={v:0,x:0});a.v+=5+rnd()*4;b.v+=(rnd()-0.5)*12;E.ntw.set((rnd()-0.5)*1.2,(rnd()-0.5)*1.6,(rnd()-0.5)*1.4);E.ntT=0.25;if(typeof c2SawShrug==='function')c2SawShrug(E);},
+  onDie(E){sawScream(E,'die');sawEngOff(E);E.engOn=false;sawOne(E,'revup',0.55,0.55);},   // (his own frame stops being run once he's dead: the engine has to stop here)
+  pre(E,dt,d,head,same){E.mt+=dt;sawThink(E,dt,d,same);
+    // how fast it actually moved (for the legs)
+    const mv=Math.hypot(E.pos.x-E.lastP.x,E.pos.z-E.lastP.z)/Math.max(dt,1e-3);E.lastP.copy(E.pos);E.speed+=(Math.min(mv,8)-E.speed)*Math.min(1,dt*10);E.walk+=dt*E.speed*E.T.stride;
+    E.g.position.set(E.pos.x,E.pos.y,E.pos.z);E.g.rotation.y=E.yaw;if(E.rag)ragStep(E,dt);else sawPose(E,dt);sawEngStep(E,dt);return true;},
+  anim(E,dt,c){if(c.dead){E.fall=1;E.speed=0;E.crouch=0;E.thr=0;if(!E.sawFree)E.saw.visible=false;sawPose(E,dt);}}};
+// ---- what he does ----
+function sawThink(E,dt,d,same){const T=E.T,dx=P.pos.x-E.pos.x,dz=P.pos.z-E.pos.z,dist=Math.hypot(dx,dz),fwd=(dx*Math.sin(E.yaw)+dz*Math.cos(E.yaw))/Math.max(dist,1e-3);E.cd-=dt;E.ccd-=dt;
+  switch(E.mode){
+    case 'lurk':E.state='patrol';E.sub=true;E.engOn=true;E.thr=Math.sin(E.t*0.7)>0.93?0.5:0;E.pose='carry';E.crouch=0;break;   // behind the door, idling; now and then a blip of the throttle
+    case 'burst':{E.state='chase';E.sub=false;E.engOn=true;E.thr=E.mt>0.12?1:0.3;E.pose='carry';const k=Math.min(1,E.mt/0.95);E.pos.z=E.home.z-2.3*easeIO(k);
+      if(E.mt>0.32&&!E.sc){E.sc=1;sawScream(E,'alert');}if(E.mt>1.0){sawSet(E,'chase');E.scrT=4+rnd()*3;E.sc=0;}break;}
+    case 'chase':{E.state='chase';E.sub=false;E.engOn=true;dread=Math.max(dread,0.85);
+      if(E.sw!=null){E.sw+=dt;E.thr=1;if(E.sw<0.32){E.pose='side';E.poseK=16;faceToward(E,P.pos,dt,8);}else{E.pose='sweep';E.poseK=30;if(!E.hitDone&&E.sw>0.4){E.hitDone=true;if(dist<2.2&&fwd>0.2&&same)sawHit(E);}}if(E.sw>0.85){E.sw=null;E.cd=0.8;}break;}
+      sawMan(E,dt,['twitch','twitch','brandish'],3,6);E.pose=E.man&&E.man.k==='brandish'?'high':'carry';E.poseK=8;E.thr=0.85;const sp=!same?3.2:dist>11?3.85:dist<4?2.85:3.05;sawMove(E,P.pos,sp,dt);
+      if(dist<1.85&&same&&E.cd<=0){E.sw=0;E.hitDone=false;sawOne(E,'revup',0.7);}
+      E.scrT-=dt;if(E.scrT<=0&&dist<30){E.scrT=5+rnd()*4;sawScream(E,rnd()<0.5?'chase1':'chase2');}break;}
+    case 'cut':break;   // the cutscene moves him
+    case 'down':{E.state='patrol';E.sub=true;E.engOn=false;if(!E.rag)sawLie(E,1);if(dist>14||(E.mt>3&&!playerSees(E))){E.hideT=(E.hideT||0)+dt;if(E.hideT>1.5){E.g.visible=false;if(typeof c2SawToHall==='function')c2SawToHall(E);}}else E.hideT=0;break;}
+    case 'ceil':E.state='patrol';E.sub=true;E.engOn=false;E.g.visible=false;break;
+    case 'drop':{E.state='chase';E.g.visible=true;E.sub=false;E.engOn=true;const t=E.mt,Y=E.home.y;
+      if(t<0.42){const k=t/0.42;E.pos.y=Y+2.75*(1-k*k);E.crouch=0.2;E.pose='high';E.thr=0.3;}
+      else{E.pos.y=Y;if(!E.landed){E.landed=true;sawThud(1.4);if(ac){nz(now(),0.5,300,0.6,0.5,'lowpass');}noise(E.pos,25);for(let i=0;i<5;i++)puff(_swV.set(E.pos.x+(rnd()-0.5)*0.8,E.pos.y+0.1,E.pos.z+(rnd()-0.5)*0.8),new V3((rnd()-0.5)*1.2,0.4,(rnd()-0.5)*1.2),1,true);}
+        E.crouch=Math.max(0,1-(t-0.42)/0.9)*0.8;E.pose=t<1.25?'carry':'high';E.poseK=8;E.thr=t>0.7?1:0.15;if(t>0.7&&!E.rv){E.rv=1;sawOne(E,'revup',1);}if(t>1.1&&!E.sc){E.sc=1;sawScream(E,'alert');}
+        faceToward(E,P.pos,dt,4);if(t>1.5&&!E.lg){E.lg=1;E.man={k:'laugh',t:0,T:1.1};}if(t>2.6){sawSet(E,'fight');E.fs='stalk';E.cd=0.8;E.ccd=2.5;E.rv=0;E.sc=0;E.lg=0;}}break;}
+    case 'fight':sawFight(E,dt,dist,fwd,same);break;
+    case 'qte':E.state='chase';E.engOn=true;E.thr=1;break;
+  }}
+function sawFight(E,dt,dist,fwd,same){E.state='chase';E.sub=false;E.engOn=true;E.ft+=dt;
+  switch(E.fs){
+    case 'stalk':{sawMan(E,dt,['laugh','brandish','point','twitch','laugh'],2.2,4.5);const M=E.man;E.pose=M?(M.k==='brandish'?'high':M.k==='point'?'point':'ready'):'ready';E.poseK=8;E.crouch=0;E.thr=Math.sin(E.t*2.3)>0.55?0.55:0.12;
+      if((E.lur=(E.lur||0)-dt)<=0)E.lur=rnd()<0.25?-0.3:0.6+rnd()*1.2;const lurch=E.lur<0?1.8:1;sawMove(E,P.pos,(dist>6?2.1:1.55)*(M&&dist>3?0.45:1)*lurch,dt);if(dist<2.6&&M)E.man=null;
+      if(E.speed<0.2&&dist>2.6){E.stk=(E.stk||0)+dt;if(E.stk>1.2){E.stk=0;E.side=-(E.side||1);E.pathT=0;E.path=null;}}else E.stk=0;   // stuck on something: try the other way round
+      if(dist<2.3&&E.cd<=0&&fwd>0.5&&same){E.fs=rnd()<0.55?'hw':'ow';E.ft=0;sawOne(E,'revup',0.8);}
+      else if(dist>3.6&&dist<11&&E.ccd<=0&&same&&los(_swV.set(E.pos.x,E.pos.y+1,E.pos.z),_swV2.set(P.pos.x,P.pos.y+1,P.pos.z))){E.fs='cw';E.ft=0;sawOne(E,'revup',1);}
+      E.scrT-=dt;if(E.scrT<=0){E.scrT=7+rnd()*5;sawScream(E,rnd()<0.5?'chase1':'chase2');}break;}
+    case 'hw':E.pose='side';E.poseK=14;E.thr=1;faceToward(E,P.pos,dt,6);if(E.ft>0.55){E.fs='hs';E.ft=0;E.hitDone=false;whoosh(0.8);}break;   // the swing: wound back to his right...
+    case 'hs':E.pose='sweep';E.poseK=30;if(!E.hitDone&&E.ft>0.1){E.hitDone=true;if(dist<2.45&&fwd>0.25&&same)sawHit(E);}if(E.ft>0.3){E.fs='rec';E.ft=0;E.rt=0.7;}break;   // ...and across
+    case 'ow':E.pose='high';E.poseK=12;E.thr=1;faceToward(E,P.pos,dt,5);if(E.ft>0.7){E.fs='os';E.ft=0;E.hitDone=false;whoosh(1);}break;   // over his shoulders...
+    case 'os':E.pose='slam';E.poseK=30;if(!E.hitDone&&E.ft>0.09){E.hitDone=true;if(dist<2.3&&fwd>0.4&&same)sawHit(E);
+        else{E.saw.updateWorldMatrix(true,false);const tip=E.saw.localToWorld(_swV.set(0,-0.11,0.95));sparks(tip.setY(Math.max(tip.y,E.pos.y+0.03)),14);sawClang(tip,0.9);}}   // ...and down into the floor
+      if(E.ft>0.25){E.fs='rec';E.ft=0;E.rt=0.9;}break;
+    case 'cw':E.pose='lunge';E.poseK=10;E.crouch=0.5;E.thr=1;faceToward(E,P.pos,dt,7);if(E.ft>0.85){E.fs='ch';E.ft=0;E.cdir=new V3(Math.sin(E.yaw),0,Math.cos(E.yaw));E.crouch=0.15;if(rnd()<0.6)sawScream(E,rnd()<0.5?'chase1':'chase2');}break;   // the charge: crouched, revving...
+    case 'ch':{const s=7.2*dt;_swV.set(E.pos.x+E.cdir.x*s,E.pos.y,E.pos.z+E.cdir.z*s);collide(_swV,0.32,1.8);const moved=Math.hypot(_swV.x-E.pos.x,_swV.z-E.pos.z);E.pos.x=_swV.x;E.pos.z=_swV.z;   // ...then flat out in a straight line
+      if(dist<1.05&&same){sawHit(E);E.fs='rec';E.ft=0;E.rt=0.6;E.ccd=4+rnd()*2;break;}
+      if(moved<s*0.45&&E.ft>0.1){E.fs='stun';E.ft=0;E.ccd=4+rnd()*2;E.saw.updateWorldMatrix(true,false);const tip=E.saw.localToWorld(_swV.set(0,-0.11,0.9));sparks(tip,22,E.cdir.clone().negate());sawClang(tip,1.2);sawThud(0.8);}   // into a wall: stunned
+      else if(E.ft>1.4){E.fs='rec';E.ft=0;E.rt=0.8;E.ccd=4+rnd()*2;}break;}
+    case 'stun':E.pose='carry';E.poseK=6;E.thr=0.05;E.crouch=0.35;if(E.ft>1.7){E.fs='stalk';E.cd=0.6;}break;
+    case 'rec':E.thr=0.4;E.crouch=Math.max(0,E.crouch-0.03);if(E.ft>E.rt){E.fs='stalk';E.cd=0.9+rnd()*0.6;if(!P.dead&&rnd()<0.45){E.man={k:'laugh',t:0,T:1.0};E.manT=2.5;}}break;}}
+// his flourishes: a shaking laugh with the throttle pulsing, the saw brandished over his shoulders, the bar levelled at you, a twitch
+function sawMan(E,dt,kinds,a,b){if(E.man){E.man.t+=dt;if(E.man.t>=E.man.T)E.man=null;return;}if((E.manT-=dt)>0)return;E.manT=a+rnd()*(b-a);const k=kinds[Math.floor(rnd()*kinds.length)];
+  E.man={k,t:0,T:{laugh:1.0,brandish:1.1,point:1.1,twitch:0.3}[k]};if(k==='brandish'&&rnd()<0.7)sawScream(E,rnd()<0.5?'chase1':'chase2');if(k==='twitch'){E.ntw.set((rnd()-0.5)*1.4,(rnd()-0.5)*1.8,(rnd()-0.5)*1.6);E.ntT=0.3;}}
+// back on his feet after being a ragdoll: every bone back where it was
+function sawUnrag(E){if(!E.rag)return;E.rag=null;for(const r of E.rest){r.g.position.copy(r.p);r.g.quaternion.copy(r.q);r.g.scale.set(1,1,1);}E.fall=0;}
+// walking to you round things: the walking grid's path, skipping ahead only where a corridor as wide as he is stays clear
+// (a thin line of sight cuts corners he can't fit round), stepping the way he means to go rather than the way he faces
+function sawFatLos(a,b,r){const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,px=-dz/l*r,pz=dx/l*r,y=a.y+0.5;for(const k of [-1,0,1])if(!los(_swV2.set(a.x+px*k,y,a.z+pz*k),_swV3.set(b.x+px*k,y,b.z+pz*k)))return false;return true;}
+function sawMove(E,tgt,sp,dt){if(!tgt||sp<=0)return false;const T=E.T;E.pathT=(E.pathT||0)-dt;if(Math.abs(tgt.y-E.pos.y)>1.2)return false;
+  if(E.pathT<=0||!E.path){E.pathT=0.35;E.path=navPath(navFor(E.pos.y),E.pos,tgt);E.pk=0;}let goal=tgt;
+  if(E.path&&E.path.length){const Q=E.path;while(E.pk<Q.length-1&&Math.hypot(Q[E.pk].x-E.pos.x,Q[E.pk].z-E.pos.z)<0.3)E.pk++;while(E.pk<Q.length-1&&sawFatLos(E.pos,Q[E.pk+1],0.3))E.pk++;goal=E.pk>=Q.length-1&&sawFatLos(E.pos,tgt,0.3)?tgt:Q[E.pk];}
+  const dx=goal.x-E.pos.x,dz=goal.z-E.pos.z;if(Math.hypot(dx,dz)<0.05)return false;const ty=Math.atan2(dx,dz);let dy=ty-E.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.yaw+=dy*Math.min(1,dt*(T.turn||8));
+  _swV.set(E.pos.x+Math.sin(ty)*sp*dt,E.pos.y,E.pos.z+Math.cos(ty)*sp*dt);collide(_swV,T.rad||0.26,1.8);E.pos.x=_swV.x;E.pos.z=_swV.z;return true;}
+// lying on his back (fall 0-1: the knees go, then he tips over backwards)
+function sawLie(E,k){E.fall=k;}
+// ---- the body, posed every frame: legs (feet on the floor), coat, the lean and twist, the saw, the arms on the saw's handles ----
+function sawPose(E,dt){const T=E.T;E.lastDt=dt;
+  const pz=SAW_POSE[E.pose]||SAW_POSE.carry,kk=1-Math.exp(-dt*(E.poseK||8));
+  if(E.poseOv){E.sawP.lerp(E.poseOv.p,Math.min(1,dt*20));E.sawQ.slerp(E.poseOv.q,Math.min(1,dt*20));}
+  else{E.sawP.lerp(_swV.set(pz[0],pz[1],pz[2]),kk);E.sawQ.slerp(_swQ.setFromEuler(_swE.set(pz[3],pz[4],pz[5])),kk);}
+  E.lean+=((E.poseOv?E.poseOv.lean:pz[6])+0.12*clamp((E.speed-2)/2,0,1)+0.25*E.crouch-E.lean)*kk;E.twist+=((E.poseOv?0:pz[7])-E.twist)*kk;
+  const fl=E.fall||0,k1=easeIO(clamp(fl/0.5,0,1)),k2=easeIO(clamp((fl-0.45)/0.55,0,1));
+  // legs: a heavy walk; crouching bends the knees; falling: onto the knees, then back
+  const mv=Math.min(1,E.speed/1.5),run=clamp((E.speed-2)/2.5,0,1),ph=E.walk;let hy=0;
+  E.legs.forEach((L,i)=>{const p=ph+i*Math.PI,a=(Math.sin(p)*(0.42+0.25*run)*mv-E.crouch*0.65)*(1-k1)-0.25*k1*(1-k2)+0.1*k2,b=(0.1+Math.max(0,Math.sin(p-0.9))*(0.7+0.7*run)*mv+E.crouch*1.25)*(1-k1)+1.9*k1*(1-k2)+0.15*k2;
+    L.hp.rotation.set(a,0,(i?1:-1)*(0.04+0.12*k2));L.kn.rotation.x=b;const k=a+b,v=0.02+0.47*Math.cos(a)+Math.max(0.5575*Math.cos(k)+0.19*Math.sin(k),0.5575*Math.cos(k)-0.08*Math.sin(k));if(v>hy)hy=v;});
+  E.hips.position.set(Math.sin(ph)*0.025*mv*(1-k1),fl>0?(hy-0.005)*(1-k2)+0.17*k2:hy-0.005,-0.35*k2);E.hips.rotation.set(-1.45*k2,0,0.08*k2);
+  // the coat: each panel goes with the leg on its side (and flies out behind him when he runs)
+  for(const S of E.skirt){const a=E.legs[S.side>0?1:0].hp.rotation.x;S.m.rotation.x=S.front?Math.min(0,a)*0.85-0.05*run:Math.max(0,a)*0.85+0.18*run+0.1*E.crouch;}
+  // the maniac on top: the stump of his neck spasms; his shoulders jerk; flourishes; hits jolt him
+  const M=E.man,mk=M?Math.sin(Math.PI*clamp(M.t/M.T,0,1)):0,t=E.t;E.ntT-=dt;if(E.ntT<=0){E.ntT=0.08+rnd()*(E.mode==='lurk'?1.2:0.55);const big=rnd()<0.2;E.ntw.set((rnd()-0.5)*(big?1.1:0.45),(rnd()-0.5)*(big?1.4:0.6),(rnd()-0.5)*(big?1.2:0.5));}
+  let nx=E.ntw.x,ny=E.ntw.y,nz=E.ntw.z;if(M&&M.k==='point'){nx=0.15;ny=0;nz=0.55*mk+Math.sin(t*9)*0.05;}if(M&&M.k==='laugh'){nx=Math.sin(t*31)*0.3*mk;ny=Math.sin(t*23)*0.2;}
+  const nk=Math.min(1,dt*28);E.neck.rotation.x+=(nx-E.neck.rotation.x)*nk;E.neck.rotation.y+=(ny-E.neck.rotation.y)*nk;E.neck.rotation.z+=(nz-E.neck.rotation.z)*nk;
+  const flx=spr(E,'flx',0,dt,70,7),fly=spr(E,'fly',0,dt,70,7),laugh=M&&M.k==='laugh'?mk:0,br=M&&M.k==='brandish'?mk:0,tw=M&&M.k==='twitch'?mk:0;
+  if(laugh){E.hips.position.y+=Math.sin(t*30)*0.02*laugh;E.thr=Math.sin(t*16)>0?1:0.15;}if(br)E.thr=1;if(M&&M.k==='point')E.thr=Math.sin(t*9)>0.2?0.9:0.3;
+  E.torso.rotation.x=E.lean*(1-k2)+0.15*k1*(1-k2)-flx+Math.sin(t*30+1)*0.05*laugh;E.torso.rotation.y=E.twist*(1-k2)+fly+Math.sin(t*19)*0.12*tw;E.torso.rotation.z=0.03*Math.sin(ph*0.5)*mv+Math.sin(t*27)*0.08*tw+0.05*Math.sin(t*13)*laugh;
+  // the saw and the chain
+  if(!E.sawFree){E.saw.position.copy(E.sawP);E.saw.quaternion.copy(E.sawQ);
+    const air=(E.pose==='carry'||E.pose==='ready')&&!E.poseOv?Math.sin(E.walk*1.1)*0.28*Math.min(1,E.speed/1.5):0,sh=br*0.3*Math.sin(t*21)+laugh*0.06*Math.sin(t*30);
+    if(air||sh){E.saw.quaternion.multiply(_swQ.setFromEuler(_swE.set(laugh*0.05*Math.sin(t*33),air+sh,br*0.2*Math.sin(t*17))));E.saw.position.y+=laugh*0.02*Math.sin(t*30);}}
+  if(E.chain&&E.chain.material.map)E.chain.material.map.offset.x-=dt*E.thr*22;
+  if(E.engOn&&E.thr>0.6&&(E.smk=(E.smk||0)-dt)<=0&&E.g.visible){E.smk=0.22;E.saw.updateWorldMatrix(true,false);puff(E.saw.localToWorld(_swV.copy(SAW_EXH)),new V3((rnd()-0.5)*0.2,0.35,(rnd()-0.5)*0.2),1,false);}
+  // arms: right hand on the rear grip, left hand on the front handle (IK); or hanging if he's let go of it
+  E.saw.updateMatrix();
+  E.arms.forEach((A,i)=>{if(E.sawFree||k2>0.5){A.sh.rotation.set(-0.2*k2,0,A.s*(0.15+0.5*k2));A.el.rotation.set(-0.3,0,0);return;}
+    const tg=(i===0?SAW_RG:SAW_FG).clone().applyMatrix4(E.saw.matrix),pole=_swV3.set(A.s*0.55,-0.55,-0.45).normalize();
+    const be=thIK(A.sh.position,tg,0.31,0.33,pole,-1,_swQ2);A.sh.quaternion.copy(_swQ2);A.el.rotation.set(be,0,0);A.hand.rotation.set(0.25,0,0);});}
+// ---- the axe against the saw: a quick-time fight ----
+// Push him off (mash), duck the swing he comes back with (left or right), then swing the axe into him.
+const AXQ={on:false},AXK={press:0,dir:0};
+addEventListener('keydown',e=>{if(!AXQ.on)return;if(e.code==='Space'||e.code==='KeyF'||e.code==='KeyE')AXK.press++;if(e.code==='KeyA'||e.code==='ArrowLeft')AXK.dir=-1;if(e.code==='KeyD'||e.code==='ArrowRight')AXK.dir=1;});
+addEventListener('mousedown',e=>{if(AXQ.on&&e.button===0)AXK.press++;});
+addEventListener('touchstart',e=>{if(!AXQ.on)return;AXK.press++;const t=e.touches&&e.touches[0];if(t)AXK.dir=t.clientX<innerWidth/2?-1:1;},{passive:true});
+function axqStart(E){if(AXQ.on)return;const h=playerHead(new V3());let dx=E.pos.x-P.pos.x,dz=E.pos.z-P.pos.z,l=Math.hypot(dx,dz);if(l<1e-3){dx=0;dz=1;l=1;}dx/=l;dz/=l;
+  E.pos.x=P.pos.x+dx*1.15;E.pos.z=P.pos.z+dz*1.15;E.yaw=Math.atan2(-dx,-dz);sawSet(E,'qte');E.crouch=0;
+  // turn you to face him
+  const f=lookDir(),hy=Math.atan2(-f.x,-f.z),want=Math.atan2(-dx,-dz);if(XR_ON())snapTurn(Math.atan2(Math.sin(want-hy),Math.cos(want-hy)));else{P.yaw=want;P.pitch=-0.05;}
+  Object.assign(AXQ,{on:true,E,t:0,ph:'push',pt:0,m:0.42,dn:0,want:0,pos:P.pos.clone(),rig:rig.position.clone(),rot:rig.rotation.y,trig:[false,false],hl:[new V3(),new V3()],h0:h.clone(),grT:0,fw:new V3(dx,0,dz)});
+  for(let i=0;i<2;i++)if(XR.grip[i])AXQ.hl[i].copy(XR.grip[i].position);for(const p of PROPS)if(p.id==='axe'&&p.hand>=0)p.m.visible=false;
+  axqUI(true);sawOne(E,'revup',1);sawClang(null,1.2);vrHaptic(0,1,200);vrHaptic(1,1,200);AXK.press=0;AXK.dir=0;}
+function axqEnd(){if(!AXQ.on&&!AXQ.ui)return;AXQ.on=false;axqUI(false);for(const p of PROPS)if(p.id==='axe')p.m.visible=true;const E=AXQ.E;if(E){E.poseOv=null;if(E.mode==='qte'&&!E.dead)sawSet(E,'fight'),E.fs='rec',E.ft=0,E.rt=1;}}
+function axqUI(on){if(AXQ.ui){camera.remove(AXQ.ui);AXQ.ui.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material){if(c.material.map)c.material.map.dispose();c.material.dispose();}});AXQ.ui=null;}
+  if(AXQ.axe&&AXQ.axe.parent===camera){camera.remove(AXQ.axe);AXQ.axe=null;}if(!on)return;
+  const ui=new THREE.Group();ui.position.set(0,0,-0.6);camera.add(ui);AXQ.ui=ui;const ov=m=>{m.depthTest=false;m.depthWrite=false;m.transparent=true;return m;};
+  const cv=document.createElement('canvas');cv.width=512;cv.height=140;const tex=new THREE.CanvasTexture(cv),lab=new THREE.Mesh(new THREE.PlaneGeometry(0.34,0.093),ov(new THREE.MeshBasicMaterial({map:tex})));lab.position.set(0,0.12,0);lab.renderOrder=1000;ui.add(lab);
+  const bg=new THREE.Mesh(new THREE.PlaneGeometry(0.26,0.018),ov(new THREE.MeshBasicMaterial({color:0x200404,opacity:0.8})));bg.position.set(0,0.055,0);bg.renderOrder=1000;ui.add(bg);
+  const fgG=new THREE.PlaneGeometry(0.25,0.012);fgG.translate(0.125,0,0);const fg=new THREE.Mesh(fgG,ov(new THREE.MeshBasicMaterial({color:0xffc030})));fg.position.set(-0.125,0.055,0.001);fg.renderOrder=1001;ui.add(fg);
+  const tri=new THREE.Shape();tri.moveTo(0,0.035);tri.lineTo(0.05,0);tri.lineTo(0,-0.035);tri.lineTo(0,0.035);const arr=[-1,1].map(s=>{const m=new THREE.Mesh(new THREE.ShapeGeometry(tri),ov(new THREE.MeshBasicMaterial({color:0xffd040,side:THREE.DoubleSide})));m.scale.x=s;m.position.set(s*0.16,-0.02,0);m.renderOrder=1001;m.visible=false;ui.add(m);return m;});
+  AXQ.lab={cv,tex,txt:''};AXQ.bar={bg,fg};AXQ.arr=arr;
+  const ax=axeMesh();ax.position.set(0.4,-0.15,-0.42);ax.rotation.set(0.1,Math.PI/2,0.2);camera.add(ax);AXQ.axe=ax;}
+function axqLabel(txt,col){const L=AXQ.lab;if(!L||L.txt===txt+col)return;L.txt=txt+col;const x=L.cv.getContext('2d');x.clearRect(0,0,512,140);x.fillStyle='rgba(0,0,0,0.6)';x.fillRect(0,0,512,140);
+  x.fillStyle=col||'#ffd040';x.textAlign='center';x.textBaseline='middle';const ls=txt.split('\n');ls.forEach((l,i)=>{x.font=i?'26px monospace':'bold 40px monospace';x.fillText(l,256,ls.length>1?(i?100:46):70);});L.tex.needsUpdate=true;}
+function axqInput(dt){const r={press:AXK.press,dir:AXK.dir,swing:false};AXK.press=0;AXK.dir=0;
+  if(XR_ON()){for(let i=0;i<2;i++){const s=XR.src[i],gp=s&&s.gamepad;if(gp){const tr=!!(gp.buttons[0]&&gp.buttons[0].pressed);if(tr&&!AXQ.trig[i])r.press++;AXQ.trig[i]=tr;const x=gp.axes&&gp.axes.length>2?gp.axes[2]:0;if(Math.abs(x)>0.6)r.dir=x<0?-1:1;}
+      const g=XR.grip[i];if(g){const v=g.position.distanceTo(AXQ.hl[i])/Math.max(dt,1e-3);AXQ.hl[i].copy(g.position);if(v>1.9)r.swing=true;}}
+    const h=playerHead(_swV),side=(h.x-AXQ.h0.x)*-AXQ.fw.z+(h.z-AXQ.h0.z)*AXQ.fw.x;if(Math.abs(side)>0.15)r.dir=side>0?1:-1;}   // or lean out of the way
+  else if(r.press)r.swing=true;return r;}
+const AXQ_TXT={push:XRT=>XRT?'BLOCK! PUSH HIM OFF\nsqueeze the triggers, fast':COARSE?'BLOCK! PUSH HIM OFF\ntap, fast':'BLOCK! PUSH HIM OFF\nmash SPACE or click',
+  dodge:(XRT,d)=>(d<0?'DUCK LEFT':'DUCK RIGHT')+(XRT?'\nlean, or push a stick':COARSE?'\ntap that side':'\npress '+(d<0?'A':'D')),swing:XRT=>'NOW! SWING THE AXE!'+(XRT?'\nswing your arm':COARSE?'\ntap':'\nclick')};
+function axqStep(dt){if(!AXQ.on)return;const E=AXQ.E;if(!E||E.dead||P.dead||state!=='play'){axqEnd();return;}AXQ.t+=dt;AXQ.pt+=dt;const XRT=XR_ON();
+  // you can't walk off; you're fighting for your life
+  P.pos.copy(AXQ.pos);P.vel.set(0,0,0);if(XRT){rig.position.copy(AXQ.rig);rig.rotation.y=AXQ.rot;}else rig.position.copy(AXQ.pos);rig.updateMatrixWorld(true);
+  for(const p of PROPS)if(p.gun&&p.hand>=0)p.gun.cool=Math.max(p.gun.cool,0.2);
+  const inp=axqInput(dt),ax=AXQ.axe;let fail=false;
+  if(AXQ.ph==='push'){AXQ.m=Math.min(1,Math.max(0,AXQ.m-dt*0.24)+inp.press*0.11);axqLabel(AXQ_TXT.push(XRT),'#ffd040');AXQ.bar.fg.scale.x=Math.max(0.001,AXQ.m);AXQ.bar.fg.material.color.setHex(AXQ.m<0.3?0xff3020:0xffc030);
+    if(inp.press){vrHaptic(0,0.5,30);vrHaptic(1,0.5,30);}
+    if((AXQ.gT=(AXQ.gT||0)-dt)<=0){AXQ.gT=0.07;if(ac){nz(now(),0.07,3200+rnd()*1500,3,0.16);tone(now(),1900+rnd()*400,0.06,0.03,'square');}vrHaptic(0,0.3,40);vrHaptic(1,0.3,40);}
+    if(AXQ.m>=1){AXQ.ph='dodge';AXQ.pt=0;AXQ.dn=0;AXQ.want=rnd()<0.5?-1:1;sawClang(null,1);whoosh(0.6);}else if(AXQ.m<=0||AXQ.pt>5.5)fail=true;}
+  else if(AXQ.ph==='dodge'){const d=AXQ.want;axqLabel(AXQ_TXT.dodge(XRT,d),'#ffd040');AXQ.arr[0].visible=d<0;AXQ.arr[1].visible=d>0;AXQ.bar.bg.visible=AXQ.bar.fg.visible=false;
+    if(inp.dir===d){AXQ.dn++;whoosh(1);AXQ.prev=d;AXQ.swT=0.32;AXQ.arr[0].visible=AXQ.arr[1].visible=false;if(AXQ.dn>=2){AXQ.ph='swing';AXQ.pt=0;}else{AXQ.want=rnd()<0.5?-1:1;AXQ.pt=0;}}
+    else if((inp.dir&&inp.dir!==d)||AXQ.pt>1.5)fail=true;}
+  else if(AXQ.ph==='swing'){axqLabel(AXQ_TXT.swing(XRT),'#ff5030');AXQ.arr[0].visible=AXQ.arr[1].visible=false;if(inp.swing&&AXQ.pt>0.12){axqWin();return;}if(AXQ.pt>1.7)fail=true;}
+  // him: pressing the saw down onto the axe; pulling back and swinging round for the dodges; wide open for the last
+  const h=playerHead(new V3()),f=AXQ.fw,C=new V3();if(ax){ax.position.y=-0.15-(AXQ.ph==='push'?(1-AXQ.m)*0.07:0);ax.position.z=-0.42+(AXQ.ph==='push'?(1-AXQ.m)*0.08:0);ax.updateWorldMatrix(true,false);ax.localToWorld(C.set(0,0.03,-0.4));}else C.copy(h).addScaledVector(f,0.4);
+  E.torso.updateWorldMatrix(true,false);const up=new V3(0,1,0),dir=f.clone().negate();
+  if(AXQ.ph==='push'){const zS=dir.clone().addScaledVector(up,-0.25).normalize(),wq=new THREE.Quaternion().setFromRotationMatrix(_swM.lookAt(new V3(),zS.clone().negate(),up)),yS=new V3(0,1,0).applyQuaternion(wq);
+    const wp=C.clone().addScaledVector(yS,0.11).addScaledVector(zS,-0.62);if((AXQ.sT=(AXQ.sT||0)-dt)<=0){AXQ.sT=0.03;sparks(C,3,f);}
+    const inv=new THREE.Matrix4().copy(E.torso.matrixWorld).invert(),tq=new THREE.Quaternion();E.torso.getWorldQuaternion(tq);E.poseOv={p:wp.applyMatrix4(inv),q:tq.invert().multiply(wq),lean:0.3};}
+  else{E.poseOv=null;E.poseK=16;if(AXQ.ph==='dodge'){if(AXQ.swT>0){AXQ.swT-=dt;E.pose=AXQ.prev<0?'sweepL':'sweep';E.poseK=30;}else E.pose=AXQ.want<0?'side':'sideL';}else E.pose='high';}
+  if(fail){axqEnd();sawKill(E);}}
+// the swing: the axe leaves your hands and goes into him, and he's done
+function axqWin(){const E=AXQ.E,ax=AXQ.axe;AXQ.on=false;for(const p of PROPS)if(p.id==='axe')p.m.visible=true;
+  if(ax){ax.updateWorldMatrix(true,false);const wp=ax.getWorldPosition(new V3()),wq=ax.getWorldQuaternion(new THREE.Quaternion());camera.remove(ax);AXQ.axe=null;scene.add(ax);ax.position.copy(wp);ax.quaternion.copy(wq);
+    E.torso.updateWorldMatrix(true,false);const chest=E.torso.localToWorld(new V3(0.02,0.4,0.12)),d=chest.clone().sub(playerHead(new V3()));d.y=Math.min(d.y,0);d.normalize();
+    const yA=d.clone().negate(),right=new V3(-d.z,0,d.x),zA=right.multiplyScalar(0.8).add(new V3(0,0.45,0)).addScaledVector(d,-0.3);zA.addScaledVector(yA,-zA.dot(yA)).normalize();const xA=new V3().crossVectors(yA,zA);
+    const q1=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA,yA,zA)),to=chest.clone().addScaledVector(d,-0.04).addScaledVector(zA,0.78),from=wp.clone(),q0=wq.clone();
+    SAWB.tw.push({t:0,T:0.17,fn:k=>{ax.position.lerpVectors(from,to,easeIO(k));ax.quaternion.slerpQuaternions(q0,q1,k);},end:()=>{sawFinish(E);E.torso.attach(ax);}});}else SAWB.tw.push({t:0,T:0.17,fn:()=>{},end:()=>sawFinish(E)});
+  axqUI(false);E.poseOv=null;E.fin=true;
+}
+function sawFinish(E){if(E.dead)return;E.torso.updateWorldMatrix(true,false);const chest=E.torso.localToWorld(new V3(0,0.4,0.1)),d=new V3(E.pos.x-P.pos.x,0.2,E.pos.z-P.pos.z).normalize();
+    sawDrop(E);goreSnd('crunch',1.4,chest);goreSpray(chest,d,50,3.6,0.5,bloodCol(null),0.004,0.012,0.45);goreSpray(chest,d.clone().negate().setY(0.4),20,2.2,0.5,bloodCol(null),0.003,0.009,0.3);goreMist(chest,d.clone().multiplyScalar(0.8),bloodCol(null),0.6);
+    vrHaptic(0,1,250);vrHaptic(1,1,250);hurtEnemy(E,99999,{p:chest,d,f:7.5});if(typeof c2SawDead==='function')c2SawDead(E);}
+// the saw falls out of his hands and dies
+function sawDrop(E){if(E.sawFree)return;E.sawFree=true;E.saw.updateWorldMatrix(true,false);const m=E.saw;LVL.attach(m);
+  SAWB.drop={m,v:new V3((rnd()-0.5)*1.2,1.2,(rnd()-0.5)*1.2),w:new V3((rnd()-0.5)*6,(rnd()-0.5)*6,(rnd()-0.5)*6),rest:false,t:0,E};E.thr=0.4;}
+function sawDropStep(dt){const D=SAWB.drop;if(!D||D.rest)return;D.t+=dt;D.v.y-=9.8*dt;D.m.position.addScaledVector(D.v,dt);D.m.rotation.x+=D.w.x*dt;D.m.rotation.y+=D.w.y*dt;D.m.rotation.z+=D.w.z*dt;
+  const g=groundAt(D.m.position.x,D.m.position.z,D.m.position.y+0.3);if(g>-50&&D.m.position.y<g+0.12){D.m.position.y=g+0.12;D.v.multiplyScalar(-0.25);D.v.y=Math.abs(D.v.y);D.w.multiplyScalar(0.4);sawClang(D.m.position,0.6);
+    if(D.v.length()<0.4){D.rest=true;D.m.rotation.set(0,D.m.rotation.y,Math.PI/2);D.m.position.y=g+0.07;}}}
+// all of the above, every frame, in play
+{const _ps2=playStep;playStep=function(dt){_ps2(dt);axqStep(dt);sparkStep(dt);sawDropStep(dt);
+  for(let i=SAWB.tw.length-1;i>=0;i--){const w=SAWB.tw[i];w.t+=dt;const k=Math.min(1,w.t/w.T);w.fn(k);if(k>=1){SAWB.tw.splice(i,1);if(w.end)w.end();}}
+  if(SAWB.adren&&P.run)P.stam=Math.min(1,P.stam+dt*0.13);};}   // running from him: the fear keeps you going
+
 // blood bits
 const DROPS=[];const dropG=new THREE.SphereGeometry(0.02,5,4);
 function blood(p){for(let i=0;i<14;i++){const m=new THREE.Mesh(dropG,MAT.blood);m.position.copy(p);scene.add(m);DROPS.push({m,v:new V3((rnd()-0.5)*3,rnd()*2.5,(rnd()-0.5)*3),t:2});}}
@@ -3655,6 +3942,16 @@ const _relW=releaseProp;releaseProp=function(i){const p=XR.held[i];
 const _holdW=holdProp;holdProp=function(p,i){p.belt=false;p.back=false;_holdW(p,i);if(p.id==='hammer'||p.id==='hatchet'||p.id==='shotgun')P.flags['got_'+p.id]=true;
   if(p.id==='shotgun'&&!GTIPS.shotgun){GTIPS.shotgun=true;vrToast('SHOTGUN. Trigger fires. Pull the pump back and push it forward with your other hand to load the next shell. Hold a box of shells up to the port under the gun to feed it. Keep your other hand on the pump: it kicks.',14);}
   if((p.id==='hammer'||p.id==='hatchet')&&!GTIPS[p.id]){GTIPS[p.id]=true;vrToast((p.id==='hammer'?'SLEDGEHAMMER':'HATCHET')+'. Swing it: the harder you swing, the more it hurts.'+(p.id==='hatchet'?' You can throw it.':'')+' Let go of it and it stays on you ('+(p.id==='hatchet'?'left hip':'your back')+').',9);}};
+// ----- the fire axe (the ticket hall in chapter 2): held like the hammer, swung like it; the only thing that stops the Sawman -----
+HOLD.axe={p:[0,-0.012,-0.02],r:[-0.4,0,0]};MELEE.axe={a:new V3(0,-0.1,-0.72),b:new V3(0,-0.16,-0.78),r:0.09,v0:2.0,base:24,k:24,max:160,head:1.6,cd:0.45,snd:'crunch'};
+// a pale hickory handle, a red-painted head: a broad blade with a bright edge one side, a pick the other
+function axeMesh(){const g=new THREE.Group(),wood=colMat(0xb48a50,{roughness:0.6}),red=colMat(0xa8201a,{roughness:0.5,metalness:0.2}),edge=colMat(0xc8ccd2,{metalness:0.9,roughness:0.25});
+  const h=new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.019,0.86,10),wood);h.rotation.x=Math.PI/2;h.position.z=-0.36;g.add(h);
+  const kb=new THREE.Mesh(new THREE.CylinderGeometry(0.021,0.02,0.05,10),wood);kb.rotation.x=Math.PI/2;kb.position.z=0.07;g.add(kb);
+  gbox(g,0.042,0.07,0.075,red,0,0,-0.77);gbox(g,0.014,0.1,0.1,red,0,-0.085,-0.77);gbox(g,0.006,0.016,0.12,edge,0,-0.14,-0.77);
+  const pk=new THREE.Mesh(new THREE.ConeGeometry(0.018,0.13,4),red);pk.position.set(0,0.1,-0.77);g.add(pk);gmerge(g);return g;}
+const _propMeshA=propMesh;propMesh=function(id,o){if(id==='axe')return axeMesh();return _propMeshA(id,o);};
+const _holdA=holdProp;holdProp=function(p,i){_holdA(p,i);if(p.id==='axe'){P.flags.got_axe=true;if(!GTIPS.axe){GTIPS.axe=true;vrToast('FIRE AXE. Keep it on you. When he comes at you, he hits the axe instead of you: push him off, duck, then swing.',10);}}};
 const _holsW=holsterStep;holsterStep=function(){_holsW();const B=BODY;if(!B.on)return;const k=B.k,yaw=B.yaw+rigYaw(),UP=new V3(0,1,0),fw=new V3(-Math.sin(yaw),0,-Math.cos(yaw)),rw=new V3(Math.cos(yaw),0,-Math.sin(yaw));
   for(const p of PROPS){if(p.hand>=0)continue;
     if(p.belt){p.m.position.copy(toWorld(B.hips.position.clone().addScaledVector(B.r,-0.2*k).addScaledVector(UP,-0.05*k)));p.m.rotation.set(Math.PI/2,yaw,0,'YXZ');}
@@ -3883,6 +4180,131 @@ function c2breaker(k,q){P.flags['c2_b'+k]=true;if(C2.brk[k]){C2.brk[k].on=true;C
   if(n===3)c2gateOpen(q);}
 function c2gateOpen(q){P.flags.c2_gate=true;const i=WALLS.indexOf(C2.gate.w);if(i>=0)WALLS.splice(i,1);C2.gateLed.material.color.setHex(0x20ff50);for(const L of C2.lamps)L.l.intensity=L.l.userData.on;if(q){C2.gate.g.position.z=4;return;}C2.gate.t=0;tone(now()+0.6,120,2.2,0.1,'square',80);}
 
+// ---------- the Sawman in chapter 2 ----------
+// A steel door in the alley he comes through; the alley fenced off at the end; the back lots behind the buildings, a maze
+// of lanes with dead ends, that he chases you through; the gate at the far end you slam in his face (a scene you watch);
+// and the ticket hall, where he drops from the ceiling and the shutters come down: get the fire axe off the wall, let him
+// come at you, and finish it.
+// the walking grid near a door or gate that's just opened or shut: work those squares out again
+function navPatch(x0,z0,x1,z1,y){const N=NAV[Math.round(y)];if(!N)return;const i0=Math.max(0,Math.floor((x0-N.x0)/NC)-1),i1=Math.min(N.W-1,Math.ceil((x1-N.x0)/NC)+1),j0=Math.max(0,Math.floor((z0-N.z0)/NC)-1),j1=Math.min(N.H-1,Math.ceil((z1-N.z0)/NC)+1);
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=N.x0+(i+0.5)*NC,z=N.z0+(j+0.5)*NC,gh=groundAt(x,z,y+0.3);let ok=gh>-50&&Math.abs(gh-y)<0.6;if(ok)for(const w of WALLS){if(inBox(x,z,y+0.35,y+1.7,w,0.26)){ok=false;break;}}N.g[j*N.W+i]=ok?1:0;}}
+// a chain-link fence from (x0,z0) to (x1,z1): posts, a top rail, barbed wire
+const C2CT={t:null};
+function c2Fence(x0,z0,x1,z1,h,solid){if(!C2CT.t)C2CT.t=chainTex();const L=Math.hypot(x1-x0,z1-z0),ry=Math.atan2(-(z1-z0),x1-x0),t=C2CT.t.clone();t.needsUpdate=true;t.repeat.set(L,h);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(L,h),new THREE.MeshStandardMaterial({map:t,transparent:true,alphaTest:0.4,side:THREE.DoubleSide,metalness:0.5,roughness:0.5}));m.position.set((x0+x1)/2,h/2,(z0+z1)/2);m.rotation.y=ry;LVL.add(m);
+  const n=Math.max(1,Math.ceil(L/2.4));for(let k=0;k<=n;k++){const u=k/n;mesh(box(0.06,h+0.1,0.06),MAT.metal,x0+(x1-x0)*u,(h+0.1)/2,z0+(z1-z0)*u);}
+  mesh(box(L,0.04,0.04),MAT.metal,(x0+x1)/2,h,(z0+z1)/2).rotation.y=ry;for(let k=0;k<3;k++){const w=mesh(new THREE.CylinderGeometry(0.007,0.007,L,4),MAT.dark,(x0+x1)/2,h+0.1+k*0.09,(z0+z1)/2);w.rotation.set(0,ry,Math.PI/2);}
+  if(solid!==false)WALLS.push({x0:Math.min(x0,x1)-0.06,y0:0,z0:Math.min(z0,z1)-0.06,x1:Math.max(x0,x1)+0.06,y1:h+0.4,z1:Math.max(z0,z1)+0.06});return m;}
+function c2Lots(B,A,C){
+  // the steel door in the alley's north wall, and the cupboard of a room behind it where he waits, idling
+  ground(3.7,4.3,5.5,6.7,0,C);block(3.4,0,4.3,3.7,2.6,6.7,B);block(5.5,0,4.3,5.8,2.6,6.7,B);block(3.4,0,6.7,5.8,2.6,7.0,B);block(3.4,2.6,4.3,5.8,2.8,7.0,MAT.ceil,false);pointLight(4.6,2.3,5.8,0xff3020,0.3,4);
+  const dg=new THREE.Group();dg.position.set(4.6,0,4.03);LVL.add(dg);const dm=colMat(0x2b3431,{metalness:0.5,roughness:0.62});gbox(dg,1.16,2.16,0.06,dm,0,1.08,0.03);
+  gbox(dg,0.9,0.05,0.012,colMat(0x4a2a1a,{roughness:0.9}),0,1.9,0.064);gbox(dg,0.9,0.05,0.012,colMat(0x4a2a1a,{roughness:0.9}),0,0.35,0.064);gbox(dg,0.14,0.03,0.04,MAT.metal,0.42,1.0,0.075);
+  C2.sdoor={g:dg,w:{x0:4.0,y0:0,z0:3.97,x1:5.2,y1:2.2,z1:4.3},t:-1};WALLS.push(C2.sdoor.w);
+  addInter({pos:new V3(5.0,1.0,3.95),r:0.6,get label(){return C2.sdoor.t<0?'Door':'';},act:()=>{if(C2.sdoor.t<0){creak(0.2);sms('','Locked. Something on the other side is breathing. And idling.',true);}}});
+  // the end of the alley: fenced off, the street right there through it
+  c2Fence(22.6,0,22.6,4,3.2);sign(['NO THROUGH ROAD'],1.1,0.3,22.55,1.6,2,-Math.PI/2,'#202020','#d8d0b0');
+  // ----- the back lots: lanes between the backs of buildings; one way through, and dead ends -----
+  ground(16.3,-24,36,-0.3,0,A);const lot=(x0,z0,x1,z1,h)=>block(x0,0,z0,x1,h||6,z1,B);
+  lot(16.3,-6.8,18.4,-0.3);lot(20.6,-6.8,27.8,-0.3);lot(30,-10.6,33,-0.3);lot(16.3,-16,27.8,-9);lot(30,-16,33,-12.6);lot(16.3,-18.2,18,-16);
+  lot(16.3,-24,22,-18.2);lot(24.2,-24,35.2,-18.2);lot(16.3,-9,16.6,-6.8);lot(22,-24,24.2,-23.7);lot(35.2,-24,36.3,-0.3);
+  c2Fence(30,-12.6,30,-10.6,3.0);   // a fence: you can see the last lane through it, and you can't get through
+  c2Fence(27.8,-0.15,30,-0.15,3.4);sign(['KEEP OUT'],0.8,0.25,28.9,1.5,-0.22,Math.PI,'#d8d0b0','#7a1010');   // the street, right there, through a locked fence
+  // things in the lanes
+  block(18.1,0,-17.95,19.4,1.25,-16.3,colMat(0x23402c,{roughness:0.6,metalness:0.3}));block(22.3,0,-23.5,23.9,1.4,-22.3,MAT.wood);block(16.7,0,-8.8,17.9,0.9,-7.0,colMat(0x3a3d40,{metalness:0.4}));
+  for(const [x,z] of [[21.4,-7.4],[27.2,-8.5],[29.5,-15.3],[33.4,-17.6],[34.7,-12.4],[19.7,-16.5]]){const b=mesh(new THREE.SphereGeometry(0.32,8,6),colMat(0x0e0f10,{roughness:0.35}),x,0.22,z);b.scale.set(1,0.7,1);}   // bin bags
+  sign(['HE HEARS YOU'],1.4,0.36,16.62,1.8,-7.9,Math.PI/2,'#8a1010','#0c0c0c');sign(['NOT THIS WAY'],1.4,0.36,23.1,1.7,-23.65,0,'#8a1010','#0c0c0c');
+  tubeLight(19.5,4.2,-3.5,'flicker',0xd8e0ff,0.6,9);pointLight(23.5,3.0,-7.9,0xffb060,0.45,7);pointLight(28.9,3.2,-12.6,0xff3020,0.45,6);pointLight(21,2.6,-17.1,0x6080ff,0.3,6);
+  pointLight(34.1,4.4,-1.4,0xffa040,0.95,11);pointLight(34.1,3.0,-9.5,0xffa040,0.3,6);mesh(box(0.5,0.12,0.3),MAT.metal,34.1,4.6,-0.4);   // the sodium lamp over the gate out
+  // the gate out of the lots: chain-link, standing open onto the street
+  const gg=new THREE.Group();gg.position.set(35.0,0,-0.15);gg.rotation.y=Math.PI/2;LVL.add(gg);if(!C2CT.t)C2CT.t=chainTex();const gt=C2CT.t.clone();gt.needsUpdate=true;gt.repeat.set(2,2.4);
+  const gp=new THREE.Mesh(new THREE.PlaneGeometry(2.0,2.4),new THREE.MeshStandardMaterial({map:gt,transparent:true,alphaTest:0.4,side:THREE.DoubleSide,metalness:0.5,roughness:0.5}));gp.position.set(-1.0,1.25,0);gg.add(gp);
+  for(const [x,y,w,h] of [[-1.0,2.46,2.0,0.05],[-1.0,0.06,2.0,0.05],[-0.02,1.25,0.05,2.45],[-1.98,1.25,0.05,2.45],[-1.0,1.25,2.0,0.04]])gbox(gg,w,h,0.04,MAT.metal,x,y,0);
+  mesh(box(0.08,2.7,0.08),MAT.metal,33.0,1.35,-0.15);mesh(box(0.08,2.7,0.08),MAT.metal,35.0,1.35,-0.15);const lk=mesh(box(0.05,0.07,0.035),colMat(0x9a8a40,{metalness:0.8,roughness:0.35}),33.07,1.12,-0.06);lk.visible=false;
+  C2.cutL=[pointLight(34.1,3.2,-5.5,0xffd8b0,0,12),pointLight(34.3,2.3,0.9,0xffe0c0,0,8)];   // (dark: lit for the scene at the gate)
+  C2.sgate={g:gg,w:{x0:33.0,y0:0,z0:-0.25,x1:35.0,y1:2.6,z1:-0.05},shut:false,lock:lk};}
+// the ticket hall: the shutters (rolled up), the fire axe in its case on the west wall
+function c2Shutter(x0,x1,z,Y){const w=x1-x0,g=new THREE.BoxGeometry(w,2.1,0.05);g.translate(0,-1.05,0);
+  const tx=cvTex(64,64,(x,W,H)=>{x.fillStyle='#5a5e60';x.fillRect(0,0,W,H);for(let y=0;y<H;y+=6){x.fillStyle='rgba(20,20,22,0.6)';x.fillRect(0,y,W,1.5);x.fillStyle='rgba(160,160,165,0.25)';x.fillRect(0,y+2,W,1);}grime(x,W,H,10,0.3);});tx.repeat.set(w/1.5,2);
+  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:tx,metalness:0.5,roughness:0.6}));m.position.set((x0+x1)/2,Y+2.1,z);m.scale.y=0.04;LVL.add(m);mesh(box(w+0.1,0.22,0.22),MAT.metal,(x0+x1)/2,Y+2.21,z+(z>20?-0.08:0.08));
+  return {m,w:{x0,y0:Y,z0:z-0.1,x1,y1:Y+2.1,z1:z+0.1},t:-1,down:false,Y,x0,x1,z};}
+function c2ShutterSet(S,down,q){if(S.down===down&&!q)return;S.down=down;const i=WALLS.indexOf(S.w);if(down&&i<0)WALLS.push(S.w);if(!down&&i>=0)WALLS.splice(i,1);
+  if(q){S.t=-1;S.m.scale.y=down?1:0.04;}else{S.t=0;if(ac){const t=now();nz(t,0.7,700,0.8,0.25);tone(t,90,0.7,0.1,'sawtooth',70);}}navPatch(S.x0,S.z-0.3,S.x1,S.z+0.3,S.Y);}
+function c2ShutterStep(S,dt){if(S.t<0)return;S.t+=dt;const k=Math.min(1,S.t/(S.down?0.5:1.4));S.m.scale.y=S.down?0.04+0.96*k*k:1-0.96*k;if(k>=1){S.t=-1;if(S.down)sawClang(S.m.position.clone().setY(S.Y+0.2),1);}}
+function c2AxeCase(Y){const z=16.8,y=Y+1.35,x=24.15,red=colMat(0xa81a12,{roughness:0.5});
+  block(x,y-0.5,z-0.22,x+0.13,y-0.47,z+0.22,red,false);block(x,y+0.47,z-0.22,x+0.13,y+0.5,z+0.22,red,false);block(x,y-0.5,z-0.22,x+0.13,y+0.5,z-0.19,red,false);block(x,y-0.5,z+0.19,x+0.13,y+0.5,z+0.22,red,false);block(x,y-0.5,z-0.22,x+0.02,y+0.5,z+0.22,colMat(0x4a0a06),false);
+  sign(['FIRE AXE','BREAK GLASS'],0.42,0.14,x+0.01,y+0.62,z,Math.PI/2,'#ffffff','#a81a12',true);
+  const gl=mesh(new THREE.PlaneGeometry(0.4,0.94),new THREE.MeshStandardMaterial({color:0xaabbcc,transparent:true,opacity:0.22,metalness:0.8,roughness:0.05,depthWrite:false}),x+0.125,y,z);gl.rotation.y=Math.PI/2;
+  const ax=axeMesh();ax.position.set(x+0.07,y-0.4,z);ax.rotation.set(Math.PI/2,0,0);LVL.add(ax);pointLight(x+0.7,y+0.5,z,0xff3020,0.4,3.5);
+  C2.case={gl,ax,x,y,z};addInter({pos:new V3(x+0.2,y,z),r:0.6,get label(){return P.flags.c2_glass?'':'Break the glass';},act:()=>{if(!P.flags.c2_glass)c2Glass();}});}
+const SHARD_M=new THREE.MeshStandardMaterial({color:0xc8d8e8,transparent:true,opacity:0.5,metalness:0.8,roughness:0.05});
+function c2Glass(q){const K=C2.case;if(!K)return;P.flags.c2_glass=true;K.gl.visible=false;if(K.ax){LVL.remove(K.ax);K.ax=null;}
+  if(!q){if(ac){const t=now();nz(t,0.45,5200,1,0.45);for(let i=0;i<6;i++)tone(t+i*0.03,2600+rnd()*2400,0.15,0.04,'triangle');}noise(new V3(K.x,K.y,K.z),10);
+    for(let i=0;i<14;i++){const m=new THREE.Mesh(box(0.03+rnd()*0.05,0.03+rnd()*0.06,0.004),SHARD_M);m.position.set(K.x+0.14,K.y+(rnd()-0.5)*0.8,K.z+(rnd()-0.5)*0.35);m.rotation.set(rnd()*3,rnd()*3,rnd()*3);scene.add(m);DROPS.push({m,v:new V3(0.6+rnd()*1.4,rnd()*1.2,(rnd()-0.5)*1.2),t:1.6});}}
+  if(!q&&!PROPS.some(p=>p.id==='axe')){const p=pickup('axe',K.x+0.08,K.y-0.4,K.z,'fire axe',()=>say('axe_get'));p.m.rotation.set(Math.PI/2,0,0);}}
+// ---- the door: knocked off its hinges and down onto the alley ----
+function c2DoorFall(){const D=C2.sdoor;if(!D)return;D.t=0;const i=WALLS.indexOf(D.w);if(i>=0)WALLS.splice(i,1);navPatch(3.6,3.4,5.6,6.8,0);
+  if(ac){const t=now();nz(t,0.5,500,0.6,0.7,'lowpass');nz(t,0.25,2600,2,0.4);tone(t,140,0.6,0.15,'square',60);}noise(new V3(4.6,0,4),30);for(let k=0;k<4;k++)puff(new V3(4.2+rnd()*0.8,0.3+rnd()*1.4,3.9),new V3((rnd()-0.5)*0.6,0.3,-0.8),1,true);}
+function c2DoorStep(dt){const D=C2.sdoor;if(!D||D.t<0||D.t>=1)return;D.t=Math.min(1,D.t+dt/0.45);const k=D.t;D.g.rotation.x=-Math.PI/2*k*k;D.g.position.z=4.03-0.45*k;D.g.position.y=0.03*k;if(k>=1)sawThud(1.2);}
+function c2DoorBack(){const D=C2.sdoor;if(!D)return;D.t=-1;D.g.rotation.x=0;D.g.position.set(4.6,0,4.03);if(WALLS.indexOf(D.w)<0)WALLS.push(D.w);}
+function c2DoorDown(){const D=C2.sdoor;if(!D)return;D.t=1;D.g.rotation.x=-Math.PI/2;D.g.position.set(4.6,0.03,3.58);const i=WALLS.indexOf(D.w);if(i>=0)WALLS.splice(i,1);}
+function c2GateShut(q){const G=C2.sgate;if(!G)return;G.g.rotation.y=0;G.shut=true;if(WALLS.indexOf(G.w)<0)WALLS.push(G.w);G.lock.visible=true;navPatch(32.8,-0.8,35.2,0.5,0);}
+// ---- the chase: through the door, down the alley, round the back lots ----
+function c2SawChase(){const E=C2.saw;if(!E||C2.chase||P.flags.c2_sawgate||E.mode!=='lurk')return;writeSave();C2.chase=true;SAWB.adren=true;sawSet(E,'burst');E.sc=0;c2DoorFall();
+  setTimeout(()=>{if(C2.chase&&state==='play')sms('UNKNOWN','run.');},800);}
+// the gate: you get through, turn and slam it shut, and he runs straight into it, his own saw going into his chest
+const CUT2={on:false};
+function c2SawCut(){if(CUT2.on)return;const E=C2.saw;if(!E)return;Object.assign(CUT2,{on:true,t:0,stage:0,E,hit:0,shut:false});state='cut';FADE.to=1;C2.chase=false;SAWB.adren=false;}
+function youRun(M,t,run,push){M.legs.forEach((L,i)=>{L.hp.rotation.x=run?Math.sin(t*11+i*Math.PI)*0.7:0;L.kn.rotation.x=run?Math.max(0,Math.sin(t*11+i*Math.PI+1))*0.9:0.05;});
+  for(const a of M.arms){a.sh.rotation.set(push?-1.35:run?Math.sin(t*11+(a.s>0?0:Math.PI))*0.6:0,0,a.s*0.12);a.el.rotation.set(push?-0.25:-0.45,0,0);}if(M.head)M.head.rotation.set(push?0.15:0,0,0);}
+function c2SawImpact(E){const p=new V3(E.pos.x-0.2,1.2,-0.3);sawClang(p,1.6);sparks(p,30,new V3(0,0.3,-1));sawScream(E,'pain');
+  setTimeout(()=>{E.torso.updateWorldMatrix(true,false);const ch=E.torso.localToWorld(new V3(0,0.38,0.12));goreSpray(ch,new V3(0,0.2,1),45,3.2,0.5,bloodCol(null),0.004,0.012,0.4);goreSpray(ch,new V3(0,-0.4,-1),25,2,0.5,bloodCol(null),0.003,0.01,0.4);
+    goreMist(ch,new V3(0,0.3,0.6),bloodCol(null),0.7);goreSnd('crunch',1.3,ch);sawOne(E,'cut',1);},60);setTimeout(()=>{if(CUT2.on)sawScream(E,'die');},1000);}
+function c2CutStep(dt){const C=CUT2;if(!C.on)return;C.t+=dt;const E=C.E,G=C2.sgate;
+  if(C.stage===0&&C.t>0.55){C.stage=1;C.t=0;C.rig={p:rig.position.clone(),r:rig.rotation.y};
+    const me={g:new THREE.Group()};buildYou(me,false,'me');me.g.position.set(33.7,0,-2.6);LVL.add(me.g);C.me=me;for(let i=0;i<2;i++)if(XR.grip[i])XR.grip[i].visible=false;BODY.g.visible=false;
+    // the camera: out on the street, looking back through the gate down the last lane
+    const CAM=new V3(33.55,2.1,3.9),LOOK=new V3(34.25,1.0,-3.2),f=lookDir(),hy=Math.atan2(-f.x,-f.z),want=Math.atan2(-(LOOK.x-CAM.x),-(LOOK.z-CAM.z));snapTurn(Math.atan2(Math.sin(want-hy),Math.cos(want-hy)));
+    const h=playerHead(new V3());rig.position.add(CAM.clone().sub(h));rig.updateMatrixWorld(true);
+    E.pos.set(34.6,0,-13);E.lastP.copy(E.pos);E.yaw=0;sawSet(E,'cut');E.g.visible=true;E.sub=false;E.engOn=true;E.thr=1;E.pose='lunge';E.poseK=10;E.crouch=0.15;E.fall=0;E.sw=null;cullLay(E.g,true);G.g.rotation.y=Math.PI/2;C2.cutL[0].intensity=1.4;C2.cutL[1].intensity=1.5;FADE.to=0;}
+  if(C.stage===1){const t=C.t,me=C.me;
+    // you: through the gate, round, and slam it
+    const rk=clamp(t/0.95,0,1);me.g.position.z=-2.6+3.1*easeIO(rk);me.g.rotation.y=Math.PI*easeIO(clamp((t-0.95)/0.35,0,1));youRun(me,t,rk<1,t>1.1&&t<2.2);
+    const sk=clamp((t-1.15)/0.38,0,1);if(!C.hit)G.g.rotation.y=Math.PI/2*(1-sk*sk);if(sk>=1&&!C.shut){C.shut=true;sawClang(new V3(34,1.2,-0.15),1.3);}
+    // him: down the lane flat out, straight into it
+    if(!C.hit){E.pos.z=Math.min(-0.66,-13+Math.max(0,t-0.15)*7.8);E.speed=7;if(E.pos.z>=-0.66&&C.shut){C.hit=t;c2SawImpact(E);}}
+    else{const k=t-C.hit;E.pose='stuck';E.poseK=22;
+      // he staggers back off the gate with his own saw in him, and goes down like a sack: a ragdoll
+      if(!E.rag&&k>0.32){E.speed=0;E.torso.updateWorldMatrix(true,false);ragStart(E,{p:E.torso.localToWorld(new V3(0,0.38,0.1)),d:new V3(0.15,0.25,-1).normalize(),f:3.8});}
+      if(E.rag)ragStep(E,dt);else{E.pos.z=-0.66-0.55*easeO(clamp(k/0.32,0,1));E.speed=1.4;}E.thr=Math.max(0,1-k*0.7)*(rnd()<0.85?1:0.2);if(k>2.3)E.engOn=false;
+      G.g.rotation.y=Math.sin(k*30)*0.06*Math.max(0,1-k*1.5);if(k>4.2){C.stage=2;C.t=0;FADE.to=1;}}
+    E.g.position.copy(E.pos);E.g.rotation.y=E.yaw;E.walk+=dt*E.speed*E.T.stride;if(!E.rag)sawPose(E,dt);sawEngStep(E,dt);}
+  if(C.stage===2&&C.t>0.6){C.stage=3;LVL.remove(C.me.g);disposeTree(C.me.g);C.me=null;rig.position.copy(C.rig.p);rig.rotation.y=C.rig.r;rig.updateMatrixWorld(true);for(let i=0;i<2;i++)if(XR.grip[i])XR.grip[i].visible=true;
+    P.flags.c2_sawgate=true;c2GateShut();E.engOn=false;sawEngOff(E);sawSet(E,'down');E.fall=1;G.g.rotation.y=0;C2.cutL[0].intensity=0;C2.cutL[1].intensity=0;state='play';placeAt(new V3(34.0,0,1.8),0);writeSave();FADE.to=0;C.on=false;
+    setTimeout(()=>say('saw_gate'),1500);setTimeout(()=>{if(CH.n===2)sms('UNKNOWN','he\'ll get up. they always get up. go under.');},6000);}}
+// out of sight, he goes; he'll be waiting above the ticket hall
+function c2SawToHall(E){sawUnrag(E);E.home.set(31.25,C2.Y1,21.4);E.pos.copy(E.home);E.lastP.copy(E.pos);E.yaw=Math.PI;sawSet(E,'ceil');E.g.visible=false;E.sub=true;E.engOn=false;sawEngOff(E);E.fall=0;E.pose='carry';E.crouch=0;E.landed=false;E.sc=0;E.rv=0;E.hideT=0;
+  if(E.sawFree){E.sawFree=false;E.torso.add(E.saw);}}
+// ---- the ticket hall ----
+function c2SawFight(){const E=C2.saw;if(!E||C2.fight||E.mode!=='ceil')return;writeSave();C2.fight={t:0,st:0,dT:0};SAWB.adren=true;if(C2.booth){C2.booth.locked=true;C2.booth.msg='It won\'t open. Not now.';C2.booth.target=0;}}
+function c2FightStep(dt){const F=C2.fight;if(!F)return;F.t+=dt;const E=C2.saw,Y=C2.Y1;if(F.st===9){c2AfterFight(F,dt);return;}
+  if(F.st===0){F.st=1;if(ac){const t=now();nz(t,0.6,500,0.8,0.4,'lowpass');tone(t,70,0.9,0.15,'sawtooth',40);nz(t+0.3,0.4,2200,1.5,0.2);}sawOne(E,'revup',0.5);}
+  if(F.st<=2&&(F.dT-=dt)<=0){F.dT=0.05;for(let i=0;i<2;i++){const m=new THREE.Mesh(box(0.02+rnd()*0.04,0.02+rnd()*0.03,0.02+rnd()*0.04),MAT.conc);m.position.set(E.home.x+(rnd()-0.5)*1.2,Y+2.75,E.home.z+(rnd()-0.5)*1.2);scene.add(m);DROPS.push({m,v:new V3(0,-rnd(),0),t:1.5});}
+    if(rnd()<0.3)puff(new V3(E.home.x+(rnd()-0.5)*0.8,Y+2.6,E.home.z+(rnd()-0.5)*0.8),new V3(0,-0.3,0),1,true);}
+  if(F.st===1&&F.t>0.5){F.st=2;for(const S of C2.shut||[])c2ShutterSet(S,true);for(const l of C2.redL||[])l.intensity=0.75;}
+  if(F.st>=2&&F.st<9&&C2.redL&&(F.rT=(F.rT||0)-dt)<=0){F.rT=0.6;const on=Math.sin(F.t*2.2)>-0.3;for(const l of C2.redL)l.intensity=on?0.75:0.35;}
+  if(F.st===2&&F.t>1.6){F.st=3;E.pos.copy(E.home);E.lastP.copy(E.pos);E.landed=false;sawSet(E,'drop');setTimeout(()=>{if(C2.fight&&!P.dead)sms('UNKNOWN','he got up. told you. guns won\'t do shit. there\'s a fire axe on the wall, right of the way in.');},2600);}}
+// shot, cut, hit: nothing. (Said once.)
+function c2SawShrug(E){if(!C2.shrug){C2.shrug=true;setTimeout(()=>say('saw_immune'),400);}if(E.mode==='fight'&&!C2.hint2&&!hasAxe()){C2.hint2=true;setTimeout(()=>sms('UNKNOWN','you can\'t shoot what\'s already dead. the axe. keep it on you, and let the fucker swing.'),900);}}
+function c2SawDead(E){P.flags.c2_sawdead=true;SAWB.adren=false;dread=0;if(!C2.fight)C2.fight={t:0};C2.fight.st=9;C2.fight.ot=0;setTimeout(()=>say('saw_dead'),1300);}
+// after: the red lights go off, the shutters go up, the booth unlocks; then the tape remembers
+function c2AfterFight(F,dt){F.ot+=dt;if(F.ot>2.5&&!F.opened){F.opened=true;for(const l of C2.redL||[])l.intensity=0;for(const S of C2.shut||[])c2ShutterSet(S,false);if(C2.booth){C2.booth.locked=false;C2.booth.msg=null;}}
+  if(F.ot>5.5&&!F.saved){F.saved=true;if(state==='play'&&!P.dead&&CH.n===2){writeSave();sms('UNKNOWN','there. was that so hard? the train\'s downstairs. don\'t keep it waiting.');}}}
+// dying puts it all back the way it was at the last tape
+function c2SawReset(E){const f=P.flags;sawUnrag(E);axqEnd();SAWB.adren=false;sawEngOff(E);E.engOn=false;E.poseOv=null;E.fin=false;E.sw=null;E.crouch=0;E.fall=0;E.landed=false;E.sc=0;E.rv=0;E.hideT=0;
+  if(E.sawFree){E.sawFree=false;E.torso.add(E.saw);}if(SAWB.drop){SAWB.drop=null;}
+  if(!f.c2_sawgate){C2.chase=false;C2.armT=1.5;E.home.set(4.6,0,5.6);E.pos.copy(E.home);E.lastP.copy(E.pos);E.yaw=Math.PI;E.g.visible=true;sawSet(E,'lurk');c2DoorBack();}
+  else if(!f.c2_sawdead){c2SawToHall(E);if(C2.fight){C2.fight=null;for(const l of C2.redL||[])l.intensity=0;for(const S of C2.shut||[])c2ShutterSet(S,false,true);if(C2.booth){C2.booth.locked=false;C2.booth.msg=null;}}C2.armF=1.5;}}
 CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spawn:new V3(-59,0,2.0),yaw:-Math.PI/2,nav:{x0:-67,z0:-25,w:117,h:63},
   env:{bg:0x0b0e13,fog:0x0f131a,fogD:0.034,sky:0x2a3446,ground:0x08090b,hemi:0.6,amb:0x161a22,ambI:1.35},
   intro(){setTimeout(()=>{if(CH.n===2)sms('UNKNOWN','outside. don\'t get excited. nobody out here is waiting for you either.');},5000);setTimeout(()=>{if(CH.n===2)sms('UNKNOWN','the rain doesn\'t wash shit off. it just makes everything louder.');},26000);},
@@ -3891,18 +4313,21 @@ CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spa
     c2Town();
     // ----- the alley (y 0) -----
     ground(0,0,24,4,0,A);
-    block(0,0,-0.3,10,9,0,B);block(14,0,-0.3,36,9,0,B);block(0,0,4,24,9,4.3,B);
+    block(0,0,-0.3,10,9,0,B);block(14,0,-0.3,18.6,9,0,B);block(20.4,0,-0.3,27.8,9,0,B);block(30,0,-0.3,33,9,0,B);block(35,0,-0.3,36,9,0,B);   // the south side: a way into the back lots, a fence, the gate out
+    block(0,0,4,4.0,9,4.3,B);block(5.2,0,4,24,9,4.3,B);block(4.0,2.2,4,5.2,9,4.3,B);   // the north side, and a steel door
     // fire escapes, pipes, a dumpster, bins
     for(const x of [4,18]){block(x,3.2,0,x+2.4,3.26,0.9,MAT.metal,false);block(x,6.2,0,x+2.4,6.26,0.9,MAT.metal,false);for(const xx of [x,x+2.4])mesh(box(0.04,6.4,0.04),MAT.metal,xx,3.2,0.88);}
     block(2.2,0,3.2,4.0,1.25,3.95,colMat(0x23402c,{roughness:0.6,metalness:0.3}));block(2.15,1.25,3.15,4.05,1.32,4.0,colMat(0x1c3324),false);
-    for(const [x,z] of [[7,3.6],[7.6,3.65],[20.5,0.4]]){const c=mesh(new THREE.CylinderGeometry(0.28,0.25,0.8,12),colMat(0x3a3d40,{metalness:0.4}),x,0.4,z);WALLS.push({x0:x-0.28,y0:0,z0:z-0.28,x1:x+0.28,y1:0.8,z1:z+0.28});}
+    for(const [x,z] of [[7,3.6],[7.6,3.65],[21.7,0.45]]){const c=mesh(new THREE.CylinderGeometry(0.28,0.25,0.8,12),colMat(0x3a3d40,{metalness:0.4}),x,0.4,z);WALLS.push({x0:x-0.28,y0:0,z0:z-0.28,x1:x+0.28,y1:0.8,z1:z+0.28});}
     mesh(box(0.08,9,0.08),MAT.metal,11,4.5,0.08);mesh(box(0.08,9,0.08),MAT.metal,22.3,4.5,3.9);
     // windows in the buildings, a few lit
     for(let i=0;i<14;i++){const x=1+i*1.7,lit=rnd()<0.25;glow(0.8,1.1,lit?0x6a5a30:0x0b0d10,x,4.5+(i%3)*1.6,3.99,Math.PI);}
-    for(let i=0;i<7;i++){if(i===3||i===4)continue;const x=1+i*3.2;glow(0.8,1.1,rnd()<0.3?0x506070:0x0b0d10,x,5.2,0.01,0);}
+    for(let i=0;i<7;i++){if(i===3||i===4||i===6)continue;const x=1+i*3.2;glow(0.8,1.1,rnd()<0.3?0x506070:0x0b0d10,x,5.2,0.01,0);}
     // neon over a side door, and a sodium lamp
     sign(['OPEN 24'],1.2,0.32,18,3.0,3.98,Math.PI,'#ff3a4a','#100204',true);pointLight(18,2.6,3.4,0xff2a40,0.7,6);
     tubeLight(6,4.2,0.6,'flicker',0xffa24a,0.9,10);
+    // ----- the Sawman's door, the dead end, the back lots and the gate out -----
+    c2Lots(B,A,C);
     // ----- the courtyard and the payphone -----
     ground(8,-8,16,0,0,A);block(7.7,0,-8.3,8,9,-0.3,B);block(16,0,-8.3,16.3,9,-0.3,B);block(7.7,0,-8.3,16.3,9,-8,B);
     block(9,0,-7.6,10.2,0.7,-6.4,MAT.wood);block(10.3,0,-7.7,11.2,0.55,-7.0,MAT.wood);
@@ -3933,16 +4358,18 @@ CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spa
     pickup('note',3.1,1.33,3.55,'newspaper',null,{key:'post'});
     // ----- ticket hall (y -3.6) -----
     room(24,14,38,24,Y1,T,2.8);wallX(14,24,38,Y1,[[30,32.5]],2.8,T);wallZ(24,14,24,Y1,[],2.8,T);wallZ(38,14,24,Y1,[],2.8,T);wallX(24,24,38,Y1,[[34,36]],2.8,T);
-    for(let i=0;i<8;i++)block(29+i*0.62,Y1,18.6,29.35+i*0.62,Y1+1.0,19.0,MAT.metal);block(34.6,Y1,18.6,37.85,Y1+1.0,19.0,MAT.metal);
+    for(let i=0;i<6;i++)block(29+i*0.62,Y1,18.6,29.35+i*0.62,Y1+1.0,19.0,MAT.metal);block(34.6,Y1,18.6,37.85,Y1+1.0,19.0,MAT.metal);
     block(36.6,Y1,14.2,37.85,Y1+1.6,15.0,colMat(0x2a3440,{metalness:0.4}));glow(0.5,0.4,0x113322,36.59,Y1+1.25,14.6,-Math.PI/2);   // ticket machine
     sign(['LINE 4','ASHGROVE HILL','WEXLER ST.'],1.6,0.8,31.25,Y1+1.6,23.84,Math.PI,'#e8e8e0','#202a2a');
     // the booth (save room)
-    wallX(20,24,28.5,Y1,[[25.6,26.6]],2.8,MAT.metal);wallZ(28.5,20,24,Y1,[],2.8,MAT.metal);makeDoor(25.6,Y1,20,'x',1,{metal:true});
+    wallX(20,24,28.5,Y1,[[25.6,26.6]],2.8,MAT.metal);wallZ(28.5,20,24,Y1,[],2.8,MAT.metal);C2.booth=makeDoor(25.6,Y1,20,'x',1,{metal:true});
     block(24.2,Y1,22.9,28.3,Y1+0.85,23.85,MAT.wood);makeRecorder(26.2,Y1+0.9,23.3);
     pickup('tape',25.2,Y1+0.87,23.4,'cassette tape');pickup('tape',27.6,Y1+0.87,23.5,'cassette tape');pickup('battery',24.8,Y1+0.87,23.2,'AA battery');
     pickup('note',27.0,Y1+0.86,23.1,'service notice',null,{key:'rota'});
     const lamp=pointLight(26.4,Y1+1.9,22.6,0xffb070,1.0,5.5);mesh(new THREE.SphereGeometry(0.1,10,8),new THREE.MeshBasicMaterial({color:0xffc890}),26.4,Y1+1.35,23.4);
     tubeLight(31,Y1+2.78,17,'flicker',0xd8ffe8,0.8,9);tubeLight(31,Y1+2.78,21.5,'dead');pointLight(35,Y1+2.3,23.6,0x80a8ff,0.4,4.5);
+    // the shutters over the way in and the stairs (rolled up, for now); the fire axe on the west wall
+    C2.shut=[c2Shutter(30,32.5,14.13,Y1),c2Shutter(34,36,23.87,Y1)];c2AxeCase(Y1);C2.redL=[pointLight(26.5,Y1+2.5,17.5,0xff2414,0,10),pointLight(35.5,Y1+2.5,21.5,0xff2414,0,10),pointLight(31,Y1+2.5,15.2,0xff2414,0,8)];
     // ----- stairs down to the platform -----
     ramp(34,36,24,30,Y1,YP);block(33.7,YP,24,34,Y1+2.8,30,T);block(36,YP,24,36.3,Y1+2.8,30,T);block(33.7,Y1+2.8,24,36.3,Y1+3.0,30,MAT.ceil,false);
     // ----- platform (y -6) -----
@@ -3988,18 +4415,23 @@ CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spa
     pickup('morphine',20.0,-6.5,37.15,'morphine');
     tubeLight(20,-4.47,36,'flicker',0xd8ffe8,0.5,7);
     // ----- the things in the dark -----
-    makeTwitcher(12,0,-6,[new V3(12,0,-6),new V3(12,0,2),new V3(21,0,2),new V3(9.5,0,-4.5)]);
+    makeTwitcher(26.3,0,9,[new V3(26.3,0,9),new V3(26.3,0,5.2),new V3(28.8,0,9)]);
     makeTwitcher(20,-7.0,36,[new V3(14,-7.0,36),new V3(25.5,-7.0,36),new V3(8,YT,36),new V3(18,-7.0,36)]);
     // under the bus on the street; and two things lying under the floodwater, waiting for a splash
     makeEnemy('crawler',27,0,12.4,[new V3(27,0,12.4),new V3(26,0,7.5),new V3(28.5,0,3.5),new V3(34,0,9)]);
     makeEnemy('drowned',8.6,YT,35.3,[]);makeEnemy('drowned',10.4,YT,37.2,[],{yaw:-1.2});
+    // the Sawman: behind the door in the alley; or (once you've shut the gate on him) waiting above the ticket hall; or dead in it
+    {const f=P.flags;C2.chase=false;C2.fight=null;C2.armT=1.5;C2.armF=1.5;C2.farT=20;
+      if(f.c2_sawdead){const E=makeEnemy('sawman',30.2,Y1,20.6,[],{yaw:0.4});E.dead=true;E.deadT=5;E.mode='dead';C2.saw=E;}
+      else{const E=makeEnemy('sawman',4.6,0,5.6,[],{yaw:Math.PI});C2.saw=E;if(f.c2_sawgate){c2SawToHall(E);c2DoorDown();c2GateShut(true);}else sawSet(E,'lurk');}
+      if(f.c2_glass)c2Glass(true);}
     // ----- story -----
     trigger('c2_court',8,0,-8,16,-0.4,()=>sms('UNKNOWN','a phone is ringing. it\'s been ringing for years.'));
     trigger('c2_street',24,0,0,36,13,()=>sms('UNKNOWN','the street goes nowhere. it never fucking did. go under.'));
     trigger('c2_hall',24,Y1,14.5,38,24,()=>{stopRain();sms('UNKNOWN','they used to take this train up to the hospital on the hill.');});
     trigger('c2_booth',24,Y1,20.2,28.4,24,()=>sms('UNKNOWN','rest. the tape remembers.'));
     trigger('c2_plat',4,YP,30,40,34,()=>{dread=Math.max(dread,0.4);sms('UNKNOWN','the water carries sound. walk slow.');});
-    CH.rain=true;CH.rainCover=h=>h.y<-1.2||(h.x>29.9&&h.x<32.6&&h.z>9)||(h.z>7&&h.z<17&&((h.x>-52&&h.x<-42)||(h.x>-30&&h.x<-20)))||(h.x>-40&&h.x<-28&&h.z>-15&&h.z<-3);CH.killY=-14;
+    CH.rain=true;CH.rainCover=h=>h.y<-1.2||(h.x>3.4&&h.x<5.8&&h.z>4.3&&h.z<7)||(h.x>29.9&&h.x<32.6&&h.z>9)||(h.z>7&&h.z<17&&((h.x>-52&&h.x<-42)||(h.x>-30&&h.x<-20)))||(h.x>-40&&h.x<-28&&h.z>-15&&h.z<-3);CH.killY=-14;
     CH.step=dt=>{
       // the payphone rings until you answer it
       if(!P.flags.c2_vm){C2.ring-=dt;if(C2.ring<=0){C2.ring=3.2;const d=P.pos.distanceTo(new V3(15.8,0,-5.5));if(d<26&&ac){const v=0.16*Math.max(0.1,1-d/26);for(let k=0;k<2;k++){tone(now()+k*0.45,440,0.35,v,'square');tone(now()+k*0.45,480,0.35,v*0.8,'square');}}}}
@@ -4009,9 +4441,19 @@ CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spa
       const f=P.flags,ins=(id,pt,fl,fn)=>{if(f[fl])return;const i=heldNear(id,pt,0.24);if(i>=0){const p=XR.held[i];consumeProp(p);XR.held[i]=null;vrHaptic(i,0.8,100);fn();}};
       ins('fuse',C2.tfuse,'c2_tfuse',()=>c2fuseIn());ins('reverser',C2.trev,'c2_trev',()=>c2revIn());ins('key',C2.tkey,'c2_tkey',()=>c2keyIn());
       if((C2.chk-=dt)<=0){C2.chk=3;c2ensure();}
-      if(C2.gate&&C2.gate.t>=0){C2.gate.t+=dt;C2.gate.g.position.z=Math.min(1,C2.gate.t/2.2)*4;if(C2.gate.t>2.2)C2.gate.t=-1;}};
+      if(C2.gate&&C2.gate.t>=0){C2.gate.t+=dt;C2.gate.g.position.z=Math.min(1,C2.gate.t/2.2)*4;if(C2.gate.t>2.2)C2.gate.t=-1;}
+      // the Sawman: a chainsaw somewhere off in the rain; then the door, the chase, the gate; then the ticket hall
+      if(!f.c2_sawgate&&!C2.chase&&(C2.farT-=dt)<=0){C2.farT=40+rnd()*35;if(P.pos.x<-2)sawOne(null,'far',0.3);}
+      if(C2.armT>0)C2.armT-=dt;if(C2.armF>0)C2.armF-=dt;
+      if(C2.saw&&!f.c2_sawgate&&!C2.chase&&f.c2_gate&&C2.armT<=0&&state==='play'&&P.pos.y>-0.5&&P.pos.x>12.4&&P.pos.x<22.4&&P.pos.z>0.15&&P.pos.z<4)c2SawChase();
+      if(C2.chase&&!f.c2_sawgate&&state==='play'&&P.pos.x>32.9&&P.pos.x<35.1&&P.pos.z>-1.4&&P.pos.z<0.8)c2SawCut();
+      if(C2.saw&&f.c2_sawgate&&!f.c2_sawdead&&!C2.fight&&C2.armF<=0&&state==='play'&&P.pos.y<-2.5&&P.pos.y>-4.6&&P.pos.z>15.2&&P.pos.z<24&&P.pos.x>24.2&&P.pos.x<37.8)c2SawFight();
+      c2FightStep(dt);c2DoorStep(dt);for(const S of C2.shut||[])c2ShutterStep(S,dt);};
+    CH.onClear=()=>{if(C2.saw)sawEngOff(C2.saw);axqEnd();SAWB.adren=false;SAWB.drop=null;};
     CH.useHeld=(p,i)=>{const h={fuse:'The fuse goes in the panel on the train driver\'s desk.',reverser:'The reverser goes on the controller, on top of the train driver\'s desk.',key:'The master key goes in the keyhole on the train driver\'s desk.'}[p.id];if(!h)return false;vrToast(h,4);return true;};
-    CH.restore=()=>{const f=P.flags;for(let k=0;k<3;k++)if(f['c2_b'+k])c2breaker(k,true);if(f.c2_tfuse)c2fuseIn(true);if(f.c2_trev)c2revIn(true);if(f.c2_tkey)c2keyIn(true);c2ensure();if(f.c2_vm&&C2.rcv)C2.rcv.visible=false;if(P.pos.y<-1)stopRain();};}};
+    CH.restore=()=>{const f=P.flags;for(let k=0;k<3;k++)if(f['c2_b'+k])c2breaker(k,true);if(f.c2_tfuse)c2fuseIn(true);if(f.c2_trev)c2revIn(true);if(f.c2_tkey)c2keyIn(true);c2ensure();if(f.c2_vm&&C2.rcv)C2.rcv.visible=false;if(P.pos.y<-1)stopRain();
+      if(f.c2_sawgate){c2DoorDown();c2GateShut(true);}if(f.c2_glass)c2Glass(true);C2.armT=1.5;C2.armF=1.5;
+      if(f.c2_sawdead&&C2.saw){const E=C2.saw;sawUnrag(E);E.home.set(30.2,C2.Y1,20.6);E.pos.copy(E.home);E.dead=true;E.deadT=5;E.mode='dead';E.g.visible=true;E.sub=false;E.engOn=false;sawEngOff(E);cullLay(E.g,true);}};}};
 // ---------- CHAPTER 3: Ashgrove ----------
 // The hospital on the hill, years after it closed. Your intake form is still on file in the records office (memory: you
 // asked for help once). Your patient number opens the keypad to Ward B and the stairs down.
@@ -4755,7 +5197,8 @@ const VL={
   hurt:['Fuck!','Agh! Shit!','Oh, that\'s gonna scar. Good.','Ow. Rude.','Shit, shit, shit!'],
   lowhp:['I\'m leaking. That\'s fine. Everything\'s fine.','Morphine. Now. Before I start enjoying this.','Can\'t... keep... doing this...'],
   spot:['Oh good. Company.','Nope. Nope nope nope.','Hi. Please go away.','Here it comes. Lucky me.','Come on, then. I\'ve had worse dates.'],
-  spot_hush:['It\'s hiding from me. Why is it hiding? Why is that WORSE?'],pinwin:['Get OFF me! ...Fuck. Okay. Okay.'],pat_miss:['Ha. Floor: one. Freak: zero.'],spot_weeper:['Oh fuck, she\'s fast! Why is she fast?!'],spot_mimic:['That\'s not Sam. That is NOT fucking Sam!'],mimic:['Sam? Sam! What are you doing down here?'],weeper:['Someone\'s crying. Light off. Walk wide. Don\'t you dare be a hero.'],spot_drowned:['Something\'s in the water. Of course something\'s in the water.'],spot_crawler:['What the fuck is that? Actually, don\'t tell me.'],
+  spot_sawman:['He doesn\'t have a HEAD. Why does he need a CHAINSAW?!','No head. Chainsaw. Cool. Cool cool cool. RUN.'],saw_immune:['I shot him! I SHOT him! He doesn\'t care!','Nothing. Not even a flinch. Okay. New plan.'],
+  saw_gate:['Eat fence, you headless fuck.'],saw_dead:['Stay. Fucking. Down.'],axe_get:['A fire axe. Okay. Okay. Come here, then.'],spot_hush:['It\'s hiding from me. Why is it hiding? Why is that WORSE?'],pinwin:['Get OFF me! ...Fuck. Okay. Okay.'],pat_miss:['Ha. Floor: one. Freak: zero.'],spot_weeper:['Oh fuck, she\'s fast! Why is she fast?!'],spot_mimic:['That\'s not Sam. That is NOT fucking Sam!'],mimic:['Sam? Sam! What are you doing down here?'],weeper:['Someone\'s crying. Light off. Walk wide. Don\'t you dare be a hero.'],spot_drowned:['Something\'s in the water. Of course something\'s in the water.'],spot_crawler:['What the fuck is that? Actually, don\'t tell me.'],
   kill:['Stay down. You were never real anyway.','That one was for me.','Shh. Sleep.','Huh. That felt good. That\'s a bad sign.'],
   empty:['Empty. Shit!','Click. Great. Love that sound.','No, no, no... reload, reload!'],
   gun:['A gun. Finally, a way out. Of the building. I meant the building.','Okay. This\'ll do.','Hope I remember which end goes bang.'],knife:['Better than nothing.','Sharp. Good. Very good.'],
@@ -4842,7 +5285,7 @@ const clock=new THREE.Clock();let stepAcc=0,hbT=0,grainT=0,uiT=0,ENFRM=0;
 renderer.setAnimationLoop(()=>{try{frame();}catch(e){showErr(e);try{renderer.render(scene,camera);}catch(_){}}});
 function frame(){const dt=Math.min(clock.getDelta(),0.05);lightPoolStep();const wdt=dt*worldScale();unSway();if(P.place&&XR_ON())doPlace();fadeStep(dt);
   if(state==='play'&&!readerOpen)playStep(dt);else if(state==='play'&&XR_ON())xrInput(dt);
-  if(state==='cut'&&typeof cutStep==='function')cutStep(dt);
+  if(state==='cut'){if(typeof CUT2!=='undefined'&&CUT2.on)c2CutStep(dt);else if(typeof cutStep==='function')cutStep(dt);}
   if(state==='dead'&&XR_ON()){const g=XR.src[XR.right]&&XR.src[XR.right].gamepad;if(g&&g.buttons[0]&&g.buttons[0].pressed)restart();}
   doorStep(wdt);dropStep(wdt);goreStep(wdt);
   for(const L of LIGHTS){if(L.mode!=='flicker'||!L.L)continue;L.t-=dt;if(L.t<=0){L.t=rnd()<0.2?0.04+rnd()*0.08:0.3+rnd()*2.5;const on=rnd()<0.75;L.L.intensity=on?L.base*(0.6+rnd()*0.5):0;L.fix.material.emissiveIntensity=on?1.4:0.05;if(!on&&ac&&L.fix.position.distanceTo(rig.position)<8)nz(now(),0.05,4000,4,0.05);}}
