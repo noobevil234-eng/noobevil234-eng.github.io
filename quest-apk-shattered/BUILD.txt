@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 65: other players see your wrists turn, fingers close, body lean and step.
+# Shattered Static Quest app (Bubblewrap). Build for Update 65: the app asks for the microphone when it opens (voice chat).

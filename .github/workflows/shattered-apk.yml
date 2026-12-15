@@ -94,9 +94,12 @@ jobs:
           M=app/src/main/AndroidManifest.xml
           grep -q RECORD_AUDIO $M || sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' $M
           grep -n "uses-permission" $M
+      - name: Ask for the microphone when the app opens
+        working-directory: quest-apk-shattered
+        run: python3 mic_patch.py
       - name: Build the APK
         working-directory: quest-apk-shattered
-        run: bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json || (echo 'retrying the build once'; bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json)
+        run: bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json || (echo 'retrying the build once'; bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json) || (echo 'the microphone patch did not build: building without it'; for f in $(find app/src -name 'LauncherActivity.java.orig'); do mv "$f" "${f%.orig}"; done; bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json)
       - name: Publish the APK as a Release
         env:
           GH_TOKEN: ${{ github.token }}
