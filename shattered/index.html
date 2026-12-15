@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 71 · THE PATIENT</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 72 · MAP FIXES</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -4034,7 +4034,7 @@ function c1EastShaft(){const C=MAT.conc;
 // the west stairwell (x -5.6-0): one flight, 6 down to 5
 function c1WestShaft(){const C=MAT.conc;
   room(-5.6,8,0,10,16,C);room(-5.6,8,0,10,12,C);FLOORS.push({x0:-5.6,z0:0,x1:0,z1:2,y:14});block(-5.6,13.8,0,0,14,2,C,false);
-  ramp(-3.1,-0.6,8,2,16,14);ramp(-5.4,-3.3,2,8,14,12);block(-3.1,12,2,-0.6,13.9,8,C);block(-3.3,11.7,2,-3.1,18.8,8,C);block(-5.6,16,7.95,-3.1,17,8.1,MAT.metal);
+  ramp(-3.1,-0.12,8,2,16,14);   /* the upper flight now meets the wall: no strip beside it to fall through */ramp(-5.4,-3.3,2,8,14,12);block(-3.1,12,2,-0.6,13.9,8,C);block(-3.3,11.7,2,-3.1,18.8,8,C);block(-5.6,16,7.95,-3.1,17,8.1,MAT.metal);
   wallZ(-5.6,0,10,12,[],6.8,C);wallX(0,-5.6,0,12,[],6.8,C);wallX(10,-5.6,0,12,[],6.8,C);block(-5.6,18.8,0,0,19,10,MAT.ceil,false);block(-0.1,14.8,0,0.1,16,10.4,C);
   tubeLight(-2.8,18.7,9,'flicker',0xffd9a0,0.5,6);tubeLight(-2.8,14.7,9,'dead');}
 // one of the lower floors: the corridors round the lift core, a flat to the south-west and three along the north side.
@@ -4207,7 +4207,7 @@ function c2Town(){const B=xmat('brick'),A=xmat('asphalt'),C=MAT.conc,TL=MAT.tile
   block(-13,0,5.6,-10.6,0.9,5.8,colMat(0xd06010,{roughness:0.6}));for(const x of [-12.9,-10.7])block(x,0,5.5,x+0.08,0.9,5.9,MAT.metal);if(!P.flags.got_hammer){const hm=pickup('hammer',-11.8,0.06,6.15,'sledgehammer');hm.m.rotation.set(0,Math.PI/2+0.2,Math.PI/2);}pickup('morphine',-36,0.97,-14.4,'morphine');
   // what's out in the rain with you
   makeTwitcher(-30,0,2,[new V3(-55,0,2),new V3(-5,0,2.5),new V3(-34,0,1)]);makeTwitcher(-36,0,-9.5,[new V3(-38.5,0,-9.5),new V3(-30,0,-6),new V3(-31,0,-13)]);
-  makeEnemy('crawler',-18,0,1.5,[new V3(-18,0,1.5),new V3(-12,0,4.5),new V3(-24,0,-1)]);makeEnemy('hush',-25,0,14.5,[new V3(-28.5,0,14.8),new V3(-21.5,0,14.8)]);makeEnemy('drowned',-44,0,-8.5,[]);
+  makeEnemy('crawler',-18,0,1.5,[new V3(-18,0,1.5),new V3(-12,0,4.5),new V3(-24,0,-1)]);makeEnemy('hush',-25,0,14.5,[new V3(-28.5,0,14.8),new V3(-21.5,0,14.8)]);makeEnemy('drowned',-45.1,0,-9.6,[]);   // (it used to stand inside a crate)
   makeEnemy('weeper',-42.3,0,-12.9,[],{yaw:2.6});trigger('c2_weep',-50,0,-14,-36,1.5,()=>sms('UNKNOWN','hear that? someone crying in the park. leave her alone. trust me. leave her the fuck alone.'));
 trigger('c2_gate',-8,0,-3,0,7,()=>{if(!P.flags.c2_gate)sms('UNKNOWN','the gate\'s dead. the whole street is. go and make yourself useful for once.');});c2Posters();}
 // posters pasted up and down Wexler St.: [file, x, z, facing, width/height]
@@ -4240,6 +4240,7 @@ function c2Fence(x0,z0,x1,z1,h,solid){if(!C2CT.t)C2CT.t=chainTex();const L=Math.
   mesh(box(L,0.04,0.04),MAT.metal,(x0+x1)/2,h,(z0+z1)/2).rotation.y=ry;for(let k=0;k<3;k++){const w=mesh(new THREE.CylinderGeometry(0.007,0.007,L,4),MAT.dark,(x0+x1)/2,h+0.1+k*0.09,(z0+z1)/2);w.rotation.set(0,ry,Math.PI/2);}
   if(solid!==false)WALLS.push({x0:Math.min(x0,x1)-0.06,y0:0,z0:Math.min(z0,z1)-0.06,x1:Math.max(x0,x1)+0.06,y1:h+0.4,z1:Math.max(z0,z1)+0.06});return m;}
 function c2Lots(B,A,C){
+  ground(16.3,-0.35,36,0.05,0,C);   // the seam between the alley and the lots: it had no floor (strips you could fall through)
   // the steel door in the alley's north wall, and the cupboard of a room behind it where he waits, idling
   ground(3.7,4.3,5.5,6.7,0,C);block(3.4,0,4.3,3.7,2.6,6.7,B);block(5.5,0,4.3,5.8,2.6,6.7,B);block(3.4,0,6.7,5.8,2.6,7.0,B);block(3.4,2.6,4.3,5.8,2.8,7.0,MAT.ceil,false);pointLight(4.6,2.3,5.8,0xff3020,0.3,4);
   const dg=new THREE.Group();dg.position.set(4.6,0,4.03);LVL.add(dg);const dm=colMat(0x2b3431,{metalness:0.5,roughness:0.62});gbox(dg,1.16,2.16,0.06,dm,0,1.08,0.03);
@@ -6095,6 +6096,7 @@ function wingBuild(n){const W=WING[n],{ox,oz,Y}=W,M=wingMats(W.theme),H=3,X=x=>o
   if(W.theme==='pump'){const wt=mesh(new THREE.PlaneGeometry(24,13),new THREE.MeshStandardMaterial({color:0x1a2a2a,transparent:true,opacity:0.55,roughness:0.05,metalness:0.3}),X(12),Y+0.04,Z(6.5));wt.rotation.x=-Math.PI/2;}   // shallow water over the whole floor
   // the high shelf in room B (the piece up there needs a reach), and a cabinet in D
   blk(15.6,1.95,4.1,17.4,2.05,4.9,M.trim);blk(13.2,0,12.0,14.8,1.1,12.9,M.trim);
+  FLOORS.push({x0:X(15.6),z0:Z(4.1),x1:X(17.4),z1:Z(4.9),y:Y+2.05},{x0:X(13.2),z0:Z(12.0),x1:X(14.8),z1:Z(12.9),y:Y+1.1});   // things can rest on the shelf and the cabinet
   // the pieces (unless they're already in the gate, or you have them)
   const have=P.flags['wp'+n]||0;let k=0;for(const [x,y,z,rm] of WING_PIECES){if(k++<have)continue;pickup(W.piece,X(x),Y+y,Z(z),W.pname);}
   // notes
@@ -6127,6 +6129,17 @@ function wingDone(n){if(!wingOn(n))return;P.flags['wing'+n]=true;FADE.to=1;state
 for(const n of [3,6,4]){const C=CHAPTERS[n],_b=C.build;C.build=function(){const r=_b.apply(this,arguments);if(wingOn(n))try{wingBuild(n);}catch(e){showErr(e);}return r;};}
 {const _lc=loadChapter;loadChapter=function(n){const r=_lc.apply(this,arguments);if(wingOn(n)&&!MODE.loading)wingEnter(n);return r;};}
 {const _ps=playStep;playStep=function(dt){_ps(dt);try{wingStep(dt);}catch(e){showErr(e);}};}
+
+// ==================== DOOR FRAMES ====================
+// A door's panel is 4 cm narrower than its doorway and stops 4.5 cm under the lintel: from some angles you could see
+// slivers of whatever's behind it (the void, behind a locked door). Every door gets a frame that covers them.
+const DOORFR={wood:null,metal:null};
+function doorFrame(D){if(!D||!D.pivot||D.frame)return;const metal=D.panel&&D.panel.material===MAT.metal;
+  const m=metal?(DOORFR.metal||(DOORFR.metal=colMat(0x3a3e42,{metalness:0.55,roughness:0.5}))):(DOORFR.wood||(DOORFR.wood=colMat(0x2c2018,{roughness:0.75})));
+  const fr=new THREE.Group();fr.position.copy(D.pivot.position);fr.rotation.y=D.base||0;const y0=(D.y!=null?D.y:D.pivot.position.y)-D.pivot.position.y;
+  for(const x of [0.02,D.w-0.02]){const j=new THREE.Mesh(box(0.05,2.12,0.32),m);j.position.set(x,y0+1.06,0);fr.add(j);}
+  const h=new THREE.Mesh(box(D.w+0.06,0.07,0.32),m);h.position.set(D.w/2,y0+2.085,0);fr.add(h);LVL.add(fr);D.frame=fr;}
+{const _md=makeDoor;makeDoor=function(){const D=_md.apply(this,arguments);try{doorFrame(D);}catch(e){showErr(e);}return D;};}
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';

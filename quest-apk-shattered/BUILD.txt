@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 71: the patient hides and strikes from behind; no more drifting with a weapon out.
+# Shattered Static Quest app (Bubblewrap). Build for Update 72: map gaps fixed (fall-through strips, door slivers, a monster in a crate).
