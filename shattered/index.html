@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 50 · THE LINE</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 51 · TOP FLOOR</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -135,9 +135,9 @@ function tubeLight(x,y,z,mode,color=0xbfd8ff,inten=1.1,dist=7){const fix=mesh(bo
 function addInter(o){INTER.push(o);return o;}
 
 // ---------- the building ----------
-const L4=8,L2=4,L0=0;
+const L4=20,L2=4,L0=0;   // your floor is the top one (7); 6, 5 and 4 in between are built in c1Floors
 function buildLevel(){
- // --- Flat 4B ---
+ // --- Flat 7B (yours, on the top floor) ---
  room(0,0,10,8,L4);
  wallX(0,0,10,L4);wallZ(0,0,8,L4);wallZ(10,0,8,L4);wallX(8,0,10,L4,[[7.5,8.5]]);
  wallX(4.5,0,5,L4,[[4.1,4.95]]);wallZ(5,0,4.5,L4);wallX(4.5,5,10,L4,[[6,9]]);wallZ(4,4.5,8,L4,[[6,6.9]]);
@@ -158,25 +158,20 @@ function buildLevel(){
  wallX(10.4,0,22.4,L4,[[3.5,4.5],[11.5,12.5]]);wallZ(0,8,10.4,L4);wallX(8,10,20,L4);wallZ(20,0,8,L4);wallX(0,20,22.4,L4);wallZ(22.4,0,10.4,L4,[[0.5,1.5]]);
  block(10.15,L4,0.15,19.85,L4+2.8,7.85,MAT.wall);
  tubeLight(3,L4+2.78,9.2,'dead');tubeLight(9,L4+2.78,9.2,'dead');tubeLight(15,L4+2.78,9.2,'flicker');tubeLight(21.2,L4+2.78,4,'dead');
- // --- 4A (junk) and 4C (Mrs. Lund) ---
+ // --- 7A (junk) and 7C (Mrs. Lund) ---
  room(0,10.4,8,16,L4);wallX(16,0,16,L4);wallZ(0,10.4,16,L4);wallZ(8,10.4,16,L4);
  block(0.3,L4,14,3,L4+1.2,15.8,MAT.fabric);block(5,L4,12,6.2,L4+0.8,13.2,MAT.wood);block(6.5,L4,14.8,7.8,L4+2,15.8,MAT.wood);
  room(8,10.4,16,16,L4);wallZ(16,10.4,16,L4);
  block(13.5,L4,14,15.8,L4+0.45,15.8,MAT.wood);block(13.55,L4+0.45,14.05,15.75,L4+0.6,15.75,MAT.fabric,false);
  block(9,L4,14.6,10.4,L4+0.75,15.6,MAT.wood);mesh(box(0.25,0.08,0.18),MAT.dark,9.5,L4+0.8,15.1);   // old phone on the table
  block(8.2,L4,11,9.4,L4+0.9,12.6,MAT.fabric);
- // --- stairwell ---
- room(22.4,0,28,2,L4,MAT.conc);FLOORS.push({x0:22.4,z0:8,x1:28,z1:10,y:6});block(22.4,5.8,8,28,6,10,MAT.conc,false);
- ramp(22.6,25.1,2,8,L4,6);ramp(25.3,27.8,8,2,6,L2);
- block(22.4,L2,2,25.1,L2+1.9,8,MAT.conc);block(25.1,L4,1.9,28,L4+1.0,2.05,MAT.metal);   // solid under the first flight; rail so you can't drop onto the lower flight
- room(22.4,0,28,2,L2,MAT.conc);block(25.1,L2-0.3,2,25.3,L4+2.8,8,MAT.conc);
- wallZ(28,0,10,L2,[],6.8,MAT.conc);wallX(10,22.4,28,L2,[],6.8,MAT.conc);wallX(0,22.4,28,L2,[],6.8,MAT.conc);wallZ(22.4,0,10,L2,[[0.5,1.5]],2.8,MAT.conc);wallZ(22.4,2,10,6.8,[],2.0,MAT.conc);
- block(22.4,L4+2.8,0,28,L4+3,10,MAT.ceil,false);
- tubeLight(26.5,L4+2.7,1,'flicker',0xffd9a0,0.7,6);
+ // --- the stairwells and the floors between yours and the laundry (see c1Floors) ---
+ c1EastShaft();c1WestShaft();c1Floors();
  // --- laundry (floor 2) with the back service stairs down to the lobby ---
  room(13.6,0,22.4,8,L2,MAT.tile);block(12,L2+2.8,0,13.6,L2+3,8,MAT.ceil,false);
  wallX(0,12,22.4,L2);wallX(8,12,22.4,L2);wallZ(12,0,8,L2);
- ramp(12.2,13.5,7,1,L2,L0);room(12,7,13.6,8,L2,MAT.conc);block(13.6,L0,0,13.75,L2+0.9,7,MAT.metal);   // railing
+ ramp(12.2,13.5,7,1,L2,L0);room(12,7,13.6,8,L2,MAT.conc);block(13.6,L2-0.2,0,13.75,L2+0.9,7,MAT.metal);   // railing (only up at the laundry: underneath, the lobby carries on)
+ block(12.2,L0,5.5,13.5,L0+2.9,7,MAT.conc);block(12.2,L0,3.5,13.5,L0+1.5,5.5,MAT.conc);   // the space under the service stairs is boxed in
  for(let i=0;i<4;i++){block(15.2+i*1.6,L2,7.05,16.6+i*1.6,L2+0.95,7.85,MAT.white);mesh(new THREE.CylinderGeometry(0.28,0.28,0.04,20),MAT.dark,15.9+i*1.6,L2+0.6,7.03).rotation.x=Math.PI/2;}
  for(let i=0;i<3;i++)block(15.2+i*1.6,L2,4.2,16.6+i*1.6,L2+0.95,5.0,MAT.white);
  block(20.2,L2,0.2,22.2,L2+1.0,0.9,MAT.wood);
@@ -206,7 +201,7 @@ function buildLevel(){
  // dim cool-blue lights at the way-out points (front door, stairwell, save room) so you can find your way
  for(const [x,y,z] of [[8.7,L0+2.1,4.6],[21.8,L4+2.2,1.0],[19.0,L0+2.2,6.5]]){const l=new THREE.PointLight(0x80a8ff,0.4,4.5,2);l.position.set(x,y,z);LVL.add(l);}
  const strip=new THREE.MeshBasicMaterial({color:0x34507a,fog:true});
- for(const D of DOORS){const fr=new THREE.Group();fr.position.copy(D.pivot.position);fr.rotation.y=D.base;LVL.add(fr);const st=new THREE.Mesh(box(D.w*0.8,0.025,0.02),strip);st.position.set(D.w/2,2.16,0.17);fr.add(st);const st2=st.clone();st2.position.z=-0.17;fr.add(st2);}
+ for(const D of DOORS){const fr=new THREE.Group();fr.position.copy(D.pivot.position);fr.rotation.y=D.base;LVL.add(fr);const st=new THREE.Mesh(box(D.w*0.8,0.025,0.02),strip);st.position.set(D.w/2,D.y+2.16-D.pivot.position.y,0.17);fr.add(st);const st2=st.clone();st2.position.z=-0.17;fr.add(st2);gmerge(fr);}
 }
 // ---------- room details: baseboards, outlets, light switches, pictures, counter clutter ----------
 // All merged into ONE mesh with vertex colours (one draw call), so it costs almost nothing on the Quest.
@@ -254,9 +249,11 @@ function detailRooms(){const parts=[];const UPV=new V3(0,1,0);
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));
   const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.7}));m.receiveShadow=true;LVL.add(m);return parts.length;}
 // ---------- doors ----------
+const DOORKG=new THREE.SphereGeometry(0.035,10,8),DOORLG=new THREE.BoxGeometry(0.1,0.018,0.018);
 function makeDoor(x,y,z,axis,w,o){const pivot=new THREE.Group();pivot.position.set(x,y,z);LVL.add(pivot);
   const panel=new THREE.Mesh(box(w-0.04,2.05,0.06),o.metal?MAT.metal:MAT.door);panel.position.set(w/2,1.03,0);panel.castShadow=true;pivot.add(panel);
-  const knob=new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8),MAT.metal);knob.position.set(w-0.12,1.0,0.06);pivot.add(knob);const k2=knob.clone();k2.position.z=-0.06;pivot.add(k2);const lever=new THREE.Mesh(box(0.1,0.018,0.018),MAT.metal);lever.position.set(w-0.17,1.0,0.085);pivot.add(lever);const lv2=lever.clone();lv2.position.z=-0.085;pivot.add(lv2);
+  const hg=new THREE.Group();pivot.add(hg);for(const sz of [1,-1]){const k=new THREE.Mesh(DOORKG,MAT.metal);k.position.set(w-0.12,1.0,0.06*sz);hg.add(k);const l=new THREE.Mesh(DOORLG,MAT.metal);l.position.set(w-0.17,1.0,0.085*sz);hg.add(l);}gmerge(hg);
+  const knob=new THREE.Object3D();knob.position.set(w-0.12,1.0,0.06);pivot.add(knob);const k2=new THREE.Object3D();k2.position.set(w-0.12,1.0,-0.06);pivot.add(k2);
   if(axis==='z')pivot.rotation.y=-Math.PI/2;
   const D={pivot,panel,knob,knob2:k2,grab:null,w,axis,base:pivot.rotation.y,ang:(o.ajar||0),target:(o.ajar||0),locked:!!o.locked,front:!!o.front,msg:o.msg||null,y};
   DOORS.push(D);addInter({door:D,get pos(){return knob.getWorldPosition(new V3());},r:0.6,get label(){return D.locked?(D.front?'Front door':'Locked'):(D.target>0.5?'Close door':'Open door');},act:()=>useDoor(D)});return D;}
@@ -2449,7 +2446,7 @@ function setupStory(){
   pickup('tape',21.3,L0+0.82,9.3,'cassette tape');pickup('tape',10.6,L0+0.86,9.72,'cassette tape');
   // cassette recorder: save
   makeRecorder(20.5,L0+0.85,9.3);
-  trigger('corr',0,L4,8.1,22.4,10.4,()=>sms('UNKNOWN','Mrs. Lund in 4C always kept the code by the phone.'));
+  trigger('corr',0,L4,8.1,22.4,10.4,()=>sms('UNKNOWN','Mrs. Lund in 7C always kept the code by the phone.'));
   trigger('flat4c',8,L4,10.5,16,16,()=>{dread=Math.max(dread,0.3);});
   trigger('stairs',22.4,L4,0,28,2,()=>{});
   trigger('laundry',13.6,L2,0,22.4,8,()=>{stinger();dread=Math.max(dread,0.4);sms('UNKNOWN','it can\'t see you in the dark. it can hear you breathe, so shut the fuck up.');});
@@ -2458,8 +2455,10 @@ function setupStory(){
   EXIT.try=()=>{if(!P.flags.ch1_stair_open)return;endChapter();};EXIT.door.locked=true;
   // the first Twitcher, behind the dryers
   makeTwitcher(21.4,L2,6.3,[new V3(19.5,L2,6.2),new V3(16,L2,3.2),new V3(19.8,L2,2.5),new V3(15,L2,6)]);
-  // something crawls around in 4A, among the junk
+  // something crawls around in 7A, among the junk
   makeEnemy('crawler',4,L4,13.4,[new V3(4,L4,13.4),new V3(1.5,L4,11.5),new V3(6.8,L4,11.2)]);
+  // the floors between yours and the laundry: their things, their locks, what lives there
+  c1FloorsStory();
   spawnLoot(1);}
 function endChapter(){goChapter(2);}
 function die(){P.dead=true;state='dead';stinger();document.exitPointerLock&&document.exitPointerLock();$('#ctitle').textContent='YOU DIED';$('#ctext').textContent=save0()?'The tape rewinds.':'The page tears. It starts again.';$('#cbtn').textContent=save0()?'LOAD LAST TAPE':'TRY AGAIN';$('#card').style.display='flex';
@@ -2647,7 +2646,7 @@ function endGame(kind){state='end';const C=kind==='morning';
   try{const e=JSON.parse(localStorage.getItem('shattered_endings')||'[]');if(!e.includes(kind))e.push(kind);localStorage.setItem('shattered_endings',JSON.stringify(e));localStorage.removeItem(SKEY);}catch(_){}
   setTimeout(()=>{if(state==='end')showCard('PLAY AGAIN?','',['A new story starts in a moment.','(Your ending has been remembered.)'],5);},17000);
   setTimeout(()=>{FADE.to=1;},20000);setTimeout(()=>{const s=XR_ON()?renderer.xr.getSession():null;try{if(s)s.end();}catch(_){}setTimeout(()=>location.reload(),900);},23500);}
-CHAPTERS[1]={name:'The Apartment Block',spawn:new V3(1.1,L4,2.8),yaw:-0.52,nav:{x0:-1,z0:-1,w:31,h:18},env:ENV1,
+CHAPTERS[1]={name:'The Apartment Block',spawn:new V3(1.1,L4,2.8),yaw:-0.52,nav:{x0:-7,z0:-1,w:37,h:18},env:ENV1,
   build(){buildLevel();detailRooms();buildKeypad(22.25,L4+1.25,1.85,-Math.PI/2,'0413',()=>{P.flags.ch1_stair_open=true;sms('UNKNOWN','down is the only way out. it always fucking was.');});setupStory();}};
 // ==== CHAPTERS 2-5 ====
 // ================= CHAPTERS 2-5 =================
@@ -3084,6 +3083,127 @@ function propLoad(p,w){if(GUN[p.id]){gunSetMag(p,w.mag==null?null:w.mag);p.gun.c
 // picking one up (from the floor, the bag, the holster or the sling): get it ready and show how it works (the first time)
 const _hold1=holdProp;holdProp=function(p,i){p.holster=false;p.sling=false;_hold1(p,i);if(GUN[p.id])gunInit(p);if(GUN[p.id]||MAGOF[p.id])gunTip(p);};
 const _uh1=useHeld;useHeld=function(i){const p=XR.held[i];if(p&&p.gun){const G=p.gun;if(G.bq>0)return;if(fireGun(p,i)&&G.mode==='burst')G.bq=2;return;}if(p&&MAGOF[p.id]){vrToast((p.id==='pmag'?'Pistol':'Rifle')+' magazine: '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds.',3);return;}return _uh1(i);};
+// ---------- chapter 1, taller: you live on the top floor now, and you fight your way down ----------
+// 7 (y 20) your flat and Mrs. Lund's: the stairwell code is by her phone (as before).
+// 6 (y 16) burned out. The east stairs below it have come down; the west fire door is chained: bolt cutters in the
+//   janitor's closet (6D), the closet key in burned-out 6B.
+// 5 (y 12) no lights at all, and the things that hunt by sound. The east stairwell door has a four-dial lock; one digit on
+//   each of four calendar scraps in 5A, 5B, 5C and 5D.
+// 4 (y 8) the gate across the stairs down is padlocked. The caretaker in 4D has the key.
+// Then the laundry (y 4) and the lobby (y 0), as before.
+const C1={};
+PAPERS.cal1={lines:['a scrap of a calendar page,','one day circled in red.','on the back: "FIRST: 3"']};
+PAPERS.cal2={lines:['a scrap of a calendar page.','on the back: "SECOND: 1"','(it smells of smoke)']};
+PAPERS.cal3={lines:['a scrap of a calendar page.','on the back: "THIRD: 0"','someone wrote "don\'t" over and over']};
+PAPERS.cal4={lines:['a scrap of a calendar page.','on the back: "FOURTH: 5"','the 31st. the day you stopped answering.']};
+PAPERS.care={lines:['CARETAKER - 4D','Stair gate locked after 10 pm.','Key on the board inside my door.','(Residents: STOP KNOCKING.)']};
+// the east stairwell (x 22.4-28): flights 7>6, 5>4 and 4>2. The one from 6 down to 5 has collapsed.
+function c1EastShaft(){const C=MAT.conc;
+  for(const Y of [20,16,12,8,4]){room(22.4,0,28,2,Y,C);block(22.35,Y+2.8,0,22.45,Y+4,10,C);}
+  wallZ(22.4,0,10,4,[[0.5,1.5]],2.8,C);
+  wallZ(28,0,10,4,[],18.8,C);wallX(10,22.4,28,4,[],18.8,C);wallX(0,22.4,28,4,[],18.8,C);block(22.4,22.8,0,28,23,10,MAT.ceil,false);
+  for(const T of [20,12,8]){FLOORS.push({x0:22.4,z0:8,x1:28,z1:10,y:T-2});block(22.4,T-2.2,8,28,T-2,10,C,false);
+    ramp(22.6,25.1,2,8,T,T-2);ramp(25.3,27.8,8,2,T-2,T-4);
+    if(T===12)block(22.4,T-2.3,2,25.1,T-2.1,8,C,false);else block(22.4,T-4,2,25.1,T-4+1.9,8,C);block(25.1,T-4.3,2,25.3,T+2.8,8,C);   // (under 5's flight is 4's: headroom, not concrete)
+    if(T!==8)block(25.1,T,1.9,28,T+1.0,2.05,MAT.metal);   // (a rail where nothing comes down from above)
+    tubeLight(26.5,T+2.7,1,T===12?'dead':'flicker',0xffd9a0,0.6,6);}
+  // floor 6: where the flight down should be there's a heap of concrete and bent rebar, floor to ceiling
+  block(22.4,16,2,25.1,18.8,2.35,C);for(let i=0;i<7;i++){const x=22.5+rnd()*2.0,z=1.62+rnd()*0.15;block(x,16,z,x+0.25+rnd()*0.45,16.12+rnd()*0.4,2.0,C);}
+  for(let i=0;i<4;i++){const r=mesh(new THREE.CylinderGeometry(0.012,0.012,1.4,5),MAT.metal,22.8+i*0.6,17.2,2.3);r.rotation.set(0.6+rnd()*0.6,0,rnd()-0.5);}
+  tubeLight(26.5,18.7,1,'dead');}
+// the west stairwell (x -5.6-0): one flight, 6 down to 5
+function c1WestShaft(){const C=MAT.conc;
+  room(-5.6,8,0,10,16,C);room(-5.6,8,0,10,12,C);FLOORS.push({x0:-5.6,z0:0,x1:0,z1:2,y:14});block(-5.6,13.8,0,0,14,2,C,false);
+  ramp(-3.1,-0.6,8,2,16,14);ramp(-5.4,-3.3,2,8,14,12);block(-3.1,12,2,-0.6,13.9,8,C);block(-3.3,11.7,2,-3.1,18.8,8,C);block(-5.6,16,7.95,-3.1,17,8.1,MAT.metal);
+  wallZ(-5.6,0,10,12,[],6.8,C);wallX(0,-5.6,0,12,[],6.8,C);wallX(10,-5.6,0,12,[],6.8,C);block(-5.6,18.8,0,0,19,10,MAT.ceil,false);block(-0.1,14.8,0,0.1,16,10.4,C);
+  tubeLight(-2.8,18.7,9,'flicker',0xffd9a0,0.5,6);tubeLight(-2.8,14.7,9,'dead');}
+// one of the lower floors: the corridors round the lift core, a flat to the south-west and three along the north side.
+// Only the doors that matter are real doors; the rest are open doorways (cheaper to draw, and you can see what's coming).
+function c1Floor(Y,o){const fm=o.fm||MAT.floor;
+  room(0,0,10,8,Y,fm);room(0,8,22.4,10.4,Y,MAT.floor);room(20,0,22.4,8,Y,MAT.floor);room(0,10.4,8,16,Y,fm);room(8,10.4,16,16,Y,fm);room(16,10.4,22.4,16,Y,fm);
+  wallX(0,0,10,Y);wallZ(0,0,8,Y);wallZ(10,0,8,Y);wallX(8,0,10,Y,[[7.5,8.5]]);wallX(8,10,20,Y);wallZ(20,0,8,Y);wallX(0,20,22.4,Y);wallZ(22.4,0,10.4,Y,[[0.5,1.5]]);
+  wallZ(0,8,10.4,Y,o.west?[[8.5,9.5]]:[]);wallX(10.4,0,22.4,Y,[[3.5,4.5],[11.5,12.5],[18.5,19.5]]);
+  wallX(16,0,22.4,Y);wallZ(0,10.4,16,Y);wallZ(8,10.4,16,Y);wallZ(16,10.4,16,Y);wallZ(22.4,10.4,16,Y);
+  block(10.15,Y,0.15,19.85,Y+2.8,7.85,MAT.wall);
+  const D={};for(const [k,args] of Object.entries(o.doors||{}))D[k]=makeDoor(...args);return D;}
+function c1Floors(){const ch=colMat(0x161311,{roughness:0.96}),soot=new THREE.MeshBasicMaterial({color:0x050404,transparent:true,opacity:0.7,depthWrite:false,fog:true});
+  const scorch=(x,y,z,w,h,ry,flat)=>{const m=mesh(new THREE.PlaneGeometry(w,h),soot,x,y,z);if(flat)m.rotation.x=-Math.PI/2;else m.rotation.y=ry||0;m.receiveShadow=false;return m;};
+  // ----- 6: burned out -----
+  const Y6=16;C1.d6=c1Floor(Y6,{west:true,fm:MAT.floor,doors:{W:[0,Y6,8.5,'z',1,{metal:true,locked:true,msg:'The fire door is chained shut. You\'d need something to cut through the chain.'}],
+    J:[18.5,Y6,10.4,'x',1,{locked:true,metal:true,msg:'JANITOR. Locked. Of course it\'s fucking locked.'}],A:[3.5,Y6,10.4,'x',1,{ajar:0.2}],E:[22.4,Y6,0.5,'z',1,{metal:true,ajar:0.6}]}});
+  block(0.2,Y6,0.2,2.1,Y6+0.45,2.2,ch);block(2.5,Y6,2.8,4.1,Y6+0.75,4.2,ch);block(5.2,Y6,0.2,9.8,Y6+0.9,0.8,ch);block(8.6,Y6,5.5,9.8,Y6+1.9,7.8,ch);block(3.4,Y6,6.2,5.4,Y6+0.5,7.6,ch);
+  for(const [x,z] of [[2,1.5],[5,4],[8,2.5],[3.2,6.8]])scorch(x,Y6+0.012,z,2.2+rnd(),1.8+rnd(),0,true);for(const [x,z] of [[4,9.2],[12,9.2],[17,9.6]])scorch(x,Y6+0.012,z,1.6,1.2,0,true);
+  for(const x of [2,6,14])scorch(x,Y6+1.6,10.37,1.8,1.6,Math.PI);scorch(5,Y6+1.4,0.17,3,2,0);
+  block(0.2,Y6,13.8,2.4,Y6+0.75,15.8,MAT.wood);block(5.5,Y6,14.2,7.8,Y6+0.45,15.8,MAT.wood);block(5.55,Y6+0.45,14.25,7.75,Y6+0.6,15.75,MAT.fabric,false);   // 6A: a spare room
+  pointLight(3.5,Y6+2.0,13.2,0xffb070,0.7,5.5);mesh(new THREE.SphereGeometry(0.1,10,8),new THREE.MeshBasicMaterial({color:0xffc890}),2.1,Y6+0.86,14.1);
+  block(8.4,Y6,14,11,Y6+0.3,15.8,MAT.fabric);block(12.5,Y6,10.7,15.8,Y6+0.4,12.4,MAT.fabric);   // 6C: mattresses, the nest
+  block(21.5,Y6,10.6,22.3,Y6+1.8,15.8,MAT.metal);block(16.2,Y6,15.1,18.6,Y6+0.9,15.9,MAT.wood);mesh(new THREE.CylinderGeometry(0.18,0.15,0.35,12),colMat(0x6a5a20),19.5,Y6+0.18,15.4);   // 6D: the janitor's closet
+  C1.chain=new THREE.Group();LVL.add(C1.chain);for(let i=0;i<7;i++){const l=new THREE.Mesh(new THREE.TorusGeometry(0.035,0.01,5,8),MAT.dark);l.position.set(0.09,Y6+1.0+Math.sin(i*0.9)*0.05,8.62+i*0.11);l.rotation.y=i%2?Math.PI/2:0;C1.chain.add(l);}
+  const pl=mesh(box(0.06,0.09,0.03),MAT.metal,0.1,Y6+0.95,9.0);C1.chain.attach(pl);
+  tubeLight(6,Y6+2.78,9.2,'flicker',0xffd0a0,0.5,7);tubeLight(15,Y6+2.78,9.2,'dead');tubeLight(21.2,Y6+2.78,4,'dead');
+  sign(['6D','JANITOR'],0.5,0.3,19,Y6+2.3,10.37,Math.PI,'#d8d0b0','#202020');
+  // ----- 5: no lights -----
+  const Y5=12;C1.d5=c1Floor(Y5,{west:true,doors:{E:[22.4,Y5,0.5,'z',1,{metal:true,locked:true,msg:'Locked. There\'s a lock with four number dials next to it.'}],B:[7.5,Y5,8,'x',1,{ajar:0.4}]}});
+  block(0.3,Y5,0.3,3.2,Y5+0.5,1.3,MAT.fabric);block(1,Y5,3,2.6,Y5+0.45,4.2,MAT.wood);block(6,Y5,0.2,9.8,Y5+0.9,0.8,MAT.wood);   // 5B: sofa, coffee table, kitchen
+  block(0.3,Y5,14,2.4,Y5+0.5,15.8,MAT.wood);block(5,Y5,11,6.6,Y5+0.75,12.2,MAT.wood);   // 5A
+  block(10.5,Y5,12.2,13.5,Y5+0.76,13.6,MAT.wood);for(const [x,z] of [[10.2,12.9],[13.8,12.9]])block(x-0.22,Y5,z-0.22,x+0.22,Y5+0.45,z+0.22,MAT.wood);   // 5C: dining table
+  block(16.3,Y5,15.1,22.1,Y5+0.9,15.8,MAT.wood);block(20.8,Y5,11,22.1,Y5+1.9,12.5,MAT.white);   // 5D: kitchen, fridge
+  for(const [x,z] of [[4,9.2],[13,9.2],[21.2,4]])tubeLight(x,Y5+2.78,z,'dead');
+  C1.dial=dialLock(22.25,Y5+1.25,2.15,-Math.PI/2,'3105',()=>{P.flags.c1_dial=true;C1.d5.E.locked=false;C1.d5.E.msg=null;click();tone(now(),300,0.15,0.12,'square');sms('UNKNOWN','the thirty-first of may. you remembered. you just didn\'t pick up.');});
+  // ----- 4: the caretaker -----
+  const Y4=8;C1.d4=c1Floor(Y4,{doors:{D:[18.5,Y4,10.4,'x',1,{ajar:0.15}],E:[22.4,Y4,0.5,'z',1,{metal:true}]}});
+  block(0.3,Y4,0.3,2.3,Y4+0.45,2.3,MAT.wood);block(0.35,Y4+0.45,0.35,2.25,Y4+0.6,2.25,MAT.fabric,false);block(6,Y4,0.2,9.8,Y4+0.9,0.8,MAT.wood);   // 4B
+  for(let i=0;i<9;i++){const d=new THREE.Group();d.position.set(0.5+i*0.22,Y4+0.62,1.6+(i%2)*0.15);LVL.add(d);const b=new THREE.Mesh(box(0.1,0.14,0.06),colMat(0xd8c8b8));d.add(b);const h=new THREE.Mesh(new THREE.SphereGeometry(0.055,8,6),colMat(0xe8d8c8));h.position.y=0.11;d.add(h);d.rotation.y=Math.PI+rnd()*0.4;}   // a bed full of dolls, all facing the door
+  block(0.3,Y4,13.8,3.2,Y4+0.9,15.8,MAT.wood);block(9,Y4,13.6,12,Y4+0.45,15.8,MAT.fabric);   // 4A, 4C
+  block(19.6,Y4,14.8,22.1,Y4+0.9,15.8,MAT.wood);block(16.3,Y4,10.7,17.6,Y4+1.9,11.5,MAT.wood);mesh(box(0.6,0.5,0.03),MAT.wood,21.9,Y4+1.5,13.2).rotation.y=-Math.PI/2;   // 4D: a desk, a cabinet, the key board
+  sign(['4D','CARETAKER'],0.5,0.3,19,Y4+2.3,10.37,Math.PI,'#d8d0b0','#202020');
+  tubeLight(9,Y4+2.78,9.2,'flicker',0xffd8b0,0.6,7);tubeLight(21.2,Y4+2.78,4,'on',0xffe0b0,0.45,6);tubeLight(19,Y4+2.78,13,'flicker',0xffd8b0,0.5,6);
+  // a padlocked shutter across the top of the stairs down to the laundry (it rolls up once it's unlocked)
+  const sh=new THREE.Group();sh.position.set(23.85,Y4,2.0);LVL.add(sh);for(let i=0;i<14;i++){const sl=new THREE.Mesh(box(2.46,0.14,0.04),MAT.metal);sl.position.y=0.08+i*0.148;sh.add(sl);}
+  C1.lock=new THREE.Mesh(box(0.07,0.09,0.04),colMat(0xb09040,{metalness:0.8,roughness:0.3}));C1.lock.position.set(1.0,0.35,-0.04);sh.add(C1.lock);
+  C1.gate={m:sh,w:{x0:22.6,y0:Y4,z0:1.95,x1:25.1,y1:Y4+2.2,z1:2.08},t:-1};WALLS.push(C1.gate.w);
+  addInter({pos:new V3(23.85,Y4+1.1,1.9),r:0.9,label:'Shutter',act:()=>{if(!P.flags.c1_gate)sms('','A padlocked shutter across the stairs down. A sign on it: KEY WITH THE CARETAKER, 4D.',true);}});}
+// the shutter rolls up (q: straight away, no sound)
+function c1GateOpen(q){P.flags.c1_gate=true;const i=WALLS.indexOf(C1.gate.w);if(i>=0)WALLS.splice(i,1);C1.lock.visible=false;if(q){C1.gate.m.visible=false;return;}C1.gate.t=0;
+  click();nz(now(),1.4,600,0.8,0.25);tone(now(),90,1.3,0.08,'sawtooth',140);sms('','The padlock drops off. The shutter rattles up into the ceiling.',true);noise(new V3(23.85,8,2),14);}
+// a lock with four number dials: poke a dial to turn it; the right four numbers open it
+function dialLock(x,y,z,ry,code,onOpen){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;LVL.add(g);const L={g,d:[0,0,0,0],open:false,tex:[]};
+  const plate=new THREE.Mesh(box(0.26,0.12,0.03),MAT.metal);g.add(plate);
+  for(let i=0;i<4;i++){const cv=document.createElement('canvas');cv.width=cv.height=64;const t=new THREE.CanvasTexture(cv);L.tex.push({cv,t});
+    const dm=new THREE.Mesh(box(0.045,0.07,0.035),new THREE.MeshBasicMaterial({map:t,fog:true}));dm.position.set(-0.084+i*0.056,0,0.025);g.add(dm);
+    const draw=()=>{const c=cv.getContext('2d');c.fillStyle='#d8d2c0';c.fillRect(0,0,64,64);c.fillStyle='#181818';c.font='bold 48px monospace';c.textAlign='center';c.textBaseline='middle';c.fillText(String(L.d[i]),32,35);t.needsUpdate=true;};draw();
+    addInter({get pos(){return dm.getWorldPosition(new V3());},r:0.09,label:'Turn the dial',poke:true,act:()=>{if(L.open)return;L.d[i]=(L.d[i]+1)%10;draw();tone(now(),1400,0.02,0.05,'square');
+      if(L.d.join('')===code){L.open=true;onOpen();}}});}
+  return L;}
+function c1FloorsStory(){
+  // ----- 6 -----
+  pickup('key',3.3,16.77,3.5,'closet key',()=>sms('UNKNOWN','the janitor\'s key, in a burned flat. nobody came for him either.'));
+  pickup('cutters',17.4,16.93,15.5,'bolt cutters');pickup('tape',1.0,16.77,14.4,'cassette tape');pickup('tape',1.7,16.77,15.4,'cassette tape');pickup('morphine',6.4,16.62,15.2,'morphine');
+  makeRecorder(1.3,16.8,15.0);const mp=pickup('pmag',18.0,16.92,15.5,'magazine');magAmmo(mp,8);
+  makeTwitcher(12,16,9.2,[new V3(2,16,9.2),new V3(19,16,9.2),new V3(21.2,16,3)]);makeEnemy('crawler',12,16,13.4,[new V3(9.5,16,12),new V3(14.8,16,14.6)]);
+  trigger('f6',0,16,0,22.4,16,()=>sms('UNKNOWN','somebody had a fire. you smelled it for weeks and never called anyone. very you.'));
+  trigger('f6w',-5.6,16,8,0,10,()=>sms('UNKNOWN','one floor at a time. you\'re good at going down.'));
+  // ----- 5 -----
+  pickup('note',5.6,12.77,11.6,'calendar scrap',()=>sms('UNKNOWN','four pieces of a day you tried to forget. find the rest.'),{key:'cal1'});pickup('note',1.6,12.47,3.5,'calendar scrap',null,{key:'cal2'});
+  pickup('note',12,12.78,12.9,'calendar scrap',null,{key:'cal3'});pickup('note',18.2,12.92,15.45,'calendar scrap',null,{key:'cal4'});pickup('battery',17.2,12.92,15.4,'AA battery');
+  makeEnemy('hush',6,12,9.2,[new V3(1.5,12,9.2),new V3(18,12,9.2)]);makeEnemy('hush',21.2,12,5,[new V3(21.2,12,1.5),new V3(21.2,12,7.5)]);makeEnemy('hush',12,12,14.2,[]);
+  trigger('f5',-0.2,12,8,22.4,10.4,()=>{dread=Math.max(dread,0.5);sms('UNKNOWN','no lights on five. they hear you breathing. so maybe don\'t.');});
+  // ----- 4 -----
+  pickup('note',20.6,8.92,15.2,'caretaker\'s notice',null,{key:'care'});pickup('key',19.9,8.92,15.0,'gate key',()=>sms('UNKNOWN','the caretaker\'s key. he won\'t be needing it. he won\'t be needing anything.'));
+  pickup('morphine',1.2,8.92,14.6,'morphine');
+  makeTwitcher(5,8,9.2,[new V3(1,8,9.2),new V3(19,8,9.2)]);makeTwitcher(19.5,8,13,[new V3(17.2,8,12.5),new V3(21.5,8,15)]);
+  trigger('f4',0,8,8,22.4,10.4,()=>sms('UNKNOWN','the caretaker locks the stairs at night. he was very strict about it.'));
+  // keys and cutters work when you walk up to the lock carrying them (in your hand or your bag)
+  const near=(x,y,z,r)=>Math.abs(P.pos.y-y)<1.2&&Math.hypot(P.pos.x-x,P.pos.z-z)<r;
+  CH.step=dt=>{const f=P.flags;
+    if(!f.c1_closet&&near(19,16,10.4,1.5)&&carrying('key')){f.c1_closet=true;useUp('key');C1.d6.J.locked=false;C1.d6.J.msg=null;click();sms('','The key turns. The closet door gives.',true);}
+    if(!f.c1_chain&&near(0.4,16,9,1.6)&&carrying('cutters')){f.c1_chain=true;useUp('cutters');C1.d6.W.locked=false;C1.d6.W.msg=null;C1.chain.visible=false;nz(now(),0.15,2500,2,0.4);tone(now(),180,0.4,0.2,'square',90);noise(new V3(0,16,9),22);
+      sms('','The cutters bite through the chain and it hits the floor loud enough to wake the whole building.',true);}
+    if(!f.c1_gate&&near(23.8,8,1.4,1.7)&&carrying('key')){useUp('key');c1GateOpen();}
+    if(C1.gate.t>=0){C1.gate.t+=dt;C1.gate.m.position.y=8+Math.min(1,C1.gate.t/1.3)*2.1;if(C1.gate.t>1.3){C1.gate.m.visible=false;C1.gate.t=-1;}}};
+  CH.restore=()=>{const f=P.flags;if(f.c1_closet){C1.d6.J.locked=false;C1.d6.J.msg=null;}if(f.c1_chain){C1.d6.W.locked=false;C1.d6.W.msg=null;C1.chain.visible=false;}if(f.c1_gate)c1GateOpen(true);
+    if(f.c1_dial){C1.dial.open=true;C1.d5.E.locked=false;C1.d5.E.msg=null;}};}
+
 // ---------- CHAPTER 2: Rainy Alleys & Flooded Subway ----------
 // Out the back of the apartment block into a rainy alley. A payphone in the courtyard has been ringing for years (memory:
 // Sam's voicemail). The street ends in static, so you go down into the subway. The maintenance door has no power: the
@@ -3103,14 +3223,83 @@ function c2go(){if(P.flags.c2_go)return;P.flags.c2_go=true;const t=now();tone(t,
 // nothing you need can be lost for good: a piece that's gone, or fallen out of the world, turns up where it started
 function c2ensure(){const f=P.flags,H={fuse:[25.9,C2.Y1+0.87,23.65,'c2_tfuse','fuse'],reverser:[10.7,C2.YP+0.47,30.52,'c2_trev','reverser handle'],key:[9.5,C2.YT+0.03,36.1,'c2_tkey','master key']};
   for(const id in H){const [x,y,z,fl,lab]=H[id];if(f[fl])continue;const p=PROPS.find(q=>q.id===id);if(!p)pickup(id,x,y,z,lab);else if(p.hand<0&&p.slot<0&&!p.chest&&p.m.position.y<-13){p.m.position.set(x,y+0.1,z);p.vel.set(0,0,0);p.rest=true;}}}
-CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spawn:new V3(1.0,0,2.0),yaw:-Math.PI/2,nav:{x0:-1,z0:-9,w:51,h:49},
+// ----- chapter 2 starts in town now: out of your building's front door onto Wexler St., in the rain -----
+// The way on is the alley at the far end of the street, behind an electric gate, and the power's out. Each of the three
+// shops still has a breaker in its back room (the pharmacy, the diner, the laundromat); throw all three and the gate opens.
+// Every breaker you throw lights up a stretch of the street.
+PAPERS.council={lines:['WEXLER ST. TOWN COUNCIL','POWER CUT. DO NOT PANIC.','Every shop on the street has','its own breaker in the back room.','The alley gate stays locked until','the whole street has power.']};
+PAPERS.menu={lines:['THE WEXLER DINER','open 24 hours','','(a booth booked every friday for two.','the second name is scratched out.)']};
+function c2Town(){const B=xmat('brick'),A=xmat('asphalt'),C=MAT.conc,TL=MAT.tile,grass=colMat(0x1c2a18,{roughness:1}),glass=0x0b0e12;
+  C2.lamps=[];C2.shopL=[[],[],[]];C2.brk=[null,null,null];
+  // the street, its pavements, a little park, the church, your building
+  ground(-62,-3,0,7,0,A);ground(-62,-3,-48,-1.4,0.02,C);ground(-40,-3,0,-1.4,0.02,C);ground(-62,5.4,0,7,0.02,C);for(let x=-58;x<0;x+=6)mesh(box(2.4,0.01,0.14),new THREE.MeshBasicMaterial({color:0x8a8030}),x,0.005,2);
+  ground(-48,-14,-40,-3,0.02,grass);
+  block(-66,0,-20,-62,22,17,B);C2.home=makeDoor(-62,0,1.5,'z',1,{locked:true,msg:'Your building. You\'re not going back in there. Not ever.'});
+  for(let f=0;f<6;f++)for(const z of [-9,-4,7,12])glow(1.1,1.3,f===5&&z===12?0x6a5030:glass,-61.98,2.4+f*3.2,z,Math.PI/2);sign(['WEXLER COURT'],1.6,0.4,-61.97,3.1,2,Math.PI/2,'#d8d0b0','#202020');
+  // north side: the pharmacy, a shut shop, the laundromat, more shut shops
+  const shopN=(x0,x1,dx,name,fg,bg,k)=>{room(x0,7,x1,17,0,TL,3.2);wallX(7,x0,x1,0,[[dx,dx+2]],3.2,B);wallX(17,x0,x1,0,[],3.2,B);wallZ(x0,7,17,0,[],3.2,B);wallZ(x1,7,17,0,[],3.2,B);
+    wallX(13,x0,x1,0,[[x1-3,x1-2]],3.2,MAT.wall);block(x0,3.2,7,x1,9,17.2,B);sign([name],3,0.6,(x0+x1)/2,3.7,6.9,Math.PI,fg,bg,true);
+    for(const x of [x0+1.6,x1-1.6])if(Math.abs(x-dx-1)>2)glow(2.2,1.6,glass,x,1.5,6.86,Math.PI);
+    C2.shopL[k].push(pointLight((x0+x1)/2,2.8,10,0xe8f0ff,0,9),pointLight(x1-2.5,2.8,15,0xe8f0ff,0,6));
+    C2.brk[k]=lever(x0+2,1.3,16.85,Math.PI,'Breaker',()=>c2breaker(k));};
+  shopN(-52,-42,-48,'PHARMACY','#30ff80','#062010',0);shopN(-30,-20,-26,'SUDS LAUNDROMAT','#80d0ff','#061020',2);
+  block(-62,0,7,-52,9,17.2,B);block(-42,0,7,-30,9,17.2,B);block(-20,0,7,-1,9,17.2,B);block(-1,0,4,0,9,7,B);
+  for(const [x,n] of [[-36,'CLOSED'],[-14,'FOR LEASE'],[-6,'CLOSED']])sign([n],1.4,0.4,x,1.6,6.9,Math.PI,'#202020','#d8d0b0');
+  // pharmacy inside: counter, shelves, a back room
+  block(-51,0,10.4,-46,0.95,11.1,MAT.wood);for(const x of [-51.6,-44.2])block(x,0,8.2,x+1.4,1.9,8.6,MAT.wood);block(-51.8,0,7.6,-51.2,2.2,12.6,MAT.wood);block(-45,0,15.8,-42.6,1.0,16.8,MAT.metal);
+  // laundromat: a row of machines, a folding table
+  for(let i=0;i<4;i++){block(-29.2+i*1.6,0,11.6,-27.8+i*1.6,0.95,12.5,MAT.white);mesh(new THREE.CylinderGeometry(0.28,0.28,0.04,16),MAT.dark,-28.5+i*1.6,0.6,11.58).rotation.x=Math.PI/2;}block(-23.2,0,9.8,-20.6,0.85,10.6,MAT.wood);
+  // south side: the church (the clock stopped at 3:12), the park, the diner, shut shops
+  block(-62,0,-20,-48,10,-3,B);block(-56.2,10,-6,-53.8,17,-3.6,B);const cv=document.createElement('canvas');cv.width=cv.height=128;const cx=cv.getContext('2d');cx.fillStyle='#e8e0c8';cx.beginPath();cx.arc(64,64,60,0,6.3);cx.fill();cx.strokeStyle='#202020';cx.lineWidth=7;
+  for(const [a,l] of [[(3+12/60)/12*6.283,32],[12/60*6.283,50]]){cx.beginPath();cx.moveTo(64,64);cx.lineTo(64+Math.sin(a)*l,64-Math.cos(a)*l);cx.stroke();}const ck=mesh(new THREE.CircleGeometry(0.9,24),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),fog:true}),-55,13.5,-3.58);ck.receiveShadow=false;
+  pointLight(-55,13.5,-2.6,0xffe0b0,0.4,4);sign(['ST. AGNES'],2.4,0.5,-55,3.4,-2.95,0,'#d8d0b0','#202020');glow(2.4,4,0x140808,-55,2,-2.97,0);
+  block(-48.1,0,-14,-40,0.6,-13.8,MAT.metal);block(-48.1,0,-14,-47.9,0.6,-3.2,MAT.metal);for(const [x,z] of [[-46.5,-12],[-41.5,-11.5],[-46,-5]]){const t=mesh(new THREE.CylinderGeometry(0.14,0.2,2.6,8),colMat(0x2a1e14),x,1.3,z);const cr=mesh(new THREE.SphereGeometry(1.3,10,8),colMat(0x14200f,{roughness:1}),x,3.2,z);WALLS.push({x0:x-0.2,y0:0,z0:z-0.2,x1:x+0.2,y1:2.6,z1:z+0.2});}
+  block(-42,0,-4.2,-40.4,0.45,-3.7,MAT.wood);
+  // the fountain: a low rim you can step over, a hand's depth of water, and something lying in it
+  const fb=mesh(new THREE.CylinderGeometry(1.7,1.8,0.32,20,1,true),C,-44,0.16,-8.5);fb.material=new THREE.MeshStandardMaterial({color:0x6a6a66,roughness:0.9,side:THREE.DoubleSide});const ft=mesh(new THREE.CylinderGeometry(0.25,0.35,1.4,10),C,-44,0.7,-8.5);
+  WALLS.push({x0:-44.3,y0:0,z0:-8.8,x1:-43.7,y1:1.4,z1:-8.2});waterPlane(-45.6,-10.1,-42.4,-6.9,0.26,0x16202a);
+  room(-40,-15,-28,-3,0,TL,3.2);wallX(-3,-40,-28,0,[[-35,-33]],3.2,B);wallX(-15,-40,-28,0,[],3.2,B);wallZ(-40,-15,-3,0,[],3.2,B);wallZ(-28,-15,-3,0,[],3.2,B);wallX(-11,-40,-28,0,[[-31,-30]],3.2,MAT.wall);block(-40,3.2,-15.2,-28,8,-3,B);
+  sign(['DINER','OPEN 24 HRS'],3,0.8,-34,3.7,-2.9,0,'#ff4060','#200408',true);for(const x of [-38.5,-30.5])glow(2.4,1.5,glass,x,1.4,-2.86,0);
+  block(-38,0,-8.6,-31,1.0,-7.9,MAT.wood);for(const x of [-39.4,-37.2,-31.2])block(x,0,-5.2,x+1.4,0.75,-4.2,MAT.wood);block(-39.8,0,-14.8,-35,0.95,-14,MAT.metal);block(-33,0,-12.6,-31.6,1.8,-11.4,MAT.white);
+  C2.shopL[1].push(pointLight(-34,2.8,-7,0xffe0c0,0,9),pointLight(-31,2.8,-13,0xffe0c0,0,6));C2.brk[1]=lever(-37.5,1.3,-14.85,0,'Breaker',()=>c2breaker(1));
+  block(-62,0,-24,-40,6,-20,B);block(-40,0,-19,-28,6,-15.2,B);block(-28,0,-13,0,9,-3,B);block(-1,0,-3,0,9,0,B);for(const x of [-24,-12])glow(2,1.4,glass,x,1.5,-2.96,0);
+  // parked cars, a bus stop with the council's notice, the lamps (dark until the power's back)
+  const car=(x,z,col,ry)=>{const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry||0;LVL.add(g);const M=colMat(col,{metalness:0.4,roughness:0.45});gbox(g,1.8,0.7,4.2,M,0,0.6,0);gbox(g,1.6,0.6,2.2,M,0,1.2,-0.2);gbox(g,1.5,0.45,2.1,colMat(0x0a0c0e,{roughness:0.2}),0,1.2,-0.2);
+    for(const sx of [-0.85,0.85])for(const sz of [-1.3,1.3]){const w=gcyl(g,0.33,0.24,MAT.dark,sx,0.33,sz,10);w.rotation.set(0,0,Math.PI/2);}gmerge(g);const s=Math.abs(Math.sin(ry||0))>0.5;WALLS.push(s?{x0:x-2.1,y0:0,z0:z-0.9,x1:x+2.1,y1:1.5,z1:z+0.9}:{x0:x-0.9,y0:0,z0:z-2.1,x1:x+0.9,y1:1.5,z1:z+2.1});};
+  car(-50,-0.4,0x3a2020,Math.PI/2);car(-37,4.4,0x20303a,Math.PI/2);car(-18,4.3,0x2a2a2a,-Math.PI/2);car(-9,-0.3,0x3a3a20,Math.PI/2+0.2);
+  block(-17,0,-2.8,-13,0.08,-1.7,C,false);for(const x of [-16.9,-13.1])mesh(box(0.06,2.4,0.06),MAT.metal,x,1.2,-2.6);block(-17,2.4,-2.9,-13,2.5,-1.6,MAT.metal,false);block(-16.8,0,-2.75,-13.2,0.45,-2.35,MAT.wood);
+  mesh(box(3.9,1.4,0.03),new THREE.MeshStandardMaterial({color:0x2a3a44,transparent:true,opacity:0.25,depthWrite:false}),-15,1.5,-2.86);WALLS.push({x0:-17,y0:0,z0:-2.95,x1:-13,y1:2.5,z1:-2.75});
+  for(const x of [-58,-44.5,-37,-22,-10])for(const z of [-2.4,6.4]){block(x-0.05,0,z-0.05,x+0.05,4.4,z+0.05,MAT.metal,false);const hz=z+(z<0?0.2:-0.2);block(x-0.25,4.34,hz-0.12,x+0.25,4.46,hz+0.12,MAT.metal,false);WALLS.push({x0:x-0.08,y0:0,z0:z-0.08,x1:x+0.08,y1:4.4,z1:z+0.08});
+    const l=pointLight(x,4.2,z+(z<0?0.4:-0.4),0xffc070,0,11);l.userData.on=0.9;C2.lamps.push({l,x});}
+  // the electric gate across the alley at the end of the street
+  const gt=new THREE.Group();gt.position.set(-0.05,0,0);LVL.add(gt);const ct=chainTex();ct.repeat.set(4,2.6);const net=new THREE.Mesh(new THREE.PlaneGeometry(4,2.6),new THREE.MeshStandardMaterial({map:ct,transparent:true,alphaTest:0.4,side:THREE.DoubleSide,metalness:0.5,roughness:0.5}));
+  net.rotation.y=Math.PI/2;net.position.set(0,1.3,2);gt.add(net);for(const z of [0.05,3.95])gbox(gt,0.08,2.7,0.08,MAT.metal,0,1.35,z);gbox(gt,0.08,0.08,4,MAT.metal,0,2.65,2);gbox(gt,0.08,0.08,4,MAT.metal,0,0.05,2);
+  const bx=mesh(box(0.25,0.35,0.15),MAT.metal,-0.3,1.3,-0.4);C2.gateLed=mesh(box(0.02,0.05,0.05),new THREE.MeshBasicMaterial({color:0xff2010}),-0.43,1.38,-0.4);
+  C2.gate={g:gt,w:{x0:-0.15,y0:0,z0:0,x1:0.05,y1:2.8,z1:4},t:-1};WALLS.push(C2.gate.w);
+  addInter({pos:new V3(-0.3,1.3,2),r:1.0,label:'Gate',act:()=>{if(!P.flags.c2_gate)sms('','An electric gate, dead. A sticker on the box: NO POWER - SEE COUNCIL NOTICE.',true);}});
+  // things to pick up
+  pickup('note',-15.2,0.47,-2.55,'council notice',null,{key:'council'});pickup('morphine',-48.6,0.97,10.7,'morphine');pickup('battery',-33.6,1.02,-8.2,'AA battery');pickup('note',-36.5,0.77,-4.7,'menu',null,{key:'menu'});
+  pickup('tape',-21.9,0.87,10.2,'cassette tape');pickup('morphine',-36,0.97,-14.4,'morphine');
+  // what's out in the rain with you
+  makeTwitcher(-30,0,2,[new V3(-55,0,2),new V3(-5,0,2.5),new V3(-34,0,1)]);makeTwitcher(-36,0,-9.5,[new V3(-38.5,0,-9.5),new V3(-30,0,-6),new V3(-31,0,-13)]);
+  makeEnemy('crawler',-18,0,1.5,[new V3(-18,0,1.5),new V3(-12,0,4.5),new V3(-24,0,-1)]);makeEnemy('hush',-25,0,14.5,[new V3(-28.5,0,14.8),new V3(-21.5,0,14.8)]);makeEnemy('drowned',-44,0,-8.5,[]);
+trigger('c2_gate',-8,0,-3,0,7,()=>{if(!P.flags.c2_gate)sms('UNKNOWN','the gate\'s dead. the whole street is. go and make yourself useful for once.');});}
+// a breaker thrown: that shop's lights, a stretch of the street lamps; all three and the alley gate opens
+function c2breaker(k,q){P.flags['c2_b'+k]=true;if(C2.brk[k]){C2.brk[k].on=true;C2.brk[k].arm.rotation.x=-0.6;}for(const l of C2.shopL[k])l.intensity=0.9;
+  const n=[0,1,2].filter(i=>P.flags['c2_b'+i]).length;C2.lamps.forEach((L,i)=>{if(i<n*4)L.l.intensity=L.l.userData.on;});
+  if(!q){tone(now(),60,1.1,0.18,'sawtooth',90);nz(now(),0.25,2400,2,0.15);sms('UNKNOWN',n===1?'one. look at you, being useful for once.':n===2?'two. don\'t strain yourself.':'there. the whole street lit up just for you. don\'t let it go to your head.');}
+  if(n===3)c2gateOpen(q);}
+function c2gateOpen(q){P.flags.c2_gate=true;const i=WALLS.indexOf(C2.gate.w);if(i>=0)WALLS.splice(i,1);C2.gateLed.material.color.setHex(0x20ff50);for(const L of C2.lamps)L.l.intensity=L.l.userData.on;if(q){C2.gate.g.position.z=4;return;}C2.gate.t=0;tone(now()+0.6,120,2.2,0.1,'square',80);}
+
+CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spawn:new V3(-59,0,2.0),yaw:-Math.PI/2,nav:{x0:-67,z0:-25,w:117,h:63},
   env:{bg:0x0b0e13,fog:0x0f131a,fogD:0.034,sky:0x2a3446,ground:0x08090b,hemi:0.6,amb:0x161a22,ambI:1.35},
-  intro(){setTimeout(()=>{if(CH.n===2)sms('UNKNOWN','the rain doesn\'t wash shit off. it just makes everything louder.');},5000);},
+  intro(){setTimeout(()=>{if(CH.n===2)sms('UNKNOWN','outside. don\'t get excited. nobody out here is waiting for you either.');},5000);setTimeout(()=>{if(CH.n===2)sms('UNKNOWN','the rain doesn\'t wash shit off. it just makes everything louder.');},26000);},
   build(){const B=xmat('brick'),A=xmat('asphalt'),T=xmat('subtile'),C=MAT.conc,{Y1,YP,YT}=C2;
+    // ----- the town: Wexler St., three shops with breakers, the gate into the alley -----
+    c2Town();
     // ----- the alley (y 0) -----
     ground(0,0,24,4,0,A);
-    block(-0.3,0,-0.3,0,9,4.3,B);block(0,0,-0.3,10,9,0,B);block(14,0,-0.3,36,9,0,B);block(0,0,4,24,9,4.3,B);
-    makeDoor(0,0,1.5,'z',1,{locked:true,msg:'The way you came. It\'s locked from the inside now.'});
+    block(0,0,-0.3,10,9,0,B);block(14,0,-0.3,36,9,0,B);block(0,0,4,24,9,4.3,B);
     // fire escapes, pipes, a dumpster, bins
     for(const x of [4,18]){block(x,3.2,0,x+2.4,3.26,0.9,MAT.metal,false);block(x,6.2,0,x+2.4,6.26,0.9,MAT.metal,false);for(const xx of [x,x+2.4])mesh(box(0.04,6.4,0.04),MAT.metal,xx,3.2,0.88);}
     block(2.2,0,3.2,4.0,1.25,3.95,colMat(0x23402c,{roughness:0.6,metalness:0.3}));block(2.15,1.25,3.15,4.05,1.32,4.0,colMat(0x1c3324),false);
@@ -3218,7 +3407,7 @@ CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spa
     trigger('c2_hall',24,Y1,14.5,38,24,()=>{stopRain();sms('UNKNOWN','they used to take this train up to the hospital on the hill.');});
     trigger('c2_booth',24,Y1,20.2,28.4,24,()=>sms('UNKNOWN','rest. the tape remembers.'));
     trigger('c2_plat',4,YP,30,40,34,()=>{dread=Math.max(dread,0.4);sms('UNKNOWN','the water carries sound. walk slow.');});
-    CH.rain=true;CH.rainCover=h=>h.y<-1.2||(h.x>29.9&&h.x<32.6&&h.z>9);CH.killY=-14;
+    CH.rain=true;CH.rainCover=h=>h.y<-1.2||(h.x>29.9&&h.x<32.6&&h.z>9)||(h.z>7&&h.z<17&&((h.x>-52&&h.x<-42)||(h.x>-30&&h.x<-20)))||(h.x>-40&&h.x<-28&&h.z>-15&&h.z<-3);CH.killY=-14;
     CH.step=dt=>{
       // the payphone rings until you answer it
       if(!P.flags.c2_vm){C2.ring-=dt;if(C2.ring<=0){C2.ring=3.2;const d=P.pos.distanceTo(new V3(15.8,0,-5.5));if(d<26&&ac){const v=0.16*Math.max(0.1,1-d/26);for(let k=0;k<2;k++){tone(now()+k*0.45,440,0.35,v,'square');tone(now()+k*0.45,480,0.35,v*0.8,'square');}}}}
@@ -3227,9 +3416,10 @@ CHAPTERS[2]={name:'Rain',cardLines:['The street outside is raining static.'],spa
       // the pieces go into the driver's desk when you hold them up to it
       const f=P.flags,ins=(id,pt,fl,fn)=>{if(f[fl])return;const i=heldNear(id,pt,0.24);if(i>=0){const p=XR.held[i];consumeProp(p);XR.held[i]=null;vrHaptic(i,0.8,100);fn();}};
       ins('fuse',C2.tfuse,'c2_tfuse',()=>c2fuseIn());ins('reverser',C2.trev,'c2_trev',()=>c2revIn());ins('key',C2.tkey,'c2_tkey',()=>c2keyIn());
-      if((C2.chk-=dt)<=0){C2.chk=3;c2ensure();}};
+      if((C2.chk-=dt)<=0){C2.chk=3;c2ensure();}
+      if(C2.gate&&C2.gate.t>=0){C2.gate.t+=dt;C2.gate.g.position.z=Math.min(1,C2.gate.t/2.2)*4;if(C2.gate.t>2.2)C2.gate.t=-1;}};
     CH.useHeld=(p,i)=>{const h={fuse:'The fuse goes in the panel on the train driver\'s desk.',reverser:'The reverser goes on the controller, on top of the train driver\'s desk.',key:'The master key goes in the keyhole on the train driver\'s desk.'}[p.id];if(!h)return false;vrToast(h,4);return true;};
-    CH.restore=()=>{const f=P.flags;if(f.c2_tfuse)c2fuseIn(true);if(f.c2_trev)c2revIn(true);if(f.c2_tkey)c2keyIn(true);c2ensure();if(f.c2_vm&&C2.rcv)C2.rcv.visible=false;if(P.pos.y<-1)stopRain();};}};
+    CH.restore=()=>{const f=P.flags;for(let k=0;k<3;k++)if(f['c2_b'+k])c2breaker(k,true);if(f.c2_tfuse)c2fuseIn(true);if(f.c2_trev)c2revIn(true);if(f.c2_tkey)c2keyIn(true);c2ensure();if(f.c2_vm&&C2.rcv)C2.rcv.visible=false;if(P.pos.y<-1)stopRain();};}};
 // ---------- CHAPTER 3: Ashgrove ----------
 // The hospital on the hill, years after it closed. Your intake form is still on file in the records office (memory: you
 // asked for help once). Your patient number opens the keypad to Ward B and the stairs down.
@@ -4012,6 +4202,21 @@ function frame(){const dt=Math.min(clock.getDelta(),0.05);lightPoolStep();const 
   renderer.render(scene,camera);}
 const _mv=new V3();
 const LEAN_R=0.45;
+// ---------- not drawing what can't be seen: things on other floors, and things lost in the fog ----------
+// Enemies, loose items, doors and the level's separate pieces move to a layer no camera draws (layer 5) while they're more
+// than a floor above or below you, or over 55 m away. The big merged level meshes and anything drawn without fog (skies)
+// are left alone. Only what gets drawn changes: nothing's hidden from the game itself.
+const _cb=new THREE.Box3(),_ce1=new THREE.Vector3(),_ce2=new THREE.Vector3();
+function cullLay(o,show){if(o.userData._show===show)return;o.userData._show=show;o.traverse(c=>{if(c.isMesh||c.isLine||c.isPoints)c.layers.set(show?0:5);});}
+function cullYR(o){let r=o.userData._yr;if(!r||o.userData._dyn){_cb.setFromObject(o);if(_cb.isEmpty())return null;r=o.userData._yr=[_cb.min.y,_cb.max.y,(_cb.min.x+_cb.max.x)/2,(_cb.min.z+_cb.max.z)/2,Math.hypot(_cb.max.x-_cb.min.x,_cb.max.z-_cb.min.z)/2];}return r;}
+function cullShow(y0,y1,cx,cz,rad){const py=P.pos.y,gap=Math.max(y0-(py+2.8),py-y1);if(gap>1.2)return false;const d=Math.hypot(cx-P.pos.x,cz-P.pos.z)-rad;return d<55;}
+function cullStep(){
+  // enemies also have to be in sight: up close, or the line from your eyes to their head or middle is clear of walls and doors
+  const eye=_ce1.set(P.pos.x,P.pos.y+1.6,P.pos.z);
+  for(const E of ENEMIES){let show=cullShow(E.pos.y-0.5,E.pos.y+2.4,E.pos.x,E.pos.z,0);
+    if(show&&Math.hypot(E.pos.x-eye.x,E.pos.z-eye.z)>8){const T=E.T||{};show=los(eye,_ce2.set(E.pos.x,E.pos.y+(T.eye||1.6),E.pos.z))||los(eye,_ce2.set(E.pos.x,E.pos.y+(T.cy||1.0),E.pos.z));}E.g.userData._en=1;cullLay(E.g,show);}
+  for(const p of PROPS){if(p.hand>=0||p.slot>=0||p.chest||p.holster||p.sling){cullLay(p.m,true);continue;}const q=p.m.position;let sh=cullShow(q.y-0.3,q.y+0.3,q.x,q.z,0);if(sh&&Math.hypot(q.x-eye.x,q.z-eye.z)>6)sh=los(eye,_ce2.set(q.x,q.y+0.12,q.z));cullLay(p.m,sh);}
+  for(const o of LVL.children){if(o.userData.merged||o.userData._en||o.isLight||!o.visible)continue;const m=o.material;if(m&&m.fog===false)continue;const r=cullYR(o);if(!r)continue;cullLay(o,cullShow(r[0],r[1],r[2],r[3],r[4]));}}
 function playStep(dt){let mx=0,my=0;
   if(XR_ON()){const r=xrInput(dt);mx=r.mx;my=r.my;}
   else{mx=(keys.KeyD?1:0)-(keys.KeyA?1:0)+touch.x;my=(keys.KeyS?1:0)-(keys.KeyW?1:0)+touch.y;if(!COARSE)P.run=!!(keys.ShiftLeft||keys.ShiftRight);
@@ -4041,6 +4246,7 @@ function playStep(dt){let mx=0,my=0;
   phoneStep(dt);
   if((uiT-=dt)<=0){uiT=0.25;drawPhone();$('#stat').innerHTML=(PHONE.held?'BATTERY '+Math.round(P.battery)+'%<br>':'')+'HEALTH '+Math.max(0,Math.round(P.hp))+(P.run?'<br>RUNNING':'');}
   drugStep(dt);scratchStep(dt);
+  if((ENFRM&7)===0)cullStep();
   // the Audience and the teachers out of sight (past the draw distance) only think every fourth frame
   {const ws=dt*worldScale(),R2=CH.cullR?(CH.cullR+4)*(CH.cullR+4):0;ENFRM=(ENFRM+1)&1023;
     for(const E of ENEMIES){if(R2&&!E.dead&&(E.type==='audience'||E.type==='teacher')){const dx=E.pos.x-P.pos.x,dz=E.pos.z-P.pos.z;

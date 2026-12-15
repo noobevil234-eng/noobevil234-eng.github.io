@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 50: start the train at the end of chapter 2, new train chapter (knife in the suitcase), school removed, secret levels once each.
+# Shattered Static Quest app (Bubblewrap). Build for Update 51: start on the top floor and fight down (3 new floors, 3 new puzzles), chapter 2 starts in town (3 breakers), less drawn off-screen.
