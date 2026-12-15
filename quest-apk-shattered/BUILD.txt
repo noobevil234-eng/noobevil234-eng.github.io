@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 67: other players' wrists line up with their controllers.
+# Shattered Static Quest app (Bubblewrap). Build for Update 68: the title screen asks for the microphone before VR starts.

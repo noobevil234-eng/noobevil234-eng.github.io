@@ -37,8 +37,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 67 · WRISTS</div>
-<button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 68 · MIC PROMPT</div>
+<button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
 Left stick: move (click it to run) · Right stick: turn<br>Grip: grab / use / open doors · Left trigger: phone torch<br>Right trigger: use item · Swing your hand to stab · B: switch item · A: close notes</div></div>
@@ -5498,7 +5498,7 @@ function netStep(dt){if(!NET.on)return;NET.tx-=dt;
   for(const R of NET.peers.values()){if(!R.pose)continue;if(!R.av)netAvatar(R);netAvatarStep(R,dt);netVoiceStep(R);}}
 // ---------- the microphone ----------
 async function netMicStart(){if(NET.micState==='on'||NET.micState==='asking')return;NET.micState='asking';termDirty();audioInit();
-  const ask=NET.askN=(NET.askN||0)+1;setTimeout(()=>{if(NET.micState==='asking'&&NET.askN===ask){NET.micState='off';termDirty();}},15000);   // a prompt nobody answered: let them try again
+  const ask=NET.askN=(NET.askN||0)+1;setTimeout(()=>{if(NET.micState==='asking'&&NET.askN===ask){NET.micState='off';NET.micErr='No microphone prompt? The headset only asks outside VR: exit to the title screen and tap ALLOW MICROPHONE.';vrToast(NET.micErr,9);termDirty();}},12000);   // a prompt nobody answered: let them try again
   try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no getUserMedia');
     const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
     NET.mic=s;NET.micTrack=s.getAudioTracks()[0];NET.micTrack.enabled=NET.micOn;NET.micState='on';
@@ -5805,8 +5805,17 @@ const noVR=()=>{$('#novr').style.display='';};
 // The Quest app opens straight into "immersive" mode and shows its loading screen until the game starts VR,
 // so inside the app we start VR by ourselves (tapping the app icon counts as the click). Continues from the last tape if there is one.
 const ON_QUEST=/OculusBrowser|Quest|Horizon/i.test(navigator.userAgent),IN_APP=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||document.referrer.startsWith('android-app://')||typeof window.getDigitalGoodsService==='function';
-if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(ok){$('#bvr').style.display='';if(save0())$('#bcont').style.display='';
-    if(ON_QUEST&&IN_APP)autoVR(0);}else noVR();}).catch(noVR);else noVR();
+// the headset only asks for the microphone on a flat screen, never inside VR: so the title screen asks first (voice chat online)
+async function micPermState(){try{const r=await navigator.permissions.query({name:'microphone'});return r.state;}catch(_){return 'unknown';}}
+function micSt(t){const d=$('#micst');d.style.display=t?'':'none';d.textContent=t||'';}
+$('#bmic').onclick=async()=>{try{localStorage.setItem('shattered_micasked','1');}catch(_){}micSt('Waiting for you to allow the microphone...');
+  try{if(!window.isSecureContext)throw {name:'Insecure'};const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());micSt('Microphone allowed ✓  Voice chat will work online.');$('#bmic').style.display='none';}
+  catch(e){const n=e&&e.name;micSt(n==='NotAllowedError'?'Microphone blocked. Turn it on in the headset: Settings > Privacy & Safety > App Permissions > Microphone, then reopen the game.':n==='NotFoundError'?'No microphone found.':n==='Insecure'?'The page isn\'t secure (https), so the microphone can\'t be used.':'The microphone could not start ('+(n||'error')+').');}
+  if(ON_QUEST&&IN_APP)setTimeout(()=>autoVR(0),1200);};
+if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(async ok=>{if(ok){$('#bvr').style.display='';if(save0())$('#bcont').style.display='';
+    const mp=await micPermState();if(mp!=='granted'&&navigator.mediaDevices)$('#bmic').style.display='';
+    let asked=false;try{asked=!!localStorage.getItem('shattered_micasked');}catch(_){}
+    if(ON_QUEST&&IN_APP){if(mp==='granted'||mp==='denied'||asked)autoVR(0);else micSt('Tap ALLOW MICROPHONE first so your friends can hear you online, then the game starts.');}}else noVR();}).catch(noVR);else noVR();
 function autoVR(n){setTimeout(()=>{if(XR.on||renderer.xr.isPresenting)return;if(state!=='play')startGame(true,!!save0());else enterVR();if(n<6)setTimeout(()=>{if(!renderer.xr.isPresenting)autoVR(n+1);},2500);},n?0:400);}
 $('#bvr').onclick=()=>startGame(true);
 let vrPending=false;
