@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 68: the title screen asks for the microphone before VR starts.
+# Shattered Static Quest app (Bubblewrap). Build for Update 69: the closet, gun wraps and five challenge modes.

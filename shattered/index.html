@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 68 · MIC PROMPT</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 69 · CLOSET + CHALLENGES</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2024,6 +2024,7 @@ function buildYou(E,ghost,kind,pal){pal=pal||{};const g=E.g,M=(c,r)=>new THREE.M
   const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.095,-0.03,0);hips.add(hp);hang(hp,0.14,0.44,0.15,jeans);const kn=new THREE.Group();kn.position.y=-0.44;hp.add(kn);hang(kn,0.12,0.42,0.13,jeans);
     bx(kn,0.12,0.08,0.27,shoe,0,-0.445,0.05);bx(kn,0.125,0.02,0.275,G(M(0xd8d8d0)),0,-0.48,0.05);return {hp,kn};});
   Object.assign(E,{hips,torso,neck,head,arms,legs,face:fc,jaw:null});
+  if(['you','me','player'].includes(kind||'you'))fc.material.visible=false;   // faceless
   // fewer draw calls: each body part's boxes merged into one mesh per material (the face and a coat stay their own)
   fc.userData.keep=true;if(E.coat)E.coat.userData.keep=true;for(const q of [hips,torso,neck,head,...arms.flatMap(a=>[a.sh,a.el,a.hand,a.fg]),...legs.flatMap(l=>[l.hp,l.kn])])audMerge(q);}
 ETYPE.double={hp:900,eye:1.62,cy:1.15,height:1.85,hitR:0.28,headAt:0.85,sight:99,sightK:3,hear:3,forget:999,walk:1.4,run:3.2,reach:1.3,dmg:16,atkT:0.6,hitAt:0.3,alert:0,stride:2.4,stagT:0.25,rad:0.3,front:0.25,
@@ -5342,6 +5343,111 @@ function vuiStep(dt){VUI.P=VUI.P.filter(P=>vuiInScene(P.m)||P.keep);
 {const _ht=handTrigger;handTrigger=function(i){if(VUI.busy[i])return;return _ht(i);};}
 {const _ps=playStep;playStep=function(dt){_ps(dt);vuiStep(dt);};}
 
+// ==================== YOUR LOOK: THE CLOSET, AND GUN WRAPS ====================
+// What you wear: your hoodie, trousers, skin, hair, gloves, something on your head, something over your chest, and the
+// wrap on your guns. Kept on this headset. Your own hands and body in VR wear it, YOU (the Manuscript) copies it (not the
+// hat: it keeps its own face), and online everyone else sees it. Some pieces are rewards for beating a challenge.
+// [id, label, colour, style, challenge that unlocks it]
+const LOOK_OPT={
+  top:[['charcoal','Charcoal',0x23262b],['black','Black',0x111214],['ash','Ash',0x5a5d63],['navy','Navy',0x1c2740],['olive','Olive',0x3a4228],['maroon','Maroon',0x4a1a1e],['mustard','Mustard',0x9a7a22],['bone','Bone',0xcfcabc]],
+  legs:[['denim','Denim',0x2c3a4e],['black','Black',0x15161a],['grey','Grey',0x4a4c52],['khaki','Khaki',0x8a7a58],['olive','Olive',0x3a4030],['oxblood','Oxblood',0x4a1414]],
+  skin:[['s1','Tone 1',0xf0cfb6],['s2','Tone 2',0xdcb092],['s3','Tone 3',0xc8a088],['s4','Tone 4',0xa47658],['s5','Tone 5',0x7a5038],['s6','Tone 6',0x4e3224]],
+  hair:[['hood','Hood up'],['short','Short'],['long','Long'],['bun','Bun'],['bald','Shaved']],
+  hairc:[['black','Black',0x0e0c0b],['dark','Dark brown',0x2a1a10],['brown','Brown',0x5a3a1e],['blond','Blond',0xb8924a],['red','Red',0x8a3a1a],['grey','Grey',0x8a8884],['blue','Blue dye',0x1e3a8a],['pink','Pink dye',0xc04a8a]],
+  gloves:[['brown','Fingerless',0x5a3a22,'half'],['black','Leather',0x161616,'full'],['latex','Latex',0xd8dcd0,'full'],['red','Red wool',0x7a1a18,'half'],['none','Bare hands',null,'none'],['wraps','Hand wraps',0xe6e0d0,'wrap','unarmed']],
+  head:[['none','Nothing'],['beanie','Beanie',0x1a1a1c],['cap','Cap',0x7a1818],['pig','Pig mask',null,null,'pig'],['halo','Halo',null,null,'pacifist']],
+  body:[['none','Nothing'],['scarf','Scarf',0x5a5a60],['vest','Plate carrier',null,null,'harder'],['apron','Butcher apron',null,null,'knives']],
+  wrap:[['factory','Factory'],['static','Static'],['blood','Bloodline'],['bone','Bone'],['gold','Gold'],['toxic','Toxic'],['camo','Urban camo'],['midnight','Midnight']]};
+const LOOK_CATS=[['top','HOODIE'],['legs','TROUSERS'],['skin','SKIN'],['hair','HAIR'],['hairc','HAIR COLOUR'],['gloves','GLOVES'],['head','HEAD'],['body','CHEST'],['wrap','GUN WRAP']];
+const LOOK_DEF={v:2,top:'charcoal',legs:'denim',skin:'s3',hair:'hood',hairc:'dark',gloves:'brown',head:'none',body:'none',wrap:'factory'};
+function lookUnlocks(){try{return JSON.parse(localStorage.getItem('shattered_unlocks')||'[]');}catch(_){return [];}}
+function lookUnlock(ch){const u=lookUnlocks();if(!u.includes(ch)){u.push(ch);try{localStorage.setItem('shattered_unlocks',JSON.stringify(u));}catch(_){}}}
+function lookOpt(cat,id){const L=LOOK_OPT[cat];return L.find(o=>o[0]===id)||L[0];}
+function lookAllowed(cat,id){const o=lookOpt(cat,id);return !o[4]||lookUnlocks().includes(o[4]);}
+function lookNorm(L){const o=Object.assign({},LOOK_DEF);if(L&&L.v===2)for(const k in LOOK_OPT)if(typeof L[k]==='string'&&LOOK_OPT[k].some(x=>x[0]===L[k]))o[k]=L[k];return o;}
+let LOOK=(()=>{try{return lookNorm(JSON.parse(localStorage.getItem('shattered_look')||'null'));}catch(_){return lookNorm(null);}})();
+for(const k in LOOK_OPT)if(!lookAllowed(k,LOOK[k]))LOOK[k]=LOOK_DEF[k];
+function lookSave(){try{localStorage.setItem('shattered_look',JSON.stringify(LOOK));}catch(_){}}
+function lookSet(cat,id){if(!LOOK_OPT[cat]||!lookAllowed(cat,id))return false;LOOK[cat]=id;lookSave();lookApply();return true;}
+// a body (buildYou) dressed in a look. forYou: the Manuscript (no hat, no mask, no halo).
+var LOOK_READY;   // hands and bodies built before this file has run just wait for lookApply
+function lookPal(forYou,L){if(!LOOK_READY)return {};L=lookNorm(L||LOOK);const c=k=>lookOpt(k,L[k])[2];let hs=L.hair;const hat=!forYou&&(L.head==='beanie'||L.head==='cap');if(hat&&hs==='hood')hs='short';
+  const gl=lookOpt('gloves',L.gloves),pal={top:c('top'),legs:c('legs'),skin:c('skin'),shoe:0x1a1a1a,hair:hs==='hood'||hs==='bald'?undefined:c('hairc'),long:hs==='long',bun:hs==='bun',bald:hs==='bald'};
+  pal.glove=gl[3]==='none'?pal.skin:gl[2];if(!forYou&&L.head!=='none')pal.headItem=L.head;if(L.body!=='none')pal.bodyItem=L.body;return pal;}
+// hats, masks, halos, vests and aprons on a buildYou body (head and torso groups, before they're merged)
+const LOOKX={};
+function lookTex(k){if(LOOKX[k])return LOOKX[k];let t=null;
+  if(k==='pig')t=cvTex(64,64,(x,w,h)=>{x.fillStyle='#e0a0a0';x.fillRect(0,0,w,h);for(let i=0;i<160;i++){x.fillStyle=`rgba(${150+rnd()*60},${80+rnd()*40},${80+rnd()*40},.25)`;x.fillRect(rnd()*w,rnd()*h,2,2);}x.strokeStyle='rgba(120,60,60,.35)';for(let i=0;i<6;i++){x.beginPath();x.moveTo(rnd()*w,0);x.lineTo(rnd()*w,h);x.stroke();}});
+  else if(k==='apron')t=cvTex(64,96,(x,w,h)=>{x.fillStyle='#d8d2c2';x.fillRect(0,0,w,h);for(let i=0;i<9;i++){const g=x.createRadialGradient(rnd()*w,rnd()*h,1,rnd()*w,rnd()*h,4+rnd()*12);g.addColorStop(0,'rgba(110,8,8,.9)');g.addColorStop(1,'rgba(110,8,8,0)');x.fillStyle=g;x.fillRect(0,0,w,h);}
+    x.fillStyle='rgba(90,6,6,.8)';for(let i=0;i<5;i++){const sx=rnd()*w;x.fillRect(sx,h*0.3+rnd()*h*0.3,1.5,8+rnd()*20);}});
+  else if(k==='wraps')t=cvTex(64,64,(x,w,h)=>{x.fillStyle='#e6e0d0';x.fillRect(0,0,w,h);x.strokeStyle='rgba(120,110,90,.5)';x.lineWidth=1.2;for(let i=-h;i<w;i+=7){x.beginPath();x.moveTo(i,0);x.lineTo(i+h*0.6,h);x.stroke();}
+    const g=x.createRadialGradient(w*0.5,h*0.2,2,w*0.5,h*0.2,18);g.addColorStop(0,'rgba(130,20,14,.75)');g.addColorStop(1,'rgba(130,20,14,0)');x.fillStyle=g;x.fillRect(0,0,w,h);});
+  return LOOKX[k]=t;}
+function lookExtras(head,torso,pal,ghostM){if(!LOOK_READY)return;const M=(c,o)=>ghostM||new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.85},o||{}));
+  const bx=(par,w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(box(w,h,d),m);o.position.set(x,y,z);par.add(o);return o;};
+  const H=pal.headItem,B=pal.bodyItem;
+  if(H==='beanie'){const m=M(lookOpt('head','beanie')[2],{roughness:1});bx(head,0.215,0.085,0.225,m,0,0.262,0);bx(head,0.225,0.035,0.235,m,0,0.215,0);}
+  else if(H==='cap'){const m=M(lookOpt('head','cap')[2]);bx(head,0.212,0.07,0.218,m,0,0.25,0);bx(head,0.19,0.014,0.11,m,0,0.218,0.15);}
+  else if(H==='pig'){const sk=ghostM||new THREE.MeshStandardMaterial({map:lookTex('pig'),roughness:0.8}),dk=M(0x2a1414),pk=M(0xc07878);
+    bx(head,0.23,0.25,0.23,sk,0,0.115,0.01);const sn=new THREE.Mesh(new THREE.CylinderGeometry(0.052,0.058,0.07,10),pk);sn.rotation.x=Math.PI/2;sn.position.set(0,0.07,0.15);head.add(sn);
+    for(const s of [-1,1]){bx(head,0.014,0.022,0.01,dk,s*0.02,0.07,0.186);bx(head,0.03,0.02,0.01,dk,s*0.055,0.15,0.126);const e=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.09,4),pk);e.position.set(s*0.1,0.26,0.0);e.rotation.z=-s*0.5;head.add(e);}}
+  else if(H==='halo'){const h=new THREE.Mesh(new THREE.TorusGeometry(0.115,0.011,8,28),ghostM||new THREE.MeshBasicMaterial({color:0xffe9a8,fog:true}));h.rotation.x=Math.PI/2;h.position.set(0,0.36,0);h.userData.keep=true;head.add(h);}
+  if(B==='vest'){const m=M(0x1e221c,{roughness:0.75}),m2=M(0x2c3228,{roughness:0.8});bx(torso,0.41,0.38,0.27,m,0,0.31,0);for(const x of [-0.11,0,0.11])bx(torso,0.09,0.11,0.04,m2,x,0.2,0.15);for(const s of [-1,1])bx(torso,0.07,0.04,0.25,m,s*0.12,0.52,0);}
+  else if(B==='apron'){const m=ghostM||new THREE.MeshStandardMaterial({map:lookTex('apron'),roughness:0.9});bx(torso,0.34,0.66,0.02,m,0,0.08,0.125);bx(torso,0.02,0.2,0.02,M(0xb8b2a2),-0.12,0.5,0.12);bx(torso,0.02,0.2,0.02,M(0xb8b2a2),0.12,0.5,0.12);}
+  else if(B==='scarf'){const m=M(lookOpt('body','scarf')[2],{roughness:1});bx(torso,0.3,0.08,0.27,m,0,0.5,0);bx(torso,0.08,0.3,0.03,m,0.07,0.32,0.13);}}
+// your own hands: which parts are glove and which are skin
+const LP_WRAP=new THREE.MeshStandardMaterial({map:null,roughness:0.9,flatShading:true});
+function handStyle(root){if(!LOOK_READY)return;const st=lookOpt('gloves',LOOK.gloves)[3];if(st==='wrap'&&!LP_WRAP.map){LP_WRAP.map=lookTex('wraps');LP_WRAP.needsUpdate=true;}
+  root.traverse(o=>{const t=o.userData&&o.userData.hp;if(!t)return;
+    if(t==='palm'||t==='f0')o.material=st==='none'?LP_SKIN:st==='wrap'?LP_WRAP:LP_GLOVE;
+    else if(t==='strap'){o.visible=st!=='none';o.material=st==='wrap'?LP_WRAP:LP_GLOVE2;}
+    else if(t==='f1'||t==='f2')o.material=st==='full'?LP_GLOVE:LP_SKIN;});}
+// what you're wearing over your chest, on your own body in VR
+function lookBodyExtras(){const B=BODY;if(!B||!B.torso)return;if(B.ext){B.torso.remove(B.ext);disposeTree(B.ext);B.ext=null;}const id=LOOK.body;if(id==='none')return;
+  const g=new THREE.Group(),bx=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(box(w,h,d),m);o.position.set(x,y,z);g.add(o);};
+  if(id==='vest'){const m=new THREE.MeshStandardMaterial({color:0x1e221c,roughness:0.75,flatShading:true});bx(0.42,0.62,0.25,m,0,0.62,0);}
+  else if(id==='apron'){bx(0.34,1.1,0.02,new THREE.MeshStandardMaterial({map:lookTex('apron'),roughness:0.9}),0,0.2,-0.112);}
+  else if(id==='scarf'){bx(0.3,0.14,0.24,new THREE.MeshStandardMaterial({color:lookOpt('body','scarf')[2],roughness:1}),0,0.95,0);}
+  B.torso.add(g);B.ext=g;}
+// put the look on: your VR body's materials, your hands, the guns
+function lookApply(){const c=k=>lookOpt(k,LOOK[k])[2],sk=new THREE.Color(c('skin')),gl=lookOpt('gloves',LOOK.gloves);
+  LP_SHIRT.color.setHex(c('top'));LP_PANTS.color.setHex(c('legs'));LP_SKIN.color.setRGB(sk.r*0.84,sk.g*0.7625,sk.b*0.735);
+  if(gl[2]!=null){LP_GLOVE.color.setHex(gl[2]);LP_GLOVE2.color.setHex(gl[2]).multiplyScalar(0.7);}
+  for(const h of XR.hands)if(h)handStyle(h);try{lookBodyExtras();}catch(_){}wrapApply(LOOK.wrap);}
+// ---------- gun wraps: a pattern over the frame, slide and receiver of every gun ----------
+const WRAPS={static:{metal:0.2,rough:0.6,draw:(x,w,h)=>{for(let i=0;i<w;i+=2)for(let j=0;j<h;j+=2){const v=rnd()*255|0;x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(i,j,2,2);}x.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<4;i++)x.fillRect(0,rnd()*h,w,1);}},
+  blood:{metal:0.3,rough:0.45,draw:(x,w,h)=>{x.fillStyle='#2a2a2c';x.fillRect(0,0,w,h);for(let i=0;i<14;i++){x.fillStyle=`rgba(${110+rnd()*60},6,6,.9)`;x.beginPath();x.arc(rnd()*w,rnd()*h,2+rnd()*9,0,7);x.fill();}for(let i=0;i<8;i++){x.fillStyle='rgba(120,8,8,.85)';const sx=rnd()*w;x.fillRect(sx,rnd()*h*0.5,2,10+rnd()*30);}}},
+  bone:{metal:0.05,rough:0.8,draw:(x,w,h)=>{x.fillStyle='#d6cfbc';x.fillRect(0,0,w,h);x.strokeStyle='rgba(80,70,60,.55)';x.lineWidth=1;for(let i=0;i<7;i++){let px=rnd()*w,py=rnd()*h;x.beginPath();x.moveTo(px,py);for(let k=0;k<5;k++){px+=(rnd()-0.5)*18;py+=(rnd()-0.5)*18;x.lineTo(px,py);}x.stroke();}}},
+  gold:{metal:0.95,rough:0.22,draw:(x,w,h)=>{const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'#a8801e');g.addColorStop(0.5,'#f2d478');g.addColorStop(1,'#b48a28');x.fillStyle=g;x.fillRect(0,0,w,h);for(let i=0;i<60;i++){x.fillStyle=`rgba(255,240,200,${rnd()*0.2})`;x.fillRect(0,rnd()*h,w,1);}}},
+  toxic:{metal:0.2,rough:0.5,draw:(x,w,h)=>{x.fillStyle='#0c0e0a';x.fillRect(0,0,w,h);x.fillStyle='#7cff2a';for(let i=-h;i<w+h;i+=24){x.beginPath();x.moveTo(i,0);x.lineTo(i+10,0);x.lineTo(i+10-h,h);x.lineTo(i-h,h);x.fill();}}},
+  camo:{metal:0.1,rough:0.7,draw:(x,w,h)=>{x.fillStyle='#5a5c60';x.fillRect(0,0,w,h);for(const c of ['#202224','#8a8c90','#3a3c40','#2c2e30'])for(let i=0;i<9;i++){x.fillStyle=c;x.beginPath();x.ellipse(rnd()*w,rnd()*h,6+rnd()*16,4+rnd()*10,rnd()*3,0,7);x.fill();}}},
+  midnight:{metal:0.5,rough:0.35,draw:(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#0a0e2a');g.addColorStop(1,'#2a1040');x.fillStyle=g;x.fillRect(0,0,w,h);for(let i=0;i<60;i++){x.fillStyle=`rgba(255,255,255,${0.4+rnd()*0.6})`;x.fillRect(rnd()*w,rnd()*h,1,1);}}}};
+const WRAPT={};function wrapTex(id){if(!WRAPT[id]){WRAPT[id]=cvTex(64,64,WRAPS[id].draw);WRAPT[id].repeat.set(1,1);}return WRAPT[id];}
+const SGW={k:null,pl:null};   // the shotgun's own materials, shared so a wrap reaches it too
+function wrapMats(){return [GM.frame,GM.slide,GM.rec,GM.poly,SGW.k,SGW.pl].filter(Boolean);}
+function wrapApply(id){for(const m of wrapMats()){if(!m.userData.o)m.userData.o={map:m.map,color:m.color.getHex(),metal:m.metalness,rough:m.roughness};const o=m.userData.o,W=WRAPS[id],had=!!m.map;
+    if(!W){m.map=o.map;m.color.setHex(o.color);m.metalness=o.metal;m.roughness=o.rough;}else{m.map=wrapTex(id);m.color.setHex(0xffffff);m.metalness=W.metal;m.roughness=W.rough;}if(had!==!!m.map)m.needsUpdate=true;else m.needsUpdate=true;}}
+{const _pm=propMesh;propMesh=function(id,o){const m=_pm(id,o);if(id==='shotgun'){m.traverse(c=>{if(!c.isMesh||!c.material||!c.material.color)return;const h=c.material.color.getHex();
+    if(h===0x141516){if(!SGW.k){SGW.k=c.material.clone();}c.material=SGW.k;}else if(h===0x101010){if(!SGW.pl){SGW.pl=c.material.clone();}c.material=SGW.pl;}});wrapApply(LOOK.wrap);}return m;};}
+LOOK_READY=true;
+setTimeout(()=>{try{lookApply();}catch(e){showErr(e);}},0);   // after the rest of the game has set itself up
+// ---------- the closet screen (on the menu's TV, and on the precinct lockers) ----------
+const CLOSET={cat:'top',onDone:null,onChange:null};
+function closetDraw(x,P){const W=P.px;vuiText(P,'CLOSET',40,64,'bold 40px "Courier New",monospace','#e8e8e8');
+  vuiText(P,'what you wear: your hands, your body, YOU, and what other players see',40,98,'20px "Courier New",monospace','#8a9a90');
+  LOOK_CATS.forEach(([k,l],i)=>vuiBtn(P,'cat:'+k,30,122+i*62,250,54,l,{font:'bold 22px "Courier New",monospace',sel:CLOSET.cat===k}));
+  const opts=LOOK_OPT[CLOSET.cat],un=lookUnlocks();
+  opts.forEach((o,i)=>{const col=i%2,row=(i/2)|0,bx=310+col*348,by=122+row*86,lock=o[4]&&!un.includes(o[4]);
+    vuiBtn(P,'opt:'+o[0],bx,by,334,74,lock?'':o[1],{dis:lock,sel:LOOK[CLOSET.cat]===o[0],font:'bold 24px "Courier New",monospace',align:'left'});
+    if(o[2]!=null&&!lock){x.fillStyle='#'+o[2].toString(16).padStart(6,'0');x.fillRect(bx+334-58,by+16,42,42);x.strokeStyle='#888';x.lineWidth=2;x.strokeRect(bx+334-58,by+16,42,42);}
+    if(lock){const ch=(typeof CHAL!=='undefined'&&CHAL.find(c=>c.id===o[4]));vuiText(P,o[1]+' (locked)',bx+20,by+32,'bold 22px "Courier New",monospace','#6a6e6c');vuiText(P,'beat '+(ch?ch.name:o[4]),bx+20,by+60,'18px "Courier New",monospace','#6a6e6c');}});
+  if(CLOSET.onDone)vuiBtn(P,'done',W-260,P.py-84,230,62,'DONE',{font:'bold 30px "Courier New",monospace'});}
+function closetClick(id,P){if(id.startsWith('cat:')){CLOSET.cat=id.slice(4);return true;}
+  if(id.startsWith('opt:')){if(lookSet(CLOSET.cat,id.slice(4))){if(CLOSET.onChange)CLOSET.onChange();if(typeof NET!=='undefined'&&NET.on)netBroadcast({t:'hi',name:NET.name,host:NET.host,look:LOOK});}return true;}
+  if(id==='done'&&CLOSET.onDone){CLOSET.onDone();return true;}return false;}
+// a stand-in of you to look at, turning slowly, and a pistol in your wrap
+function closetDoll(parent,x,y,z,ry){const E={g:new THREE.Group()};buildYou(E,false,'me',lookPal(false));E.g.position.set(x,y,z);E.g.rotation.y=ry||0;parent.add(E.g);return E;}
+
 // ==================== ONLINE: lobby codes, peer to peer, proximity voice chat ====================
 // Up to 4 players. The host gets a 4-letter code; the others type it into the precinct terminal. Players find each other
 // through public "signalling" servers: the PeerJS cloud server and two public MQTT brokers, all at once, so any one of them
@@ -5367,12 +5473,12 @@ const rid=n=>{let s='';const a='abcdefghijkmnpqrstuvwxyz23456789';for(let i=0;i<
 // this headset, sent to everyone you meet. Your own hands and body wear it too while you're online.
 const NET_LOOK={top:[0x23262b,0x1c2740,0x3a4228,0x4a1a1e,0x9a7a22,0x5a5d63,0x111214,0x2a4a4a],legs:[0x2c3a4e,0x15161a,0x4a4c52,0x8a7a58,0x3a4030],
   skin:[0xf0cfb6,0xdcb092,0xc8a088,0xa47658,0x7a5038,0x4e3224],hair:['hood','short','long','bun','short'],hc:[0x0e0c0b,0x2a1a10,0x5a3a1e,0xb8924a,0x8a3a1a,0x8a8884],glove:[0x5a3a22,0x161616,0x7a1a18,0x2a3a2a]};
-function netMyLook(){if(NET.look)return NET.look;let L=null;try{L=JSON.parse(localStorage.getItem('shattered_netlook')||'null');}catch(_){}
+function netMyLook(){if(typeof LOOK!=='undefined')return LOOK;if(NET.look)return NET.look;let L=null;try{L=JSON.parse(localStorage.getItem('shattered_netlook')||'null');}catch(_){}
   if(!L||L.v!==1){const pick=a=>Math.floor(Math.random()*a.length);L={v:1,top:pick(NET_LOOK.top),legs:pick(NET_LOOK.legs),skin:pick(NET_LOOK.skin),hair:pick(NET_LOOK.hair),hc:pick(NET_LOOK.hc),glove:pick(NET_LOOK.glove)};try{localStorage.setItem('shattered_netlook',JSON.stringify(L));}catch(_){}}
   return NET.look=L;}
-function netPal(L){const g=(a,i)=>a[(((i|0)%a.length)+a.length)%a.length];L=L||{};const hs=g(NET_LOOK.hair,L.hair);
+function netPal(L){if(L&&L.v===2&&typeof lookPal==='function')return lookPal(false,L);const g=(a,i)=>a[(((i|0)%a.length)+a.length)%a.length];L=L||{};const hs=g(NET_LOOK.hair,L.hair);
   return {top:g(NET_LOOK.top,L.top),legs:g(NET_LOOK.legs,L.legs),skin:g(NET_LOOK.skin,L.skin),shoe:0x1a1a1a,glove:g(NET_LOOK.glove,L.glove),hair:hs==='hood'?undefined:g(NET_LOOK.hc,L.hc),long:hs==='long',bun:hs==='bun'};}
-function netWearMyLook(){const p=netPal(netMyLook()),c=new THREE.Color(p.skin);LP_SHIRT.color.setHex(p.top);LP_PANTS.color.setHex(p.legs);LP_SKIN.color.setRGB(c.r*0.84,c.g*0.7625,c.b*0.735);
+function netWearMyLook(){if(typeof lookApply==='function'){lookApply();return;}const p=netPal(netMyLook()),c=new THREE.Color(p.skin);LP_SHIRT.color.setHex(p.top);LP_PANTS.color.setHex(p.legs);LP_SKIN.color.setRGB(c.r*0.84,c.g*0.7625,c.b*0.735);
   LP_GLOVE.color.setHex(p.glove);LP_GLOVE2.color.setHex(p.glove).multiplyScalar(0.7);}
 function netName(){let n='';try{n=localStorage.getItem('shattered_name')||'';}catch(_){}if(!n){n='OFFICER '+(10+Math.floor(Math.random()*89));}return n.slice(0,14);}
 function netSetName(n){n=(n||'').toUpperCase().replace(/[^A-Z0-9 \-]/g,'').trim().slice(0,14)||netName();NET.name=n;try{localStorage.setItem('shattered_name',n);}catch(_){}netBroadcast({t:'hi',name:n,host:NET.host,look:netMyLook()});}
@@ -5634,6 +5740,9 @@ function hubBuild(){const Y=0,H=3.0;
   const lk=colMat(0x3e4c58,{metalness:0.45,roughness:0.55}),lk2=colMat(0x2a343c,{metalness:0.4,roughness:0.6});
   for(let i=0;i<12;i++){const z0=1.0+i*0.56;block(0.15,Y,z0,0.65,Y+1.95,z0+0.54,lk);for(let v=0;v<4;v++)block(0.65,Y+1.55+v*0.06,z0+0.12,0.66,Y+1.57+v*0.06,z0+0.42,lk2);block(0.65,Y+0.95,z0+0.44,0.68,Y+1.05,z0+0.48,MAT.metal);}
   block(0.15,Y+1.95,1.0,0.65,Y+2.0,1.0+12*0.56,lk2);
+  // the closet: a screen on the end of the lockers
+  const C=vuiPanel({name:'closet',w:1.05,h:0.76,px:1024,py:744,draw:(x,P)=>{vuiBack(P,'#05070a');closetDraw(x,P);},click:(id)=>{closetClick(id);}});C.m.position.set(0.18,Y+1.5,8.35);C.m.rotation.y=Math.PI/2;LVL.add(C.m);
+  block(0.15,Y+1.08,7.8,0.17,Y+1.92,8.9,metal);hubSign('LOCKER · CLOSET',0.18,Y+2.02,8.35,Math.PI/2,0xffd8a0);
   // the table and chairs
   const wood=colMat(0x5a4632,{roughness:0.7}),chairM=colMat(0x23272b,{roughness:0.7});
   block(4.6,Y+0.72,5.2,7.4,Y+0.78,6.4,wood);for(const [x,z] of [[4.7,5.3],[7.3,5.3],[4.7,6.3],[7.3,6.3]])block(x-0.04,Y,z-0.04,x+0.04,Y+0.72,z+0.04,MAT.metal,false);
@@ -5756,6 +5865,9 @@ function menuBuild(){const g=new THREE.Group();g.position.copy(MENU.O);MENU.g=g;
   const bulb=add(new THREE.SphereGeometry(0.05,10,8),new THREE.MeshBasicMaterial({color:0xffd8a0}),0.4,2.3,0.2);bulb.userData.bulb=1;
   const L1=new THREE.PointLight(0xffb878,1.7,8,2);L1.position.set(0.4,2.2,0.2);g.add(L1);const L2=new THREE.PointLight(0x8ab4ff,1.3,5,2);L2.position.set(0,1.25,-1.1);g.add(L2);MENU.tvL=L2;
   // tapes on the floor, a chair facing the set
+  // you, as you're dressed, by the set; and a pistol in your wrap on the cabinet
+  MENU.doll=closetDoll(g,-1.15,0,-1.2,0.5);const gun=pistolMesh();gun.position.set(0.62,0.86,-1.72);gun.scale.setScalar(1.4);g.add(gun);MENU.gun=gun;
+  CLOSET.onDone=()=>{MENU.scr='main';};CLOSET.onChange=()=>{if(!MENU.g)return;MENU.g.remove(MENU.doll.g);disposeTree(MENU.doll.g);MENU.doll=closetDoll(MENU.g,-1.15,0,-1.2,MENU.doll.g.rotation.y);};
   for(let i=0;i<7;i++){const t=add(new THREE.BoxGeometry(0.19,0.025,0.105),plastic,-0.9+rnd()*0.6,0.013+i*0.0,-1.1+rnd()*0.5);t.rotation.y=rnd()*3;}
   add(new THREE.BoxGeometry(0.5,0.06,0.5),wood,1.3,0.45,0.6);add(new THREE.BoxGeometry(0.5,0.5,0.06),wood,1.3,0.75,0.84);for(const [dx,dz] of [[-0.21,-0.21],[0.21,-0.21],[-0.21,0.21],[0.21,0.21]])add(new THREE.BoxGeometry(0.04,0.45,0.04),wood,1.3+dx,0.22,0.6+dz);}
 // ---------- what the screen says ----------
@@ -5765,11 +5877,14 @@ function menuDraw(x,P){vuiBack(P,'#050608');const W=P.px;
   x.save();x.font='bold 76px "Courier New",monospace';x.textAlign='center';x.fillStyle='#660000';x.fillText('SHATTERED',W/2+4,118);x.fillStyle='#004466';x.fillText('SHATTERED',W/2-4,118);x.fillStyle='#e4e4e4';x.fillText('SHATTERED',W/2,118);
   x.font='bold 40px "Courier New",monospace';x.fillStyle='#bdbdbd';x.fillText('S T A T I C',W/2,168);x.restore();
   const bw=640,bx=(W-bw)/2;
-  if(MENU.scr==='main'){const sv=menuSaveLine();let y=220;
-    if(sv){vuiBtn(P,'cont',bx,y,bw,96,'CONTINUE',{font:'bold 44px "Courier New",monospace'});vuiText(P,sv,W/2,y+128,'24px "Courier New",monospace','#9a9a9a','center');y+=158;}
-    vuiBtn(P,'new',bx,y,bw,86,'NEW STORY',{font:'bold 38px "Courier New",monospace'});y+=110;
-    vuiBtn(P,'online',bx,y,bw,86,'ONLINE',{font:'bold 38px "Courier New",monospace'});vuiText(P,'up to 4 players · lobby codes · voice chat',W/2,y+116,'22px "Courier New",monospace','#8a9a90','center');
-    const e=menuEndings();vuiText(P,e.length?'ENDINGS FOUND: '+e.map(k=>k==='morning'?'MORNING':'STATIC').join(', ')+' (of 2)':'point at an option and pull the trigger',W/2,P.py-34,'22px "Courier New",monospace','#6e6e6e','center');}
+  if(MENU.scr==='main'){const sv=menuSaveLine(),beat=menuEndings().length>0;let y=200;const B=(id,l,o)=>{vuiBtn(P,id,bx,y,bw,74,l,Object.assign({font:'bold 34px "Courier New",monospace'},o||{}));y+=88;};
+    if(sv)B('cont','CONTINUE · '+sv,{font:'bold 32px "Courier New",monospace'});
+    B('new','NEW STORY');
+    if(typeof CHAL!=='undefined')B('chal',beat?'CHALLENGES':'CHALLENGES (beat the story)',{dis:!beat,font:beat?'bold 34px "Courier New",monospace':'bold 24px "Courier New",monospace'});
+    B('online','ONLINE · VOICE CHAT');B('closet','CLOSET');
+    const e=menuEndings();vuiText(P,e.length?'ENDINGS FOUND: '+e.map(k=>k==='morning'?'MORNING':'STATIC').join(', ')+' (of 2)':'point at an option and pull the trigger',W/2,P.py-30,'22px "Courier New",monospace','#6e6e6e','center');}
+  else if(MENU.scr==='closet'){x.fillStyle='#050608';x.fillRect(0,0,W,P.py);vuiBack(P,'#050608');closetDraw(x,P);}
+  else if(MENU.scr!=='confirm'&&typeof menuDrawMore==='function')menuDrawMore(x,P);
   else if(MENU.scr==='confirm'){vuiWrap(P,'Start a new story? The tape you recorded ('+(menuSaveLine()||'')+') will be erased.',bx,280,bw,44,'bold 32px "Courier New",monospace','#e0c8c0');
     vuiBtn(P,'yes',bx,420,bw,86,'YES, START OVER',{font:'bold 36px "Courier New",monospace'});vuiBtn(P,'no',bx,530,bw,86,'NO, GO BACK',{font:'bold 36px "Courier New",monospace'});}}
 function menuClick(id){
@@ -5777,7 +5892,10 @@ function menuClick(id){
   if(id==='new'){if(save0()){MENU.scr='confirm';return;}menuNew();return;}
   if(id==='yes'){try{localStorage.removeItem(SKEY);}catch(_){}menuNew();return;}
   if(id==='no'){MENU.scr='main';return;}
-  if(id==='online'){menuLeave();onlineEnter();return;}}
+  if(id==='online'){menuLeave();onlineEnter();return;}
+  if(id==='closet'){MENU.scr='closet';return;}
+  if(MENU.scr==='closet'){closetClick(id);return;}
+  if(typeof menuClickMore==='function')menuClickMore(id);}
 function menuNew(){menuLeave();if(CH.n!==1){loadChapter(1);P.flags={chapter:1};}state='play';$('#hud').style.display='block';placeAt(CH.spawn,CH.yaw);
   setTimeout(()=>{if(state==='play'&&CH.n===1&&!P.flags.woke){P.flags.woke=true;sms('UNKNOWN','you\'re awake. shit. don\'t turn on the big light.');}},4000);}
 // ---------- opening and leaving it ----------
@@ -5789,11 +5907,134 @@ function menuStep(dt){
   if(XR_ON()){bodyStep(dt);armIK(0);armIK(1);armCross(dt);upperArms();handPose(0,dt);handPose(1,dt);
     const R=XR.src[XR.right],g=R&&R.gamepad,rx=g&&g.axes&&g.axes.length>2?g.axes[2]:0;XR.snapCD-=dt;if(Math.abs(rx)>0.6&&XR.snapCD<=0){XR.snapCD=0.3;snapTurn(rx>0?-Math.PI/4:Math.PI/4);}if(Math.abs(rx)<0.2)XR.snapCD=0;}
   else{camera.rotation.set(P.pitch,0,0,'YXZ');rig.rotation.y=P.yaw;rig.position.copy(P.pos);}
-  vuiStep(dt);
+  vuiStep(dt);if(MENU.doll)MENU.doll.g.rotation.y+=dt*0.4;if(MENU.gun)MENU.gun.rotation.y+=dt*0.8;
   if(MENU.st){MENU.st.material.map.offset.set(rnd(),rnd());MENU.st.material.opacity=0.06+rnd()*0.05;}if(MENU.tvL)MENU.tvL.intensity=0.75+rnd()*0.3;}
 // every way into VR goes through the menu first (the Quest app included)
 {const _sg=startGame;startGame=function(vr,load){if(!vr)return;if(state==='menu'){enterVR();return;}if(state!=='title')return _sg(vr,load);
   audioInit();try{ac.resume();}catch(_){}$('#title').style.display='none';menuOpen();enterVR();};}
+
+// ==================== CHALLENGES (after you've beaten the story) ====================
+// Five ways to play the story again, each with its own tape (save), each unlocking something for the closet.
+const CHAL=[
+  {id:'harder',name:'HARDER',rules:['A pistol and one magazine. Nothing else to shoot.','Ammo and morphine are scarce, and everything hits harder.'],reward:'Plate carrier'},
+  {id:'pig',name:'KILL THE PIG',rules:['A sharpened spear. That\'s all.','Every one of them wears a rotting pig\'s head, and the flies come with it.'],reward:'Pig mask'},
+  {id:'pacifist',name:'PACIFIST',rules:['You can\'t kill anything. Not even the bosses.','Hide. Run. Survive. Someone will notice.'],reward:'Halo'},
+  {id:'knives',name:'KNIVES OUT',rules:['Throwing knives and morphine. Nothing else.','Throw hard: a knife sticks where it lands. Go and pull it out.'],reward:'Butcher apron'},
+  {id:'unarmed',name:'UNARMED',rules:['No weapons at all, only morphine.','Your fists. Swing hard: punches hit harder in this one.'],reward:'Hand wraps'}];
+const MODE={loading:false,kit:false,sel:null};
+const modeId=()=>(P.flags&&P.flags.mode)||null;
+const chalKey=id=>'shattered-static-save-'+id;
+function chalSave(id){try{return JSON.parse(localStorage.getItem(chalKey(id))||'null');}catch(_){return null;}}
+// ---------- the menu screens ----------
+function menuDrawMore(x,P){const W=P.px,un=lookUnlocks();
+  if(MENU.scr==='chal'){vuiText(P,'CHALLENGES',W/2,214,'bold 36px "Courier New",monospace','#e8e8e8','center');
+    CHAL.forEach((c,i)=>{const s=chalSave(c.id),done=un.includes(c.id);vuiBtn(P,'ch:'+c.id,160,240+i*82,704,70,(done?'✓ ':'')+c.name+(s?'  · CH '+(CHNUM[s.ch]||s.ch):''),{font:'bold 30px "Courier New",monospace',align:'left',sel:done});});
+    vuiBtn(P,'back',160,P.py-96,240,62,'BACK',{font:'bold 28px "Courier New",monospace'});return;}
+  if(MENU.scr==='chal1'){const c=CHAL.find(q=>q.id===MODE.sel),s=chalSave(c.id),done=un.includes(c.id);
+    vuiText(P,c.name,W/2,220,'bold 44px "Courier New",monospace','#ffffff','center');let y=280;for(const r of c.rules)y=vuiWrap(P,r,140,y,W-280,34,'26px "Courier New",monospace','#cfd8d2')+6;
+    vuiText(P,(done?'UNLOCKED: ':'REWARD: ')+c.reward+(done?' ✓':' (for the closet)'),W/2,y+20,'bold 26px "Courier New",monospace',done?'#7cffb0':'#ffd25a','center');
+    let by=y+56;if(s){vuiBtn(P,'cgo',160,by,704,70,'CONTINUE · CHAPTER '+(CHNUM[s.ch]||s.ch),{font:'bold 30px "Courier New",monospace'});by+=84;}
+    vuiBtn(P,'cnew',160,by,704,70,s?'START OVER':'START',{font:'bold 30px "Courier New",monospace'});vuiBtn(P,'back',160,P.py-96,240,62,'BACK',{font:'bold 28px "Courier New",monospace'});}}
+function menuClickMore(id){
+  if(id==='chal'){MENU.scr='chal';return;}if(id==='back'){MENU.scr=MENU.scr==='chal1'?'chal':'main';return;}
+  if(id.startsWith('ch:')){MODE.sel=id.slice(3);MENU.scr='chal1';return;}
+  if(id==='cgo'){const s=chalSave(MODE.sel);if(!s)return;SKEY=chalKey(MODE.sel);menuLeave();state='play';$('#hud').style.display='block';loadGame(s);modeToast();return;}
+  if(id==='cnew'){const m=MODE.sel;SKEY=chalKey(m);try{localStorage.removeItem(SKEY);}catch(_){}menuLeave();if(CH.n!==1)loadChapter(1);P.flags={chapter:1,mode:m};
+    for(const p of [...PROPS])if(!p.taken&&modeBlocks(p.id))consumeProp(p);   // the apartment block was built before you picked
+    state='play';$('#hud').style.display='block';placeAt(CH.spawn,CH.yaw);modeKit(m);modeToast();
+    setTimeout(()=>{if(state==='play'&&!P.flags.woke){P.flags.woke=true;sms('UNKNOWN','you\'re awake. shit. don\'t turn on the big light.');}},4000);}}
+function modeToast(){const c=CHAL.find(q=>q.id===modeId());if(c)setTimeout(()=>showCard('CHALLENGE',c.name,c.rules,7),800);}
+// ---------- what you're allowed to find ----------
+const MODE_GUNS=['pistol','rifle','shotgun','pmag','rmag','shells'];
+function modeBlocks(id){const m=modeId();if(!m)return false;
+  if(m==='harder')return ['rifle','shotgun','rmag','shells','knife','hammer','hatchet','spear'].includes(id);
+  if(m==='knives')return MODE_GUNS.includes(id)||['hammer','hatchet','spear'].includes(id);
+  if(m==='pig')return MODE_GUNS.includes(id)||['knife','hammer','hatchet'].includes(id);
+  return MODE_GUNS.includes(id)||['knife','hammer','hatchet','spear'].includes(id);}   // pacifist, unarmed (the fire axe is never taken away: a story needs it)
+{const _pk=pickup;pickup=function(id,x,y,z){const p=_pk.apply(this,arguments),m=modeId();
+  if(!m||MODE.loading||MODE.kit)return p;
+  let drop=modeBlocks(id)||(m==='harder'&&(id==='pistol'||((id==='pmag'||id==='morphine')&&rnd()<0.5)));
+  if(drop){consumeProp(p);if(m==='knives'&&MODE_GUNS.includes(id)&&rnd()<0.6){const k=_pk('knife',x,y,z,'throwing knife');return k;}}
+  return p;};}
+{const _lg=loadGame;loadGame=function(s){MODE.loading=true;try{return _lg(s);}finally{MODE.loading=false;}};}
+function modeKit(m){MODE.kit=true;try{const at=()=>[P.pos.x,P.pos.y+1,P.pos.z];
+  if(m==='harder'){const p=pickup('pistol',...at(),'pistol');gunSetMag(p,12);p.taken=true;p.holster=true;p.rest=true;P.flags.got_pistol=true;}
+  if(m==='pig'){const p=pickup('spear',...at(),'spear');p.taken=true;p.back=true;p.rest=true;}
+  if(m==='knives')for(let k=0;k<4;k++){const p=pickup('knife',...at(),'throwing knife');p.taken=true;const s=SLOTS.findIndex(q=>!q.prop);if(s>=0){p.slot=s;SLOTS[s].prop=p;}}}
+  finally{MODE.kit=false;}}
+// ---------- HARDER: everything hits harder, and takes more to put down ----------
+{const _h=hurt;hurt=function(n){if(modeId()==='harder')n*=1.35;return _h(n);};}
+{const _me=makeEnemy;makeEnemy=function(){const E=_me.apply(this,arguments),m=modeId();if(m==='harder'&&E.T.hp<5000)E.hp*=1.3;if(m==='pig')try{pigHead(E);}catch(e){showErr(e);}return E;};}
+{const _re=resetEnemy;resetEnemy=function(E){_re(E);if(modeId()==='harder'&&E.T.hp<5000)E.hp=E.T.hp*1.3;};}
+// ---------- KILL THE PIG: a spear, and a rotting pig's head on every one of them ----------
+function spearMesh(){const g=new THREE.Group(),wood=colMat(0x9a7a50,{roughness:0.8}),burnt=colMat(0x2a1a10,{roughness:0.9}),bind=colMat(0x5a4a30,{roughness:1});
+  const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.019,1.62,8),wood);sh.rotation.x=Math.PI/2;sh.position.z=-0.35;g.add(sh);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(0.017,0.2,8),burnt);tip.rotation.x=-Math.PI/2;tip.position.z=-1.26;g.add(tip);
+  for(const z of [-1.0,-0.95,0.05,0.1]){const b=new THREE.Mesh(new THREE.CylinderGeometry(0.021,0.021,0.03,8),bind);b.rotation.x=Math.PI/2;b.position.z=z;g.add(b);}gmerge(g);return g;}
+HOLD.spear={p:[0,-0.012,0.05],r:[-0.4,0,0]};MELEE.spear={a:new V3(0,0,-1.16),b:new V3(0,0,-1.36),r:0.05,v0:1.5,base:30,k:30,max:170,head:1.8,cd:0.35,snd:'crunch'};
+{const _pm=propMesh;propMesh=function(id,o){if(id==='spear')return spearMesh();return _pm(id,o);};}
+const PIG={g:null,m:null,fly:null,L:[]};
+function pigHead(E){if(!PIG.m){PIG.m=new THREE.MeshStandardMaterial({map:cvTex(64,64,(x,w,h)=>{x.fillStyle='#b88a84';x.fillRect(0,0,w,h);for(let i=0;i<14;i++){x.fillStyle=`rgba(${50+rnd()*40},${40+rnd()*30},20,.55)`;x.beginPath();x.arc(rnd()*w,rnd()*h,2+rnd()*7,0,7);x.fill();}
+      for(let i=0;i<40;i++){x.fillStyle='rgba(240,236,220,.9)';x.fillRect(rnd()*w,rnd()*h,2,1);}x.fillStyle='rgba(90,8,8,.85)';x.fillRect(0,h-10,w,10);}),roughness:0.85});
+    PIG.dk=colMat(0x1a0c0a);PIG.sn=colMat(0x9a6a64,{roughness:0.8});PIG.fly=new THREE.MeshBasicMaterial({color:0x080808});}
+  const g=new THREE.Group(),add=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o;};
+  add(box(0.27,0.27,0.3),PIG.m,0,0.13,0.02);const sn=add(new THREE.CylinderGeometry(0.06,0.07,0.08,10),PIG.sn,0,0.09,0.2);sn.rotation.x=Math.PI/2;
+  for(const s of [-1,1]){add(box(0.016,0.024,0.01),PIG.dk,s*0.022,0.09,0.242);add(box(0.04,0.02,0.01),PIG.dk,s*0.07,0.19,0.172);const e=add(new THREE.ConeGeometry(0.05,0.1,4),PIG.sn,s*0.11,0.3,0.0);e.rotation.z=-s*0.6;}
+  const fl=new THREE.Group();g.add(fl);for(let i=0;i<7;i++){const f=new THREE.Mesh(box(0.012,0.008,0.012),PIG.fly);f.userData.ph=rnd()*9;f.userData.r=0.16+rnd()*0.14;f.userData.sp=3+rnd()*5;fl.add(f);}
+  const par=E.head||E.neck||E.g;if(par===E.g)g.position.y=(E.hgt||E.T.height||1.7)-0.2;par.add(g);E.pig={g,fl};PIG.L.push(E);}
+function pigStep(dt){if(!PIG.L.length)return;const t=performance.now()/1000;let near=99;
+  PIG.L=PIG.L.filter(E=>E.pig&&E.g.parent);for(const E of PIG.L){const d=Math.hypot(E.pos.x-P.pos.x,E.pos.z-P.pos.z);if(d>14)continue;near=Math.min(near,d);
+    for(const f of E.pig.fl.children){const u=f.userData,a=t*u.sp+u.ph;f.position.set(Math.cos(a)*u.r,0.15+Math.sin(a*1.7)*0.12,Math.sin(a*0.9)*u.r);}}
+  PIG.bz=(PIG.bz||0)-dt;if(near<3.5&&PIG.bz<=0&&ac){PIG.bz=0.25+rnd()*0.3;nz(now(),0.22,180+rnd()*90,6,0.05*(1-near/3.5),'bandpass');}}
+// ---------- PACIFIST: nothing dies by your hand, and the bosses let you go ----------
+{const _he=hurtEnemy;hurtEnemy=function(E,dmg,hit){if(modeId()==='pacifist'&&!E.dead&&E.hp-dmg<=0)dmg=Math.max(0,E.hp-1);return _he(E,dmg,hit);};}
+{const _bs=bossStart;bossStart=function(E){if(modeId()!=='pacifist')return _bs(E);if(E.spared)return;E.spared=true;E.g.visible=true;dread=0.6;
+  const L=['you didn\'t kill one of them. not one.','not the twitchers. not the man with the saw. not me.','i don\'t know how to write you like this.','fine. keep your pen. i\'ll leave you alone.'];
+  L.forEach((l,i)=>setTimeout(()=>bossSay(l),800+i*3400));
+  setTimeout(()=>{bossStatic(E,1.5);E.g.visible=false;E.dead=true;E.deadT=99;try{bossClear(E);}catch(_){}P.flags.c4_boss_won=true;dread=0;sms('','The pen is free. The last page is waiting.',true);setTimeout(()=>writeSave(),5000);},800+4*3400);};}
+// the Sawman: the last swing breaks the saw, not him. He goes down on his knees and stays there.
+function sawSpare(E){if(E.dead||E.kneel)return;E.kneel=true;sawDrop(E);try{sawEngOff(E);}catch(_){}E.engOn=false;E.rag=null;
+  const p=E.saw?E.saw.getWorldPosition(new V3()):E.pos.clone().setY(E.pos.y+1);sawClang(p,1.4);sparks(p,40,new V3(0,1,0));
+  P.flags.c2_sawdead=true;P.flags.c2_sawspared=true;SAWB.adren=false;dread=0;if(!C2.fight)C2.fight={t:0};C2.fight.st=9;C2.fight.ot=0;
+  setTimeout(()=>sms('','He lets go of the saw. He doesn\'t get up. Neither of you has to die tonight.',true),1500);}
+{const _aw=axqWin;axqWin=function(){if(modeId()!=='pacifist')return _aw();const E=AXQ.E,ax=AXQ.axe;AXQ.on=false;for(const p of PROPS)if(p.id==='axe')p.m.visible=true;
+  if(ax){ax.updateWorldMatrix(true,false);const from=ax.getWorldPosition(new V3());scene.attach(ax);AXQ.axe=null;E.saw.updateWorldMatrix(true,false);const to=E.saw.localToWorld(new V3(0,0.06,0.12));
+    SAWB.tw.push({t:0,T:0.17,fn:k=>{ax.position.lerpVectors(from,to,easeIO(k));},end:()=>{scene.remove(ax);sawSpare(E);}});}else SAWB.tw.push({t:0,T:0.17,fn:()=>{},end:()=>sawSpare(E)});
+  axqUI(false);E.poseOv=null;E.fin=true;};}
+{const _sf=sawFinish;sawFinish=function(E){if(modeId()==='pacifist'){sawSpare(E);return;}return _sf(E);};}
+{const T=ETYPE.sawman,_pre=T.pre;T.pre=function(E,dt){if(!E.kneel)return _pre.apply(this,arguments);
+  // kneeling where he went down: thighs straight down, shins flat behind, slumped forward, arms hanging
+  E.g.position.copy(E.pos);E.g.rotation.y=E.yaw;E.hips.position.y=0.56;E.hips.rotation.set(0,0,0);E.torso.rotation.set(0.5,0,0);if(E.neck)E.neck.rotation.set(0.5,0,0);
+  for(const L of E.legs){L.hp.rotation.set(0.1,0,0);L.kn.rotation.set(1.5,0,0);}for(const A of E.arms||[]){if(A.sh)A.sh.rotation.set(0.25,0,0);if(A.el)A.el.rotation.set(-0.2,0,0);}
+  E.speed=0;return true;};}
+// loading a pacifist tape after the fight: he's kneeling there, not lying dead
+{const _ps=playStep;playStep=function(dt){_ps(dt);pigStep(dt);
+  if(CH.n===2&&P.flags.c2_sawspared&&typeof C2!=='undefined'&&C2.saw&&C2.saw.dead){const E=C2.saw;E.dead=false;E.kneel=true;E.rag=null;E.hp=9999;E.g.visible=true;try{sawUnrag(E);}catch(_){}}
+  thrownStep(dt);punchStep(dt);};}
+// ---------- KNIVES OUT (and any time): a knife or spear thrown hard sticks in whatever it hits ----------
+const THROWN={knife:{head:95,body:50,min:4.2},spear:{head:120,body:70,min:3.8}};
+function thrownStep(dt){for(const p of PROPS){const T=THROWN[p.id];
+    if(p.stick){if(p.hand>=0||p.slot>=0){p.stick=null;continue;}const S=p.stick;S.g.updateWorldMatrix(true,false);p.m.position.copy(S.lp).applyMatrix4(S.g.matrixWorld);p.m.quaternion.copy(S.g.getWorldQuaternion(new THREE.Quaternion())).multiply(S.lq);continue;}
+    if(!T||p.hand>=0||p.slot>=0||p.rest||!p.vel)continue;const sp=p.vel.length();if(sp<T.min)continue;
+    p.m.quaternion.setFromUnitVectors(_mdZ.set(0,0,-1),_mdV.copy(p.vel).normalize());if(p.spin)p.spin.set(0,0,0);   // point first
+    const tip=p.m.position;for(const E of ENEMIES){if(E.dead||E.pos.distanceTo(tip)>2.6)continue;const caps=bodyCaps(E);if(!caps)continue;
+      for(const c of caps){const d=_mdD.subVectors(c.B,c.A),l2=d.lengthSq(),t=l2?clamp(_mdV.subVectors(tip,c.A).dot(d)/l2,0,1):0,q=c.A.clone().addScaledVector(d,t);if(q.distanceTo(tip)>c.r+0.05)continue;
+        const head=c.kind==='head',dmg=(head?T.head:T.body)*Math.min(1.4,sp/8);hurtEnemy(E,dmg,{p:tip.clone(),d:p.vel.clone().normalize(),head,f:1.2});goreSnd('crunch',0.8,tip);
+        p.vel.set(0,0,0);p.rest=true;if(c.g){c.g.updateWorldMatrix(true,false);const inv=new THREE.Matrix4().copy(c.g.matrixWorld).invert();p.stick={g:c.g,lp:tip.clone().applyMatrix4(inv),lq:c.g.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(p.m.quaternion.clone())};}
+        return;}}}}
+const _mdZ=new V3(),_mdV=new V3(),_mdD=new V3();
+// ---------- your fists (everyone has them; UNARMED makes them count) ----------
+const PUNCH={cd:[{},{}]};
+function punchStep(dt){if(!XR_ON())return;const m=modeId(),mul=m==='unarmed'?1.8:1;
+  for(let i=0;i<2;i++){if(XR.held[i]||!XR.grip[i])continue;const v=XR.hv&&XR.hv[i];if(!v)continue;const sp=v.length();if(sp<2.3)continue;
+    const f=XR.grip[i].localToWorld(_mdV.set(0,0,-0.05));
+    for(const E of ENEMIES){if(E.dead||E.pos.distanceTo(f)>2.2)continue;const k=E.kid||0;if((PUNCH.cd[i][k]||0)>performance.now())continue;const caps=bodyCaps(E);if(!caps)continue;
+      for(const c of caps){const d=_mdD.subVectors(c.B,c.A),l2=d.lengthSq(),t=l2?clamp(_mdZ.subVectors(f,c.A).dot(d)/l2,0,1):0;if(c.A.clone().addScaledVector(d,t).distanceTo(f)>c.r+0.07)continue;
+        const head=c.kind==='head';hurtEnemy(E,(6+(sp-2.3)*7)*(head?1.6:1)*mul,{p:f.clone(),d:v.clone().normalize(),head,f:0.5+sp*0.25});E.stag=Math.max(E.stag||0,0.45);
+        PUNCH.cd[i][E.kid||0]=performance.now()+380;vrHaptic(i,0.9,60);if(ac){const t=now();nz(t,0.07,300,0.8,0.5);tone(t,90,0.12,0.25,'sine',50);}break;}}}}
+// ---------- beating a challenge: the reward ----------
+{const _eg=endGame;endGame=function(kind){const m=modeId();_eg(kind);if(!m)return;const c=CHAL.find(q=>q.id===m);lookUnlock(m);try{localStorage.removeItem(chalKey(m));}catch(_){}
+  if(c)setTimeout(()=>showCard('CHALLENGE COMPLETE',c.name,['Unlocked: '+c.reward,'Find it in the closet.'],7),9500);};}
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
