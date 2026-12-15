@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 62 · THE SAWMAN</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 63 · ONLINE + VOICE CHAT</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2714,12 +2714,12 @@ const LP_SHIRT=new THREE.MeshStandardMaterial({color:0x23262b,roughness:0.92,fla
 function makeHand(s){const root=new THREE.Group(),g=new THREE.Group();root.add(g);
   g.rotation.set(0.35,0,-Math.PI/2*s);g.position.set(0,-0.012,0.035);   // palm faces in toward the other hand, thumb on top
   // gloved palm + wrist strap
-  const palm=new THREE.Mesh(box(0.084,0.03,0.094),LP_GLOVE);palm.position.z=0.005;g.add(palm);
-  const strap=new THREE.Mesh(box(0.088,0.034,0.022),LP_GLOVE2);strap.position.z=0.045;g.add(strap);
+  const palm=new THREE.Mesh(box(0.084,0.03,0.094),LP_GLOVE);palm.position.z=0.005;g.add(palm);palm.userData.hp='palm';
+  const strap=new THREE.Mesh(box(0.088,0.034,0.022),LP_GLOVE2);strap.position.z=0.045;g.add(strap);strap.userData.hp='strap';
   const fingers=[],xs=[-0.03,-0.01,0.01,0.03],lens=[0.082,0.09,0.084,0.066];
   // fingers: the glove covers the first bone, the rest is bare skin (fingerless gloves)
   const chain=(parent,len,rad)=>{const segs=[];let par=parent;const L=[len*0.42,len*0.32,len*0.26];for(let k=0;k<3;k++){const sg=new THREE.Group();sg.position.z=k?-L[k-1]:0;par.add(sg);
-      const gm=box(rad*2-k*0.002+(k?0:0.003),rad*1.8-k*0.002+(k?0:0.003),L[k]);gm.translate(0,0,-L[k]/2);sg.add(new THREE.Mesh(gm,k===0?LP_GLOVE:LP_SKIN));segs.push(sg);par=sg;}return segs;};
+      const gm=box(rad*2-k*0.002+(k?0:0.003),rad*1.8-k*0.002+(k?0:0.003),L[k]);gm.translate(0,0,-L[k]/2);const sm=new THREE.Mesh(gm,k===0?LP_GLOVE:LP_SKIN);sm.userData.hp='f'+k;sg.add(sm);segs.push(sg);par=sg;}return segs;};
   for(let f=0;f<4;f++){const base=new THREE.Group();base.position.set(xs[f]*s,0,-0.04);g.add(base);fingers.push({segs:chain(base,lens[f],0.0085),trig:f===0});}
   const tb=new THREE.Group();tb.position.set(-0.045*s,-0.006,0.005);tb.rotation.y=0.75*s;g.add(tb);const thumb=chain(tb,0.07,0.0095);
   // forearm: one straight block from the wrist to the elbow, a little wider toward the elbow
@@ -2731,7 +2731,7 @@ function makeHand(s){const root=new THREE.Group(),g=new THREE.Group();root.add(g
   const tip=new THREE.Object3D();tip.position.z=-lens[0]*0.26;fingers[0].segs[2].add(tip);
   const armG=new THREE.Group();armG.position.copy(a);armG.quaternion.setFromUnitVectors(new V3(0,0,1),dir);root.add(armG);
   for(const o of [arm,elbow])armG.add(o);
-  root.userData={fingers,thumb,s,grip:0,trig:0,tip,point:0,armG,foreLen:len,dir0:dir.clone(),armLen:len+0.045,fit:1};return root;}
+  root.userData={fingers,thumb,s,grip:0,trig:0,tip,point:0,armG,foreLen:len,dir0:dir.clone(),armLen:len+0.045,fit:1};if(typeof handStyle==='function')handStyle(root);return root;}
 // ---------- your body (VR) ----------
 // Low-poly like the hands: grey t-shirt, dark trousers, brown boots. It hangs from your head: the neck sits just behind and
 // below your eyes, the shoulders under that, the hips under them, and the legs reach the floor (the knees bend when you
@@ -3251,7 +3251,7 @@ function die(){P.dead=true;state='dead';stinger();document.exitPointerLock&&docu
   vrToast('YOU DIED. Pull the trigger to try again.',60);}
 $('#cbtn').onclick=()=>{if(state==='end'){location.reload();return;}restart();};
 // ---------- saving (cassette tapes) ----------
-const SKEY='shattered-static-save';
+let SKEY='shattered-static-save';
 function save0(){try{const s=JSON.parse(localStorage.getItem(SKEY));if(s&&s.ch===7){s.ch=4;s.pos=null;s.world=[];s.dead=[];s.open=false;}if(s&&s.flags&&s.flags.interNext===7)s.flags.interNext=4;return s;}catch(e){return null;}}
 function saveGame(tapeProp){consumeProp(tapeProp);writeSave();REC.l.material.color.setHex(0x22ff44);setTimeout(()=>REC.l&&REC.l.material.color.setHex(0xff2200),1500);sms('','Recorded. Your voice sounds older on tape.',true);}
 function writeSave(){
@@ -5291,6 +5291,479 @@ function voiceStep(dt){if(state!=='play'||P.dead)return;
 // ---------- the title screen knows where your last tape is ----------
 $('#title .sub').textContent='A VR HORROR IN SEVEN CHAPTERS';try{const e=JSON.parse(localStorage.getItem('shattered_endings')||'[]');if(e.length)$('#title .sub').textContent+=' · ENDINGS FOUND: '+e.map(k=>k==='morning'?'MORNING':'STATIC').join(', ')+' (of 2)';}catch(_){}
 (()=>{const s=save0();if(s&&(s.ch||1)>1){const c=(s.ch>=8&&s.flags&&s.flags.interNext)?s.flags.interNext:(s.ch||1);$('#bcont').textContent='CONTINUE: '+(c!==5?'CHAPTER '+(CHNUM[c]||c):'EPILOGUE');}})();
+
+// ==================== VR SCREENS ====================
+// Canvas screens in the world (the main menu's TV, the precinct terminal). Point at one with either controller: a laser
+// shows where you're pointing, the button under it lights up, and the trigger presses it. (Tests and the desktop call
+// vuiClick.) Each screen redraws only when something on it changes.
+const VUI={P:[],ray:new THREE.Raycaster(),hov:[null,null],laser:[],dot:[],prevT:[false,false],busy:[false,false]};
+function vuiLasers(){if(VUI.laser.length)return;
+  for(let i=0;i<2;i++){const g=new THREE.BufferGeometry().setFromPoints([new V3(),new V3(0,0,-1)]);
+    const L=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xff6a50,transparent:true,opacity:0.75,depthTest:false,fog:false}));L.renderOrder=1000;L.frustumCulled=false;L.visible=false;scene.add(L);KEEP3D.add(L);VUI.laser.push(L);
+    const d=new THREE.Mesh(new THREE.SphereGeometry(0.007,8,6),new THREE.MeshBasicMaterial({color:0xffe0d0,depthTest:false,fog:false}));d.renderOrder=1001;d.visible=false;scene.add(d);KEEP3D.add(d);VUI.dot.push(d);}}
+// o: {w,h (metres), px,py (canvas pixels), draw(x,P), click(id,P)}
+function vuiPanel(o){const cv=document.createElement('canvas');cv.width=o.px;cv.height=o.py;const tex=new THREE.CanvasTexture(cv);tex.minFilter=THREE.LinearFilter;tex.generateMipmaps=false;try{tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());}catch(_){}
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(o.w,o.h),new THREE.MeshBasicMaterial({map:tex,fog:false,toneMapped:false}));m.renderOrder=2;
+  const P={m,cv,x:cv.getContext('2d'),tex,w:o.w,h:o.h,px:o.px,py:o.py,btns:[],hov:null,draw:o.draw,click:o.click,dirty:true,name:o.name||''};m.userData.vui=P;VUI.P.push(P);return P;}
+function vuiInScene(o){while(o.parent)o=o.parent;return o===scene;}
+function vuiShown(P){if(!vuiInScene(P.m))return false;for(let a=P.m;a;a=a.parent)if(!a.visible)return false;return true;}
+function vuiRedraw(P){const x=P.x;P.btns.length=0;x.save();x.clearRect(0,0,P.px,P.py);try{P.draw(x,P);}catch(e){showErr(e);}x.restore();P.tex.needsUpdate=true;P.dirty=false;}
+// a button, laid out while a screen draws itself (o: dis, bg, fg, font, align, hot, sel)
+function vuiBtn(P,id,bx,by,bw,bh,label,o){o=o||{};P.btns.push({id,x:bx,y:by,w:bw,h:bh,dis:!!o.dis});const x=P.x,hv=P.hov===id&&!o.dis;
+  x.fillStyle=o.dis?'rgba(34,36,36,.7)':hv?(o.hot||'#8a1a14'):o.sel?'#24402e':(o.bg||'rgba(16,22,19,.9)');x.fillRect(bx,by,bw,bh);
+  x.strokeStyle=o.dis?'#2e3230':hv?'#ffb09a':o.sel?'#7fd49a':(o.line||'#4c6656');x.lineWidth=hv?4:2;x.strokeRect(bx+1.5,by+1.5,bw-3,bh-3);
+  x.fillStyle=o.dis?'#5a5e5c':hv?'#ffffff':(o.fg||'#d4e8da');x.font=o.font||'bold 32px "Courier New",monospace';x.textAlign=o.align||'center';x.textBaseline='middle';
+  x.fillText(label,o.align==='left'?bx+20:bx+bw/2,by+bh/2+2);}
+function vuiText(P,s,tx,ty,font,col,align){const x=P.x;x.font=font||'26px "Courier New",monospace';x.fillStyle=col||'#bcd2c4';x.textAlign=align||'left';x.textBaseline='alphabetic';x.fillText(s,tx,ty);}
+function vuiWrap(P,s,tx,ty,maxW,lh,font,col){const x=P.x;x.font=font||'24px "Courier New",monospace';x.fillStyle=col||'#9fb8a8';x.textAlign='left';x.textBaseline='alphabetic';let line='',y=ty;
+  for(const w of s.split(' ')){const t=line?line+' '+w:w;if(x.measureText(t).width>maxW&&line){x.fillText(line,tx,y);y+=lh;line=w;}else line=t;}if(line)x.fillText(line,tx,y);return y+lh;}
+// a screen's backdrop: dark glass, faint scanlines, a thin frame
+function vuiBack(P,tint){const x=P.x;x.fillStyle=tint||'#06090a';x.fillRect(0,0,P.px,P.py);x.fillStyle='rgba(255,255,255,.025)';for(let y=0;y<P.py;y+=4)x.fillRect(0,y,P.px,1);
+  const g=x.createRadialGradient(P.px/2,P.py/2,P.py*0.2,P.px/2,P.py/2,P.px*0.7);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.55)');x.fillStyle=g;x.fillRect(0,0,P.px,P.py);}
+function vuiHit(P,uv){const px=uv.x*P.px,py=(1-uv.y)*P.py;for(const b of P.btns)if(px>=b.x&&px<=b.x+b.w&&py>=b.y&&py<=b.y+b.h)return b;return null;}
+function vuiPress(P,id,i){if(ac)tone(now(),1150,0.035,0.1,'square');if(i!=null)vrHaptic(i,0.5,30);P.dirty=true;try{P.click&&P.click(id,P);}catch(e){showErr(e);}}
+function vuiClick(P,id){vuiPress(P,id,null);if(P.dirty)vuiRedraw(P);}
+function vuiStep(dt){VUI.P=VUI.P.filter(P=>vuiInScene(P.m)||P.keep);
+  for(const P of VUI.P)if(P.dirty&&vuiShown(P))vuiRedraw(P);
+  if(!XR_ON()){VUI.hov[0]=VUI.hov[1]=null;return;}vuiLasers();
+  const shown=VUI.P.filter(vuiShown),meshes=shown.map(P=>P.m);
+  for(let i=0;i<2;i++){const c=XR.ctrl[i],L=VUI.laser[i],D=VUI.dot[i];L.visible=D.visible=false;VUI.hov[i]=null;
+    if(!c||XR.held[i]||!meshes.length)continue;c.updateMatrixWorld();const o=new V3().setFromMatrixPosition(c.matrixWorld),d=new V3(0,0,-1).transformDirection(c.matrixWorld);
+    VUI.ray.set(o,d);VUI.ray.far=4.5;const h=VUI.ray.intersectObjects(meshes,false)[0];if(!h||!h.uv)continue;
+    const P=h.object.userData.vui,b=vuiHit(P,h.uv);VUI.hov[i]={P,b:b&&!b.dis?b:null};
+    const pa=L.geometry.attributes.position;pa.setXYZ(0,o.x,o.y,o.z);pa.setXYZ(1,h.point.x,h.point.y,h.point.z);pa.needsUpdate=true;L.geometry.computeBoundingSphere();L.visible=true;D.position.copy(h.point);D.visible=true;
+    L.material.color.setHex(VUI.hov[i].b?0xffd25a:0xff6a50);}
+  for(const P of shown){let id=null;for(let i=0;i<2;i++){const H=VUI.hov[i];if(H&&H.P===P&&H.b){id=H.b.id;break;}}if(id!==P.hov){if(id){for(let i=0;i<2;i++){const H=VUI.hov[i];if(H&&H.P===P&&H.b&&H.b.id===id)vrHaptic(i,0.15,12);}}P.hov=id;P.dirty=true;}}
+  for(let i=0;i<2;i++){const g=XR.src[i]&&XR.src[i].gamepad,t=!!(g&&g.buttons[0]&&g.buttons[0].pressed);if(t&&!VUI.prevT[i]){const H=VUI.hov[i];if(H&&H.b)vuiPress(H.P,H.b.id,i);}VUI.prevT[i]=t;VUI.busy[i]=!!VUI.hov[i];}}
+// while a hand points at a screen, its trigger only presses buttons (no torch, no doors, no firing)
+{const _ht=handTrigger;handTrigger=function(i){if(VUI.busy[i])return;return _ht(i);};}
+{const _ps=playStep;playStep=function(dt){_ps(dt);vuiStep(dt);};}
+
+// ==================== ONLINE: lobby codes, peer to peer, proximity voice chat ====================
+// Up to 4 players. The host gets a 4-letter code; the others type it into the precinct terminal. Players find each other
+// through public "signalling" servers: the PeerJS cloud server and two public MQTT brokers, all at once, so any one of them
+// working is enough. After that every pair of players is connected directly (WebRTC): poses 20 times a second, events,
+// and each player's microphone. Voices come from each player's mouth, are placed in 3D (HRTF) and fade with distance:
+// full volume within 1.5 m, quieter further off, silent past 20 m.
+// Browser quirks handled here:
+//  - Chrome only feeds a remote WebRTC voice into Web Audio while a (muted) <audio> element is also playing it.
+//  - Chrome's echo cancellation only knows about sound that comes out through WebRTC, not Web Audio: so all the voices are
+//    mixed in Web Audio and then sent out through a local WebRTC loopback (stereo) into an <audio> element. Without that,
+//    everyone would hear their own voice coming back out of your headset's speakers.
+const NET_CFG={max:4,pre:'shst1',ice:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},{urls:'stun:stun.cloudflare.com:3478'}],
+  peerjs:'wss://0.peerjs.com:443/peerjs',mqtt:['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'],bc:false,
+  near:1.5,far:20,fade:4};
+// (tests on this machine can point the signalling at a local server: only ws://127.0.0.1 or ws://localhost addresses)
+(()=>{try{const q=new URLSearchParams(location.search),okU=u=>/^ws:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(u||'');
+  if(okU(q.get('sigpj')))NET_CFG.peerjs=q.get('sigpj');if(okU(q.get('sigmq')))NET_CFG.mqtt=[q.get('sigmq')];if(q.get('sigbc')==='1')NET_CFG.bc=true;if(q.get('signone')==='1'){NET_CFG.peerjs='';NET_CFG.mqtt=[];}}catch(_){}})();
+const NET={on:false,code:'',host:false,me:'',name:'',sigs:[],alias:[],seen:new Set(),peers:new Map(),pend:new Map(),
+  mic:null,micTrack:null,micOn:true,micState:'off',micLvl:0,micAn:null,micBuf:null,vbus:null,loop:null,tx:0,err:'',status:'',stage:'idle',joinT:0,epoch:0};
+const NET_ABC='ABCDEFGHJKLMNPQRSTUVWXYZ';
+const rid=n=>{let s='';const a='abcdefghijkmnpqrstuvwxyz23456789';for(let i=0;i<(n||8);i++)s+=a[Math.floor(Math.random()*a.length)];return s;};
+// what you look like to the others (until there's a closet to choose from): a look picked at random the first time, kept on
+// this headset, sent to everyone you meet. Your own hands and body wear it too while you're online.
+const NET_LOOK={top:[0x23262b,0x1c2740,0x3a4228,0x4a1a1e,0x9a7a22,0x5a5d63,0x111214,0x2a4a4a],legs:[0x2c3a4e,0x15161a,0x4a4c52,0x8a7a58,0x3a4030],
+  skin:[0xf0cfb6,0xdcb092,0xc8a088,0xa47658,0x7a5038,0x4e3224],hair:['hood','short','long','bun','short'],hc:[0x0e0c0b,0x2a1a10,0x5a3a1e,0xb8924a,0x8a3a1a,0x8a8884],glove:[0x5a3a22,0x161616,0x7a1a18,0x2a3a2a]};
+function netMyLook(){if(NET.look)return NET.look;let L=null;try{L=JSON.parse(localStorage.getItem('shattered_netlook')||'null');}catch(_){}
+  if(!L||L.v!==1){const pick=a=>Math.floor(Math.random()*a.length);L={v:1,top:pick(NET_LOOK.top),legs:pick(NET_LOOK.legs),skin:pick(NET_LOOK.skin),hair:pick(NET_LOOK.hair),hc:pick(NET_LOOK.hc),glove:pick(NET_LOOK.glove)};try{localStorage.setItem('shattered_netlook',JSON.stringify(L));}catch(_){}}
+  return NET.look=L;}
+function netPal(L){const g=(a,i)=>a[(((i|0)%a.length)+a.length)%a.length];L=L||{};const hs=g(NET_LOOK.hair,L.hair);
+  return {top:g(NET_LOOK.top,L.top),legs:g(NET_LOOK.legs,L.legs),skin:g(NET_LOOK.skin,L.skin),shoe:0x1a1a1a,glove:g(NET_LOOK.glove,L.glove),hair:hs==='hood'?undefined:g(NET_LOOK.hc,L.hc),long:hs==='long',bun:hs==='bun'};}
+function netWearMyLook(){const p=netPal(netMyLook()),c=new THREE.Color(p.skin);LP_SHIRT.color.setHex(p.top);LP_PANTS.color.setHex(p.legs);LP_SKIN.color.setRGB(c.r*0.84,c.g*0.7625,c.b*0.735);
+  LP_GLOVE.color.setHex(p.glove);LP_GLOVE2.color.setHex(p.glove).multiplyScalar(0.7);}
+function netName(){let n='';try{n=localStorage.getItem('shattered_name')||'';}catch(_){}if(!n){n='OFFICER '+(10+Math.floor(Math.random()*89));}return n.slice(0,14);}
+function netSetName(n){n=(n||'').toUpperCase().replace(/[^A-Z0-9 \-]/g,'').trim().slice(0,14)||netName();NET.name=n;try{localStorage.setItem('shattered_name',n);}catch(_){}netBroadcast({t:'hi',name:n,host:NET.host,look:netMyLook()});}
+// ---------- signalling transports: each one can send a small JSON message to a player's id and receive the ones sent to it ----------
+// 1) the PeerJS server protocol (a WebSocket per id; messages relayed to "dst")
+function sigPeerJS(id,onMsg){const T={kind:'peerjs',ok:false,ws:null,dead:false};if(!NET_CFG.peerjs)return null;
+  try{T.ws=new WebSocket(NET_CFG.peerjs+'?key=peerjs&id='+encodeURIComponent(id)+'&token='+rid(10)+'&version=1.5.4');}catch(e){return null;}
+  T.send=(to,m)=>{if(T.ok)try{T.ws.send(JSON.stringify({type:'OFFER',dst:to,payload:m}));}catch(_){}};
+  T.ws.onmessage=e=>{let d;try{d=JSON.parse(e.data);}catch(_){return;}const ty=d.type;
+    if(ty==='OPEN'){T.ok=true;netSigUp(T);}else if(ty==='ID-TAKEN'){T.taken=true;netSigTaken(T,id);}
+    else if((ty==='OFFER'||ty==='ANSWER'||ty==='CANDIDATE')&&d.payload)onMsg(d.payload);};
+  T.ws.onclose=T.ws.onerror=()=>{T.ok=false;T.dead=true;};
+  T.hb=setInterval(()=>{if(T.ok)try{T.ws.send('{"type":"HEARTBEAT"}');}catch(_){}},5000);
+  T.close=()=>{clearInterval(T.hb);T.ok=false;try{T.ws.close();}catch(_){}};return T;}
+// 2) MQTT 3.1.1 over a WebSocket (just CONNECT, SUBSCRIBE, PUBLISH at QoS 0 and PING): one topic per player id
+function sigMQTT(url,id,onMsg){const T={kind:'mqtt',ok:false,ws:null,dead:false,buf:new Uint8Array(0)},enc=new TextEncoder(),dec=new TextDecoder();
+  const str=s=>{const b=enc.encode(s);const o=new Uint8Array(b.length+2);o[0]=b.length>>8;o[1]=b.length&255;o.set(b,2);return o;};
+  const cat=(...a)=>{let n=0;for(const x of a)n+=x.length;const o=new Uint8Array(n);let k=0;for(const x of a){o.set(x,k);k+=x.length;}return o;};
+  const pkt=(h,body)=>{const L=[];let n=body.length;do{let d=n%128;n=Math.floor(n/128);if(n>0)d|=128;L.push(d);}while(n>0);return cat(new Uint8Array([h,...L]),body);};
+  const topic=to=>NET_CFG.pre+'/'+NET.code+'/'+to;
+  try{T.ws=new WebSocket(url,['mqtt']);}catch(e){return null;}T.ws.binaryType='arraybuffer';
+  T.send=(to,m)=>{if(T.ok)try{T.ws.send(pkt(0x30,cat(str(topic(to)),enc.encode(JSON.stringify(m)))));}catch(_){}};
+  T.ws.onopen=()=>{try{T.ws.send(pkt(0x10,cat(str('MQTT'),new Uint8Array([4,0x02,0,60]),str('ss'+rid(12)))));}catch(_){}};
+  T.ws.onmessage=e=>{const inb=new Uint8Array(e.data);T.buf=cat(T.buf,inb);
+    for(;;){const b=T.buf;if(b.length<2)break;let len=0,mul=1,i=1,d;do{if(i>=b.length)return;d=b[i++];len+=(d&127)*mul;mul*=128;}while(d&128);if(b.length<i+len)break;
+      const ty=b[0]>>4,body=b.subarray(i,i+len);T.buf=b.slice(i+len);
+      if(ty===2){if(body[1]===0)T.ws.send(pkt(0x82,cat(new Uint8Array([0,1]),str(topic(id)),new Uint8Array([0]))));}
+      else if(ty===9){T.ok=true;netSigUp(T);}
+      else if(ty===3){const tl=(body[0]<<8)|body[1],qos=(b[0]>>1)&3,p0=2+tl+(qos?2:0);try{onMsg(JSON.parse(dec.decode(body.subarray(p0))));}catch(_){}}}};
+  T.ws.onclose=T.ws.onerror=()=>{T.ok=false;T.dead=true;};
+  T.hb=setInterval(()=>{if(T.ok)try{T.ws.send(new Uint8Array([0xC0,0]));}catch(_){}},25000);
+  T.close=()=>{clearInterval(T.hb);T.ok=false;try{T.ws.send(new Uint8Array([0xE0,0]));T.ws.close();}catch(_){}};return T;}
+// 3) (tests only) between tabs of one browser
+function sigBC(id,onMsg){if(!NET_CFG.bc||typeof BroadcastChannel==='undefined')return null;const T={kind:'bc',ok:true,ch:new BroadcastChannel('ss-sig')};
+  T.ch.onmessage=e=>{const d=e.data;if(d&&d.to===id)onMsg(d.m);};T.send=(to,m)=>T.ch.postMessage({to,m});T.close=()=>T.ch.close();setTimeout(()=>netSigUp(T),0);return T;}
+function netSigOpen(id){const on=m=>netIn(m),L=[sigPeerJS(id,on),...NET_CFG.mqtt.map(u=>sigMQTT(u,id,on)),sigBC(id,on)].filter(Boolean);return L;}
+function netSigCloseAll(L){for(const T of L||[])try{T.close();}catch(_){}}
+function netSigReady(){return NET.sigs.some(T=>T.ok);}
+function netSigUp(T){if(NET.sigs.includes(T)&&NET.stage==='sig')netAfterSig();}
+function netSigTaken(T,id){if(NET.alias.includes(T)&&NET.host&&!NET.peers.size){NET.err='That code is already in use. Trying another...';netHostRetry();}}
+// send a signalling message to a player id (through every transport that's up)
+function netSig(to,m){m.mid=rid(10);m.from=NET.me;m.to=to;m.code=NET.code;for(const T of NET.sigs)if(T.ok)T.send(to,m);}
+// ---------- hosting and joining ----------
+function netCode(){let s='';for(let i=0;i<4;i++)s+=NET_ABC[Math.floor(Math.random()*NET_ABC.length)];return s;}
+const netAliasId=c=>NET_CFG.pre+'-'+c.toLowerCase()+'-h';
+function netStart(code,host){netClose(true);NET.on=true;NET.host=host;NET.code=code;NET.me=NET_CFG.pre+'-'+code.toLowerCase()+'-'+rid(8);NET.name=NET.name||netName();NET.err='';NET.epoch++;
+  NET.stage='sig';NET.status=host?'Opening the lobby...':'Looking for game '+code+'...';NET.joinT=performance.now();
+  NET.sigs=netSigOpen(NET.me);if(host)NET.alias=netSigOpen(netAliasId(code));termDirty();
+  const ep=NET.epoch;setTimeout(()=>{if(NET.epoch!==ep||NET.stage!=='sig')return;if(!netSigReady()){NET.err='Can\'t reach the game servers. Check the headset\'s internet, then try again.';NET.stage='idle';NET.on=false;netSigCloseAll(NET.sigs);netSigCloseAll(NET.alias);NET.sigs=[];NET.alias=[];termDirty();}},12000);}
+function netHost(){netMicStart();netStart(netCode(),true);}
+function netHostRetry(){const ep=NET.epoch;setTimeout(()=>{if(NET.epoch===ep)netStart(netCode(),true);},300);}
+function netJoin(code){code=(code||'').toUpperCase().replace(/[^A-Z]/g,'');if(code.length!==4){NET.err='A code is 4 letters.';termDirty();return;}netMicStart();netStart(code,false);}
+function netAfterSig(){if(NET.stage!=='sig')return;
+  if(NET.host){NET.stage='lobby';NET.status='Lobby open. Tell your friends the code.';termDirty();return;}
+  NET.stage='joining';NET.status='Connecting to game '+NET.code+'...';termDirty();netConnect(netAliasId(NET.code),true);}
+// the joining side makes the offer; the other side answers. Offers are re-sent until answered (signalling isn't reliable).
+async function netConnect(to,toHost){const R=netPeerNew(null,true);R.toHost=toHost;R.target=to;NET.pend.set(R.cid,R);
+  R.tx=R.pc.addTransceiver('audio',{direction:'sendrecv'});if(NET.micTrack)R.tx.sender.replaceTrack(NET.micTrack).catch(()=>{});
+  try{await R.pc.setLocalDescription(await R.pc.createOffer());await netIceDone(R.pc,2500);}catch(e){netDrop(R,'offer failed');return;}
+  R.offer=R.pc.localDescription.sdp;const t0=performance.now(),ep=NET.epoch;
+  const send=()=>{if(NET.epoch!==ep||R.answered||R.gone)return;if(performance.now()-t0>(toHost?14000:20000)){if(toHost&&!NET.peers.size){NET.err='No game found with the code '+NET.code+'. Check the code and that the host is still on the terminal.';netClose(true);termDirty();}else netDrop(R,'no answer');return;}
+    netSig(to,{k:'offer',cid:R.cid,sdp:R.offer,name:NET.name});setTimeout(send,3000);};send();}
+async function netAnswer(m){if(m.code!==NET.code)return;
+  const toAlias=m.to===netAliasId(NET.code);if(toAlias&&!NET.host)return;
+  let R=[...NET.peers.values(),...NET.pend.values()].find(q=>q.cid===m.cid);
+  if(R){if(R.answer)netSig(m.from,{k:'answer',cid:m.cid,sdp:R.answer,name:NET.name,host:NET.host});return;}
+  if(toAlias&&NET.peers.size+1>=NET_CFG.max){netSig(m.from,{k:'full',cid:m.cid});return;}
+  R=netPeerNew(m.from,false);R.cid=m.cid;R.name=m.name||'?';NET.peers.set(m.from,R);
+  try{await R.pc.setRemoteDescription({type:'offer',sdp:m.sdp});R.tx=R.pc.getTransceivers().find(t=>t.receiver&&t.receiver.track&&t.receiver.track.kind==='audio')||null;
+    if(R.tx){R.tx.direction='sendrecv';if(NET.micTrack)R.tx.sender.replaceTrack(NET.micTrack).catch(()=>{});}
+    await R.pc.setLocalDescription(await R.pc.createAnswer());await netIceDone(R.pc,2500);}catch(e){netDrop(R,'answer failed');return;}
+  R.answer=R.pc.localDescription.sdp;netSig(m.from,{k:'answer',cid:m.cid,sdp:R.answer,name:NET.name,host:NET.host});}
+async function netGotAnswer(m){const R=NET.pend.get(m.cid);if(!R||R.answered)return;R.answered=true;R.id=m.from;R.name=m.name||R.name;R.host=!!m.host;NET.pend.delete(m.cid);
+  if(NET.peers.has(m.from)){netDrop(R,'dup');return;}NET.peers.set(m.from,R);try{await R.pc.setRemoteDescription({type:'answer',sdp:m.sdp});}catch(e){netDrop(R,'bad answer');}}
+function netIn(m){if(!m||!m.mid||NET.seen.has(m.mid)||!NET.on)return;NET.seen.add(m.mid);if(NET.seen.size>4000)NET.seen.clear();
+  if(m.from===NET.me)return;
+  if(m.k==='offer')netAnswer(m);else if(m.k==='answer')netGotAnswer(m);
+  else if(m.k==='full'){const R=NET.pend.get(m.cid);if(R&&R.toHost&&!NET.peers.size){NET.err='That game is full (4 players).';netClose(true);termDirty();}}}
+function netIceDone(pc,ms){if(pc.iceGatheringState==='complete')return Promise.resolve();return new Promise(res=>{const t=setTimeout(res,ms);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);res();}});});}
+// ---------- a connection to one other player ----------
+function netPeerNew(id,init){const pc=new RTCPeerConnection({iceServers:NET_CFG.ice});
+  const R={id,pc,init,cid:rid(10),name:'...',host:false,open:false,gone:false,dcR:null,dcU:null,pose:null,poseT:0,av:null,voice:null,lvl:-1,talk:0,joinedT:performance.now()};
+  R.dcR=pc.createDataChannel('r',{negotiated:true,id:0});R.dcU=pc.createDataChannel('u',{negotiated:true,id:1,ordered:false,maxRetransmits:0});R.dcU.binaryType='arraybuffer';
+  R.dcR.onopen=()=>{R.open=true;netHello(R);};R.dcR.onmessage=e=>{let d;try{d=JSON.parse(e.data);}catch(_){return;}netData(R,d);};R.dcR.onclose=()=>netDrop(R,'closed');
+  R.dcU.onmessage=e=>{if(e.data instanceof ArrayBuffer&&e.data.byteLength>=104){R.pose=new Float32Array(e.data);R.poseT=performance.now();}};
+  pc.ontrack=e=>netVoiceIn(R,e.track,e.streams&&e.streams[0]);
+  pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='failed'||s==='closed')netDrop(R,s);else if(s==='disconnected'){const ep=NET.epoch;setTimeout(()=>{if(NET.epoch===ep&&pc.connectionState==='disconnected')netDrop(R,'lost');},7000);}};
+  return R;}
+function netSend(R,d){if(R.open&&R.dcR.readyState==='open')try{R.dcR.send(JSON.stringify(d));}catch(_){}}
+function netBroadcast(d){for(const R of NET.peers.values())netSend(R,d);}
+function netHello(R){netSend(R,{t:'hi',name:NET.name,host:NET.host,id:NET.me,look:netMyLook()});
+  if(NET.host)netSend(R,{t:'roster',ids:[...NET.peers.keys()].filter(k=>k!==R.id)});
+  NET.stage='lobby';NET.status=NET.host?'Lobby open. Tell your friends the code.':'In game '+NET.code+'.';termDirty();}
+function netData(R,d){if(d.t==='hi'){const first=!R.hi;R.hi=true;R.name=(d.name||'?').slice(0,14);R.host=!!d.host;R.look=d.look&&typeof d.look==='object'?d.look:null;
+    if(R.av&&R.avLook!==JSON.stringify(R.look))netAvatarDrop(R);else if(R.av)netTag(R);if(first){vrToast(R.name+' is here.',3);netJoinSnd();}termDirty();}
+  else if(d.t==='roster'){for(const id of d.ids||[])if(id!==NET.me&&!NET.peers.has(id)&&![...NET.pend.values()].some(q=>q.target===id))netConnect(id,false);}
+  else if(d.t==='bye')netDrop(R,'left');
+  else if(d.t==='host'){R.host=true;termDirty();}
+  else if(typeof netGameData==='function')netGameData(R,d);}
+function netDrop(R,why){if(R.gone)return;R.gone=true;const was=R.hi;if(R.cid)NET.pend.delete(R.cid);if(R.id&&NET.peers.get(R.id)===R)NET.peers.delete(R.id);
+  try{R.pc.close();}catch(_){}netVoiceOff(R);netAvatarDrop(R);
+  if(was&&NET.on){vrToast(R.name+' left.',3);if(ac)tone(now(),330,0.3,0.08,'triangle',220);}
+  // found the host, but the two networks wouldn't let a direct connection through
+  if(NET.on&&!NET.host&&R.toHost&&!NET.peers.size&&NET.stage==='joining'&&why!=='close'){NET.err='Found the game, but couldn\'t connect to the host. Some networks block direct connections: try again, or another Wi-Fi.';netClose(true);}
+  // the host is gone: the player who's been here longest takes over the code (so more people can still join)
+  if(R.host&&NET.on&&!NET.host){const ids=[NET.me,...NET.peers.keys()].sort();if(ids[0]===NET.me){NET.host=true;NET.alias=netSigOpen(netAliasId(NET.code));netBroadcast({t:'host'});NET.status='You\'re the host now.';}}
+  termDirty();}
+function netClose(quiet){NET.epoch++;if(NET.on&&!quiet)netBroadcast({t:'bye'});for(const R of [...NET.peers.values(),...NET.pend.values()]){R.hi=false;netDrop(R,'close');}NET.peers.clear();NET.pend.clear();
+  netSigCloseAll(NET.sigs);netSigCloseAll(NET.alias);NET.sigs=[];NET.alias=[];NET.on=false;NET.host=false;NET.stage='idle';NET.status='';termDirty();}
+function netJoinSnd(){if(!ac)return;const t=now();tone(t,523,0.12,0.08,'triangle');tone(t+0.12,784,0.2,0.08,'triangle');}
+// ---------- your pose, 20 times a second: head, both hands, the level you're in, how loud you're talking ----------
+const _npQ=new THREE.Quaternion(),_npV=new V3();
+function netPose(){const a=new Float32Array(26);a[0]=1;a[1]=CH.n;camera.updateMatrixWorld();camera.getWorldPosition(_npV);camera.getWorldQuaternion(_npQ);
+  a.set([_npV.x,_npV.y,_npV.z,_npQ.x,_npQ.y,_npQ.z,_npQ.w],2);let hands=0;
+  if(XR_ON()){for(const [i,o] of [[XR.right,9],[XR.left,16]]){const g=XR.grip[i];if(i<0||!g)continue;g.getWorldPosition(_npV);g.getWorldQuaternion(_npQ);a.set([_npV.x,_npV.y,_npV.z,_npQ.x,_npQ.y,_npQ.z,_npQ.w],o);hands|=1;}}
+  a[23]=NET.micOn?NET.micLvl:0;a[24]=hands|(NET.micOn?0:2);return a.buffer;}
+function netStep(dt){if(!NET.on)return;NET.tx-=dt;
+  if(NET.tx<=0&&NET.peers.size){NET.tx=0.05;const b=netPose();for(const R of NET.peers.values())if(R.open&&R.dcU.readyState==='open')try{R.dcU.send(b);}catch(_){}}
+  netMicLevel();netListener();
+  for(const R of [...NET.peers.values()])if(!R.open&&performance.now()-R.joinedT>25000)netDrop(R,'timeout');   // an answer that never connected doesn't keep a place
+  for(const R of NET.peers.values()){if(!R.pose)continue;if(!R.av)netAvatar(R);netAvatarStep(R,dt);netVoiceStep(R);}}
+// ---------- the microphone ----------
+async function netMicStart(){if(NET.micState==='on'||NET.micState==='asking')return;NET.micState='asking';termDirty();audioInit();
+  const ask=NET.askN=(NET.askN||0)+1;setTimeout(()=>{if(NET.micState==='asking'&&NET.askN===ask){NET.micState='off';termDirty();}},15000);   // a prompt nobody answered: let them try again
+  try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no getUserMedia');
+    const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+    NET.mic=s;NET.micTrack=s.getAudioTracks()[0];NET.micTrack.enabled=NET.micOn;NET.micState='on';
+    try{const src=ac.createMediaStreamSource(s);NET.micAn=ac.createAnalyser();NET.micAn.fftSize=512;NET.micBuf=new Float32Array(NET.micAn.fftSize);src.connect(NET.micAn);}catch(_){}
+    for(const R of [...NET.peers.values(),...NET.pend.values()])if(R.tx)R.tx.sender.replaceTrack(NET.micTrack).catch(()=>{});}
+  catch(e){NET.micState='blocked';vrToast('No microphone: you can hear the others, but they can\'t hear you. (Allow the microphone for this site, then rejoin.)',8);}
+  termDirty();}
+function netMicToggle(){NET.micOn=!NET.micOn;if(NET.micTrack)NET.micTrack.enabled=NET.micOn;termDirty();}
+function netMicLevel(){if(!NET.micAn||!NET.micOn){NET.micLvl=0;return;}NET.micAn.getFloatTimeDomainData(NET.micBuf);let s=0;for(let i=0;i<NET.micBuf.length;i++)s+=NET.micBuf[i]*NET.micBuf[i];
+  const r=Math.sqrt(s/NET.micBuf.length);NET.micLvl=Math.max(NET.micLvl*0.85,clamp((r-0.008)*14,0,1));}
+// ---------- everyone else's voices ----------
+function sdpStereo(s){const m=s.match(/a=rtpmap:(\d+) opus\/48000\/2/i);if(!m)return s;const pt=m[1],re=new RegExp('a=fmtp:'+pt+' ([^\\r\\n]*)'),add='stereo=1;sprop-stereo=1;maxaveragebitrate=128000';
+  return re.test(s)?s.replace(re,(l,p)=>'a=fmtp:'+pt+' '+p.split(';').filter(x=>x&&!/^\s*(stereo|sprop-stereo|maxaveragebitrate)=/.test(x)).concat([add]).join(';')):s.replace(m[0],m[0]+'\r\na=fmtp:'+pt+' '+add);}
+async function netVoiceBus(){if(NET.vbus)return NET.vbus;audioInit();const bus=ac.createGain();NET.vbus=bus;
+  try{const dest=ac.createMediaStreamDestination(),a=new RTCPeerConnection(),b=new RTCPeerConnection(),el=new Audio();el.autoplay=true;
+    a.onicecandidate=e=>{if(e.candidate)b.addIceCandidate(e.candidate).catch(()=>{});};b.onicecandidate=e=>{if(e.candidate)a.addIceCandidate(e.candidate).catch(()=>{});};
+    b.ontrack=e=>{el.srcObject=e.streams[0]||new MediaStream([e.track]);el.play().catch(()=>{});};
+    for(const t of dest.stream.getTracks())a.addTrack(t,dest.stream);bus.connect(dest);
+    let o=await a.createOffer();o={type:'offer',sdp:sdpStereo(o.sdp)};await a.setLocalDescription(o);await b.setRemoteDescription(o);
+    let an=await b.createAnswer();an={type:'answer',sdp:sdpStereo(an.sdp)};await b.setLocalDescription(an);await a.setRemoteDescription(an);
+    NET.loop={a,b,el,dest};
+    // if the loopback doesn't connect, play the voices straight out instead (they just won't be echo-cancelled)
+    setTimeout(()=>{if(NET.loop&&NET.loop.a===a&&a.connectionState!=='connected'){try{bus.disconnect();}catch(_){}bus.connect(ac.destination);NET.loop.direct=true;}},4000);}
+  catch(e){try{bus.disconnect();}catch(_){}bus.connect(ac.destination);NET.loop={direct:true};}
+  return bus;}
+function netKick(){try{if(ac&&ac.state!=='running')ac.resume();}catch(_){}if(NET.loop&&NET.loop.el&&NET.loop.el.paused)NET.loop.el.play().catch(()=>{});for(const R of NET.peers.values())if(R.voice&&R.voice.el.paused)R.voice.el.play().catch(()=>{});}
+async function netVoiceIn(R,track,stream){if(track.kind!=='audio')return;await netVoiceBus();netVoiceOff(R);
+  const st=stream||new MediaStream([track]),el=new Audio();el.muted=true;el.srcObject=st;el.play().catch(()=>{});
+  const src=ac.createMediaStreamSource(st),g=ac.createGain(),p=ac.createPanner();
+  p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=NET_CFG.near;p.maxDistance=NET_CFG.far;p.rolloffFactor=1;p.coneInnerAngle=360;p.coneOuterAngle=360;
+  g.gain.value=0;src.connect(g);g.connect(p);p.connect(NET.vbus);R.voice={el,src,g,p,st};}
+function netVoiceOff(R){const V=R.voice;if(!V)return;try{V.src.disconnect();V.g.disconnect();V.p.disconnect();}catch(_){}try{V.el.srcObject=null;}catch(_){}R.voice=null;}
+// the voice sits at their mouth; full volume within 1.5 m, fading with distance, and gone past 20 m (or if they're somewhere else)
+function netVoiceStep(R){const V=R.voice;if(!V||!R.av)return;const m=R.av.mouth,t=ac.currentTime;
+  if(V.p.positionX){V.p.positionX.setTargetAtTime(m.x,t,0.03);V.p.positionY.setTargetAtTime(m.y,t,0.03);V.p.positionZ.setTargetAtTime(m.z,t,0.03);}else V.p.setPosition(m.x,m.y,m.z);
+  const d=m.distanceTo(camera.getWorldPosition(_npV)),here=R.lvl===CH.n,k=here?clamp((NET_CFG.far-d)/NET_CFG.fade,0,1):0;V.g.gain.setTargetAtTime(k,t,0.08);}
+const _nlF=new V3(),_nlU=new V3();
+function netListener(){if(!ac)return;const L=ac.listener,t=ac.currentTime;camera.getWorldPosition(_npV);camera.getWorldQuaternion(_npQ);_nlF.set(0,0,-1).applyQuaternion(_npQ);_nlU.set(0,1,0).applyQuaternion(_npQ);
+  if(L.positionX){L.positionX.setTargetAtTime(_npV.x,t,0.02);L.positionY.setTargetAtTime(_npV.y,t,0.02);L.positionZ.setTargetAtTime(_npV.z,t,0.02);
+    L.forwardX.setTargetAtTime(_nlF.x,t,0.02);L.forwardY.setTargetAtTime(_nlF.y,t,0.02);L.forwardZ.setTargetAtTime(_nlF.z,t,0.02);L.upX.setTargetAtTime(_nlU.x,t,0.02);L.upY.setTargetAtTime(_nlU.y,t,0.02);L.upZ.setTargetAtTime(_nlU.z,t,0.02);}
+  else{L.setPosition(_npV.x,_npV.y,_npV.z);L.setOrientation(_nlF.x,_nlF.y,_nlF.z,_nlU.x,_nlU.y,_nlU.z);}}
+// ---------- the other players: a body that follows their head and reaches for their hands, a name over their head ----------
+function netAvatarDrop(R){if(!R.av)return;scene.remove(R.av.g);KEEP3D.delete(R.av.g);disposeTree(R.av.g);R.av=null;}
+function netAvatar(R){const E={g:new THREE.Group()};buildYou(E,false,'player',netPal(R.look));R.avLook=JSON.stringify(R.look);
+  E.g.traverse(o=>{if(o.isMesh)o.castShadow=false;});scene.add(E.g);KEEP3D.add(E.g);
+  E.hp=new V3(),E.hq=new THREE.Quaternion(),E.rp=new V3(),E.lp=new V3(),E.yaw=0,E.walk=0,E.prev=new V3(),E.mouth=new V3(),E.init=false;R.av=E;netTag(R);}
+function netTag(R){const E=R.av;if(!E)return;if(E.tag){E.g.remove(E.tag);E.tag.material.map.dispose();E.tag.material.dispose();}
+  const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');x.fillStyle='rgba(6,10,8,.72)';x.fillRect(0,18,512,92);x.strokeStyle='rgba(140,210,170,.6)';x.lineWidth=3;x.strokeRect(2,20,508,88);
+  x.font='bold 56px "Courier New",monospace';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#e8f4ec';x.fillText(R.name+(R.host?' ★':''),256,66);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthWrite:false,fog:false,transparent:true}));s.scale.set(0.56,0.14,1);s.renderOrder=6;E.g.add(s);E.tag=s;
+  if(!E.talkM){E.talkM=new THREE.Mesh(new THREE.SphereGeometry(0.025,10,8),new THREE.MeshBasicMaterial({color:0x7cffb0,fog:false}));E.g.add(E.talkM);}}
+const _naQ=new THREE.Quaternion(),_naQ2=new THREE.Quaternion(),_naV=new V3(),_naV2=new V3(),_naF=new V3(),_naE=new THREE.Euler(),_naQs=new THREE.Quaternion();
+function netAvatarStep(R,dt){const E=R.av,a=R.pose;R.lvl=Math.round(a[1]);E.g.visible=R.lvl===CH.n&&performance.now()-R.poseT<6000;if(!E.g.visible)return;
+  const k=E.init?1-Math.exp(-dt*14):1;E.init=true;
+  _naV.set(a[2],a[3],a[4]);E.hp.lerp(_naV,k);_naQ.set(a[5],a[6],a[7],a[8]).normalize();E.hq.slerp(_naQ,k);
+  _naF.set(0,0,-1).applyQuaternion(E.hq);const hy=Math.atan2(_naF.x,_naF.z);let dy=Math.atan2(Math.sin(hy-E.yaw),Math.cos(hy-E.yaw));
+  if(Math.abs(dy)>0.6)E.yaw+=dy-Math.sign(dy)*0.6;E.yaw+=dy*Math.min(1,dt*1.5);   // the body turns lazily after the head
+  // feet on the floor under the head; crouching bends the knees
+  const fl=groundAt(E.hp.x,E.hp.z,E.hp.y);const floor=fl>-50?fl:E.hp.y-1.68,crouch=clamp(floor-(E.hp.y-1.68),0,0.7);
+  E.g.position.set(E.hp.x-Math.sin(E.yaw)*0.1,floor,E.hp.z-Math.cos(E.yaw)*0.1);E.g.rotation.y=E.yaw;
+  const sp=Math.hypot(E.g.position.x-E.prev.x,E.g.position.z-E.prev.z)/Math.max(dt,1e-3);E.prev.copy(E.g.position);E.walk+=dt*Math.min(sp,3)*4.2;const mv=clamp(sp/1.4,0,1);
+  E.hips.position.y=0.95-crouch;E.legs.forEach((L,i)=>{const p=E.walk+i*Math.PI;L.hp.rotation.set(Math.sin(p)*0.5*mv-crouch*1.5,0,0);L.kn.rotation.set(Math.max(0,Math.sin(p-0.9))*0.9*mv+crouch*2.6,0,0);});
+  // the head: the difference between where it looks and where the body faces
+  _naQ2.setFromAxisAngle(_naV2.set(0,1,0),E.yaw+Math.PI).invert().multiply(E.hq);_naE.setFromQuaternion(_naQ2,'YXZ');E.head.rotation.set(clamp(-_naE.x,-0.9,0.9),0,0);E.head.rotation.y=clamp(_naE.y,-1.2,1.2);
+  // the arms reach for the controllers (or hang at their sides)
+  E.g.updateMatrixWorld(true);const hands=(a[24]|0)&1;
+  for(const [ai,o] of [[0,9],[1,16]]){const A=E.arms[ai],L1=Math.abs(A.el.position.y),L2=Math.abs(A.hand.position.y);let T;
+    if(hands){_naV.set(a[o],a[o+1],a[o+2]);(ai?E.lp:E.rp).lerp(_naV,k);T=E.torso.worldToLocal((ai?E.lp:E.rp).clone());}
+    else T=new V3(A.s*0.24,0.0+Math.sin(E.walk+ai*Math.PI)*0.04*mv,0.04);
+    const be=thIK(A.sh.position,T,L1,L2,new V3(A.s*0.6,-0.7,-0.5),-1,_naQs);A.sh.quaternion.copy(_naQs);A.el.rotation.set(be,0,0);}
+  // mouth (for the voice), the name tag, and a light that glows while they talk
+  E.head.updateMatrixWorld(true);E.mouth.set(0,0.06,0.1).applyMatrix4(E.head.matrixWorld);
+  E.tag.position.set(0,E.hips.position.y+1.12,0);const tk=a[23]||0;R.talk=Math.max(R.talk*0.9,tk);
+  E.talkM.position.set(0.31,E.hips.position.y+1.12,0);E.talkM.visible=R.talk>0.08;E.talkM.scale.setScalar(0.7+R.talk*0.8);}
+{const _ps=playStep;playStep=function(dt){_ps(dt);try{netStep(dt);}catch(e){showErr(e);}
+  // Y (left controller) mutes and unmutes your microphone while you're online
+  if(!(CHAPTERS[CH.n]&&CHAPTERS[CH.n].online)||!XR_ON())return;const L=XR.src[XR.left],g=L&&L.gamepad,y=!!(g&&g.buttons[5]&&g.buttons[5].pressed);
+  if(y&&!NET.yPrev&&NET.micState==='on'&&!(XR.held[XR.left]&&XR.held[XR.left].gun)){netMicToggle();vrToast(NET.micOn?'Microphone on.':'Microphone muted. Press Y to unmute.',3);}NET.yPrev=y;};}
+// leaving the page (or the app) tells the others straight away
+window.addEventListener('pagehide',()=>{if(NET.on)netClose();});
+
+// ==================== ONLINE: THE PRECINCT (the lobby you meet in) ====================
+// Wexler St. Precinct's break room, the night shift. Everyone who plays online starts here. The terminal on the wall does
+// the rest: your name, HOST (you get a 4-letter code) or JOIN (type a friend's code), your microphone, who's here.
+// The door out goes back to the menu.
+const HUB={term:null,scr:'home',field:'',buf:'',blink:0};
+function termDirty(){if(HUB.term)HUB.term.dirty=true;}
+const HUB_ENV={bg:0x0a0c10,fog:0x0a0c10,fogD:0.018,sky:0x3a4458,ground:0x0c0b0a,hemi:0.55,amb:0x1e232c,ambI:1.5};
+CHAPTERS[20]={name:'Wexler St. Precinct',online:true,cardLines:['Night shift. The coffee\'s been on since Tuesday.'],spawn:new V3(6,0,4.0),yaw:0,nav:{x0:-1,z0:-1,w:14,h:11},env:HUB_ENV,
+  build(){hubBuild();},
+  intro(){setTimeout(()=>{if(CH.n===20)vrToast('ONLINE. Use the terminal on the wall: HOST a game and share the code, or JOIN with a friend\'s code. Just talk: people near you hear you.',12);},1500);}};
+CHNUM[20]=CHNUM[20]||'';
+function hubBuild(){const Y=0,H=3.0;
+  room(0,0,12,9,Y,MAT.tile,H);
+  wallX(0,0,12,Y,[],H);wallX(9,0,12,Y,[],H);wallZ(0,0,9,Y,[],H);wallZ(12,0,9,Y,[[3.9,5.1]],H);
+  // the way out
+  const D=makeDoor(12,Y,3.9,'z',1.2,{locked:true,front:true});EXIT.door=D;EXIT.try=()=>onlineLeave();
+  block(12.15,Y,3.7,13.2,Y+H,3.9,MAT.wall);block(12.15,Y,5.1,13.2,Y+H,5.3,MAT.wall);block(12.15,Y+2.6,3.9,13.2,Y+H,5.1,MAT.wall);
+  hubSign('EXIT · MENU',11.84,2.4,4.5,-Math.PI/2,0x40ff90);
+  // lights: three tubes, one of them on its way out
+  tubeLight(3,Y+H-0.05,4.5,'on',0xd8e4ff,1.1,8);tubeLight(6,Y+H-0.05,4.5,'on',0xd8e4ff,1.1,8);tubeLight(9,Y+H-0.05,4.5,'flicker',0xd8e4ff,1.0,8);tubeLight(6,Y+H-0.05,7.6,'on',0xffe8c8,0.8,6);
+  // the terminal, on the north wall at eye height
+  const metal=colMat(0x2c3136,{metalness:0.6,roughness:0.45}),dark=colMat(0x0b0d0e,{roughness:0.6});
+  block(5.3,Y+1.02,0.15,6.7,Y+2.1,0.24,metal);block(5.45,Y+0.98,0.15,6.55,Y+1.04,0.34,metal);
+  const T=vuiPanel({name:'term',w:1.28,h:0.9,px:1024,py:720,draw:termDraw,click:termClick});T.m.position.set(6,Y+1.56,0.245);LVL.add(T.m);HUB.term=T;HUB.scr=NET.on?'lobby':'home';
+  hubSign('TERMINAL 2 · NIGHT DISPATCH',6,Y+2.2,0.2,0,0xbfe8ff);
+  // lockers down the west wall
+  const lk=colMat(0x3e4c58,{metalness:0.45,roughness:0.55}),lk2=colMat(0x2a343c,{metalness:0.4,roughness:0.6});
+  for(let i=0;i<12;i++){const z0=1.0+i*0.56;block(0.15,Y,z0,0.65,Y+1.95,z0+0.54,lk);for(let v=0;v<4;v++)block(0.65,Y+1.55+v*0.06,z0+0.12,0.66,Y+1.57+v*0.06,z0+0.42,lk2);block(0.65,Y+0.95,z0+0.44,0.68,Y+1.05,z0+0.48,MAT.metal);}
+  block(0.15,Y+1.95,1.0,0.65,Y+2.0,1.0+12*0.56,lk2);
+  // the table and chairs
+  const wood=colMat(0x5a4632,{roughness:0.7}),chairM=colMat(0x23272b,{roughness:0.7});
+  block(4.6,Y+0.72,5.2,7.4,Y+0.78,6.4,wood);for(const [x,z] of [[4.7,5.3],[7.3,5.3],[4.7,6.3],[7.3,6.3]])block(x-0.04,Y,z-0.04,x+0.04,Y+0.72,z+0.04,MAT.metal,false);
+  for(const [x,z,r] of [[5.2,4.8,0],[6.8,4.8,0],[5.2,6.85,Math.PI],[6.8,6.85,Math.PI]]){block(x-0.22,Y+0.42,z-0.22,x+0.22,Y+0.47,z+0.22,chairM,false);const bz=r?z+0.2:z-0.2;block(x-0.22,Y+0.47,bz-0.02,x+0.22,Y+0.95,bz+0.02,chairM,false);
+    for(const [dx,dz] of [[-0.18,-0.18],[0.18,-0.18],[-0.18,0.18],[0.18,0.18]])block(x+dx-0.015,Y,z+dz-0.015,x+dx+0.015,Y+0.42,z+dz+0.015,MAT.metal,false);}
+  // the counter: coffee machine, mugs, a microwave nobody cleans
+  block(2.0,Y,8.3,6.2,Y+0.92,8.85,colMat(0x6a6258,{roughness:0.6}));block(1.98,Y+0.92,8.25,6.22,Y+0.96,8.85,colMat(0x2a2826,{roughness:0.4}));
+  block(2.4,Y+0.96,8.45,2.85,Y+1.4,8.8,dark);block(2.5,Y+1.0,8.32,2.75,Y+1.12,8.46,colMat(0x6a4a2a,{roughness:0.3}));
+  block(4.6,Y+0.96,8.4,5.25,Y+1.34,8.82,colMat(0xc8c8c0,{roughness:0.5}));block(4.66,Y+1.0,8.39,5.0,Y+1.3,8.4,dark);
+  for(const x of [3.2,3.45,3.7])mesh(new THREE.CylinderGeometry(0.04,0.035,0.1,10),colMat(rnd()<0.5?0xd8d0c0:0x7a2a24,{roughness:0.5}),x,Y+1.01,8.55);
+  // the board: the night's notices, and a missing person
+  block(11.8,Y+1.05,1.0,11.85,Y+2.15,2.9,colMat(0x8a6a44,{roughness:0.95}));
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.0),new THREE.MeshStandardMaterial({map:hubBoardTex(),roughness:0.9}));board.position.set(11.79,Y+1.6,1.95);board.rotation.y=-Math.PI/2;LVL.add(board);
+  // a water cooler, a bin, a radiator under the window
+  block(10.6,Y,8.3,11.0,Y+1.0,8.7,colMat(0xd8dcd8,{roughness:0.5}));mesh(new THREE.CylinderGeometry(0.15,0.15,0.38,12),new THREE.MeshStandardMaterial({color:0x7ab0d8,transparent:true,opacity:0.55,roughness:0.1}),10.8,Y+1.19,8.5);
+  mesh(new THREE.CylinderGeometry(0.17,0.14,0.42,12),colMat(0x2a2a2a,{roughness:0.8}),7.4,Y+0.21,8.6);
+  block(8.0,Y+0.15,0.15,10.5,Y+0.75,0.26,colMat(0x8a8a86,{metalness:0.4,roughness:0.5}));
+  glow(2.3,1.1,0x0a1420,9.25,Y+1.75,0.16,0);   // the window: rain and the dark
+  hubSign('WEXLER ST. PD',3,Y+2.35,0.2,0,0xffd8a0);}
+function hubSign(text,x,y,z,ry,col){const cv=document.createElement('canvas');cv.width=512;cv.height=96;const c=cv.getContext('2d');c.fillStyle='#0b0f0d';c.fillRect(0,0,512,96);c.strokeStyle='#'+col.toString(16).padStart(6,'0');c.lineWidth=4;c.strokeRect(4,4,504,88);
+  c.font='bold 44px "Courier New",monospace';c.textAlign='center';c.textBaseline='middle';c.fillStyle=c.strokeStyle;c.fillText(text,256,50);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.17),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),fog:true}));m.position.set(x,y,z);m.rotation.y=ry;LVL.add(m);return m;}
+function hubBoardTex(){return cvTex(360,200,(x,w,h)=>{x.fillStyle='#8a6a44';x.fillRect(0,0,w,h);for(let i=0;i<500;i++){x.fillStyle=`rgba(${60+rnd()*40},${40+rnd()*30},20,.25)`;x.fillRect(rnd()*w,rnd()*h,2,2);}
+  const note=(px,py,pw,ph,rot,lines,bg,big)=>{x.save();x.translate(px,py);x.rotate(rot);x.fillStyle=bg||'#e8e2d0';x.fillRect(-pw/2,-ph/2,pw,ph);x.fillStyle='#b01818';x.beginPath();x.arc(0,-ph/2+6,4,0,7);x.fill();
+    x.fillStyle='#222';x.textAlign='center';lines.forEach((l,i)=>{x.font=(i===0&&big?'bold 15px':'10px')+' "Courier New",monospace';x.fillText(l,0,-ph/2+24+i*(big&&i===0?18:13));});x.restore();};
+  note(70,62,110,96,-0.05,['NIGHT SHIFT','Cars 2 & 4 on Wexler','Radio checks hourly','Coffee: NOT the','evidence fridge'],null,true);
+  // the missing person: a face, scribbled out, and a name
+  x.save();x.translate(190,98);x.rotate(0.03);x.fillStyle='#eee8d8';x.fillRect(-58,-80,116,160);x.fillStyle='#111';x.font='bold 16px "Courier New",monospace';x.textAlign='center';x.fillText('MISSING',0,-60);
+  x.fillStyle='#3a3530';x.fillRect(-40,-50,80,70);x.fillStyle='#c8a088';x.fillRect(-22,-40,44,52);x.strokeStyle='#1a1a1a';x.lineWidth=2;for(let i=0;i<14;i++){x.beginPath();x.moveTo(-24+rnd()*48,-42+rnd()*50);x.lineTo(-24+rnd()*48,-42+rnd()*50);x.stroke();}
+  x.fillStyle='#111';x.font='bold 13px "Courier New",monospace';x.fillText('LUKAS',0,36);x.font='9px "Courier New",monospace';x.fillText('last seen: Wexler St.',0,50);x.fillText('3:12 AM, March 11',0,62);x.fillText('answers to nobody',0,74);x.restore();
+  note(300,70,90,80,0.06,['WELFARE CHECK','Ashgrove Hosp.','pt. 0612','"left before','treatment"'],'#f0e6a8',true);
+  note(296,160,96,56,-0.04,['LOST PROPERTY','one (1) notebook','handwriting: bad'],null,false);});}
+// ---------- the terminal ----------
+function termDraw(x,P){vuiBack(P,'#04080a');const W=P.px,G='#8fe0b0',DIM='#5f8a70';
+  x.fillStyle='#0f2a1c';x.fillRect(0,0,W,64);vuiText(P,'WEXLER ST. PD · TERMINAL 2',24,44,'bold 30px "Courier New",monospace',G);
+  vuiText(P,NET.on?(NET.stage==='lobby'?'● ONLINE':'○ CONNECTING'):'○ OFFLINE',W-24,44,'bold 26px "Courier New",monospace',NET.on?(NET.stage==='lobby'?'#7cffb0':'#ffd25a'):DIM,'right');
+  if(HUB.scr==='type')return termDrawType(x,P);
+  const mic=NET.micState==='on'?(NET.micOn?'MIC ON':'MIC MUTED'):NET.micState==='asking'?'MIC: ALLOW IT IN THE PROMPT':NET.micState==='blocked'?'MIC BLOCKED':'MIC OFF';
+  if(!NET.on||NET.stage==='sig'||NET.stage==='joining'||NET.stage==='idle'){
+    vuiText(P,'OFFICER',40,126,'22px "Courier New",monospace',DIM);vuiText(P,NET.name||netName(),40,170,'bold 44px "Courier New",monospace','#e8f4ec');
+    vuiBtn(P,'name',W-300,112,260,64,'CHANGE NAME',{font:'bold 26px "Courier New",monospace'});
+    const busy=NET.on&&NET.stage!=='idle';
+    vuiBtn(P,'host',40,214,452,120,'HOST A GAME',{dis:busy,font:'bold 40px "Courier New",monospace'});vuiBtn(P,'join',532,214,452,120,'JOIN WITH A CODE',{dis:busy,font:'bold 36px "Courier New",monospace'});
+    vuiText(P,'Host: you get a 4-letter code to share.',40,376,'22px "Courier New",monospace',DIM);vuiText(P,'Join: type the code a friend gives you.',532,376,'22px "Courier New",monospace',DIM);
+    if(busy){vuiText(P,NET.status,40,436,'bold 28px "Courier New",monospace','#ffd25a');vuiBtn(P,'cancel',40,462,240,58,'CANCEL',{font:'bold 26px "Courier New",monospace'});}
+    else if(NET.err)vuiWrap(P,NET.err,40,436,W-80,32,'bold 26px "Courier New",monospace','#ff9a8a');
+    else vuiWrap(P,'Up to 4 players. Voice chat is on: talk normally and anyone near you hears you, quieter the further away they are. Y mutes your microphone.',40,436,W-80,32,'24px "Courier New",monospace','#9fb8a8');}
+  else{// in a lobby
+    vuiText(P,NET.host?'LOBBY CODE':'GAME',40,118,'22px "Courier New",monospace',DIM);
+    x.font='bold 96px "Courier New",monospace';x.fillStyle='#ffffff';x.textAlign='left';x.fillText(NET.code.split('').join(' '),36,206);
+    vuiText(P,NET.host?'Tell your friends this code.':NET.status,470,160,'24px "Courier New",monospace','#9fb8a8');vuiText(P,'PLAYERS '+(NET.peers.size+1)+'/'+NET_CFG.max,470,198,'bold 26px "Courier New",monospace',G);
+    const list=[{name:NET.name,host:NET.host,you:true,talk:NET.micOn?NET.micLvl:0,ok:true},...[...NET.peers.values()].map(R=>({name:R.name,host:R.host,talk:R.talk,ok:R.open}))];
+    list.forEach((p,i)=>{const y=262+i*62;x.fillStyle=i%2?'rgba(20,34,26,.6)':'rgba(14,26,20,.6)';x.fillRect(40,y-40,W-80,54);
+      vuiText(P,(p.host?'★ ':'  ')+p.name+(p.you?'  (you)':''),56,y,'bold 32px "Courier New",monospace',p.ok?'#e8f4ec':'#7a8a80');
+      vuiText(P,p.ok?(p.talk>0.08?'TALKING':''):'connecting...',W-60,y,'24px "Courier New",monospace',p.talk>0.08?'#7cffb0':DIM,'right');});
+    vuiBtn(P,'leavelobby',W-300,600,260,64,'LEAVE GAME',{font:'bold 26px "Courier New",monospace'});}
+  vuiBtn(P,'mic',40,600,300,64,mic,{font:'bold 24px "Courier New",monospace',dis:NET.micState==='asking',sel:NET.micState==='on'&&NET.micOn});
+  if(!NET.on||NET.stage==='idle')vuiBtn(P,'leave',W-300,600,260,64,'EXIT TO MENU',{font:'bold 26px "Courier New",monospace'});}
+const TERM_KEYS=['1234567890','QWERTYUIOP','ASDFGHJKL','ZXCVBNM'];
+function termDrawType(x,P){const W=P.px,code=HUB.field==='code';
+  vuiText(P,code?'TYPE THE 4-LETTER CODE':'TYPE YOUR NAME',40,116,'bold 30px "Courier New",monospace','#8fe0b0');
+  x.fillStyle='rgba(10,20,14,.9)';x.fillRect(40,134,W-80,84);x.strokeStyle='#4c6656';x.lineWidth=2;x.strokeRect(41,135,W-82,82);
+  vuiText(P,HUB.buf+((HUB.blink|0)%2?'_':' '),60,194,'bold 52px "Courier New",monospace','#ffffff');
+  const kw=86,kh=70,gap=8;TERM_KEYS.forEach((row,r)=>{if(code&&r===0)return;const n=row.length,x0=(W-(n*kw+(n-1)*gap))/2,y=238+r*(kh+gap)-(code?kh+gap:0)+(code?30:0);
+    for(let i=0;i<n;i++)vuiBtn(P,'k:'+row[i],x0+i*(kw+gap),y,kw,kh,row[i],{font:'bold 34px "Courier New",monospace'});});
+  const y=code?548:560;if(!code)vuiBtn(P,'space',300,y,240,62,'SPACE',{font:'bold 26px "Courier New",monospace'});
+  vuiBtn(P,'del',code?300:560,y,180,62,'DELETE',{font:'bold 26px "Courier New",monospace'});
+  vuiBtn(P,'cancel',40,y,220,62,'CANCEL',{font:'bold 26px "Courier New",monospace'});vuiBtn(P,'ok',W-260,y,220,62,code?'JOIN':'OK',{font:'bold 30px "Courier New",monospace',dis:code&&HUB.buf.length!==4});}
+function termClick(id,P){
+  if(id.startsWith('k:')){const c=id.slice(2),max=HUB.field==='code'?4:14;if(HUB.buf.length<max&&!(HUB.field==='code'&&/\d/.test(c)))HUB.buf+=c;return;}
+  if(id==='space'){if(HUB.buf.length<14&&HUB.buf&&!HUB.buf.endsWith(' '))HUB.buf+=' ';return;}
+  if(id==='del'){HUB.buf=HUB.buf.slice(0,-1);return;}
+  if(id==='ok'){if(HUB.field==='name')netSetName(HUB.buf);else netJoin(HUB.buf);HUB.scr=NET.on?'lobby':'home';return;}
+  if(id==='cancel'){if(HUB.scr==='type'){HUB.scr='home';return;}netClose();NET.err='';return;}
+  if(id==='name'){HUB.scr='type';HUB.field='name';HUB.buf=(NET.name||netName()).slice(0,14);return;}
+  if(id==='join'){NET.err='';HUB.scr='type';HUB.field='code';HUB.buf='';return;}
+  if(id==='host'){NET.err='';netHost();HUB.scr='home';return;}
+  if(id==='mic'){if(NET.micState==='on')netMicToggle();else netMicStart();return;}
+  if(id==='leavelobby'){netClose();HUB.scr='home';return;}
+  if(id==='leave'){onlineLeave();return;}}
+// typing on a real keyboard works too (desktop, tests)
+window.addEventListener('keydown',e=>{if(HUB.scr!=='type'||CH.n!==20||!HUB.term)return;const k=e.key;
+  if(/^[a-zA-Z0-9]$/.test(k))termClick('k:'+k.toUpperCase());else if(k===' ')termClick('space');else if(k==='Backspace')termClick('del');else if(k==='Enter'&&!(HUB.field==='code'&&HUB.buf.length!==4))termClick('ok');else if(k==='Escape')termClick('cancel');else return;termDirty();e.preventDefault();});
+// the terminal ticks over: the cursor, who's talking, people arriving
+{const _ps=playStep;playStep=function(dt){_ps(dt);if(CH.n!==20||!HUB.term)return;HUB.blink+=dt*2.2;const T=HUB.term;
+  if(HUB.scr==='type'&&((HUB.blink|0)!==(HUB.lb|0))){HUB.lb=HUB.blink;T.dirty=true;}
+  if(NET.on&&NET.stage==='lobby'&&HUB.scr!=='type'){HUB.scr='lobby';const sig=[NET.micLvl>0.08,...[...NET.peers.values()].map(R=>(R.talk>0.08)+'|'+R.open+'|'+R.name)].join(',');if(sig!==HUB.sig){HUB.sig=sig;T.dirty=true;}}
+  if(HUB.scr==='lobby'&&(!NET.on||NET.stage!=='lobby')){HUB.scr='home';T.dirty=true;}};}
+// ---------- going online, and leaving ----------
+function onlineEnter(){if(state==='trans')return;state='trans';FADE.to=1;stinger();audioInit();netVoiceBus();NET.name=NET.name||netName();
+  try{const s=renderer.xr.getSession&&renderer.xr.getSession();if(s){s.addEventListener('selectstart',netKick);s.addEventListener('squeezestart',netKick);}}catch(_){}
+  setTimeout(()=>{try{loadChapter(20);P.hp=100;P.dead=false;SKEY='shattered-static-online';netWearMyLook();}catch(e){showErr(e);}
+    setTimeout(()=>{FADE.to=0;state='play';$('#hud').style.display='block';showCard('ONLINE','Wexler St. Precinct',CHAPTERS[20].cardLines,5);CHAPTERS[20].intro();netMicStart();},400);},1300);}
+function onlineLeave(){if(state==='trans')return;netClose();state='trans';FADE.to=1;
+  setTimeout(()=>{const s=XR_ON()?renderer.xr.getSession():null;try{if(s)s.end();}catch(_){}setTimeout(()=>location.reload(),700);},1100);}
+// nothing online writes over your story tape
+{const _ws=writeSave;writeSave=function(){if(CHAPTERS[CH.n]&&CHAPTERS[CH.n].online)return;return _ws();};}
+
+// ==================== THE MAIN MENU (in VR) ====================
+// A small dark room, a big old CRT on a cabinet, static on the glass. Point at the screen and pull the trigger:
+// CONTINUE your tape, start a NEW STORY, or go ONLINE. It sits far away from the level (the apartment block, already
+// built behind the scenes), so continuing or starting is instant.
+const MENU={g:null,P:null,st:null,scr:'main',O:new V3(600,0,600),env:{bg:0x040405,fog:0x060508,fogD:0.06,sky:0x2a2430,ground:0x080606,hemi:0.6,amb:0x1c1822,ambI:2.0}};
+function menuBuild(){const g=new THREE.Group();g.position.copy(MENU.O);MENU.g=g;
+  const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);g.add(m);return m;};
+  const carpet=colMat(0x2a1e1c,{roughness:1}),paper=colMat(0x2e2a26,{roughness:0.95}),wood=colMat(0x3a2618,{roughness:0.7}),plastic=colMat(0x1c1c1e,{roughness:0.55}),grey=colMat(0x4a4a4c,{roughness:0.6});
+  add(new THREE.BoxGeometry(6,0.1,6),carpet,0,-0.05,0);add(new THREE.BoxGeometry(6,0.1,6),MAT.ceil,0,2.65,0);
+  for(const [w,d,x,z] of [[6,0.2,0,-3],[6,0.2,0,3],[0.2,6,-3,0],[0.2,6,3,0]])add(new THREE.BoxGeometry(w,2.7,d),paper,x,1.3,z);
+  // the cabinet and the set on it
+  add(new THREE.BoxGeometry(1.7,0.72,0.62),wood,0,0.36,-1.95);add(new THREE.BoxGeometry(0.5,0.09,0.3),grey,-0.42,0.5,-1.62);
+  const led=add(new THREE.BoxGeometry(0.012,0.012,0.004),new THREE.MeshBasicMaterial({color:0xff2a10}),-0.24,0.51,-1.469);led.userData.led=1;
+  add(new THREE.BoxGeometry(1.42,1.06,0.78),plastic,0,1.25,-1.98);add(new THREE.BoxGeometry(1.2,0.86,0.02),colMat(0x0a0a0a,{roughness:0.3}),0,1.25,-1.585);
+  for(const s of [-1,1])add(new THREE.CylinderGeometry(0.035,0.035,0.03,12),grey,0.6*s,0.82,-1.58).rotation.x=Math.PI/2;   // the knobs
+  // the screen is the menu
+  const P=vuiPanel({name:'menu',w:1.1,h:0.8,px:1024,py:744,draw:menuDraw,click:menuClick});P.m.position.set(0,1.27,-1.574);g.add(P.m);MENU.P=P;
+  // static over the glass, a faint wash of noise that never sits still
+  const nt=cvTex(64,48,(x,w,h)=>{for(let i=0;i<w;i++)for(let j=0;j<h;j++){const v=rnd()*255|0;x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(i,j,1,1);}},[3,3]);nt.magFilter=THREE.NearestFilter;
+  const st=add(new THREE.PlaneGeometry(1.1,0.8),new THREE.MeshBasicMaterial({map:nt,transparent:true,opacity:0.08,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}),0,1.27,-1.572);st.renderOrder=3;MENU.st=st;
+  // a bare bulb, and the TV's glow on everything
+  const bulb=add(new THREE.SphereGeometry(0.05,10,8),new THREE.MeshBasicMaterial({color:0xffd8a0}),0.4,2.3,0.2);bulb.userData.bulb=1;
+  const L1=new THREE.PointLight(0xffb878,1.7,8,2);L1.position.set(0.4,2.2,0.2);g.add(L1);const L2=new THREE.PointLight(0x8ab4ff,1.3,5,2);L2.position.set(0,1.25,-1.1);g.add(L2);MENU.tvL=L2;
+  // tapes on the floor, a chair facing the set
+  for(let i=0;i<7;i++){const t=add(new THREE.BoxGeometry(0.19,0.025,0.105),plastic,-0.9+rnd()*0.6,0.013+i*0.0,-1.1+rnd()*0.5);t.rotation.y=rnd()*3;}
+  add(new THREE.BoxGeometry(0.5,0.06,0.5),wood,1.3,0.45,0.6);add(new THREE.BoxGeometry(0.5,0.5,0.06),wood,1.3,0.75,0.84);for(const [dx,dz] of [[-0.21,-0.21],[0.21,-0.21],[-0.21,0.21],[0.21,0.21]])add(new THREE.BoxGeometry(0.04,0.45,0.04),wood,1.3+dx,0.22,0.6+dz);}
+// ---------- what the screen says ----------
+function menuSaveLine(){const s=save0();if(!s||(s.ch||1)<1)return null;const c=(s.ch>=8&&s.flags&&s.flags.interNext)?s.flags.interNext:(s.ch||1);return c===5?'EPILOGUE':'CHAPTER '+(CHNUM[c]||c);}
+function menuEndings(){try{return JSON.parse(localStorage.getItem('shattered_endings')||'[]');}catch(_){return [];}}
+function menuDraw(x,P){vuiBack(P,'#050608');const W=P.px;
+  x.save();x.font='bold 76px "Courier New",monospace';x.textAlign='center';x.fillStyle='#660000';x.fillText('SHATTERED',W/2+4,118);x.fillStyle='#004466';x.fillText('SHATTERED',W/2-4,118);x.fillStyle='#e4e4e4';x.fillText('SHATTERED',W/2,118);
+  x.font='bold 40px "Courier New",monospace';x.fillStyle='#bdbdbd';x.fillText('S T A T I C',W/2,168);x.restore();
+  const bw=640,bx=(W-bw)/2;
+  if(MENU.scr==='main'){const sv=menuSaveLine();let y=220;
+    if(sv){vuiBtn(P,'cont',bx,y,bw,96,'CONTINUE',{font:'bold 44px "Courier New",monospace'});vuiText(P,sv,W/2,y+128,'24px "Courier New",monospace','#9a9a9a','center');y+=158;}
+    vuiBtn(P,'new',bx,y,bw,86,'NEW STORY',{font:'bold 38px "Courier New",monospace'});y+=110;
+    vuiBtn(P,'online',bx,y,bw,86,'ONLINE',{font:'bold 38px "Courier New",monospace'});vuiText(P,'up to 4 players · lobby codes · voice chat',W/2,y+116,'22px "Courier New",monospace','#8a9a90','center');
+    const e=menuEndings();vuiText(P,e.length?'ENDINGS FOUND: '+e.map(k=>k==='morning'?'MORNING':'STATIC').join(', ')+' (of 2)':'point at an option and pull the trigger',W/2,P.py-34,'22px "Courier New",monospace','#6e6e6e','center');}
+  else if(MENU.scr==='confirm'){vuiWrap(P,'Start a new story? The tape you recorded ('+(menuSaveLine()||'')+') will be erased.',bx,280,bw,44,'bold 32px "Courier New",monospace','#e0c8c0');
+    vuiBtn(P,'yes',bx,420,bw,86,'YES, START OVER',{font:'bold 36px "Courier New",monospace'});vuiBtn(P,'no',bx,530,bw,86,'NO, GO BACK',{font:'bold 36px "Courier New",monospace'});}}
+function menuClick(id){
+  if(id==='cont'){const s=save0();menuLeave();state='play';$('#hud').style.display='block';if(s)loadGame(s);else placeAt(CH.spawn,CH.yaw);return;}
+  if(id==='new'){if(save0()){MENU.scr='confirm';return;}menuNew();return;}
+  if(id==='yes'){try{localStorage.removeItem(SKEY);}catch(_){}menuNew();return;}
+  if(id==='no'){MENU.scr='main';return;}
+  if(id==='online'){menuLeave();onlineEnter();return;}}
+function menuNew(){menuLeave();if(CH.n!==1){loadChapter(1);P.flags={chapter:1};}state='play';$('#hud').style.display='block';placeAt(CH.spawn,CH.yaw);
+  setTimeout(()=>{if(state==='play'&&CH.n===1&&!P.flags.woke){P.flags.woke=true;sms('UNKNOWN','you\'re awake. shit. don\'t turn on the big light.');}},4000);}
+// ---------- opening and leaving it ----------
+function menuOpen(){if(!MENU.g)menuBuild();if(!MENU.g.parent)LVL.add(MENU.g);lightPoolScan();setEnv(MENU.env);state='menu';MENU.scr='main';MENU.P.dirty=true;
+  $('#hud').style.display='none';$('#card').style.display='none';P.yaw=0;P.pitch=0;placeAt(MENU.O.clone(),0);rig.position.copy(P.pos);}
+function menuLeave(){if(MENU.g){if(MENU.g.parent)MENU.g.parent.remove(MENU.g);disposeTree(MENU.g);MENU.g=null;MENU.P=null;}lightPoolScan();setEnv((CHAPTERS[CH.n]&&CHAPTERS[CH.n].env)||ENV1);
+  for(const L of VUI.laser)L.visible=false;for(const d of VUI.dot)d.visible=false;}
+function menuStep(dt){
+  if(XR_ON()){bodyStep(dt);armIK(0);armIK(1);armCross(dt);upperArms();handPose(0,dt);handPose(1,dt);
+    const R=XR.src[XR.right],g=R&&R.gamepad,rx=g&&g.axes&&g.axes.length>2?g.axes[2]:0;XR.snapCD-=dt;if(Math.abs(rx)>0.6&&XR.snapCD<=0){XR.snapCD=0.3;snapTurn(rx>0?-Math.PI/4:Math.PI/4);}if(Math.abs(rx)<0.2)XR.snapCD=0;}
+  else{camera.rotation.set(P.pitch,0,0,'YXZ');rig.rotation.y=P.yaw;rig.position.copy(P.pos);}
+  vuiStep(dt);
+  if(MENU.st){MENU.st.material.map.offset.set(rnd(),rnd());MENU.st.material.opacity=0.06+rnd()*0.05;}if(MENU.tvL)MENU.tvL.intensity=0.75+rnd()*0.3;}
+// every way into VR goes through the menu first (the Quest app included)
+{const _sg=startGame;startGame=function(vr,load){if(!vr)return;if(state==='menu'){enterVR();return;}if(state!=='title')return _sg(vr,load);
+  audioInit();try{ac.resume();}catch(_){}$('#title').style.display='none';menuOpen();enterVR();};}
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
@@ -5308,7 +5781,7 @@ function autoVR(n){setTimeout(()=>{if(XR.on||renderer.xr.isPresenting)return;if(
 $('#bvr').onclick=()=>startGame(true);
 let vrPending=false;
 async function enterVR(){if(vrPending||renderer.xr.isPresenting)return;vrPending=true;setTimeout(()=>vrPending=false,2400);try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);
-  camera.position.set(0,0,0);XR.on=true;try{if(renderer.xr.setFoveation)renderer.xr.setFoveation(1);const bl=s.renderState&&s.renderState.baseLayer;if(bl&&'fixedFoveation' in bl)bl.fixedFoveation=1;}catch(e){}const wake=()=>{try{ac&&ac.resume();}catch(_){}};s.addEventListener('selectstart',wake);s.addEventListener('squeezestart',wake);s.addEventListener('end',()=>{XR.on=false;if(state==='play'||state==='dead'){location.reload();}});setTimeout(attachWatch,500);}catch(e){showErr('VR could not start: '+e.message);}}
+  camera.position.set(0,0,0);XR.on=true;try{if(renderer.xr.setFoveation)renderer.xr.setFoveation(1);const bl=s.renderState&&s.renderState.baseLayer;if(bl&&'fixedFoveation' in bl)bl.fixedFoveation=1;}catch(e){}const wake=()=>{try{ac&&ac.resume();}catch(_){}};s.addEventListener('selectstart',wake);s.addEventListener('squeezestart',wake);s.addEventListener('end',()=>{XR.on=false;if(state==='play'||state==='dead'||state==='menu'){location.reload();}});setTimeout(attachWatch,500);}catch(e){showErr('VR could not start: '+e.message);}}
 
 // ---------- film grain ----------
 
@@ -5321,6 +5794,7 @@ renderer.setAnimationLoop(()=>{try{frame();}catch(e){showErr(e);try{renderer.ren
 function frame(){const dt=Math.min(clock.getDelta(),0.05);lightPoolStep();const wdt=dt*worldScale();unSway();if(P.place&&XR_ON())doPlace();fadeStep(dt);
   if(state==='play'&&!readerOpen)playStep(dt);else if(state==='play'&&XR_ON())xrInput(dt);
   if(state==='cut'){if(typeof CUT2!=='undefined'&&CUT2.on)c2CutStep(dt);else if(typeof cutStep==='function')cutStep(dt);}
+  if(state==='menu'&&typeof menuStep==='function')menuStep(dt);
   if(state==='dead'&&XR_ON()){const g=XR.src[XR.right]&&XR.src[XR.right].gamepad;if(g&&g.buttons[0]&&g.buttons[0].pressed)restart();}
   doorStep(wdt);dropStep(wdt);goreStep(wdt);
   for(const L of LIGHTS){if(L.mode!=='flicker'||!L.L)continue;L.t-=dt;if(L.t<=0){L.t=rnd()<0.2?0.04+rnd()*0.08:0.3+rnd()*2.5;const on=rnd()<0.75;L.L.intensity=on?L.base*(0.6+rnd()*0.5):0;L.fix.material.emissiveIntensity=on?1.4:0.05;if(!on&&ac&&L.fix.position.distanceTo(rig.position)<8)nz(now(),0.05,4000,4,0.05);}}

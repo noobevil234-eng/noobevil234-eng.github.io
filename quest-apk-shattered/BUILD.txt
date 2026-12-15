@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 62: sparks when the axe and the chainsaw clash.
+# Shattered Static Quest app (Bubblewrap). Build for Update 63: online play with lobby codes and proximity voice chat (the app asks for the microphone).

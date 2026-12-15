@@ -87,6 +87,13 @@ jobs:
         run: |
           sed -i 's/targetSdkVersion [0-9]*/targetSdkVersion 34/; s/targetSdk = [0-9]*/targetSdk = 34/' app/build.gradle || true
           sed -i 's/jcenter()/mavenCentral()/' build.gradle app/build.gradle || true
+      # voice chat (online): the app may use the microphone
+      - name: Let the app use the microphone
+        working-directory: quest-apk-shattered
+        run: |
+          M=app/src/main/AndroidManifest.xml
+          grep -q RECORD_AUDIO $M || sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' $M
+          grep -n "uses-permission" $M
       - name: Build the APK
         working-directory: quest-apk-shattered
         run: bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json
