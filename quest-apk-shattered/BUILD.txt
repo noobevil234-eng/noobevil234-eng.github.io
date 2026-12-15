@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 58: the new twitcher stands wide (legs splayed, arms out from the body).
+# Shattered Static Quest app (Bubblewrap). Build for Update 59: the twitcher limps on its right leg, right shoulder slumped forward.
