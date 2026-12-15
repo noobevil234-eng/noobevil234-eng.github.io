@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 49: gun handle sits in your hand, high grip, trigger finger follows yours, moving trigger, two-handed pistol grip.
+# Shattered Static Quest app (Bubblewrap). Build for Update 50: start the train at the end of chapter 2, new train chapter (knife in the suitcase), school removed, secret levels once each.
