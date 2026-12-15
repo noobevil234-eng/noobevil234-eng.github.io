@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 56 · POSTERS</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 57 · THE TWITCHER</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -104,7 +104,7 @@ function normalFrom(tex,strength){const src=tex.image,w=src.width,h=src.height,d
   x.putImageData(out,0,0);const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
 for(const [k,t,st] of [['wall','wall',3],['floor','floor',4],['tile','tile',4],['conc','concrete',5],['wood','wood',3],['door','door',3],['ceil','ceil',3]]){try{MAT[k].normalMap=normalFrom(TEX[t],st);MAT[k].normalScale.set(0.7,0.7);}catch(e){}}
 // ---------- world: colliders, floors, interactables ----------
-const WALLS=[],FLOORS=[],INTER=[],DOORS=[],LIGHTS=[];
+const WALLS=[],FLOORS=[],INTER=[],DOORS=[],LIGHTS=[],OVER=[];   // OVER: ceilings, the floor above, roofs (thin slabs you can't walk into)
 // everything a chapter builds hangs off LVL, so the next chapter can clear it away
 let LVL=new THREE.Group();scene.add(LVL);
 const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
@@ -113,7 +113,7 @@ function mesh(geo,mat,x,y,z,cast){const m=new THREE.Mesh(geo,mat);m.position.set
 function block(x0,y0,z0,x1,y1,z1,mat,solid=true,uv=1){const w=x1-x0,h=y1-y0,d=z1-z0;const g=box(w,h,d);
   if(mat&&mat.map){const uvA=g.attributes.uv,pos=g.attributes.position,nor=g.attributes.normal;for(let i=0;i<uvA.count;i++){const nx=Math.abs(nor.getX(i)),ny=Math.abs(nor.getY(i));const px=pos.getX(i)+x0+w/2,py=pos.getY(i)+y0+h/2,pz=pos.getZ(i)+z0+d/2;
     if(ny>.5)uvA.setXY(i,px/2*uv,pz/2*uv);else if(nx>.5)uvA.setXY(i,pz/2*uv,py/2.8*uv);else uvA.setXY(i,px/2*uv,py/2.8*uv);}}
-  const m=mesh(g,mat,x0+w/2,y0+h/2,z0+d/2);m.userData.blk=1;if(solid)WALLS.push({x0,y0,z0,x1,y1,z1});return m;}
+  const m=mesh(g,mat,x0+w/2,y0+h/2,z0+d/2);m.userData.blk=1;if(solid)WALLS.push({x0,y0,z0,x1,y1,z1});else if(h<=0.5&&w*d>=0.5)OVER.push({x0,z0,x1,z1,y:y0});return m;}
 const WT=0.15;
 // walls taller than a room (the gym): the texture's skirting band would repeat halfway up, so above 2.8 m the wall uses
 // only the plain upper part of its texture
@@ -536,78 +536,165 @@ function surfStreak(target,par,x0,y0,x1,y1,w,mat,n){n=n||6;target.updateMatrix()
     const q=p.clone().addScaledVector(nn,0.0014);pos.push(q.x-sd.x,q.y-sd.y,q.z-sd.z,q.x+sd.x,q.y+sd.y,q.z+sd.z);if(i<Pp.length-1){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();const m=new THREE.Mesh(g,mat);par.add(m);return m;}
 const STREAK_M=new THREE.MeshStandardMaterial({color:0x3e0505,roughness:0.3,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
-// a faded hospital gown: washed-out green, a small print, old stains and blood
-const GOWN_T=cvTex(128,128,(x,w,h)=>{x.fillStyle='#62716a';x.fillRect(0,0,w,h);x.fillStyle='rgba(40,60,55,0.35)';for(let j=0;j<h;j+=8)for(let i=(j/8)%2*4;i<w;i+=8){x.beginPath();x.moveTo(i,j-2);x.lineTo(i+2,j);x.lineTo(i,j+2);x.lineTo(i-2,j);x.fill();}
-  grime(x,w,h,30,0.3);for(let i=0;i<5;i++){x.fillStyle=`rgba(${60+rnd()*40},8,6,${0.35+rnd()*0.3})`;x.beginPath();x.ellipse(rnd()*w,rnd()*h,4+rnd()*12,6+rnd()*18,rnd()*3,0,7);x.fill();}
-  for(let i=0;i<4;i++){x.fillStyle='rgba(120,100,40,0.25)';x.beginPath();x.arc(rnd()*w,rnd()*h,8+rnd()*14,0,7);x.fill();}});
+// the Twitcher lives in twitcher.js
+
 // ===== the Twitcher =====
-// Tall, starved, joints bent the wrong way, head wrapped in dirty gauze with one torn hole, arms too long; it jerks and freezes.
-// Animation: a crooked walk with knees that fold on the swing and a bobbing, waddling body; loose, heavy arms on springs;
-// a scream when it spots you (rears up, arms flung out, head shaking); it cocks its head to listen; a wound-up two-handed
-// slash; a stagger when you cut it; and a death where the knees buckle and it pitches forward, then twitches.
-ETYPE.twitcher={hp:60,eye:1.65,cy:1.25,sight:14,sightK:1,hear:1,forget:6,walk:1.1,reach:1.5,dmg:15,atkT:0.75,hitAt:0.4,alert:0.7,stride:2.2,
-  build(E){const g=E.g,sk=new THREE.MeshStandardMaterial({map:SKIN_T,roughness:.6}),gauze=new THREE.MeshStandardMaterial({map:GAUZE_T,roughness:1}),cloth=new THREE.MeshStandardMaterial({color:0x1c1b19,roughness:1});
-    const hips=new THREE.Group();hips.position.y=1.0;g.add(hips);
-    const torso=new THREE.Group();hips.add(torso);const rib=new THREE.Mesh(new THREE.SphereGeometry(0.16,14,12),sk);rib.scale.set(1,1.6,0.7);rib.position.y=0.42;torso.add(rib);const bel=new THREE.Mesh(new THREE.SphereGeometry(0.1,12,10),sk);bel.scale.set(1,1.4,0.7);bel.position.y=0.12;torso.add(bel);
-    for(let i=0;i<5;i++){const rb=new THREE.Mesh(new THREE.TorusGeometry(0.15-i*0.006,0.011,4,14,Math.PI*0.9),sk);rb.position.set(0,0.3+i*0.055,0.035);rb.rotation.set(0.2,0,Math.PI*1.05);rb.scale.z=0.6;torso.add(rb);}
-    for(let i=0;i<7;i++){const sp=new THREE.Mesh(new THREE.SphereGeometry(0.022,6,5),sk);sp.position.set(0,0.05+i*0.09,-0.1);torso.add(sp);}   // spine bumps
-    const gg=new THREE.CylinderGeometry(0.14,0.19,0.42,14,2,true);{const pa=gg.attributes.position;for(let i=0;i<pa.count;i++){const y=pa.getY(i);if(y<-0.2){const a=Math.atan2(pa.getZ(i),pa.getX(i));pa.setY(i,y+0.07*Math.abs(Math.sin(a*3.5))+0.03*rnd());}}gg.computeVertexNormals();}
-    const rag=new THREE.Mesh(gg,new THREE.MeshStandardMaterial({map:GOWN_T,roughness:1,side:THREE.DoubleSide}));rag.position.y=-0.1;torso.add(rag);
-    const neck=new THREE.Group();neck.position.y=0.66;torso.add(neck);neck.add(limbG(0.04,0.05,-0.14,sk));
-    // the head: gauze wound round the top, down over the eyes, with one torn hole and an eye looking out of it; under it
-    // the face is gone below the nose: bare teeth and a jaw that hangs open when it screams
-    const head=new THREE.Group();head.position.y=0.16;neck.add(head);const hg=new THREE.SphereGeometry(0.13,16,14,0,Math.PI*2,0,Math.PI*0.66);
-    {const pa=hg.attributes.position;for(let i=0;i<pa.count;i++){const k=1+0.08*Math.sin(pa.getX(i)*40+pa.getY(i)*30)*Math.sin(pa.getZ(i)*35);pa.setXYZ(i,pa.getX(i)*k*0.85,pa.getY(i)*k*1.25+0.015,pa.getZ(i)*k);}hg.computeVertexNormals();}
-    const gz=new THREE.Mesh(hg,gauze);gz.material.side=THREE.DoubleSide;head.add(gz);
-    const fg0=new THREE.SphereGeometry(0.1,14,10);fg0.scale(0.74,0.82,0.93);const face=new THREE.Mesh(fg0,sk);face.position.set(0,-0.045,0.004);head.add(face);
-    const holeG=new THREE.CircleGeometry(0.042,9);{const pa=holeG.attributes.position;for(let i=1;i<pa.count;i++){const k=0.7+rnd()*0.5;pa.setXY(i,pa.getX(i)*k,pa.getY(i)*k*1.3);}}const hole=new THREE.Mesh(holeG,new THREE.MeshBasicMaterial({color:0x050000}));hole.position.set(-0.03,0.02,0.128);hole.rotation.y=-0.2;head.add(hole);
-    const eye=new THREE.Mesh(new THREE.SphereGeometry(0.013,10,8),new THREE.MeshBasicMaterial({color:0xb8a88a}));eye.position.set(-0.03,0.022,0.122);head.add(eye);const pu=new THREE.Mesh(new THREE.SphereGeometry(0.0055,8,6),new THREE.MeshBasicMaterial({color:0x100404}));pu.position.set(-0.031,0.02,0.1335);head.add(pu);
-    const tooth=new THREE.MeshStandardMaterial({color:0xb9a878,roughness:0.45}),gum=colMat(0x4a1010),teeth=(par,y,dn)=>{const gm=new THREE.Mesh(box(0.078,0.012,0.03),gum);gm.position.set(0,y+(dn?0.004:-0.004),0.064);par.add(gm);for(let i=0;i<7;i++){if(rnd()<0.18)continue;const x=(i-3)*0.0105,h=0.011+rnd()*0.014,t=new THREE.Mesh(box(0.0085,h,0.008),tooth);t.position.set(x,y+(dn?-h/2:h/2),0.078-x*x*5.5);t.rotation.set(0,-x*5,(rnd()-0.5)*0.35);par.add(t);}};
-    teeth(head,-0.088,true);const mouth=new THREE.Mesh(box(0.07,0.05,0.035),new THREE.MeshBasicMaterial({color:0x140303}));mouth.position.set(0,-0.11,0.05);head.add(mouth);
-    const jaw=new THREE.Group();jaw.position.set(0,-0.09,0);head.add(jaw);const jb=new THREE.Mesh(box(0.08,0.026,0.085),sk);jb.position.set(0,-0.03,0.04);jaw.add(jb);teeth(jaw,-0.017,false);
-    for(const sd of [-1,1])surfStreak(jb,jaw,sd*0.022,-0.02,sd*0.02,-0.05,0.008,STREAK_M,4);
-    for(let i=0;i<5;i++){const st=new THREE.Mesh(new THREE.PlaneGeometry(0.035,0.16+rnd()*0.08),gauze);st.material.side=THREE.DoubleSide;const a=Math.PI*(0.55+rnd()*0.9);st.position.set(Math.cos(a)*0.09,-0.1,Math.sin(a)*0.09-0.02);st.rotation.y=-a+Math.PI/2;st.rotation.z=(rnd()-0.5)*0.4;head.add(st);}
-    const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.2,0.58,0);torso.add(sh);sh.add(limbG(0.04,0.03,0.5,sk));const el=new THREE.Group();el.position.y=-0.5;sh.add(el);el.add(limbG(0.03,0.022,0.5,sk));
-      const hand=new THREE.Group();hand.position.y=-0.5;el.add(hand);for(let f=0;f<4;f++){const fg=limbG(0.007,0.004,0.16,sk);fg.position.x=(f-1.5)*0.015;fg.rotation.x=0.2;hand.add(fg);}return {s,sh,el,hand};});
-    const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.1,0,0);hips.add(hp);hp.add(limbG(0.055,0.042,0.5,sk));const kn=new THREE.Group();kn.position.y=-0.5;hp.add(kn);kn.add(limbG(0.045,0.035,0.5,sk));return {hp,kn};});
-    Object.assign(E,{hips,torso,neck,head,arms,legs,jaw});},
+// Tall and starved: near-black skin stretched over its ribs, a deer's skull for a head with a full rack of antlers (pale
+// strings hang off them), a ruff of black fur over its shoulders, arms long enough to reach its shins with hooked fingers,
+// and long legs that end in hooves. It walks stooped, with long slow strides, and its head jerks. Indoors it ducks so its
+// antlers clear the ceiling, and it stoops lower to get through doorways.
+// Its screams are two recorded roars mixed together (twitch_scream.mp3): one when it spots you, more while it hunts you,
+// yelps when it's hurt, and a long sinking one when it dies.
+const TW_SKIN_T=cvTex(128,128,(x,w,h)=>{x.fillStyle='#1e1c20';x.fillRect(0,0,w,h);
+  for(let i=0;i<70;i++){const l=rnd()<0.5;x.fillStyle=`rgba(${l?46:8},${l?40:8},${l?44:11},${0.25+rnd()*0.35})`;x.beginPath();x.ellipse(rnd()*w,rnd()*h,2+rnd()*9,4+rnd()*15,rnd()*3,0,7);x.fill();}
+  x.strokeStyle='rgba(78,70,72,0.33)';x.lineWidth=0.8;for(let i=0;i<28;i++){x.beginPath();let px=rnd()*w,py=rnd()*h;x.moveTo(px,py);for(let k=0;k<4;k++){px+=(rnd()-0.5)*7;py+=6+rnd()*10;x.lineTo(px,py);}x.stroke();}   // sinews
+  x.fillStyle='rgba(0,0,0,0.4)';for(let i=0;i<50;i++)x.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1+rnd()*2);});
+const TW_BONE_T=cvTex(128,128,(x,w,h)=>{x.fillStyle='#cdc5b1';x.fillRect(0,0,w,h);grime(x,w,h,24,0.22);
+  for(let i=0;i<34;i++){x.fillStyle=`rgba(${80+rnd()*40},${70+rnd()*30},${50+rnd()*20},${0.12+rnd()*0.2})`;x.beginPath();x.arc(rnd()*w,rnd()*h,1+rnd()*6,0,7);x.fill();}
+  x.strokeStyle='rgba(55,45,36,0.6)';x.lineWidth=0.7;for(let i=0;i<12;i++){x.beginPath();let px=rnd()*w,py=rnd()*h;x.moveTo(px,py);for(let k=0;k<5;k++){px+=(rnd()-0.5)*14;py+=(rnd()-0.5)*14;x.lineTo(px,py);}x.stroke();}   // cracks
+  for(let i=0;i<6;i++){x.fillStyle='rgba(74,12,6,0.32)';x.beginPath();x.ellipse(rnd()*w,rnd()*h,2+rnd()*5,6+rnd()*12,0,0,7);x.fill();}});   // old blood
+const TWM={skin:new THREE.MeshStandardMaterial({map:TW_SKIN_T,roughness:0.55,metalness:0.08}),bone:new THREE.MeshStandardMaterial({map:TW_BONE_T,roughness:0.8}),
+  fur:new THREE.MeshStandardMaterial({color:0x0f0e11,roughness:1,flatShading:true}),claw:new THREE.MeshStandardMaterial({color:0x17130f,roughness:0.35,metalness:0.1}),
+  pit:new THREE.MeshBasicMaterial({color:0x020101}),eye:new THREE.MeshBasicMaterial({color:0x6e1a0e}),hang:new THREE.MeshStandardMaterial({color:0x8a857a,roughness:0.9})};
+// a tube along a curve through the points, tapering from r0 to r1
+function twTube(pts,r0,r1,seg,rad){rad=rad||6;const c=new THREE.CatmullRomCurve3(pts.map(p=>new V3(p[0],p[1],p[2]))),g=new THREE.TubeGeometry(c,seg,1,rad,false),pa=g.attributes.position,Q=new V3();
+  for(let i=0;i<=seg;i++){c.getPointAt(i/seg,Q);const r=r0+(r1-r0)*i/seg;for(let j=0;j<=rad;j++){const k=i*(rad+1)+j;pa.setXYZ(k,Q.x+(pa.getX(k)-Q.x)*r,Q.y+(pa.getY(k)-Q.y)*r,Q.z+(pa.getZ(k)-Q.z)*r);}}
+  g.computeVertexNormals();return {g,c};}
+// a tapered rod from a to b
+function twBar(par,a,b,r0,r1,mat){const A=new V3(a[0],a[1],a[2]),D=new V3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=D.length(),g=new THREE.CylinderGeometry(r1,r0,L,7);g.translate(0,L/2,0);
+  const m=new THREE.Mesh(g,mat);m.position.copy(A);m.quaternion.setFromUnitVectors(new V3(0,1,0),D.normalize());par.add(m);return m;}
+// fur: cones round a ring, pointing outward (out), up (up) and back (back)
+function twFur(par,n,cx,cy,cz,rx,rz,len,r,up,out,back,mat,arc){for(let i=0;i<n;i++){const a=(arc?arc[0]+(arc[1]-arc[0])*i/(n-1):i/n*Math.PI*2)+(rnd()-0.5)*0.25,ca=Math.cos(a),sa=Math.sin(a);
+  const L=len*(0.6+rnd()*0.7),g=new THREE.ConeGeometry(r*(0.7+rnd()*0.6),L,4);g.translate(0,L/2,0);const m=new THREE.Mesh(g,mat);m.position.set(cx+ca*rx*(0.85+rnd()*0.3),cy+(rnd()-0.5)*0.03,cz+sa*rz*(0.85+rnd()*0.3));
+  m.quaternion.setFromUnitVectors(new V3(0,1,0),new V3(ca*out+(rnd()-0.5)*0.2,up+(rnd()-0.5)*0.35,sa*out-back+(rnd()-0.5)*0.2).normalize());par.add(m);}}
+// ---- its screams ----
+const TWS={buf:null,req:false,n:0},TWS_SLOT={alert:[0,4.4],chase1:[4.75,2.5],chase2:[7.6,2.6],hurt1:[10.55,0.8],hurt2:[11.7,0.75],die:[12.8,3.6]};
+function twsLoad(){if(TWS.req||!ac)return;TWS.req=true;fetch('twitch_scream.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{TWS.buf=b;}).catch(()=>{});}
+function twScream(E,kind,v){if(!ac)return;twsLoad();const d=Math.hypot(E.pos.x-P.pos.x,E.pos.z-P.pos.z)+Math.abs(E.pos.y-P.pos.y)*2,vol=(v||1)*clamp(1.15-d/26,0,1);if(vol<0.02)return;
+  if(!TWS.buf){shriek(vol);return;}const t=now();
+  if(E.scr&&E.scr.end>t){const o=E.scr;try{o.g.gain.cancelScheduledValues(t);o.g.gain.setValueAtTime(Math.max(0.0001,o.g.gain.value),t);o.g.gain.linearRampToValueAtTime(0.0001,t+0.06);o.src.stop(t+0.07);}catch(_){}}   // one scream at a time from each
+  else if(TWS.n>=4)return;
+  const [st,len]=TWS_SLOT[kind],rate=(E.pitch||1)*(0.97+rnd()*0.06),real=len/rate,src=ac.createBufferSource();src.buffer=TWS.buf;src.playbackRate.value=rate;
+  const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.65,t+0.02);g.gain.setValueAtTime(0.65,t+real*0.85);g.gain.exponentialRampToValueAtTime(0.0001,t+real);
+  src.connect(g);g.connect(audOut(vol,audPan(E.pos)));TWS.n++;src.onended=()=>{TWS.n--;};src.start(t,st,len);E.scr={src,g,end:t+real};}
+// ---- headroom: the lowest thing overhead (a ceiling, the floor above, a roof, the top of a doorway) above y, near x,z ----
+function headroomAt(x,y,z,m){let h=99;const lo=y+1.2;
+  for(const c of OVER)if(c.y>lo&&c.y-y<h&&x>c.x0-m&&x<c.x1+m&&z>c.z0-m&&z<c.z1+m)h=c.y-y;
+  for(const w of WALLS)if(w.y0>lo&&w.y0-y<h&&!w.ghost&&x>w.x0-m&&x<w.x1+m&&z>w.z0-m&&z<w.z1+m)h=w.y0-y;return h;}
+// where it stands, where its head is, and where it's about to be
+function twRoom(E){const fx=Math.sin(E.yaw),fz=Math.cos(E.yaw),ah=0.55+Math.min(E.speed,6.5)*0.18;let h=99;for(const k of [0,0.45,0.45+ah])h=Math.min(h,headroomAt(E.pos.x+fx*k,E.pos.y,E.pos.z+fz*k,0.25));return h;}
+const _twV=new V3(),_twM=new THREE.Matrix4(),_twQ=new THREE.Quaternion(),_twQ2=new THREE.Quaternion(),_twQ3=new THREE.Quaternion(),_twE=new THREE.Euler(),_twUp=new V3(0,1,0);
+ETYPE.twitcher={hp:60,eye:2.0,cy:1.5,height:2.3,headAt:0.82,hitR:0.3,hitF:0.12,headR:0.17,sight:15,sightK:1,hear:1,forget:6,walk:1.15,reach:1.75,dmg:16,atkT:0.85,hitAt:0.42,alert:1.0,stride:3.0,front:0.45,
+  build(E){const g=E.g,S=TWM.skin,BN=TWM.bone,FU=TWM.fur,CL=TWM.claw,PIT=TWM.pit;
+    const add=(par,geo,mat,x,y,z,rx,ry,rz,sx,sy,sz)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x||0,y||0,z||0);m.rotation.set(rx||0,ry||0,rz||0);if(sx)m.scale.set(sx,sy||sx,sz||sx);par.add(m);return m;},sph=(r,a,b)=>new THREE.SphereGeometry(r,a||10,b||8);
+    const hips=new THREE.Group();hips.position.y=1.3;g.add(hips);const torso=new THREE.Group();hips.add(torso);
+    // ---- the body: a narrow pelvis, a starved waist, the ribcage with every rib showing ----
+    add(torso,sph(0.13,12,10),S,0,0,0,0,0,0,1,0.62,0.72);{const gw=new THREE.CylinderGeometry(0.1,0.083,0.36,12);gw.translate(0,0.2,0);add(torso,gw,S,0,0,0.004,0,0,0,1,1,0.72);}
+    add(torso,sph(0.16,16,12),S,0,0.5,0,0,0,0,1,1.4,0.74);
+    for(let i=0;i<6;i++){const yy=0.35+i*0.052,k=Math.sqrt(Math.max(0.06,1-((yy-0.5)/0.224)**2));add(torso,new THREE.TorusGeometry(0.16*k+0.004,0.0105,4,16,Math.PI),S,0,yy,0,Math.PI/2+0.28,0,0,1,0.74,1);}
+    add(torso,new THREE.BoxGeometry(0.028,0.2,0.02),S,0,0.5,0.116,0.1);
+    for(const s of [-1,1]){twBar(torso,[s*0.02,0.7,0.1],[s*0.19,0.715,0.03],0.012,0.011,S);add(torso,sph(0.07),S,s*0.09,0.6,-0.085,0,0,0,1,1.25,0.35);add(torso,sph(0.052),S,s*0.2,0.69,0,0,0,0,1,0.9,1);
+      add(torso,sph(0.03),S,s*0.11,-0.02,0.07,0,0,0,1,0.6,0.6);}   // collarbones, shoulder blades, shoulders, hip bones
+    for(let i=0;i<9;i++){const y=0.06+i*0.082;add(torso,sph(0.019,6,5),S,0,y,y<0.32?-0.075:-0.112+(y>0.62?0.01:0));}   // the knobs of its spine
+    // a pale string across its chest, shoulder to hip
+    add(torso,twTube([[-0.18,0.72,0.05],[-0.08,0.52,0.14],[0.04,0.3,0.12],[0.12,0.08,0.085],[0.15,-0.1,0.07]],0.0065,0.004,18,4).g,TWM.hang);
+    // the ruff: black fur standing up round the neck, hanging over the shoulders, a few long tufts down the back
+    twFur(torso,30,0,0.74,0,0.16,0.12,0.2,0.032,1.0,0.75,0.45,FU);twFur(torso,24,0,0.67,-0.01,0.21,0.15,0.17,0.03,-0.25,1.0,0.25,FU);
+    twFur(torso,9,0,0.6,-0.1,0.09,0.03,0.24,0.026,-0.9,0.25,0.55,FU,[Math.PI*1.15,Math.PI*1.85]);
+    audMerge(torso);
+    // ---- the neck, jutting forward, cords standing out ----
+    const neck=new THREE.Group();neck.position.set(0,0.75,0.03);torso.add(neck);{const gn=new THREE.CylinderGeometry(0.036,0.05,0.22,10);gn.translate(0,0.11,0);add(neck,gn,S);}
+    for(const s of [-1,1])twBar(neck,[s*0.022,0.01,0.032],[s*0.01,0.2,0.02],0.011,0.008,S);audMerge(neck);
+    // ---- the head: a deer's skull ----
+    const head=new THREE.Group();head.position.y=0.21;neck.add(head);
+    add(head,sph(0.085,16,12),BN,0,0.03,-0.015,0,0,0,0.92,0.84,1.08);add(head,sph(0.07,14,10),BN,0,0.045,0.035,0,0,0,0.95,0.6,1.1);
+    const sa=new V3(0,0.005,0.05),sb=new V3(0,-0.12,0.255),sd=sb.clone().sub(sa),sL=sd.length();sd.normalize();
+    {const gs=new THREE.CylinderGeometry(0.021,0.052,sL,12,3);gs.translate(0,sL/2,0);const m=add(head,gs,BN,sa.x,sa.y,sa.z);m.quaternion.setFromUnitVectors(new V3(0,1,0),sd);m.scale.set(0.82,1,0.66);}
+    const thick=new V3(0,1,0).cross(sd).cross(sd).normalize();if(thick.y>0)thick.negate();   // down, square to the snout
+    add(head,sph(0.022),BN,sb.x,sb.y+0.003,sb.z,0.5,0,0,1,0.7,1.25);   // the tip
+    add(head,sph(0.02,8,6),PIT,0,sa.y+sd.y*sL*0.72+0.011,sa.z+sd.z*sL*0.72+0.006,0.55,0,0,0.75,0.45,2.0);   // the nose: a long hole in the top
+    for(const s of [-1,1]){add(head,sph(0.029),PIT,s*0.052,0.018,0.056,0,0,0,0.9,1,0.8);add(head,new THREE.TorusGeometry(0.03,0.0075,5,12),BN,s*0.055,0.02,0.06,0,s*0.95,0);
+      add(head,sph(0.006,6,5),TWM.eye,s*0.05,0.016,0.068);add(head,sph(0.016),BN,s*0.047,-0.028,0.084,0.5,0,0,0.6,0.5,1.8);   // empty sockets with something red far back in them; cheekbones
+      for(let i=0;i<5;i++){const t=0.22+i*0.1,r=0.052+(0.021-0.052)*t,p=sa.clone().addScaledVector(sd,t*sL).addScaledVector(thick,r*0.62);add(head,new THREE.BoxGeometry(0.013,0.016,0.018),BN,p.x+s*0.026,p.y-0.006,p.z,0.5);}}   // the top teeth
+    // the lower jaw, hinged at the back of the skull
+    const jaw=new THREE.Group();jaw.position.set(0,-0.045,-0.01);head.add(jaw);const jt=[0,-0.088,0.205];
+    for(const s of [-1,1]){twBar(jaw,[s*0.036,0,0],[s*0.013,jt[1],jt[2]],0.013,0.009,BN);for(let i=0;i<4;i++){const t=0.3+i*0.13;add(jaw,new THREE.BoxGeometry(0.012,0.014,0.016),BN,s*(0.036+(0.013-0.036)*t),jt[1]*t+0.012,jt[2]*t,0.45);}}
+    add(jaw,sph(0.016),BN,0,jt[1]-0.003,jt[2]);for(let i=0;i<4;i++)add(jaw,new THREE.BoxGeometry(0.007,0.004,0.022),BN,(i-1.5)*0.008,jt[1]+0.005,jt[2]+0.02,-0.6,(i-1.5)*0.25,0);   // the front teeth
+    audMerge(jaw);
+    // the antlers: a main beam that sweeps out, back and up on each side, four tines off it; strings of something pale hang off them
+    const crown=new THREE.Group();head.add(crown);const tips=[],strands=[];
+    for(const s of [-1,1]){const b0=[s*0.045,0.088,-0.03],P=pp=>[b0[0]+s*pp[0],b0[1]+pp[1],b0[2]+pp[2]];
+      add(crown,new THREE.TorusGeometry(0.022,0.009,5,10),BN,b0[0],b0[1]+0.004,b0[2],Math.PI/2);
+      const beam=[[0,0,0],[0.05,0.06,-0.04],[0.13,0.13,-0.07],[0.22,0.2,-0.05],[0.28,0.28,0.01],[0.31,0.38,0.08]].map(P),bt=twTube(beam,0.02,0.006,16,6);add(crown,bt.g,BN);tips.push(new V3(...beam[5]));
+      for(const [u,m1,e1] of [[0.12,[0.0,0.07,0.06],[0.01,0.12,0.11]],[0.42,[0.0,0.1,0.01],[0.02,0.17,0.0]],[0.66,[0.02,0.1,-0.04],[0.05,0.15,-0.08]],[0.86,[0.04,0.08,0.0],[0.08,0.12,0.0]]]){
+        const p0=bt.c.getPointAt(u),pts=[[p0.x,p0.y,p0.z],[p0.x+s*m1[0],p0.y+m1[1],p0.z+m1[2]],[p0.x+s*e1[0],p0.y+e1[1],p0.z+e1[2]]];add(crown,twTube(pts,0.011,0.003,8,5).g,BN);tips.push(new V3(...pts[2]));}
+      for(const [u,L] of [[0.3,0.12],[0.55,0.18],[0.78,0.1]]){const p=bt.c.getPointAt(u),sg=new THREE.CylinderGeometry(0.004,0.0025,L,4);sg.translate(0,-L/2,0);const m=new THREE.Mesh(sg,TWM.hang);m.position.set(p.x,p.y-0.012,p.z);m.userData.keep=true;crown.add(m);strands.push(m);}}
+    audMerge(crown);audMerge(head);
+    // ---- arms: far too long; hands with long hooked fingers ----
+    const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.205,0.69,0);torso.add(sh);sh.add(limbG(0.043,0.031,0.66,S));add(sh,sph(0.034),S,0,-0.22,0.012,0,0,0,0.8,3.2,0.8);audMerge(sh);
+      const el=new THREE.Group();el.position.y=-0.66;sh.add(el);add(el,sph(0.036),S,0,0,-0.006);el.add(limbG(0.033,0.022,0.64,S));add(el,sph(0.029),S,0,-0.16,0.006,0,0,0,0.9,3,0.9);
+      twFur(el,8,0,-0.56,0,0.028,0.028,0.1,0.016,-0.7,0.8,0.1,FU);audMerge(el);
+      const hand=new THREE.Group();hand.position.y=-0.64;hand.scale.setScalar(1.35);el.add(hand);add(hand,sph(0.045),S,0,-0.045,0.004,0,0,0,0.42,1.2,0.8);const ix=-s;   // fingers curl in toward the body
+      for(let f=0;f<4;f++){const z0=0.03-f*0.02,l=f===1||f===2?1:0.86,p0=[0,-0.085,z0],p1=[ix*0.016*l,-0.085-0.085*l,z0+0.012],p2=[ix*0.052*l,p1[1]-0.06*l,z0+0.022],p3=[ix*0.085*l,p2[1]-0.012,z0+0.03];
+        twBar(hand,p0,p1,0.0085,0.0075,S);twBar(hand,p1,p2,0.0075,0.006,S);add(hand,sph(0.009,6,5),S,...p1);twBar(hand,p2,p3,0.0065,0.0008,CL);}
+      twBar(hand,[0,-0.035,0.035],[ix*0.02,-0.1,0.062],0.009,0.007,S);twBar(hand,[ix*0.02,-0.1,0.062],[ix*0.05,-0.125,0.062],0.0065,0.0008,CL);audMerge(hand);
+      return {s,sh,el,hand};});
+    // ---- legs: long and thin, a knot of fur behind each calf, and hooves ----
+    const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.095,-0.03,0);hips.add(hp);hp.add(limbG(0.062,0.043,0.62,S));add(hp,sph(0.05),S,0,-0.22,0.012,0,0,0,1,3.4,1.1);audMerge(hp);
+      const kn=new THREE.Group();kn.position.y=-0.62;hp.add(kn);add(kn,sph(0.042),S,0,0,0.008);kn.add(limbG(0.04,0.024,0.58,S));add(kn,sph(0.04),S,0,-0.14,-0.02,0,0,0,0.9,3,1.1);
+      twBar(kn,[0,-0.572,-0.006],[0,-0.672,0.135],0.026,0.014,S);for(const t of [-1,1])twBar(kn,[t*0.009,-0.672,0.132],[t*0.011,-0.7,0.18],0.012,0.003,CL);twBar(kn,[0,-0.55,-0.024],[0,-0.6,-0.062],0.008,0.002,CL);
+      twFur(kn,7,0,-0.25,-0.035,0.02,0.012,0.13,0.018,-0.8,0.2,0.6,FU,[Math.PI*1.2,Math.PI*1.8]);audMerge(kn);
+      return {hp,kn};});
+    Object.assign(E,{hips,torso,neck,head,arms,legs,jaw,crown,tips,strands,jawRot:0.55,dk:0,room:99,roomT:rnd()*0.1,topY:0,scrT:5,scrO:0,pitch:0.88+rnd()*0.24,
+      headP:new V3(),hc:new V3(0,-0.01,0.07),skTop:new V3(0,0.1,-0.015),bodyH:1.85});},
+  init(E){twsLoad();E.room=twRoom(E);E.dk=clamp((2.9-E.room)/0.95,0,1);},
+  reset(E){E.dk=0;E.scrO=0;},
   chaseSpeed(E,dt){E.burst-=dt;E.freeze-=dt;if(E.freeze>0)return 0;if(E.burst>0)return 6.5;if(rnd()<dt*0.9)E.burst=0.2+rnd()*0.35;else if(rnd()<dt*0.5)E.freeze=0.15+rnd()*0.45;return 3.2;},
-  onAlert(E){shriek(1);stinger();},onAttack(E){clicks(1);},
-  sound(E,dt,d){if(d<9&&E.state==='chase'){E.clickT-=dt;if(E.clickT<=0){E.clickT=0.4+rnd()*0.6;clicks(1-d/9);}}},
+  onAlert(E){twScream(E,'alert');E.scrO=2.4;E.scrT=5+rnd()*4;stinger();},onAttack(E){clicks(1);},
+  onHurt(E){twScream(E,rnd()<0.5?'hurt1':'hurt2',0.85);E.scrO=Math.max(E.scrO,0.45);},onDie(E){twScream(E,'die');},
+  sound(E,dt,d){if(!TWS.req)twsLoad();if(d<9&&E.state==='chase'){E.clickT-=dt;if(E.clickT<=0){E.clickT=0.5+rnd()*0.7;clicks(0.8*(1-d/9));}}
+    if(E.state==='chase'&&E.alertT<=0&&d<28){E.scrT-=dt;if(E.scrT<=0){E.scrT=6+rnd()*7;twScream(E,rnd()<0.5?'chase1':'chase2');E.scrO=2.0;E.shakeT=0.5;}}},
   anim(E,dt,c){const t=E.t,T=E.T;
-    if(c.dead){const D=E.deadT,k1=easeIO(clamp(D/0.45,0,1)),k2=easeIO(clamp((D-0.35)/0.75,0,1));
-      E.legs.forEach((L,i)=>{L.hp.rotation.set(-1.0*k1*(1-k2)+(i?0.35:-0.15)*k2,0,(i?-1:1)*0.15*k2);L.kn.rotation.x=0.14+1.5*k1*(1-0.7*k2);});
-      E.hips.position.set(0,1.0-0.45*k1-0.42*k2,0.32*k2);E.hips.rotation.set(1.45*k2,0,0.2*k2);E.torso.rotation.set(0.35*k1*(1-k2)+0.05,0.3*k2,0);
-      E.arms.forEach((A,i)=>{const o=i?1:-1;A.sh.rotation.set(-0.3*(1-k2)-2.3*k2,0,o*(0.2+0.9*k2));A.el.rotation.x=spr(E,'de'+i,-0.3,dt,80,6);});
-      E.head.rotation.set(0.9*k2,0.7*k2,0.5*k1);E.jaw.position.y=-0.11;
-      if(D>1.2&&D<14&&rnd()<dt*0.5){const s=E.sp['de'+(rnd()<0.5?0:1)];if(s)s.v-=16;}   // a limb still jerks now and then
-      return;}
+    if(c.dead){const D=E.deadT,k1=easeIO(clamp(D/0.45,0,1)),k2=easeIO(clamp((D-0.35)/0.75,0,1));   // only if it couldn't go limp
+      E.legs.forEach((L,i)=>{L.hp.rotation.set(-1.0*k1*(1-k2)+(i?0.35:-0.15)*k2,0,(i?-1:1)*0.15*k2);L.kn.rotation.x=0.2+1.5*k1*(1-0.7*k2);});
+      E.hips.position.set(0,1.3-0.6*k1-0.55*k2,0.4*k2);E.hips.rotation.set(1.45*k2,0,0.2*k2);E.torso.rotation.set(0.35*k1*(1-k2)+0.05,0.3*k2,0);
+      E.arms.forEach((A,i)=>{const o=i?1:-1;A.sh.rotation.set(-0.3*(1-k2)-2.3*k2,0,o*(0.2+0.9*k2));A.el.rotation.x=spr(E,'de'+i,-0.3,dt,80,6);});E.head.rotation.set(0.9*k2,0.7*k2,0.5*k1);E.jaw.rotation.x=0.5;return;}
     const bl=1-Math.exp(-dt/0.15);E.chaseW+=((E.state==='chase'?1:0)-E.chaseW)*bl;E.alertW+=((E.alertT>0?1:0)-E.alertW)*(1-Math.exp(-dt/0.07));
-    const mv=Math.min(1,E.speed/2.2),run=clamp((E.speed-1.6)/2.5,0,1),ph=E.walk,al=E.alertW,stag=E.stag>0?Math.min(1,E.stag/0.3):0;
-    const q=E.atk>0?1-E.atk/T.atkT:-1,wind=q>=0&&q<0.45,s1=q>=0.45&&q<0.62,s2=q>=0.62&&q<0.82;
-    // legs: hips swing, knees fold on the forward swing; the body bobs and waddles
-    E.legs.forEach((L,i)=>{const p=ph+i*Math.PI;L.hp.rotation.set(Math.sin(p)*(0.42+0.3*run)*mv-0.25*stag+(s1||s2?-0.35:0)*(i?0:1),0,(i?-1:1)*0.04);L.kn.rotation.x=0.14+Math.max(0,Math.sin(p-0.9))*(0.75+0.8*run)*mv+0.3*stag+(wind?0.25:0);});
-    E.hips.position.set(Math.sin(ph)*0.03*mv,1.0-0.05*Math.abs(Math.cos(ph))*mv-0.07*run-0.06*stag-(wind?0.06:0),0);E.hips.rotation.set(0,0,Math.sin(ph)*0.07*mv);
-    // torso: hunched, leaning into the run, rearing back to scream, twisting into the slashes
-    const breathe=Math.sin(t*1.6)*0.035*(1-mv);
-    E.torso.rotation.x=spr(E,'tx',0.22+0.12*mv+0.3*run+0.12*E.chaseW+breathe-0.6*al-(wind?0.2:0)+(s1||s2?0.5:0)-0.6*stag,dt,s1||s2?260:90,s1||s2?20:12);
-    E.torso.rotation.y=spr(E,'ty',-Math.sin(ph)*0.14*mv+(wind?0.5:s1?-0.55:s2?0.45:0),dt,160,16);
-    E.torso.rotation.z=0.06*Math.sin(ph*0.5)+0.05*Math.sin(t*0.7);
-    // arms on springs: swinging loose, wide on the run, flung out to scream, then the slash (right arm, then left)
-    E.arms.forEach((A,i)=>{const o=i?1:-1,sw=-Math.sin(ph+i*Math.PI)*(0.35+0.35*run)*mv;let tx=sw-0.1-0.4*E.chaseW+0.45*run,tz=o*(0.1+0.05*Math.sin(t*1.1+i)+0.25*run),te=-0.25-0.35*E.chaseW;
-      tx+=-1.2*al;tz+=o*1.2*al;
-      if(wind){tx=i?-2.8:-0.6;tz=i?0.5:-0.3;te=-1.1;}else if(s1){tx=i?0.5:-2.4;tz=i?-0.35:-0.4;te=i?-0.2:-1.0;}else if(s2){tx=i?0.3:0.55;tz=i?-0.2:0.3;te=-0.2;}
-      if(stag){tx=0.6;tz=o*0.7;}
-      const hard=q>=0;A.sh.rotation.x=spr(E,'ax'+i,tx,dt,hard?380:55,hard?22:8);A.sh.rotation.z=spr(E,'az'+i,tz,dt,hard?300:45,hard?20:7);A.el.rotation.x=spr(E,'ae'+i,te,dt,120,10);
-      A.hand.rotation.x=0.2+0.45*Math.max(0,Math.sin(t*7+i*2))*E.chaseW+(wind?0.8:0);});
-    // the head: sharp twitches; still and cocked when it listens; shaking when it screams or hunts
-    E.twT-=dt;if(E.twT<=0){E.twT=0.06+rnd()*(E.state==='chase'?0.25:0.9);E.tw.set((rnd()-0.5)*1.1,(rnd()-0.5)*1.4,(rnd()-0.5)*1.6);if(rnd()<0.3&&c.d<12)clicks(0.4);}
-    if(E.state==='chase'&&E.shakeT<=0&&rnd()<dt*0.25)E.shakeT=0.35;if(E.shakeT>0)E.shakeT-=dt;
-    let hx=E.tw.x,hy=E.tw.y,hz=E.tw.z;
-    if(E.listenT>0&&E.state!=='chase'){const a=Math.atan2(E.heard.x-E.pos.x,E.heard.z-E.pos.z)-E.yaw;hy=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-1.1,1.1);hz=0.75;hx=0.15;}
-    if(al>0.3){hx=-0.7;hy=Math.sin(t*38)*0.5;hz=Math.sin(t*31)*0.35;}if(E.shakeT>0)hy+=Math.sin(t*55)*0.6;if(stag)hx=-0.9;
-    const hk=Math.min(1,dt*30);E.head.rotation.x+=(hx-E.head.rotation.x)*hk;E.head.rotation.y+=(hy-E.head.rotation.y)*hk;E.head.rotation.z+=(hz-E.head.rotation.z)*hk;
-    E.jaw.position.y=-0.09-0.035*Math.max(al,q>=0?1:0,E.chaseW*Math.max(0,Math.sin(t*9)))*1;}};
+    const mv=Math.min(1,E.speed/1.1),run=clamp((E.speed-1.6)/2.5,0,1),ph=E.walk,al=E.alertW,stag=E.stag>0?Math.min(1,E.stag/0.3):0;
+    // what's overhead: if its antlers would hit, it ducks (and lower still for a doorway); it stands up again slowly
+    E.roomT-=dt;if(E.roomT<=0){E.roomT=0.08+rnd()*0.04;E.room=twRoom(E);}
+    const over=E.topY-(E.room-0.1);if(over>0)E.dk=Math.min(1,E.dk+dt*(1.6+over*14));else if(over<-0.15)E.dk=Math.max(0,E.dk-dt*0.8);
+    const dk=E.dk,up=1-dk,q=E.atk>0?1-E.atk/T.atkT:-1,wind=q>=0&&q<0.45,s1=q>=0.45&&q<0.62,s2=q>=0.62&&q<0.82;
+    // legs: long slow strides, the knee folding on the swing; ducking sinks it onto bent knees. The hips sit on whichever leg is down.
+    let hy=0;E.legs.forEach((L,i)=>{const p=ph+i*Math.PI,a=Math.sin(p)*(0.41+0.3*run)*mv-0.22*stag+(s1||s2?-0.3:0)*(i?0:1)-0.8*dk-0.08,b=0.2+Math.max(0,Math.sin(p-0.9))*(0.8+0.8*run)*mv+0.3*stag+(wind?0.3:0)+1.5*dk;
+      L.hp.rotation.set(a,0,(i?-1:1)*0.05);L.kn.rotation.x=b;const k=a+b,v=0.03+0.62*Math.cos(a)+Math.max(0.695*Math.cos(k)+0.17*Math.sin(k),0.6*Math.cos(k)-0.03*Math.sin(k));if(v>hy)hy=v;});
+    E.hips.position.set(Math.sin(ph)*0.03*mv,hy-0.01,0);E.hips.rotation.set(0,0,Math.sin(ph)*0.06*mv);
+    // the body: stooped, lower on the run and when ducking, rearing back to scream (only as far as the ceiling lets it), twisting into a swipe
+    const breathe=Math.sin(t*1.4)*0.03*(1-mv);
+    E.torso.rotation.x=spr(E,'tx',0.56+0.06*mv+0.4*run+0.1*E.chaseW+breathe-0.55*al*up-(wind?0.15:0)+(s1||s2?0.4:0)-0.45*stag+0.4*dk,dt,s1||s2?260:90,s1||s2?20:12);
+    E.torso.rotation.y=spr(E,'ty',-Math.sin(ph)*0.12*mv+(wind?0.5:s1?-0.5:s2?0.45:0),dt,160,16);E.torso.rotation.z=0.05*Math.sin(ph*0.5)+0.04*Math.sin(t*0.7);
+    E.neck.rotation.x=0.5+0.15*run-0.3*al*up+0.15*dk;
+    // arms hang straight down whatever the body's doing, swinging loose; flung wide to scream; the swipe: one arm cocked back and out, then across, then the other
+    E.arms.forEach((A,i)=>{const o=i?1:-1,sw=-Math.sin(ph+i*Math.PI)*(0.3+0.4*run)*mv;let ax=-E.torso.rotation.x*0.85+sw-0.12*E.chaseW-0.35*run,az=o*(0.08+0.04*Math.sin(t*1.1+i)+0.18*run),ae=-0.18-0.3*E.chaseW-0.5*run-0.6*dk;
+      ax+=-0.45*al;az+=o*0.95*al;ae+=-0.55*al;
+      if(wind){ax=i?0.7:-0.9;az=i?o*1.25:o*0.2;ae=i?-1.3:-0.6;}else if(s1){ax=i?-1.3:-0.7;az=i?-o*0.35:o*0.15;ae=i?-0.25:-0.5;}else if(s2){ax=i?-0.4:-1.3;az=i?-o*0.1:-o*0.35;ae=-0.25;}
+      if(stag){ax=0.5;az=o*0.7;}
+      const hard=q>=0;A.sh.rotation.x=spr(E,'ax'+i,ax,dt,hard?380:50,hard?22:7);A.sh.rotation.z=spr(E,'az'+i,az,dt,hard?300:45,hard?20:7);A.el.rotation.x=spr(E,'ae'+i,ae,dt,110,9);
+      A.hand.rotation.x=0.15+0.4*Math.max(0,Math.sin(t*6+i*2))*E.chaseW+(wind?0.7:0);});
+    // the head: sharp twitches (smaller when it's stooping); cocked to listen; thrown back and shaking when it screams
+    E.twT-=dt;if(E.twT<=0){E.twT=0.07+rnd()*(E.state==='chase'?0.3:1.0);const k=1-0.6*dk,kr=E.room<3.1?0.35:1;E.tw.set((rnd()-0.5)*0.8*k,(rnd()-0.5)*1.2*k,(rnd()-0.5)*0.9*k*kr);if(rnd()<0.3&&c.d<12)clicks(0.4);}
+    if(E.state==='chase'&&E.shakeT<=0&&rnd()<dt*0.2)E.shakeT=0.35;if(E.shakeT>0)E.shakeT-=dt;if(E.scrO>0)E.scrO-=dt;
+    let hx=-0.85+E.tw.x+0.75*dk,hy2=E.tw.y,hz=E.tw.z;
+    if(E.listenT>0&&E.state!=='chase'){const a=Math.atan2(E.heard.x-E.pos.x,E.heard.z-E.pos.z)-E.yaw;hy2=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-1.1,1.1);hz=0.6*(1-0.6*dk);hx=-0.75+0.75*dk;}
+    if(al>0.3||E.scrO>1){hx=-1.3*up+0.3*dk;hy2=Math.sin(t*38)*0.3;hz=Math.sin(t*31)*0.22;}if(E.shakeT>0)hy2+=Math.sin(t*55)*0.5;if(stag)hx=-1.0*up+0.4*dk;
+    const hk=Math.min(1,dt*30);E.head.rotation.x+=(hx-E.head.rotation.x)*hk;E.head.rotation.y+=(hy2-E.head.rotation.y)*hk;E.head.rotation.z+=(hz-E.head.rotation.z)*hk;
+    const jo=Math.max(al,q>=0&&q<0.82?0.6:0,E.scrO>0?Math.min(1,E.scrO*2):0,E.chaseW*0.3*Math.max(0,Math.sin(t*8)));E.jaw.rotation.x=spr(E,'jw',0.05+0.6*jo+(E.scrO>0?Math.sin(t*40)*0.04:0),dt,220,15);
+    // measure where the antlers and the skull ended up: for the next frame's ducking, and for being shot
+    E.head.updateWorldMatrix(true,false);const M=E.head.matrixWorld;let top=-99;for(const p of E.tips){_twV.copy(p).applyMatrix4(M);if(_twV.y>top)top=_twV.y;}
+    E.topY=top-E.pos.y;E.headP.copy(E.hc).applyMatrix4(M);E.hpT=E.t;_twV.copy(E.skTop).applyMatrix4(M);E.hgt=clamp(_twV.y-E.pos.y+0.03,1,2.5);E.bodyH=Math.max(0.9,E.headP.y-E.pos.y-0.12);
+    // the strings on the antlers hang straight down, swinging, trailing behind when it moves
+    _twQ.setFromRotationMatrix(_twM.extractRotation(M)).invert();_twQ3.setFromAxisAngle(_twUp,E.yaw);const sp=clamp(E.speed*0.1,0,0.65);
+    for(let i=0;i<E.strands.length;i++){_twE.set(sp+0.12*Math.sin(t*1.7+i*1.9),0,0.1*Math.sin(t*1.3+i*2.1));_twQ2.setFromEuler(_twE);E.strands[i].quaternion.copy(_twQ).multiply(_twQ3).multiply(_twQ2);}}};
 
 // ===== the Crawler =====
 // Pale and long-limbed, on all fours with its back arched and its head turned upside down. It skitters in bursts,
@@ -1815,7 +1902,7 @@ function thPose(E,S,dt,pinned,stuck,k){const R=S.R,t=S.t,tw=thTripW(S),ts=S.trip
   S.hjT-=dt;if(S.hjT<=0){S.hjT=0.07+rnd()*0.35;const m=1-0.5*k;S.hj.set((rnd()-0.5)*0.5*m,(rnd()-0.5)*0.9*m,(rnd()-0.5)*0.7*m);}   // the head jerks, then lolls
   E.neck.rotation.x=spr(E,'thNx',pinned?B.nx+tr():0.22-0.55*gp+0.3*cg-0.25*shk+0.2*k,dt,140,12);
   E.head.rotation.set(spr(E,'thHx',pinned?B.hx-0.3*gp+tr():0.15+S.hj.x-0.4*gp+0.25*cg+0.2*k,dt,180,13),spr(E,'thHy',pinned?B.hy+S.hj.y*0.3:S.hj.y,dt,180,13),spr(E,'thHz',pinned?B.hz+S.hj.z*0.3:S.hj.z+0.3*Math.sin(t*0.7)*k,dt,120,10));
-  const jo=Math.max(gp,cg,0.3+0.25*Math.sin(t*7)*Math.sin(t*2.3));if(E.jaw){if(E.type==='twitcher')E.jaw.position.y=-0.09-0.04*jo;else E.jaw.scale.y=0.9+1.6*jo;}
+  const jo=Math.max(gp,cg,0.3+0.25*Math.sin(t*7)*Math.sin(t*2.3));if(E.jaw){if(E.jawRot!=null)E.jaw.rotation.x=E.jawRot*jo;else E.jaw.scale.y=0.9+1.6*jo;}
   // legs: each foot where it's planted (or swinging); solve hip and knee
   E.hips.updateMatrix();_thM.copy(E.hips.matrix).invert();_thQ2.copy(E.hips.quaternion).invert();
   for(let j=0;j<2;j++){const l=R.legs[j],L=l.L,tg=E.g.worldToLocal(_th3.copy(F[j].p)).applyMatrix4(_thM),pole=_th4.set(l.o*0.12,0,1).applyQuaternion(_thQ2);
@@ -2881,7 +2968,7 @@ function clearLevel(){if(XR.body)XR.body=[null,null];if(CH.onClear){try{CH.onCle
   // anything else the last place left lying around in the world (casings, tracers, smoke, spatter) goes too
   for(const c of scene.children.slice())if(c!==LVL&&!KEEP3D.has(c)&&!PROPS.some(p=>p.m===c)){scene.remove(c);disposeTree(c);}
   CASINGS.length=0;TRACERS.length=0;
-  WALLS.length=FLOORS.length=INTER.length=DOORS.length=LIGHTS.length=TRIG.length=ENEMIES.length=NOISES.length=0;
+  WALLS.length=FLOORS.length=INTER.length=DOORS.length=LIGHTS.length=TRIG.length=ENEMIES.length=NOISES.length=0;OVER.length=0;
   for(const k in NAV)delete NAV[k];KP.btns=[];KEYPAD.door=null;KEYPAD.entered='';EXIT.door=null;EXIT.try=()=>{};REC.l=null;REC.pos=null;
   for(const d of DROPS)scene.remove(d.m);DROPS.length=0;goreClear();
   HOLES.length=0;XR.gunGrab=[null,null];CH.step=null;CH.restore=null;CH.useHeld=null;CH.rainCover=null;CH.cullR=0;CH.panicAll=false;if(typeof songStop==='function')songStop();if(typeof AUDP!=='undefined'){AUDP.on=false;AUDP.phase=null;if(ANNOUNCE.src){try{ANNOUNCE.src.stop();}catch(_){}ANNOUNCE.src=null;}alarmStop();}CH.rain=false;CH.water=[];CH.killY=-20;focus=null;dread=0;stopRain();}
@@ -3256,10 +3343,12 @@ function rayWalls(o,d,maxT){let best=maxT,nrm=null;for(const w of WALLS){if(w.gh
     if(t0<=t1&&t0<best&&t0>0){best=t0;nrm=new V3(ax===0?sg:0,ax===1?sg:0,ax===2?sg:0);}}
   _dray.set(o,d);_dray.far=best;const dh=_dray.intersectObjects(DOORS.map(D=>D.panel),false);if(dh.length&&dh[0].distance<best){best=dh[0].distance;nrm=dh[0].face?dh[0].face.normal.clone().transformDirection(dh[0].object.matrixWorld):d.clone().negate();}
   return {t:best,n:nrm};}
-function rayEnemy(o,d,maxT){let best=null;for(const E of ENEMIES){if(E.dead||E.sub||E.riseT>0)continue;const T=E.T,r=T.hitR||0.27,y0=E.pos.y+(E.subY||0),y1=y0+(T.height||1.9);
-    const fx=o.x-E.pos.x,fz=o.z-E.pos.z,a=d.x*d.x+d.z*d.z;let ts=[];
-    if(a<1e-8){if(fx*fx+fz*fz<r*r)ts=[(y1-o.y)/d.y,(y0-o.y)/d.y];}else{const b=2*(fx*d.x+fz*d.z),c=fx*fx+fz*fz-r*r,disc=b*b-4*a*c;if(disc<0)continue;const sq=Math.sqrt(disc);ts=[(-b-sq)/(2*a),(-b+sq)/(2*a)];}
-    for(const t of ts){if(!(t>0&&t<maxT))continue;const y=o.y+d.y*t;if(y<y0||y>y1)continue;if(!best||t<best.t)best={E,t,head:y>y0+(y1-y0)*(T.headAt||0.86)};break;}}
+function rayEnemy(o,d,maxT){let best=null;for(const E of ENEMIES){if(E.dead||E.sub||E.riseT>0)continue;const T=E.T,r=T.hitR||0.27,hp=E.headP&&E.t-(E.hpT||-9)<0.25?E.headP:null,y0=E.pos.y+(E.subY||0),y1=y0+(hp?E.bodyH:(E.hgt||T.height||1.9)),f=T.hitF||0,cx=E.pos.x+Math.sin(E.yaw)*f,cz=E.pos.z+Math.cos(E.yaw)*f;
+    const fx=o.x-cx,fz=o.z-cz,a=d.x*d.x+d.z*d.z;let ts=[];
+    if(a<1e-8){if(fx*fx+fz*fz<r*r)ts=[(y1-o.y)/d.y,(y0-o.y)/d.y];}else{const b=2*(fx*d.x+fz*d.z),c=fx*fx+fz*fz-r*r,disc=b*b-4*a*c;if(disc>=0){const sq=Math.sqrt(disc);ts=[(-b-sq)/(2*a),(-b+sq)/(2*a)];}}
+    for(const t of ts){if(!(t>0&&t<maxT))continue;const y=o.y+d.y*t;if(y<y0||y>y1)continue;if(!best||t<best.t)best={E,t,head:!hp&&y>y0+(y1-y0)*(T.headAt||0.86)};break;}
+    if(hp){const hr=T.headR||0.15,ox=o.x-hp.x,oy=o.y-hp.y,oz=o.z-hp.z,dd=d.x*d.x+d.y*d.y+d.z*d.z,b=(ox*d.x+oy*d.y+oz*d.z)/dd,c=(ox*ox+oy*oy+oz*oz-hr*hr)/dd,disc=b*b-c;
+      if(disc>=0){const t=-b-Math.sqrt(disc);if(t>0&&t<maxT&&(!best||t<best.t))best={E,t,head:true};}}}
   return best;}
 // ----- sound: a sharp crack, a heavy body, a low thump, the action cycling, and an echo that suits the place -----
 const GSND={rev:null};
