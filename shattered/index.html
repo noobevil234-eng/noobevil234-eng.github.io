@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 64 · NO FACES</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 65 · BODY LANGUAGE</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2020,12 +2020,12 @@ function buildYou(E,ghost,kind,pal){pal=pal||{};const g=E.g,M=(c,r)=>new THREE.M
   if(pal.coat)E.coat=bx(hips,0.36,0.6,0.25,hood,0,-0.28,0);   // a long coat or dress over the legs
   const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.215,0.47,0);torso.add(sh);hang(sh,0.11,0.29,0.11,hood);
     const el=new THREE.Group();el.position.y=-0.29;sh.add(el);hang(el,0.095,0.24,0.095,hood);hang(el,0.075,0.03,0.075,skin,0.22);
-    const hand=new THREE.Group();hand.position.y=-0.25;el.add(hand);hang(hand,0.07,0.06,0.04,glove);hang(hand,0.06,0.04,0.035,skin,0.06);return {s,sh,el,hand};});
+    const hand=new THREE.Group();hand.position.y=-0.25;el.add(hand);hang(hand,0.07,0.06,0.04,glove);const fg=new THREE.Group();fg.position.y=-0.06;hand.add(fg);hang(fg,0.06,0.045,0.035,skin);return {s,sh,el,hand,fg};});   // the fingers bend on their own joint
   const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.095,-0.03,0);hips.add(hp);hang(hp,0.14,0.44,0.15,jeans);const kn=new THREE.Group();kn.position.y=-0.44;hp.add(kn);hang(kn,0.12,0.42,0.13,jeans);
     bx(kn,0.12,0.08,0.27,shoe,0,-0.445,0.05);bx(kn,0.125,0.02,0.275,G(M(0xd8d8d0)),0,-0.48,0.05);return {hp,kn};});
   Object.assign(E,{hips,torso,neck,head,arms,legs,face:fc,jaw:null});
   // fewer draw calls: each body part's boxes merged into one mesh per material (the face and a coat stay their own)
-  fc.userData.keep=true;if(E.coat)E.coat.userData.keep=true;for(const q of [hips,torso,neck,head,...arms.flatMap(a=>[a.sh,a.el,a.hand]),...legs.flatMap(l=>[l.hp,l.kn])])audMerge(q);}
+  fc.userData.keep=true;if(E.coat)E.coat.userData.keep=true;for(const q of [hips,torso,neck,head,...arms.flatMap(a=>[a.sh,a.el,a.hand,a.fg]),...legs.flatMap(l=>[l.hp,l.kn])])audMerge(q);}
 ETYPE.double={hp:900,eye:1.62,cy:1.15,height:1.85,hitR:0.28,headAt:0.85,sight:99,sightK:3,hear:3,forget:999,walk:1.4,run:3.2,reach:1.3,dmg:16,atkT:0.6,hitAt:0.3,alert:0,stride:2.4,stagT:0.25,rad:0.3,front:0.25,
   noThroat:true,noSever:true,bloodC:0x2a0408,
   build(E){buildYou(E,false);
@@ -5485,10 +5485,12 @@ function netClose(quiet){NET.epoch++;if(NET.on&&!quiet)netBroadcast({t:'bye'});f
 function netJoinSnd(){if(!ac)return;const t=now();tone(t,523,0.12,0.08,'triangle');tone(t+0.12,784,0.2,0.08,'triangle');}
 // ---------- your pose, 20 times a second: head, both hands, the level you're in, how loud you're talking ----------
 const _npQ=new THREE.Quaternion(),_npV=new V3();
-function netPose(){const a=new Float32Array(26);a[0]=1;a[1]=CH.n;camera.updateMatrixWorld();camera.getWorldPosition(_npV);camera.getWorldQuaternion(_npQ);
+function netPose(){const a=new Float32Array(30);a[0]=1;a[1]=CH.n;camera.updateMatrixWorld();camera.getWorldPosition(_npV);camera.getWorldQuaternion(_npQ);
   a.set([_npV.x,_npV.y,_npV.z,_npQ.x,_npQ.y,_npQ.z,_npQ.w],2);let hands=0;
   if(XR_ON()){for(const [i,o] of [[XR.right,9],[XR.left,16]]){const g=XR.grip[i];if(i<0||!g)continue;g.getWorldPosition(_npV);g.getWorldQuaternion(_npQ);a.set([_npV.x,_npV.y,_npV.z,_npQ.x,_npQ.y,_npQ.z,_npQ.w],o);hands|=1;}}
-  a[23]=NET.micOn?NET.micLvl:0;a[24]=hands|(NET.micOn?0:2);return a.buffer;}
+  a[23]=NET.micOn?NET.micLvl:0;a[24]=hands|(NET.micOn?0:2);
+  if(XR_ON())for(const [i,o] of [[XR.right,25],[XR.left,27]]){const h=XR.hands[i],u=h&&h.userData;if(u){a[o]=u.grip||0;a[o+1]=u.trig||0;}}   // how closed each hand is
+  return a.buffer;}
 function netStep(dt){if(!NET.on)return;NET.tx-=dt;
   if(NET.tx<=0&&NET.peers.size){NET.tx=0.05;const b=netPose();for(const R of NET.peers.values())if(R.open&&R.dcU.readyState==='open')try{R.dcU.send(b);}catch(_){}}
   netMicLevel();netListener();
@@ -5556,17 +5558,28 @@ function netAvatarStep(R,dt){const E=R.av,a=R.pose;R.lvl=Math.round(a[1]);E.g.vi
   if(Math.abs(dy)>0.6)E.yaw+=dy-Math.sign(dy)*0.6;E.yaw+=dy*Math.min(1,dt*1.5);   // the body turns lazily after the head
   // feet on the floor under the head; crouching bends the knees
   const fl=groundAt(E.hp.x,E.hp.z,E.hp.y);const floor=fl>-50?fl:E.hp.y-1.68,crouch=clamp(floor-(E.hp.y-1.68),0,0.7);
-  E.g.position.set(E.hp.x-Math.sin(E.yaw)*0.1,floor,E.hp.z-Math.cos(E.yaw)*0.1);E.g.rotation.y=E.yaw;
+  // the feet stay planted and take a step when you lean too far from them
+  const ax=E.hp.x-Math.sin(E.yaw)*0.1,az=E.hp.z-Math.cos(E.yaw)*0.1;if(!E.feet)E.feet=new V3(ax,0,az);const off=Math.hypot(ax-E.feet.x,az-E.feet.z);
+  if(off>0.24||E.stepping){E.stepping=off>0.04;E.feet.x+=(ax-E.feet.x)*Math.min(1,dt*9);E.feet.z+=(az-E.feet.z)*Math.min(1,dt*9);}
+  E.g.position.set(E.feet.x,floor,E.feet.z);E.g.rotation.y=E.yaw;
   const sp=Math.hypot(E.g.position.x-E.prev.x,E.g.position.z-E.prev.z)/Math.max(dt,1e-3);E.prev.copy(E.g.position);E.walk+=dt*Math.min(sp,3)*4.2;const mv=clamp(sp/1.4,0,1);
-  E.hips.position.y=0.95-crouch;E.legs.forEach((L,i)=>{const p=E.walk+i*Math.PI;L.hp.rotation.set(Math.sin(p)*0.5*mv-crouch*1.5,0,0);L.kn.rotation.set(Math.max(0,Math.sin(p-0.9))*0.9*mv+crouch*2.6,0,0);});
+  E.hips.position.y=0.95-crouch;
+  // lean: the torso bends toward where the head really is
+  E.g.updateMatrixWorld(true);const lh=E.g.worldToLocal(E.hp.clone());lh.y-=E.hips.position.y+0.06;const ln=Math.max(0.3,lh.y);
+  E.torso.rotation.x=E.torso.rotation.x+(clamp(Math.atan2(lh.z,ln)*0.9,-0.4,0.9)-E.torso.rotation.x)*Math.min(1,dt*10);E.torso.rotation.z=E.torso.rotation.z+(clamp(-Math.atan2(lh.x,ln)*0.9,-0.5,0.5)-E.torso.rotation.z)*Math.min(1,dt*10);E.legs.forEach((L,i)=>{const p=E.walk+i*Math.PI;L.hp.rotation.set(Math.sin(p)*0.5*mv-crouch*1.5,0,0);L.kn.rotation.set(Math.max(0,Math.sin(p-0.9))*0.9*mv+crouch*2.6,0,0);});
   // the head: the difference between where it looks and where the body faces
-  _naQ2.setFromAxisAngle(_naV2.set(0,1,0),E.yaw+Math.PI).invert().multiply(E.hq);_naE.setFromQuaternion(_naQ2,'YXZ');E.head.rotation.set(clamp(-_naE.x,-0.9,0.9),0,0);E.head.rotation.y=clamp(_naE.y,-1.2,1.2);
+  _naQ2.setFromAxisAngle(_naV2.set(0,1,0),E.yaw+Math.PI).invert().multiply(E.hq);_naE.setFromQuaternion(_naQ2,'YXZ');E.head.rotation.set(clamp(-_naE.x-E.torso.rotation.x,-0.9,0.9),clamp(_naE.y,-1.2,1.2),clamp(-_naE.z,-0.6,0.6),'YXZ');
   // the arms reach for the controllers (or hang at their sides)
   E.g.updateMatrixWorld(true);const hands=(a[24]|0)&1;
   for(const [ai,o] of [[0,9],[1,16]]){const A=E.arms[ai],L1=Math.abs(A.el.position.y),L2=Math.abs(A.hand.position.y);let T;
     if(hands){_naV.set(a[o],a[o+1],a[o+2]);(ai?E.lp:E.rp).lerp(_naV,k);T=E.torso.worldToLocal((ai?E.lp:E.rp).clone());}
     else T=new V3(A.s*0.24,0.0+Math.sin(E.walk+ai*Math.PI)*0.04*mv,0.04);
-    const be=thIK(A.sh.position,T,L1,L2,new V3(A.s*0.6,-0.7,-0.5),-1,_naQs);A.sh.quaternion.copy(_naQs);A.el.rotation.set(be,0,0);}
+    const be=thIK(A.sh.position,T,L1,L2,new V3(A.s*0.6,-0.7,-0.5),-1,_naQs);A.sh.quaternion.copy(_naQs);A.el.rotation.set(be,0,0);
+    // the wrist turns with the controller; the fingers close with grip and trigger
+    if(hands){A.el.updateMatrixWorld(true);_naQ.set(a[o+3],a[o+4],a[o+5],a[o+6]).normalize();const tq=_naQ.multiply(_naQ2.setFromAxisAngle(_naV2.set(1,0,0),Math.PI/2));
+      A.el.getWorldQuaternion(_naQs);const lq=_naQs.invert().multiply(tq);if(!A.hq)A.hq=lq.clone();A.hq.slerp(lq,k);A.hand.quaternion.copy(A.hq);}
+    else A.hand.quaternion.identity();
+    if(A.fg){const gi=ai?27:25,cl=a.length>gi?Math.max(a[gi]||0,(a[gi+1]||0)*0.7):0;A.fg.rotation.x=A.fg.rotation.x+(cl*1.5-A.fg.rotation.x)*Math.min(1,dt*16);}}
   // mouth (for the voice), the name tag, and a light that glows while they talk
   E.head.updateMatrixWorld(true);E.mouth.set(0,0.06,0.1).applyMatrix4(E.head.matrixWorld);
   E.tag.position.set(0,E.hips.position.y+1.12,0);const tk=a[23]||0;R.talk=Math.max(R.talk*0.9,tk);
