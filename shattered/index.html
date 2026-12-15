@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 66 · MIC FIXES</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 67 · WRISTS</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -5581,12 +5581,17 @@ function netAvatarStep(R,dt){const E=R.av,a=R.pose;R.lvl=Math.round(a[1]);E.g.vi
   // the arms reach for the controllers (or hang at their sides)
   E.g.updateMatrixWorld(true);const hands=(a[24]|0)&1;
   for(const [ai,o] of [[0,9],[1,16]]){const A=E.arms[ai],L1=Math.abs(A.el.position.y),L2=Math.abs(A.hand.position.y);let T;
-    if(hands){_naV.set(a[o],a[o+1],a[o+2]);(ai?E.lp:E.rp).lerp(_naV,k);T=E.torso.worldToLocal((ai?E.lp:E.rp).clone());}
+    if(hands){_naQ.set(a[o+3],a[o+4],a[o+5],a[o+6]).normalize();_naV.set(0,-0.03,0.085).applyQuaternion(_naQ).add(_naV2.set(a[o],a[o+1],a[o+2]));   // the wrist is behind the controller's centre
+      (ai?E.lp:E.rp).lerp(_naV,k);T=E.torso.worldToLocal((ai?E.lp:E.rp).clone());}
     else T=new V3(A.s*0.24,0.0+Math.sin(E.walk+ai*Math.PI)*0.04*mv,0.04);
     const be=thIK(A.sh.position,T,L1,L2,new V3(A.s*0.6,-0.7,-0.5),-1,_naQs);A.sh.quaternion.copy(_naQs);A.el.rotation.set(be,0,0);
     // the wrist turns with the controller; the fingers close with grip and trigger
-    if(hands){A.el.updateMatrixWorld(true);_naQ.set(a[o+3],a[o+4],a[o+5],a[o+6]).normalize();const tq=_naQ.multiply(_naQ2.setFromAxisAngle(_naV2.set(1,0,0),Math.PI/2));
-      A.el.getWorldQuaternion(_naQs);const lq=_naQs.invert().multiply(tq);if(!A.hq)A.hq=lq.clone();A.hq.slerp(lq,k);A.hand.quaternion.copy(A.hq);}
+    if(hands){A.sh.updateMatrixWorld(true);   // the forearm as it is now, not last frame
+      // the hand sits on the controller the way your own VR hand does: palm turned in, tilted up a little
+      const sd=ai?-1:1;_naQ.set(a[o+3],a[o+4],a[o+5],a[o+6]).normalize().multiply(_naQ2.setFromEuler(_naE.set(0.35,0,-Math.PI/2*sd))).multiply(_naQ2.setFromAxisAngle(_naV2.set(1,0,0),Math.PI/2));
+      A.el.getWorldQuaternion(_naQs);const lq=_naQs.invert().multiply(_naQ);
+      const ang=2*Math.acos(clamp(Math.abs(lq.w),0,1));if(ang>1.4)lq.slerp(_naQ2.identity(),1-1.4/ang);   // a wrist only bends so far
+      if(!A.hq)A.hq=lq.clone();A.hq.slerp(lq,k);A.hand.quaternion.copy(A.hq);}
     else A.hand.quaternion.identity();
     if(A.fg){const gi=ai?27:25,cl=a.length>gi?Math.max(a[gi]||0,(a[gi+1]||0)*0.7):0;A.fg.rotation.x=A.fg.rotation.x+(cl*1.5-A.fg.rotation.x)*Math.min(1,dt*16);}}
   // mouth (for the voice), the name tag, and a light that glows while they talk
