@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 61 · THE SAWMAN</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 62 · THE SAWMAN</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2340,12 +2340,28 @@ function sawOne(E,k,v,rate){if(!ac)return null;sawLoad();if(!SAWS.buf)return nul
 function sawScream(E,k){const o=E.scr,t=now();if(o){try{o.g.gain.cancelScheduledValues(t);o.g.gain.setTargetAtTime(0,t,0.03);o.s.stop(t+0.15);}catch(_){}}E.scr=sawOne(E,k,0.72,0.96+rnd()*0.06);}
 function sawThud(v){if(!ac)return;const t=now();nz(t,0.35,180,0.7,0.5*v,'lowpass');tone(t,55,0.4,0.25*v,'sine',35);}
 function whoosh(v){if(!ac)return;nz(now(),0.3,1200,0.7,0.22*v);}
-function sawClang(p,v){if(!ac)return;v=(v||1)*(p?goreVol(p):1);const t=now();nz(t,0.25,1800,3,0.5*v);tone(t,420,0.5,0.12*v,'square',300);tone(t,1270,0.35,0.06*v,'triangle',900);nz(t,0.6,400,0.8,0.25*v,'lowpass');}
-// ---- sparks: little hot bits off the chain ----
-const SPK={L:[],m:null};
-function sparks(p,n,dir){if(!SPK.m)SPK.m=new THREE.MeshBasicMaterial({color:0xffc060});for(let i=0;i<n;i++){let s=SPK.L.find(q=>!q.on);if(!s){if(SPK.L.length>=60)break;s={m:new THREE.Mesh(box(0.008,0.008,0.03),SPK.m),v:new V3(),on:false,t:0};SPK.L.push(s);}
-  if(s.m.parent!==scene)scene.add(s.m);s.on=true;s.t=0.25+rnd()*0.3;s.m.visible=true;s.m.position.copy(p);s.v.set((rnd()-0.5)*3,rnd()*2.6,(rnd()-0.5)*3);if(dir)s.v.addScaledVector(dir,2);}}
-function sparkStep(dt){for(const s of SPK.L){if(!s.on)continue;s.t-=dt;if(s.t<=0){s.on=false;s.m.visible=false;continue;}s.v.y-=9.8*dt;s.m.position.addScaledVector(s.v,dt);s.m.lookAt(_swV.copy(s.m.position).add(s.v));}}
+function sawClang(p,v){if(!ac)return;v=(v||1)*(p?goreVol(p):1);const t=now();nz(t,0.18,6500,1.5,0.32*v);nz(t+0.02,0.12,9000,2,0.2*v);nz(t,0.25,1800,3,0.5*v);tone(t,420,0.5,0.12*v,'square',300);tone(t,1270,0.35,0.06*v,'triangle',900);nz(t,0.6,400,0.8,0.25*v,'lowpass');}
+// ---- sparks: steel on steel. A white-hot flash that lights everything up for an instant, and a shower of glowing streaks
+// that fly off, fall, and skitter across the floor ----
+const SPK={L:[],F:[],ft:0,fi:0,IM:null,d:new THREE.Object3D()};
+function spkInit(){if(SPK.IM)return;const add=c=>new THREE.MeshBasicMaterial({color:c,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,fog:false});
+  const g=new THREE.BoxGeometry(0.005,0.005,0.045);SPK.IM=[0xffffff,0xffe0a0,0xffb040,0xff7a18].map(c=>{const im=new THREE.InstancedMesh(g,add(c),70);im.frustumCulled=false;im.count=0;im.renderOrder=998;scene.add(im);return im;});   // drawn all at once: four colours, from white-hot to orange
+  const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.25,'rgba(255,230,160,0.9)');gr.addColorStop(0.6,'rgba(255,140,40,0.35)');gr.addColorStop(1,'rgba(255,100,20,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
+  SPK.ft2=new THREE.CanvasTexture(cv);}
+function sparks(p,n,dir,flash){spkInit();n=Math.round(n*1.8);
+  for(let i=0;i<n;i++){let s=SPK.L.find(q=>!q.on);if(!s){if(SPK.L.length>=260)break;s={p:new V3(),v:new V3(),on:false,t:0,T:1,b:0,c:0};SPK.L.push(s);}
+    s.on=true;s.T=s.t=0.3+rnd()*0.6;s.b=0;s.c=Math.floor(rnd()*rnd()*4);s.p.copy(p);const sp=2.5+rnd()*4.5;s.v.set(rnd()-0.5,rnd()*0.9+0.1,rnd()-0.5).normalize().multiplyScalar(sp);if(dir)s.v.addScaledVector(dir,2.5+rnd()*2);}
+  if(flash!==false){// the flash: a burst of light off the muzzle-flash lamp, and a glare that swells and fades
+    MFLASH.position.copy(p);SPK.fi=4.8;SPK.ft=0.12;MFLASH.intensity=SPK.fi;
+    let f=SPK.F.find(q=>!q.on);if(!f){f={s:new THREE.Sprite(new THREE.SpriteMaterial({map:SPK.ft2,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false,fog:false})),on:false,t:0};f.s.renderOrder=999;SPK.F.push(f);}
+    if(f.s.parent!==scene)scene.add(f.s);f.on=true;f.t=0;f.s.visible=true;f.s.position.copy(p);f.s.material.rotation=rnd()*6;}}
+function sparkStep(dt){if(!SPK.IM)return;const D=SPK.d,cnt=[0,0,0,0];
+  for(const s of SPK.L){if(!s.on)continue;s.t-=dt;if(s.t<=0){s.on=false;continue;}s.v.y-=9.8*dt;s.v.multiplyScalar(1-dt*0.8);s.p.addScaledVector(s.v,dt);
+    const g=groundAt(s.p.x,s.p.z,s.p.y+0.25);if(g>-50&&s.p.y<g+0.006&&s.v.y<0){s.p.y=g+0.006;s.v.y*=-0.32;s.v.x*=0.55;s.v.z*=0.55;s.b++;if(s.b>3)s.t=Math.min(s.t,0.08);}   // skitter along the floor
+    const im=SPK.IM[s.c],i=cnt[s.c];if(i>=70)continue;const k=s.t/s.T,sp=s.v.length();D.position.copy(s.p);D.lookAt(_swV.copy(s.p).add(s.v));D.scale.set(0.4+0.6*k,0.4+0.6*k,clamp(sp*0.3,0.35,2.2)*(0.5+0.5*k));D.updateMatrix();im.setMatrixAt(i,D.matrix);cnt[s.c]++;}   // stretched along where it's flying; smaller as it cools
+  SPK.IM.forEach((im,c)=>{im.count=cnt[c];im.instanceMatrix.needsUpdate=true;});
+  for(const f of SPK.F){if(!f.on)continue;f.t+=dt;const k=f.t/0.16;if(k>=1){f.on=false;f.s.visible=false;continue;}f.s.scale.setScalar(0.12+0.5*Math.sqrt(k));f.s.material.opacity=1-k;}
+  if(SPK.ft>0){SPK.ft-=dt;MFLASH.intensity=SPK.ft>0?SPK.fi*(SPK.ft/0.12):0;}}
 // ---- poses: where the saw is held (its rear grip in the chest's space, and its turn), how far forward the body leans, how it twists ----
 // [x,y,z, pitch,yaw,roll, lean,twist]
 const SAW_POSE={carry:[-0.08,0.2,0.26,-0.4,0.2,0.15,0.12,0],ready:[-0.07,0.26,0.27,-0.6,0.15,0.1,0.14,0],
@@ -2521,7 +2537,7 @@ function axqStart(E){if(AXQ.on)return;const h=playerHead(new V3());let dx=E.pos.
   let hand=-1;for(let i=0;i<2;i++)if(XR.held[i]&&XR.held[i].id==='axe')hand=i;if(hand<0)hand=XR.right>=0?XR.right:1;
   Object.assign(AXQ,{on:true,E,t:0,ph:'block',pt:0,n:0,cur:null,gap:0.5,last:null,pos:P.pos.clone(),rig:rig.position.clone(),rot:rig.rotation.y,trig:[false,false],hl:[new V3(),new V3()],hand,fw:new V3(dx,0,dz),pick:'rest'});
   for(let i=0;i<2;i++)if(XR.grip[i])AXQ.hl[i].copy(XR.grip[i].position);for(const p of PROPS)if(p.id==='axe'&&p.hand>=0)p.m.visible=false;
-  axqUI(true);sawClang(null,1.3);sparks(h.clone().addScaledVector(AXQ.fw,0.45),16,AXQ.fw);vrHaptic(0,1,200);vrHaptic(1,1,200);AXK.press=0;AXK.spot=null;}   // the first one: you got the axe up just in time
+  axqUI(true);sawClang(null,1.3);sparks(h.clone().addScaledVector(AXQ.fw,0.45).add(_swV.set(0,-0.15,0)),24,AXQ.fw.clone().negate());vrHaptic(0,1,200);vrHaptic(1,1,200);AXK.press=0;AXK.spot=null;}   // the first one: you got the axe up just in time
 function axqEnd(){if(!AXQ.on&&!AXQ.ui)return;AXQ.on=false;axqUI(false);for(const p of PROPS)if(p.id==='axe')p.m.visible=true;const E=AXQ.E;if(E){E.poseOv=null;if(E.mode==='qte'&&!E.dead){sawSet(E,'fight');E.fs='rec';E.ft=0;E.rt=1;}}}
 function axqUI(on){if(AXQ.ui){camera.remove(AXQ.ui);AXQ.ui.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material){if(c.material.map)c.material.map.dispose();c.material.dispose();}});AXQ.ui=null;}
   if(AXQ.ring){scene.remove(AXQ.ring);AXQ.ring.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material)c.material.dispose();});AXQ.ring=null;}
@@ -2563,11 +2579,12 @@ function axqStep(dt){if(!AXQ.on)return;const E=AXQ.E;if(!E||E.dead||P.dead||stat
       else{if(!C.sw){C.sw=1;whoosh(1);}const ch=E.pos.clone().add(_swV.set(0,1.3,0)),zS=C.pt.clone().sub(ch);if(C.s==='high')zS.y-=0.5;zS.normalize();
         const wq=new THREE.Quaternion().setFromRotationMatrix(_swM.lookAt(new V3(),zS.clone().negate(),new V3(0,1,0))),yS=new V3(0,1,0).applyQuaternion(wq),wp=C.pt.clone().addScaledVector(yS,0.11).addScaledVector(zS,-0.62);
         E.torso.updateWorldMatrix(true,false);const inv=new THREE.Matrix4().copy(E.torso.matrixWorld).invert(),tq=new THREE.Quaternion();E.torso.getWorldQuaternion(tq);E.poseOv={p:wp.applyMatrix4(inv),q:tq.invert().multiply(wq),lean:C.s==='low'?0.5:0.25};}
-      if(C.t>=C.T){if(inPlace){AXQ.n++;sawClang(C.pt,1.3);sparks(C.pt,22,f.clone().negate());vrHaptic(0,1,120);vrHaptic(1,1,120);const a=E.sp.flx||(E.sp.flx={v:0,x:0});a.v+=5;AXQ.cur=null;AXQ.gap=0.42;R.visible=false;
+      if(C.t>=C.T){if(inPlace){AXQ.n++;sawClang(C.pt,1.3);sparks(C.pt,30,f.clone().negate());AXQ.drip=0.35;AXQ.dripP=C.pt.clone();vrHaptic(0,1,120);vrHaptic(1,1,120);const a=E.sp.flx||(E.sp.flx={v:0,x:0});a.v+=5;AXQ.cur=null;AXQ.gap=0.42;R.visible=false;
           if(AXQ.n>=AXQ_N){AXQ.ph='swing';AXQ.pt=0;const b=E.sp.flx;b.v+=8;sawScream(E,'pain');}}   // the last one knocks him off balance: he's wide open
         else fail=true;}}}
   else if(AXQ.ph==='swing'){axqLabel('NOW! SWING THE AXE!'+(XRT?'\nswing your arm':COARSE?'\ntap':'\nclick'),'#ff5030');AXQ.ring.visible=false;E.poseOv=null;E.pose='high';E.poseK=14;if(!XRT&&ax)AXQ.pick='rest';
     if(inp.swing&&AXQ.pt>0.12){axqWin();return;}if(AXQ.pt>1.7)fail=true;}
+  if(AXQ.drip>0){AXQ.drip-=dt;if(rnd()<0.7)sparks(AXQ.dripP,1,_swV.set(0,-0.5,0),false);}
   if(fail){axqEnd();sawKill(E);}}
 // the swing: the axe leaves your hands and goes into him, and he's done
 function axqWin(){const E=AXQ.E,ax=AXQ.axe;AXQ.on=false;for(const p of PROPS)if(p.id==='axe')p.m.visible=true;

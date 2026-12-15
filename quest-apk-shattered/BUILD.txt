@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 61: the Sawman's axe fight - block his swings at different places.
+# Shattered Static Quest app (Bubblewrap). Build for Update 62: sparks when the axe and the chainsaw clash.
