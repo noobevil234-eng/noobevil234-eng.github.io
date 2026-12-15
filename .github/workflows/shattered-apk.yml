@@ -99,7 +99,7 @@ jobs:
         run: python3 mic_patch.py
       - name: Build the APK
         working-directory: quest-apk-shattered
-        run: bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json || (echo 'retrying the build once'; bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json) || (echo 'the microphone patch did not build: building without it'; for f in $(find app/src -name 'LauncherActivity.java.orig'); do mv "$f" "${f%.orig}"; done; bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json)
+        run: bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json || (echo 'retrying the build once'; bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json) || (echo 'the microphone patch did not build, building without it'; for f in $(find app/src -name 'LauncherActivity.java.orig'); do mv "$f" "${f%.orig}"; done; bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json)
       - name: Publish the APK as a Release
         env:
           GH_TOKEN: ${{ github.token }}
