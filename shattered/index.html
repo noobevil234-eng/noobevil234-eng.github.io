@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 90 · NO YOU DIED</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 91 · THE AXE</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2701,7 +2701,7 @@ function axqInput(dt){const r={press:AXK.press,spot:AXK.spot,swing:false};AXK.pr
 // the spot in the world: from your eyes, toward him
 function axqSpot(s,out){const h=playerHead(_swV),f=AXQ.fw,o=AXQ_OFF[s];return out.copy(h).addScaledVector(f,o[2]).add(_swV2.set(-f.z*o[0],o[1],f.x*o[0]));}
 // how close the axe's haft is to a point
-function axqReach(pt){const ax=AXQ.axe;if(!ax)return 9;ax.updateWorldMatrix(true,false);const a=ax.localToWorld(_swV3.set(0,0,0.04)).clone(),b=ax.localToWorld(_swV3.set(0,0,-0.82)),ab=b.sub(a),k=clamp(pt.clone().sub(a).dot(ab)/ab.lengthSq(),0,1);return a.addScaledVector(ab,k).distanceTo(pt);}
+function axqReach(pt){const ax=AXQ.axe;if(!ax)return 9;ax.updateWorldMatrix(true,false);const a=ax.localToWorld(_swV3.set(0,0,0.04)).clone(),b=ax.localToWorld(_swV3.set(0,0,-0.74)),ab=b.sub(a),k=clamp(pt.clone().sub(a).dot(ab)/ab.lengthSq(),0,1);return a.addScaledVector(ab,k).distanceTo(pt);}
 function axqStep(dt){if(!AXQ.on)return;const E=AXQ.E;if(!E||E.dead||P.dead||state!=='play'){axqEnd();return;}AXQ.t+=dt;AXQ.pt+=dt;const XRT=XR_ON();
   // you can't walk off; you're fighting for your life
   P.pos.copy(AXQ.pos);P.vel.set(0,0,0);if(XRT){rig.position.copy(AXQ.rig);rig.rotation.y=AXQ.rot;}else rig.position.copy(AXQ.pos);rig.updateMatrixWorld(true);
@@ -7649,8 +7649,11 @@ function weaponDrop(p,i){if(p.gun){if(p.m.userData.trg)p.m.userData.trg.rotation
 {const _gs=gunStep;gunStep=function(dt,trig){for(const p of PROPS)if(p.id==='rifle'&&p.gun&&p.gun.mode==='auto')p.gun.mode='semi';return _gs(dt,trig);};}
 
 // ==================== the fire axe: a proper fire axe; hold it anywhere on the handle; two hands ====================
-// Red head with a bright ground edge and a stepped back, a black collar, a long curved wooden handle with a dark knurled
-// grip and a flared end. (Same layout as before: the usual hand spot at the origin, the handle up -z, the edge toward -y.)
+// U91, from the user's photo again: a pick-head fire axe. Worn deep-red head: a broad blade flaring to a wide ground steel
+// edge on one side, a long tapering pick with a steel point on the other, the handle's end showing through the top of the
+// eye, a black collar under it. Weathered brown handle, nearly straight, the lower half wrapped in a dark knurled grip,
+// flaring and hooking at the end. (Same layout as before: the usual hand spot at the origin, the handle up -z, the edge
+// toward -y, the pick toward +y.)
 function sweepOval(ctl,from,to,n,X0){const pos=[],uv=[],idx=[],seg=14,X=new V3(1,0,0),pts=[];const lerpC=z=>{for(let k=0;k<ctl.length-1;k++){const a=ctl[k],b=ctl[k+1];if(z<=a[0]&&z>=b[0]){const t=(a[0]-z)/(a[0]-b[0]);return [a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];}}return z>ctl[0][0]?[ctl[0][1],ctl[0][2]]:[ctl[ctl.length-1][1],ctl[ctl.length-1][2]];};
   for(let i=0;i<=n;i++){const z=from+(to-from)*i/n,[rx,ry]=lerpC(z);pts.push({p:new V3(0,X0(z),z),rx,ry});}
   pts.forEach((q,i)=>{const P0=pts[Math.max(0,i-1)].p,P1=pts[Math.min(n,i+1)].p,t=P1.clone().sub(P0).normalize(),Y=new V3().crossVectors(X,t).normalize();
@@ -7661,34 +7664,44 @@ function sweepOval(ctl,from,to,n,X0){const pos=[],uv=[],idx=[],seg=14,X=new V3(1
 const AXT={};
 function axeMats(){if(AXT.ok)return AXT;AXT.ok=true;const r=srnd(3301);
   const rep=(t,a,b)=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(a,b);return t;};
-  AXT.wood=new THREE.MeshStandardMaterial({roughness:0.72,map:cvTex(64,256,(x,w,h)=>{x.fillStyle='#6a4428';x.fillRect(0,0,w,h);
-    for(let i=0;i<46;i++){const u=r()*w,c=r();x.strokeStyle=c<0.5?`rgba(60,34,18,${0.3+r()*0.4})`:c<0.8?`rgba(150,104,66,${0.25+r()*0.3})`:'rgba(40,22,12,.5)';x.lineWidth=0.6+r()*1.8;x.beginPath();x.moveTo(u,0);
+  AXT.wood=new THREE.MeshStandardMaterial({roughness:0.78,map:cvTex(64,256,(x,w,h)=>{x.fillStyle='#3c2417';x.fillRect(0,0,w,h);
+    for(let i=0;i<52;i++){const u=r()*w,c=r();x.strokeStyle=c<0.5?`rgba(26,14,8,${0.3+r()*0.45})`:c<0.8?`rgba(96,64,46,${0.25+r()*0.3})`:'rgba(70,52,44,.45)';x.lineWidth=0.6+r()*1.8;x.beginPath();x.moveTo(u,0);
       for(let y=0;y<=h;y+=16)x.lineTo(u+Math.sin(y*0.05+i)*2.5+(r()-0.5)*1.2,y);x.stroke();}
     for(let i=0;i<10;i++){x.fillStyle=`rgba(40,22,12,${0.15+r()*0.2})`;x.beginPath();x.ellipse(r()*w,r()*h,2+r()*4,8+r()*22,0,0,7);x.fill();}})});
-  AXT.grip=new THREE.MeshStandardMaterial({roughness:0.9,map:rep(cvTex(64,64,(x,w,h)=>{x.fillStyle='#22170f';x.fillRect(0,0,w,h);
-    x.strokeStyle='rgba(62,44,30,.9)';x.lineWidth=1.2;for(let k=-w;k<w*2;k+=8){x.beginPath();x.moveTo(k,0);x.lineTo(k+h,h);x.stroke();x.beginPath();x.moveTo(k,h);x.lineTo(k+h,0);x.stroke();}
+  AXT.grip=new THREE.MeshStandardMaterial({roughness:0.88,map:rep(cvTex(64,64,(x,w,h)=>{x.fillStyle='#0e0a08';x.fillRect(0,0,w,h);
+    x.strokeStyle='rgba(40,30,22,.95)';x.lineWidth=1.2;for(let k=-w;k<w*2;k+=8){x.beginPath();x.moveTo(k,0);x.lineTo(k+h,h);x.stroke();x.beginPath();x.moveTo(k,h);x.lineTo(k+h,0);x.stroke();}
     for(let i=0;i<60;i++){x.fillStyle=`rgba(12,10,8,${0.3+r()*0.4})`;x.fillRect(r()*w,r()*h,1+r()*3,1+r()*3);}}),3,6)});
-  AXT.red=new THREE.MeshStandardMaterial({roughness:0.6,metalness:0.2,map:rep(cvTex(128,128,(x,w,h)=>{x.fillStyle='#8c130e';x.fillRect(0,0,w,h);
-    for(let i=0;i<120;i++){x.fillStyle=`rgba(${100+r()*70},${8+r()*20},${8+r()*14},${0.12+r()*0.22})`;x.beginPath();x.ellipse(r()*w,r()*h,2+r()*10,2+r()*6,r()*3,0,7);x.fill();}
-    for(let i=0;i<40;i++){x.strokeStyle=`rgba(${60+r()*40},20,16,.5)`;x.lineWidth=0.6;x.beginPath();const a=r()*w,b=r()*h;x.moveTo(a,b);x.lineTo(a+(r()-0.5)*20,b+(r()-0.5)*20);x.stroke();}
-    for(let i=0;i<14;i++){x.fillStyle=`rgba(150,140,130,${0.25+r()*0.3})`;x.fillRect(r()*w,r()*h,1+r()*4,1);}}),9,9)});
-  AXT.edge=new THREE.MeshStandardMaterial({roughness:0.38,metalness:0.35,color:0xe8ecf0,emissive:0x2a2c30,map:rep(cvTex(64,64,(x,w,h)=>{x.fillStyle='#d0d4d8';x.fillRect(0,0,w,h);for(let i=0;i<90;i++){const v=170+r()*70|0;x.strokeStyle=`rgba(${v},${v},${v+6},.55)`;x.lineWidth=0.5;x.beginPath();const y=r()*h;x.moveTo(0,y);x.lineTo(w,y+(r()-0.5)*4);x.stroke();}}),12,12)});
+  // worn red paint: scuffed lighter in streaks, darker where it's been handled, chipped down to the metal here and there
+  AXT.red=new THREE.MeshStandardMaterial({roughness:0.56,metalness:0.15,map:rep(cvTex(128,128,(x,w,h)=>{x.fillStyle='#5e0908';x.fillRect(0,0,w,h);
+    for(let i=0;i<260;i++){const l=r(),a=r()*Math.PI;x.strokeStyle=l<0.55?`rgba(${150+r()*50},${30+r()*30},${28+r()*24},${0.08+r()*0.16})`:`rgba(${24+r()*20},3,3,${0.12+r()*0.2})`;x.lineWidth=0.8+r()*2.6;
+      const cx=r()*w,cy=r()*h,L=1+r()*5;x.beginPath();x.moveTo(cx-Math.cos(a)*L,cy-Math.sin(a)*L);x.lineTo(cx+Math.cos(a)*L,cy+Math.sin(a)*L);x.stroke();}
+    for(let i=0;i<70;i++){x.fillStyle=`rgba(${120+r()*60},${26+r()*26},${24+r()*20},${0.1+r()*0.18})`;x.fillRect(r()*w,r()*h,1+r()*3,1+r()*3);}
+    for(let i=0;i<18;i++){x.fillStyle=`rgba(${70+r()*30},${64+r()*24},${60+r()*20},${0.35+r()*0.35})`;const cx=r()*w,cy=r()*h;x.beginPath();x.ellipse(cx,cy,0.6+r()*2.2,0.5+r()*1.6,r()*3,0,7);x.fill();}}),4,4)});
+  AXT.edge=new THREE.MeshStandardMaterial({roughness:0.34,metalness:0.6,color:0xffffff,emissive:0x0e0e10,map:rep(cvTex(64,64,(x,w,h)=>{x.fillStyle='#86888a';x.fillRect(0,0,w,h);for(let i=0;i<90;i++){const v=100+r()*70|0;x.strokeStyle=`rgba(${v},${v},${v+6},.55)`;x.lineWidth=0.5;x.beginPath();const y=r()*h;x.moveTo(0,y);x.lineTo(w,y+(r()-0.5)*4);x.stroke();}}),12,12)});
   AXT.black=new THREE.MeshStandardMaterial({color:0x151312,roughness:0.6,metalness:0.3});return AXT;}
 // the head: drawn flat (across = toward the edge, up = along the handle) and given its thickness, thinning toward the edge
+const axeHW=u=>Math.abs(u)<=0.025?0.017:u<0?(u>=-0.062?0.017-(-0.025-u)*0.17:Math.max(0.0012,0.0107-(-0.062-u)*0.22)):(u<=0.108?0.017-(u-0.025)*0.11:Math.max(0.0015,0.0079-(u-0.108)*0.53));
 function axeHeadPart(pts,mat){const sh=new THREE.Shape();pts.forEach(([u,v],k)=>k?sh.lineTo(u,v):sh.moveTo(u,v));const g=new THREE.ExtrudeGeometry(sh,{depth:1,bevelEnabled:false,steps:1});
-  const pa=g.attributes.position,hw=y=>y>=-0.058?0.0168:Math.max(0.0012,0.0168-(-0.058-y)*0.21);
+  const pa=g.attributes.position,hw=axeHW;
   for(let k=0;k<pa.count;k++){const u=pa.getX(k),v=pa.getY(k),d=pa.getZ(k);pa.setXYZ(k,(d-0.5)*2*hw(u),u,v);}g.computeVertexNormals();return new THREE.Mesh(g,mat);}
 axeMesh=function(){const g=new THREE.Group(),T=axeMats();
-  const bow=z=>-0.008*Math.sin(Math.PI*(0.1-z)/0.8)-(z>0.03?0.014*Math.pow((z-0.03)/0.07,2):0);
-  const C=[[0.101,0.011,0.014],[0.097,0.017,0.024],[0.088,0.019,0.028],[0.072,0.0175,0.024],[0.05,0.0155,0.0205],[0.0,0.015,0.0198],[-0.2,0.0146,0.0194],[-0.3,0.0148,0.0198],[-0.302,0.0134,0.0184],[-0.5,0.0125,0.0172],[-0.6,0.0128,0.0188],[-0.72,0.0132,0.021]];
-  g.add(new THREE.Mesh(sweepOval(C,0.101,-0.301,22,bow),T.grip));g.add(new THREE.Mesh(sweepOval(C,-0.3,-0.72,18,bow),T.wood));
-  {const ring=new THREE.Mesh(sweepOval([[0,0.0158,0.0208],[-1,0.0158,0.0208]],-0.296,-0.306,1,bow),T.black);g.add(ring);}
-  g.add(new THREE.Mesh(sweepOval([[0,0.0168,0.0236],[-1,0.0168,0.0236]],-0.622,-0.66,1,bow),T.black));
-  // red: the back with its step, the eye, the cheeks; bright steel: the ground edge, a horn at the top, a beard below
-  const I=[[-0.065,-0.83],[-0.085,-0.815],[-0.096,-0.785],[-0.098,-0.745],[-0.092,-0.708],[-0.078,-0.68]],E=[[-0.092,-0.834],[-0.118,-0.818],[-0.13,-0.785],[-0.132,-0.745],[-0.126,-0.705],[-0.11,-0.672]];
-  g.add(axeHeadPart([[0.062,-0.668],[0.062,-0.765],[0.034,-0.765],[0.034,-0.81],[-0.02,-0.822],...I,[-0.055,-0.686],[-0.03,-0.676],[0.018,-0.658]],T.red));
-  g.add(axeHeadPart([...I,...E.slice().reverse()].reverse(),T.edge));
+  const bow=z=>-0.004*Math.sin(Math.PI*(0.1-z)/0.8)-0.012*smooth01(-0.32,0.1,z)-(z>0.04?0.02*Math.pow((z-0.04)/0.061,2):0);   // the lower half bends a little toward the edge side, and the end hooks
+  // the handle: slim and oval (taller than it's thick), the grip a little fuller, flaring and hooking at the end
+  const C=[[0.101,0.011,0.015],[0.097,0.0152,0.024],[0.088,0.0165,0.0285],[0.074,0.0152,0.0245],[0.052,0.0132,0.0185],[0.0,0.0122,0.0168],[-0.2,0.012,0.0164],[-0.27,0.0121,0.0166],[-0.272,0.011,0.0154],[-0.45,0.0104,0.0146],[-0.58,0.0106,0.0152],[-0.684,0.0108,0.0156]];
+  g.add(new THREE.Mesh(sweepOval(C,0.101,-0.271,22,bow),T.grip));g.add(new THREE.Mesh(sweepOval(C,-0.27,-0.684,20,bow),T.wood));
+  g.add(new THREE.Mesh(sweepOval([[0,0.0125,0.0172],[-1,0.0125,0.0172]],-0.266,-0.276,1,bow),T.black));   // where the grip wrap ends
+  g.add(new THREE.Mesh(sweepOval([[0,0.0142,0.0196],[-1,0.0142,0.0196]],-0.584,-0.601,1,bow),T.black));   // the collar under the head
+  g.add(new THREE.Mesh(sweepOval([[0,0.0104,0.015],[-1,0.0104,0.015]],-0.6825,-0.6852,1,bow),T.black));   // the handle's end, showing through the top of the eye
+  // traced from the photo: the eye block, the blade's cheek, its wide ground edge (steel), the pick with its stepped root, the pick's steel point
+  g.add(axeHeadPart([[-0.025,-0.601],[0.025,-0.6],[0.025,-0.683],[-0.025,-0.683]],T.red));
+  g.add(axeHeadPart([[-0.062,-0.594],[-0.045,-0.598],[-0.025,-0.601],[-0.025,-0.683],[-0.045,-0.68],[-0.062,-0.677]],T.red));
+  g.add(axeHeadPart([[-0.062,-0.594],[-0.0964,-0.578],[-0.0995,-0.581],[-0.103,-0.61],[-0.1055,-0.645],[-0.102,-0.677],[-0.096,-0.691],[-0.062,-0.677]],T.edge));
+  g.add(axeHeadPart([[0.025,-0.6],[0.05,-0.6],[0.054,-0.605],[0.054,-0.63],[0.058,-0.64],[0.066,-0.645],[0.066,-0.678],[0.052,-0.682],[0.025,-0.683]],T.red));
+  g.add(axeHeadPart([[0.066,-0.645],[0.108,-0.647],[0.108,-0.666],[0.088,-0.675],[0.066,-0.678]],T.red));
+  g.add(axeHeadPart([[0.108,-0.647],[0.12,-0.656],[0.108,-0.666]],T.edge));
   return g;};
+// where it bites: the middle of the blade
+MELEE.axe.a.set(0,-0.05,-0.63);MELEE.axe.b.set(0,-0.1,-0.645);
 // hold it anywhere on the handle (not the head); the other hand can take the handle too
 const AXE_S0=-0.075,AXE_S1=0.6;
 function axeHoldAt(p,s){const H=HOLD.axe,v=new V3(0,0,s).applyEuler(new THREE.Euler(...H.r));p.holdS=s;p.holdP=[H.p[0]+v.x,H.p[1]+v.y,H.p[2]+v.z];p.m.position.set(...p.holdP);}
