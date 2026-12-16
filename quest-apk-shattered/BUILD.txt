@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 80: guns drop when you let go (stow at hip or shoulder), rifle without full auto, tip and range fixes.
+# Shattered Static Quest app (Bubblewrap). Build for Update 81: new fire axe model, hold it anywhere on the handle, swing it with both hands.
