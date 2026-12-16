@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 76: the pipe SMG gets a collar and a long thin barrel up front; its sling hangs from a bracket on top.
+# Shattered Static Quest app (Bubblewrap). Build for Update 77: the pipe shotgun reloads by hand (pull the front pipe out, swap the shell, push it back).

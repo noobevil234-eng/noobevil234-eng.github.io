@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 76 · NEW SMG BARREL</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 77 · PIPE GUN RELOAD</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2981,7 +2981,7 @@ const BAGUI=(()=>{const g=new THREE.Group();g.visible=false;scene.add(g);
   return {g,cells,hand:-1};})();
 function bagCellTex(C,p,hot){const sig=(p?p.id+'|'+(p.ammo!=null?p.ammo:'')+'|'+(p.gun&&p.gun.mag?p.gun.mag.ammo:''):'-')+(hot?'*':'');if(C.sig===sig)return;C.sig=sig;const x=C.c.getContext('2d');x.clearRect(0,0,128,128);
   x.fillStyle=hot?'rgba(120,190,255,0.28)':'rgba(255,255,255,0.08)';x.fillRect(4,4,120,120);x.strokeStyle=hot?'#9fd8ff':'rgba(220,230,255,0.55)';x.lineWidth=4;x.strokeRect(4,4,120,120);
-  if(p){const nm={pmag:'PISTOL MAG',rmag:'RIFLE MAG',smag:'SMG MAG',flare:p.fl&&p.fl.spent?'DEAD FLARE':'FLARE',pipe:'PIPE',pipesmg:'PIPE SMG',pipegun:'PIPE GUN',shells:'SHELLS',morphine:'MORPHINE',battery:'BATTERY',tape:'TAPE',note:'NOTE',photo:'PHOTO',key:'KEY',knife:'KNIFE',pistol:'PISTOL',rifle:'RIFLE',phone:'PHONE',pen:'PEN',fuse:'FUSE',cutters:'CUTTERS'}[p.id]||String(p.label||p.id).toUpperCase().slice(0,11);
+  if(p){const nm={pmag:'PISTOL MAG',rmag:'RIFLE MAG',smag:'SMG MAG',flare:p.fl&&p.fl.spent?'DEAD FLARE':'FLARE',pipe:'PIPE',pipesmg:'PIPE SMG',pipegun:'PIPE GUN',pipebarrel:'FRONT PIPE',shell1:p.hull?'EMPTY SHELL':'SHELL',shells:'SHELLS',morphine:'MORPHINE',battery:'BATTERY',tape:'TAPE',note:'NOTE',photo:'PHOTO',key:'KEY',knife:'KNIFE',pistol:'PISTOL',rifle:'RIFLE',phone:'PHONE',pen:'PEN',fuse:'FUSE',cutters:'CUTTERS'}[p.id]||String(p.label||p.id).toUpperCase().slice(0,11);
     x.fillStyle='#e8eef8';x.font='bold 15px monospace';x.textAlign='center';x.fillText(nm,64,116);const am=p.ammo!=null?p.ammo:(p.gun&&p.gun.mag?p.gun.mag.ammo:null);if(am!=null){x.font='bold 18px monospace';x.fillText(am+'',104,26);}}
   else{x.fillStyle='rgba(220,230,255,0.35)';x.font='14px monospace';x.textAlign='center';x.fillText('empty',64,70);}C.t.needsUpdate=true;}
 // an empty box near this point (for putting something in), or -1
@@ -6405,28 +6405,26 @@ function slingFrame(dt){if(!dt)return;dt=Math.min(dt,1/30);const h=playerHead(_s
     const ge=S.mesh.geometry;ge.attributes.position.needsUpdate=true;ge.computeVertexNormals();S.mesh.visible=true;}}
 // the pipe shotgun: a long pipe for a barrel coming out of a fatter sleeve with a rusty cap on the back, two short
 // pipes welded on underneath for handles. Two shells (one in it, one more ready). The front handle works like a pump.
-GUN.pipegun={kind:'s',cap:1,dmg:15,pellets:9,spread:0.065,rate:0.45,auto:false,travel:0.09,kick:1.15,yaw:0.11,climb:0,tilt:0,gc:new V3(0,-0.002,0.02),hu:0,
+GUN.pipegun={kind:'s',cap:0,dmg:15,pellets:9,spread:0.065,rate:0.45,auto:false,travel:0.09,kick:1.15,yaw:0.11,climb:0,tilt:0,gc:new V3(0,-0.002,0.02),hu:0,
   muzzle:new V3(0,0.07,-0.625),port:new V3(0.022,0.07,-0.11),well:new V3(0,0.07,0.1),loadPt:new V3(0,0.07,0.17),rack:[new V3(0,0.035,-0.17),new V3(0,-0.07,-0.17)],light:new V3(0,0.07,-0.5),
   offH:(s,sl)=>handInGun(s,new V3(0.031*s,-0.01,-0.15+sl),new V3(s,0,0),new V3(0,0,-1)),name:'pipe shotgun'};
 HOLD.pipegun={p:[0,0,0],r:[0,0,0]};
 function pipeGunMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(body);const R=PIPE_M,RS=RUST_M,H=PIPE_IN;
   gcyl(body,0.019,0.25,R,0,0.07,0.0,14);gcyl(body,0.0205,0.022,RS,0,0.07,0.131,14);gdisc(body,0.0205,RS,0,0.07,0.1421,true);gcyl(body,0.0208,0.014,RS,0,0.07,-0.124,14);   // sleeve, cap, joint
-  gcyl(body,0.0158,0.5,R,0,0.07,-0.37,14);const bore=new THREE.Mesh(new THREE.RingGeometry(0.0118,0.0158,14),R);bore.position.set(0,0.07,-0.6201);bore.rotation.y=Math.PI;body.add(bore);gdisc(body,0.0118,H,0,0.07,-0.615);
   const hg=new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.016,0.13,12),R);hg.position.set(0,-0.002,0.02);body.add(hg);const he=new THREE.Mesh(new THREE.CircleGeometry(0.016,12),RS);he.rotation.x=Math.PI/2;he.position.set(0,-0.0675,0.02);body.add(he);
   const wb=(par,x,y,z,rr)=>{const t=new THREE.Mesh(new THREE.TorusGeometry(rr,0.0055,5,12),RS);t.rotation.x=Math.PI/2;t.position.set(x,y,z);t.scale.set(1,1,0.7);par.add(t);};wb(body,0,0.05,0.02,0.017);   // lumpy weld
   for(let k=0;k<5;k++){const b=new THREE.Mesh(new THREE.SphereGeometry(0.006+Math.random()*0.004,6,5),RS);const a=Math.random()*6.3;b.position.set(Math.cos(a)*0.019,0.07+Math.sin(a)*0.019,-0.122+(Math.random()-0.5)*0.01);body.add(b);}
-  const slide=new THREE.Group();body.add(slide);gcyl(slide,0.0188,0.05,R,0,0.07,-0.17,14);const fh=new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.016,0.13,12),R);fh.position.set(0,-0.01,-0.17);slide.add(fh);
-  const fe=new THREE.Mesh(new THREE.CircleGeometry(0.016,12),RS);fe.rotation.x=Math.PI/2;fe.position.set(0,-0.0755,-0.17);slide.add(fe);wb(slide,0,0.046,-0.17,0.017);
+  const slide=new THREE.Group();body.add(slide);pgBarrel(slide);
   const trg=new THREE.Group();trg.position.set(0,-0.002,0.0);body.add(trg);
   const lt=new THREE.Group();lt.position.set(0,0.07,-0.5);body.add(lt);const lens=new THREE.Mesh(new THREE.CircleGeometry(0.001,4),GM.lens.clone());lens.visible=false;lt.add(lens);
-  const mag=new THREE.Group();body.add(mag);mag.userData.top=gcyl(mag,0.0172,0.005,GM.brass,0,0.07,-0.134,14);
-  for(const o of [slide,lt,mag,trg])o.userData.keep=true;gmerge(body);gmerge(slide);
+  const mag=new THREE.Group();body.add(mag);mag.userData.top=new THREE.Group();
+  for(const o of [slide,lt,mag,trg])o.userData.keep=true;gmerge(body);
   m.userData={body,slide,mag,lens,trg,muzzleFX:muzzleFX(m,GUN.pipegun.muzzle)};return m;}
 {const _pm=propMesh;propMesh=function(id,o){if(id==='flare')return flareMesh();if(id==='pipe')return pipeMesh();if(id==='pipesmg')return pipeSmgMesh();if(id==='pipegun')return pipeGunMesh();if(id==='smag')return smagMesh();return _pm(id,o);};}
 // tips the first time you pick each one up; where they go when you let go of them
 {const _t=gunTip;gunTip=function(p){if(p.id==='pipesmg'||p.id==='pipegun'||p.id==='smag'){if(GTIPS[p.id])return;GTIPS[p.id]=true;
     if(p.id==='pipesmg')vrToast('PIPE SMG. Hold the trigger: full auto. A/X drops the magazine; push one into the well in front of the trigger. Pull the knob on top back with your other hand to load it. Grab the front of it to steady it. No light on this one.',15);
-    else if(p.id==='pipegun')vrToast('PIPE SHOTGUN. Two shots, then load it. Trigger fires. Pull the front handle back and push it forward to load the next shell. Hold a box of shells to the back of it to feed it. Hold the front handle: it kicks like a mule.',15);
+    else if(p.id==='pipegun')vrToast('PIPE SHOTGUN. One shot. Trigger fires. To reload: grab the front handle and pull the front pipe right out of the back one. Pull the old shell out of its back end with your free hand, push a new one in (or hold the box of shells to it), then slide the pipe back in. Hold the front handle when you fire: it kicks like a mule.',18);
     else vrToast('Pipe SMG magazine: '+(p.ammo==null?MAGCAP.smag:p.ammo)+' rounds.',5);return;}return _t(p);};}
 {const _h=holdProp;holdProp=function(p,i){_h(p,i);if(p.id==='pipesmg'||p.id==='pipegun')P.flags['got_'+p.id]=true;
   if(p.id==='flare'&&!GTIPS.flare){GTIPS.flare=true;vrToast('FLARE. Pull the trigger to strike it. It burns for about a minute. Throw it to light up what\'s ahead, or to give them something else to look at. Don\'t wave it about if you don\'t want to be seen.',11);}
@@ -7029,9 +7027,9 @@ function fcTalkStep(dt){const C=FC,E=C11.old;C.t+=dt;
 // what he leaves on the bench for you
 function f11Gifts(){const f=P.flags,lay=(p,ry)=>{p.m.rotation.set(0,ry||0,Math.PI/2);p.rest=true;p.taken=false;return p;};
   const g1=pickup('pipesmg',-7.45,0.97,-29.15,'pipe SMG');if(PROPS.includes(g1)){gunSetMag(g1,24);g1.gun.ch=false;lay(g1,Math.PI/2);}
-  const g2=pickup('pipegun',-6.0,0.975,-29.12,'pipe shotgun');if(PROPS.includes(g2)){gunSetMag(g2,1);g2.gun.ch=true;lay(g2,Math.PI/2);}
+  const g2=pickup('pipegun',-6.0,0.975,-29.12,'pipe shotgun');if(PROPS.includes(g2)){gunSetMag(g2,0);g2.gun.ch=true;lay(g2,Math.PI/2);}
   for(const [x,z] of [[-5.15,-29.3],[-4.95,-29.3]]){const m=pickup('smag',x,0.95,z,'pipe SMG magazine');if(PROPS.includes(m)){magAmmo(m,24);lay(m,0);}}
-  {const s=pickup('shells',-4.7,0.96,-29.0,'box of shells');if(PROPS.includes(s))magAmmo(s,6);}
+  {const s=pickup('shells',-4.7,0.96,-29.0,'box of shells');if(PROPS.includes(s))magAmmo(s,8);}
   const ph=pickup('phone',-3.75,0.78,-26.25,'phone');ph.taken=true;PHONE.held=true;PHONE.g.rotation.set(-Math.PI/2,0,0.3);
   pickup('key',-4.05,0.76,-26.45,'gate key',null,{tagCol:0xb02a18});
   if(modeId())modeKit(modeId());}
@@ -7069,6 +7067,57 @@ function f11Amb(dt){if(!ac)return;const A=F11A;if(!A.w){const s=ac.createBufferS
     else{const f0=500+Math.random()*200;tone(t,f0,1.1,0.012,'sawtooth',f0*0.7);nz(t,0.9,1800,2,0.015);}}}   // far off, someone screaming
 // no phone, no texts (until the old man gives it back)
 {const _s=sms;sms=function(from,text,sys){if(CH.n===11&&!sys&&from&&!PHONE.held)return;return _s(from,text,sys);};}
+
+// ==================== the pipe shotgun's reload: two pipes and a shell, by hand ====================
+// The front pipe (with its handle) pulls right out of the back one. The shell sits in the back end of the front pipe:
+// pull it out with a free hand (a fired one is an empty hull), push a new one in (a single shell, or hold the box to it),
+// then push the front pipe back into the back one. It fires once, then it's empty.
+GUN.pipegun.rack=[new V3(0,9,9),new V3(0,9,9)];GUN.pipegun.travel=-0.14;
+HOLD.pipebarrel={p:[0,0,0],r:[-0.3,0,0]};HOLD.shell1={p:[0,0,-0.02],r:[-0.4,0,0]};MAGNAME.shell1='shell';
+function pgBarrel(par,shell){const R=PIPE_M,RS=RUST_M,H=PIPE_IN;gcyl(par,0.0158,0.5,R,0,0.07,-0.37,14);const bore=new THREE.Mesh(new THREE.RingGeometry(0.0118,0.0158,14),R);bore.position.set(0,0.07,-0.6201);bore.rotation.y=Math.PI;par.add(bore);gdisc(par,0.0118,H,0,0.07,-0.615);
+  const back=new THREE.Mesh(new THREE.RingGeometry(0.0118,0.0158,14),R);back.position.set(0,0.07,-0.1199);par.add(back);
+  gcyl(par,0.0188,0.05,R,0,0.07,-0.17,14);const fh=new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.016,0.13,12),R);fh.position.set(0,-0.01,-0.17);par.add(fh);
+  const fe=new THREE.Mesh(new THREE.CircleGeometry(0.016,12),RS);fe.rotation.x=Math.PI/2;fe.position.set(0,-0.0755,-0.17);par.add(fe);
+  const t=new THREE.Mesh(new THREE.TorusGeometry(0.017,0.0055,5,12),RS);t.rotation.x=Math.PI/2;t.position.set(0,0.046,-0.17);t.scale.set(1,1,0.7);par.add(t);
+  // the shell in its back end: brass rim showing (red hull, if it's out)
+  const sh=new THREE.Group();sh.position.set(0,0.07,-0.122);par.add(sh);const rim=new THREE.Mesh(new THREE.CylinderGeometry(0.0128,0.0128,0.004,14),GM.brass);rim.rotation.x=Math.PI/2;sh.add(rim);
+  const pr=new THREE.Mesh(new THREE.CircleGeometry(0.003,8),colMat(0x8a7a50,{metalness:0.8,roughness:0.3}));pr.position.z=0.0021;sh.add(pr);sh.userData.keep=true;sh.visible=false;par.userData.shell=sh;return par;}
+function pipeBarrelMesh(){const g=new THREE.Group(),b=new THREE.Group();b.position.set(0,0.01,0.17);g.add(b);pgBarrel(b);g.userData.shell=b.userData.shell;return g;}
+function shellMesh(hull){const g=new THREE.Group();gcyl(g,0.0115,0.055,colMat(hull?0x5a1c16:0xa82018,{roughness:0.6}),0,0,-0.0275,12);gcyl(g,0.0122,0.014,GM.brass,0,0,0.007,12);
+  if(!hull)gdisc(g,0.0115,colMat(0x7a1812,{roughness:0.7}),0,0,-0.0551);else gdisc(g,0.009,colMat(0x100808),0,0,-0.0551);return g;}
+{const _pm=propMesh;propMesh=function(id,o){if(id==='pipebarrel')return pipeBarrelMesh();if(id==='shell1')return shellMesh(o&&o.hull);return _pm(id,o);};}
+function pgShellLook(p){const u=p.m.userData.shell;if(u)u.visible=!!p.sh;}
+const PG={tmp:new V3(),tmp2:new V3()};
+// grabbing: the front handle of the shotgun in your other hand (to pull the pipe out), or the shell out of a loose front pipe
+{const _g=gunGrabTry;gunGrabTry=function(i,h){for(let j=0;j<2;j++){if(j===i)continue;const p=XR.held[j];
+      if(p&&p.id==='pipegun'&&p.gun&&p.gun.bar!==false){p.m.updateWorldMatrix(true,false);const lp=p.m.worldToLocal(h.clone());if(Math.hypot(lp.x,lp.y+0.01,lp.z+0.17)<0.085){XR.gunGrab[i]={p,part:'pbar',z0:lp.z,s0:0};vrHaptic(i,0.4,25);return true;}}
+      if(p&&p.id==='pipebarrel'&&p.sh){p.m.updateWorldMatrix(true,false);const w=p.m.localToWorld(PG.tmp.set(0,0.08,0.048));if(w.distanceTo(h)<0.075){const hull=p.sh==='hull';p.sh=null;pgShellLook(p);
+          const s1=pickup('shell1',w.x,w.y,w.z,hull?'empty shell':'shell',null,{hull});s1.hull=hull;s1.taken=true;holdProp(s1,i);nz(now(),0.06,2600,2,0.12);vrHaptic(i,0.4,30);return true;}}}
+  return _g(i,h);};}
+// every frame: the pipe sliding out (and coming off), shells going in, the pipe going back in
+{const _gs=gunStep;gunStep=function(dt,trig){_gs(dt,trig);
+  for(let j=0;j<2;j++){const p=XR.held[j];if(!p||p.id!=='pipegun'||!p.gun)continue;const G=p.gun,u=p.m.userData,o=offOf(j),og=XR.gunGrab[o];if(G.bar===undefined)G.bar=true;
+    if(!G.bar){G.slide=0;if(u.slide)u.slide.visible=false;continue;}
+    if(og&&og.p===p&&og.part==='pbar'&&XR.grip[o]){const lp=p.m.worldToLocal(XR.grip[o].getWorldPosition(PG.tmp));const pull=clamp((og.z0-lp.z)/0.14,0,1);G.slide=pull;u.slide.position.z=pull*GUN.pipegun.travel;
+      if(pull>=1){// it's off: the front pipe is in your other hand now
+        G.bar=false;XR.gunGrab[o]=null;u.slide.visible=false;G.slide=0;const sh=G.ch?'live':G.spent?'hull':null;G.ch=false;G.spent=false;
+        const w=p.m.localToWorld(PG.tmp2.set(0,-0.01,-0.17-0.14)),b=pickup('pipebarrel',w.x,w.y,w.z,'front pipe');b.sh=sh;b.taken=true;pgShellLook(b);holdProp(b,o);
+        if(ac){nz(now(),0.15,1400,2,0.2);tone(now(),300,0.08,0.06,'triangle',220);}vrHaptic(o,0.6,40);}}
+    else if(u.slide){u.slide.visible=true;G.slide=0;u.slide.position.z=0;}
+    if(u.slide&&u.slide.userData.shell)u.slide.userData.shell.visible=false;}
+  // a loose front pipe: shells go into its back end; its back end goes back into the back pipe
+  for(let j=0;j<2;j++){const b=XR.held[j];if(!b||b.id!=='pipebarrel')continue;b.m.updateWorldMatrix(true,false);const back=b.m.localToWorld(PG.tmp.set(0,0.08,0.048)),o=XR.held[1-j];
+    if(!b.sh&&o&&(o.id==='shell1'&&!o.hull||o.id==='shells'&&(o.ammo==null?MAGCAP.shells:o.ammo)>0)){o.m.updateWorldMatrix(true,false);if(o.m.getWorldPosition(PG.tmp2).distanceTo(back)<0.07){
+        b.sh='live';pgShellLook(b);if(o.id==='shell1'){consumeProp(o);XR.held[1-j]=null;}else{magAmmo(o,(o.ammo==null?MAGCAP.shells:o.ammo)-1);}if(ac){nz(now(),0.07,1800,2,0.15);tone(now(),520,0.05,0.05,'triangle');}vrHaptic(j,0.5,30);continue;}}
+    if(o&&o.id==='pipegun'&&o.gun&&o.gun.bar===false){o.m.updateWorldMatrix(true,false);const mouth=o.m.localToWorld(PG.tmp2.set(0,0.07,-0.13));if(mouth.distanceTo(back)<0.075){
+        const G=o.gun;G.bar=true;G.ch=b.sh==='live';G.spent=b.sh==='hull';consumeProp(b);XR.held[j]=null;o.m.userData.slide.visible=true;
+        if(ac){nz(now(),0.12,900,2,0.25);tone(now(),180,0.1,0.08,'square',120);}vrHaptic(j,0.7,50);vrHaptic(1-j,0.5,40);}}}};}
+// saving: is the front pipe in, is there a shell in it
+{const _s=propState;propState=function(p){const r=_s(p);if(p.id==='pipegun'&&p.gun){r.bar=p.gun.bar===false?0:1;r.sp=p.gun.spent?1:0;}if(p.id==='pipebarrel')r.sh=p.sh||0;if(p.id==='shell1')r.hull=p.hull?1:0;return r;};}
+{const _l=propLoad;propLoad=function(p,w){_l(p,w);if(p.id==='pipegun'&&p.gun){p.gun.bar=w.bar!==0;p.gun.spent=!!w.sp;if(!p.gun.bar&&p.m.userData.slide)p.m.userData.slide.visible=false;}
+  if(p.id==='pipebarrel'){p.sh=w.sh||null;pgShellLook(p);}if(p.id==='shell1'&&w.hull){p.hull=true;consumeProp(p);}};}
+// an empty hull on the ground goes away after a while
+{const _f=fxFrame;fxFrame=function(dt){_f(dt);for(const p of PROPS)if(p.id==='shell1'&&p.hull&&p.hand<0&&p.slot<0){p.gt=(p.gt||0)+dt;if(p.gt>25){consumeProp(p);break;}}};}
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
