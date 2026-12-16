@@ -99,7 +99,24 @@ jobs:
         run: python3 mic_patch.py
       - name: Build the APK
         working-directory: quest-apk-shattered
-        run: bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json || (echo 'retrying the build once'; bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json) || (echo 'the microphone patch did not build, building without it'; for f in $(find app/src -name 'LauncherActivity.java.orig'); do mv "$f" "${f%.orig}"; done; bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json)
+        run: |
+          # Bubblewrap runs Gradle and then signs the APK. When Gradle prints more than Bubblewrap can hold
+          # ("stderr maxBuffer length exceeded"), do the same steps here instead: Gradle with its output going to a file,
+          # then zipalign and apksigner with the same key, so the APK still installs over the old one.
+          direct () {
+            chmod +x gradlew || return 1
+            if ! ./gradlew assembleRelease --console=plain --warning-mode=none > gradle.log 2>&1; then echo '--- Gradle failed:'; tail -80 gradle.log; return 1; fi
+            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); echo "build-tools: $BT"
+            rm -f app-release-signed.apk app-release-unsigned-aligned.apk
+            "$BT/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-release-unsigned-aligned.apk || return 1
+            "$BT/apksigner" sign --ks android.keystore --ks-key-alias android --ks-pass env:BUBBLEWRAP_KEYSTORE_PASSWORD --key-pass env:BUBBLEWRAP_KEY_PASSWORD --out app-release-signed.apk app-release-unsigned-aligned.apk || return 1
+            "$BT/apksigner" verify app-release-signed.apk || return 1
+            echo 'built with Gradle directly'
+          }
+          unpatch () { for f in $(find app/src -name 'LauncherActivity.java.orig'); do mv "$f" "${f%.orig}"; done; }
+          bubblewrap build --skipPwaValidation --manifest=./twa-manifest.json \
+            || (echo 'Bubblewrap could not build it: building with Gradle directly'; direct) \
+            || (echo 'the microphone patch did not build, building without it'; unpatch; direct)
       - name: Publish the APK as a Release
         env:
           GH_TOKEN: ${{ github.token }}
