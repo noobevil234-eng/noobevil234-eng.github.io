@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 84 · THE DROWNED</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 85 · ONLY THE EYES</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -7643,8 +7643,9 @@ const SMG_S=0.55;
 
 // ==================== U84: the Drowned, as a flayed thing in a shroud of its own skin ====================
 // A tall hooded figure of raw red flesh, the shroud flaring out to the floor in heavy folds and soaked dark at the hem.
-// Pale muscle fibres run down it, veins under them. Two black holes for eyes, a jutting mouth of yellow teeth with
-// something hanging from it. Its arms stay folded away inside; they come out when it rises, reaches or grabs.
+// Pale muscle fibres run down it, veins under them. U85: it has no face, only two eyes in the front of the hood: pale,
+// wet, the black of them huge. They dart about while it waits; when it has you they lock on and open wide, and they
+// shine a little in the dark. Its arms stay folded away inside; they come out when it rises, reaches or grabs.
 // It still lies under the floodwater and rises at a splash, lurches after you and bites. It sounds like a stomach
 // turning over underwater (a recording, drowned.mp3: a different stretch of it each time).
 const DRW={};
@@ -7679,32 +7680,95 @@ ETYPE.drowned.build=function(E){const g=E.g,M=drowMats(),FL=M.flesh,DK=M.dark,TE
   // the hood: tall and a little pointed, the face flattened at the front
   const head=new THREE.Group();head.position.y=0.13;neck.add(head);const hs=new THREE.Group();hs.scale.setScalar(0.9);head.add(hs);
   const face=(a,i)=>i>=1&&i<=3?-0.12*Math.exp(-(a*a)/0.35):0;
-  hs.add(new THREE.Mesh(fleshShell([[-0.2,0.138,0.128,-0.01],[-0.08,0.132,0.138],[0.02,0.136,0.142],[0.1,0.124,0.13],[0.16,0.1,0.108,-0.01],[0.205,0.062,0.07,-0.016],[0.228,0.018,0.02,-0.02],[0.232,0.001,0.001,-0.02]],10,0.85,1.0,0.02,13,face),FL));
-  // two black holes for eyes
-  for(const s of [-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),DK);e.scale.set(0.021,0.012,0.008);e.position.set(s*0.043,0.042,0.119);e.rotation.z=s*0.3;hs.add(e);
-    const br=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),FL);br.scale.set(0.03,0.006,0.009);br.position.set(s*0.043,0.057,0.116);br.rotation.z=-s*0.2;hs.add(br);}   // sunk under a heavy brow
-  // the jutting mouth: a muzzle of flesh, a row of teeth top and bottom, black inside; something hanging from it
-  {const mz=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),FL);mz.scale.set(0.046,0.026,0.04);mz.position.set(0,-0.022,0.118);hs.add(mz);}   // the upper lip, pulled up off the teeth
-  const ut=new THREE.Group();ut.position.set(0,-0.046,0.152);hs.add(ut);for(let i=0;i<7;i++){const t=new THREE.Mesh(new THREE.BoxGeometry(0.0082,0.016+(i%2)*0.004,0.007),TE);t.position.set((i-3)*0.0094,-0.005,-Math.abs(i-3)*0.0035);ut.add(t);}
-  const jaw=new THREE.Mesh(new THREE.CircleGeometry(0.03,10),DK);jaw.position.set(0,-0.058,0.146);jaw.scale.set(1,0.5,1);hs.add(jaw);
-  const jl=new THREE.Group();jl.position.set(0,-0.07,0.149);hs.add(jl);for(let i=0;i<7;i++){const t=new THREE.Mesh(new THREE.BoxGeometry(0.0078,0.014,0.007),TE);t.position.set((i-3)*0.009,0.005,0.004-Math.abs(i-3)*0.0035);jl.add(t);}
-  {const ch=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),FL);ch.scale.set(0.042,0.02,0.034);ch.position.set(0,-0.014,-0.006);jl.add(ch);}
-  const strand=new THREE.Group();strand.position.set(0.006,-0.01,0.008);jl.add(strand);{const sg=new THREE.CylinderGeometry(0.0055,0.0016,0.3,5);sg.translate(0,-0.15,0);strand.add(new THREE.Mesh(sg,FL));}
+  const hood=new THREE.Mesh(fleshShell([[-0.2,0.138,0.128,-0.01],[-0.08,0.132,0.138],[0.02,0.136,0.142],[0.1,0.124,0.13],[0.16,0.1,0.108,-0.01],[0.205,0.062,0.07,-0.016],[0.228,0.018,0.02,-0.02],[0.232,0.001,0.001,-0.02]],10,0.85,1.0,0.02,13,face),FL);hs.add(hood);
+  // no face: no mouth, no nose, nothing -- only the eyes. (The engine still likes to know where a mouth would be.)
+  const jaw=new THREE.Object3D();jaw.position.set(0,-0.045,0.12);hs.add(jaw);
+  const eyes=[-1,1].map(s=>{const d=drowDecal(hood,s),m=new THREE.Mesh(d.g,drowEyeMat());m.position.copy(d.p);m.quaternion.copy(d.q);m.renderOrder=2;hs.add(m);
+    return {s,m,u:m.material.uniforms,qi:d.qi,yaw:0,pit:0};});
   // the arms: long and thin, kept folded away inside; they come out to reach and grab
   const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.24,0.48,0);torso.add(sh);sh.add(limbG(0.048,0.038,0.5,FL));const el=new THREE.Group();el.position.y=-0.5;sh.add(el);el.add(limbG(0.038,0.026,0.48,FL));
     const hand=new THREE.Group();hand.position.y=-0.48;el.add(hand);for(let f=0;f<4;f++){const fg=limbG(0.008,0.004,0.17,FL);fg.position.x=(f-1.5)*0.016;fg.rotation.x=0.3;hand.add(fg);}sh.visible=false;sh.scale.setScalar(0.05);return {s,sh,el,hand};});
   // no legs to see: whatever walks under there stays under there
   const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.12,0,0);hips.add(hp);const kn=new THREE.Group();kn.position.y=-0.48;hp.add(kn);return {hp,kn};});
-  Object.assign(E,{hips,torso,neck,head,jaw,arms,legs,hairs:[],dr:{skirt,jl,strand,armK:0}});
+  Object.assign(E,{hips,torso,neck,head,jaw,arms,legs,hairs:[],dr:{skirt,armK:0,hs,eyes,open:0,glow:0,dil:1,blT:1,bl:0,sacT:0,jy:0,jp:0,hx:0,hy:0,hk:0}});
   };
-// the arms come out when it rises, startles, reaches or grabs; the jaw drops; the strand hangs straight down whatever its head does
+// the arms come out when it rises, startles, reaches or grabs; the eyes do what eyes do
 {const A0=ETYPE.drowned.anim;ETYPE.drowned.anim=function(E,dt,c){A0.call(this,E,dt,c);const D=E.dr;if(!D)return;const T=E.T,q=E.atk>0?1-E.atk/T.atkT:-1;
   const out=!c.dead&&(c.rise!=null||E.alertW>0.3||(q>=0&&q<0.85)||E.stag>0);D.armK+=((out?1:0)-D.armK)*Math.min(1,dt*(out?9:4));
   for(const A of E.arms){A.sh.visible=D.armK>0.04;A.sh.scale.setScalar(Math.max(0.04,D.armK));}
-  const open=clamp((E.jaw.scale.y-0.8)/1.6,0,1);D.jl.position.y=-0.07-open*0.035;D.jl.rotation.x=open*0.35;E.jaw.scale.y=0.5+open*1.4;
-  D.strand.rotation.x=-E.head.rotation.x*0.85-D.jl.rotation.x+0.08*Math.sin(E.t*1.7);D.strand.rotation.z=-E.head.rotation.z*0.85+0.07*Math.sin(E.t*1.3);
   E.head.rotation.z*=0.35;E.head.rotation.x*=0.6;E.torso.rotation.z*=0.3;
-  const mv=Math.min(1,E.speed||0);D.skirt.rotation.set(0.04*Math.sin(E.walk||0)*mv,0,-0.05*Math.sin((E.walk||0)+0.6)*mv);};}
+  const mv=Math.min(1,E.speed||0);D.skirt.rotation.set(0.04*Math.sin(E.walk||0)*mv,0,-0.05*Math.sin((E.walk||0)+0.6)*mv);
+  if(D.eyes)drowEyesStep(E,dt,c,q);};}
+// ---------- the eyes ----------
+// Each one is drawn on a small patch laid onto the front of the hood: a dark hollow round it, the pale almond of the eye, the black
+// of it huge and moving, three glints that stay put while it moves under them, lids that blink, squint and snap open. The black
+// sits where it would on a ball bulging out of the skin, so it shifts as your head moves and in a headset the eye has depth.
+const DEY={},DEY_W=0.027;   // half the width of an eye
+const DEY_VS=`varying vec2 vP;varying vec3 vV;
+#include <fog_pars_vertex>
+void main(){vP=uv;vec4 wp=modelMatrix*vec4(position,1.0);vec3 v=cameraPosition-wp.xyz;
+  vV=vec3(dot(v,normalize(modelMatrix[0].xyz)),dot(v,normalize(modelMatrix[1].xyz)),dot(v,normalize(modelMatrix[2].xyz)));
+  vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`;
+const DEY_FS=`uniform vec2 uIris;uniform float uOpen,uGlow,uDil;varying vec2 vP;varying vec3 vV;
+#include <fog_pars_fragment>
+float alm(float x){return pow(max(0.0,1.0-x*x),0.8);}
+void main(){vec2 p=vP;float aa=max(fwidth(p.y),0.003)*1.2;
+  float oL=min(1.0,uOpen*2.5)*(0.8+0.2*uOpen),yc=-0.1*alm(p.x),yu=mix(yc,0.62*alm(p.x),uOpen),yl=mix(yc,-0.5*alm(p.x),oL);
+  float inE=smoothstep(yl-aa,yl+aa,p.y)*(1.0-smoothstep(yu-aa,yu+aa,p.y))*step(abs(p.x),1.0);
+  vec2 par=vV.xy/max(vV.z,0.3*length(vV));float dU=yu-p.y,dL=p.y-yl;
+  vec3 col=vec3(0.52,0.505,0.48)*(1.0-0.55*p.x*p.x)*(1.0-0.2*p.y);
+  col*=mix(0.28,1.0,smoothstep(0.0,0.34,dU))*mix(0.5,1.0,smoothstep(0.0,0.16,dL));
+  vec2 c=uIris+par*0.2;float ri=0.47*uDil;vec2 q=(p-c)/vec2(ri*(1.0-0.28*c.x*c.x),ri*(1.0-0.2*c.y*c.y));float d=length(q),ad=max(fwidth(d),0.02);
+  col*=mix(0.4,1.0,smoothstep(1.0,1.45,d));
+  col=mix(col,vec3(0.004)+0.014*smoothstep(0.55,1.0,d),1.0-smoothstep(1.0-ad,1.0+ad,d));
+  col*=0.3+1.0*uGlow;
+  vec2 g=p-par*0.1;float gl=(1.0-smoothstep(0.0,0.05,length(g-vec2(-0.13,0.27))))+(1.0-smoothstep(0.0,0.045,length(g-vec2(0.0,0.26))))+(1.0-smoothstep(0.0,0.04,length(g-vec2(0.27,0.28))));
+  col+=vec3(0.95)*gl*(0.45+0.9*uGlow);
+  col*=mix(0.3,1.0,smoothstep(0.0,0.055,min(dU,dL)));
+  float hol=1.0-smoothstep(0.5,1.0,length(p/vec2(1.42,1.02)));
+  gl_FragColor=vec4(mix(vec3(0.028,0.005,0.004),col,inE),max(inE,hol*0.95));
+#include <tonemapping_fragment>
+#include <encodings_fragment>
+#include <fog_fragment>
+}`;
+function drowEyeMat(){if(!DEY.mat)DEY.mat=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uIris:{value:new THREE.Vector2()},uOpen:{value:0},uGlow:{value:0},uDil:{value:1}}]),
+  vertexShader:DEY_VS,fragmentShader:DEY_FS,transparent:true,depthWrite:false,fog:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,extensions:{derivatives:true}});return DEY.mat.clone();}
+// the patch for one eye, pressed onto the hood (every drowned has the same hood, so this is worked out once a side)
+function drowDecal(hood,s){const k='d'+s;if(DEY[k])return DEY[k];const tm=new THREE.Mesh(hood.geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide})),rc=new THREE.Raycaster();
+  const hit=(o,d)=>{rc.set(o,d);return rc.intersectObject(tm,false)[0];},h0=hit(new V3(s*0.047,0.06,0.6),new V3(0,0,-1));
+  const p=h0?h0.point.clone():new V3(s*0.047,0.06,0.115),n=h0&&h0.face?h0.face.normal.clone():new V3(0,0,1);if(n.z<0)n.negate();
+  const q=new THREE.Quaternion().setFromUnitVectors(new V3(0,0,1),new V3(n.x*0.2,n.y*0.6,Math.max(0.3,n.z)).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0,0,1),s*0.07)),qi=q.clone().invert();
+  const NX=10,NY=7,SX=1.45,SY=1.05,P=[],U=[],I=[],o=new V3(),d=new V3(0,0,-1).applyQuaternion(q);let z0=0;
+  for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++){const u=-SX+2*SX*i/NX,v=-SY+2*SY*j/NY,lx=u*DEY_W,ly=v*DEY_W;o.set(lx,ly,0.06).applyQuaternion(q).add(p);const h=hit(o,d);
+    if(h)z0=h.point.clone().sub(p).applyQuaternion(qi).z;P.push(lx,ly,z0+0.0016);U.push(u,v);}
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i,b=a+NX+1;I.push(a,a+1,b,b,a+1,b+1);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();
+  return DEY[k]={g,p,q,qi};}
+// how open, how bright, where they look. They dart about while it waits; when it has you, it lifts its head and they lock on your face, wide.
+const _dv=new V3(),_dv2=new V3();
+function drowEyesStep(E,dt,c,q){const D=E.dr,lock0=E.state==='chase'&&E.seenT<1.5||E.alertW>0.3||q>=0;let open,glow,dil=1,lock=false;
+  if(c.dead){open=0.4;glow=0.4*(1-clamp((E.deadT||0)/1.6,0,1));dil=1.12;}
+  else if(c.rise!=null){open=c.rise>0.3?1:0.05;glow=0.55*c.rise;lock=c.rise>0.3;}
+  else if(E.sub){open=0;glow=0;}
+  else if(E.stag>0){open=0.1;glow=0.35;dil=0.85;}
+  else if(lock0){open=1;glow=0.55;lock=true;dil=q>=0?1.1:1.04;}
+  else{open=0.8;glow=0.3;}
+  if(!c.dead&&(D.blT-=dt)<=0){D.blT=lock?5+rnd()*7:1.5+rnd()*3.5;D.bl=0.17;}
+  let bk=0;if(D.bl>0){D.bl-=dt;bk=Math.sin(Math.PI*clamp(1-D.bl/0.17,0,1));}
+  const o=open*(1-bk);D.open+=(o-D.open)*Math.min(1,dt*(o>D.open?(lock?28:9):30));D.glow+=(glow-D.glow)*Math.min(1,dt*3);D.dil+=(dil-D.dil)*Math.min(1,dt*4);
+  // it lifts its head and turns it to look at you
+  if(lock&&!c.dead){const nl=E.neck.worldToLocal(playerHead(_dv)),dy=nl.y-0.13,hz=Math.hypot(nl.x,nl.z)||1;
+    D.hx+=(clamp(-Math.atan2(dy,hz),-0.6,0.45)-D.hx)*Math.min(1,dt*5);D.hy+=(clamp(Math.atan2(nl.x,nl.z),-0.7,0.7)-D.hy)*Math.min(1,dt*5);D.hk=Math.min(1,D.hk+dt*3);}
+  else D.hk=Math.max(0,D.hk-dt*2);
+  if(D.hk>0){E.head.rotation.x+=(D.hx-E.head.rotation.x)*0.75*D.hk;E.head.rotation.y+=(D.hy-E.head.rotation.y)*0.75*D.hk;E.head.rotation.z*=1-0.55*D.hk;}
+  if(!c.dead&&(D.sacT-=dt)<=0){D.sacT=lock?0.07+rnd()*0.25:0.15+rnd()*0.75;D.jy=(rnd()-0.5)*(lock?0.05:1.0);D.jp=(rnd()-0.5)*(lock?0.04:0.55);}
+  const hl=lock&&!c.dead?D.hs.worldToLocal(playerHead(_dv)):null;
+  for(const Y of D.eyes){if(!c.dead){let ty=D.jy,tp=D.jp;
+      if(hl){_dv2.copy(hl).sub(Y.m.position).applyQuaternion(Y.qi);ty+=Math.atan2(_dv2.x,_dv2.z);tp+=Math.atan2(_dv2.y,Math.hypot(_dv2.x,_dv2.z));}
+      ty=clamp(ty,-0.55,0.55);tp=clamp(tp,-0.42,0.42);const k=Math.min(1,dt*26);Y.yaw+=(ty-Y.yaw)*k;Y.pit+=(tp-Y.pit)*k;}
+    const U=Y.u;U.uIris.value.set(1.48*Math.sin(Y.yaw),1.48*Math.sin(Y.pit));U.uOpen.value=D.open;U.uGlow.value=D.glow;U.uDil.value=D.dil;}}
 // ---------- its voice: the recording ----------
 const DGS={buf:null,req:false,live:0,E:null};const DG_AT=[2.0,3.4,5.9,6.9,8.6,9.6,10.6,11.6,12.2,13.3,22.4,23.6,24.4,27.0];
 function dgLoad(){if(DGS.req||!ac)return;DGS.req=true;fetch('drowned.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{DGS.buf=b;}).catch(()=>{DGS.req=false;});}
