@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 86 · THE WEEPER</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 87 · ANXIETY</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2425,12 +2425,14 @@ function mimicReveal(E){if(!E.disg)return;E.disg=false;E.aware=2;E.state='chase'
   E.head.rotation.y=0;dread=1;stinger();if(ac){const t=now();nz(t,0.8,2400,0.7,0.3);tone(t,60,1.0,0.12,'sawtooth',30);}
   setTimeout(()=>{if(state==='play')sms('UNKNOWN','that wasn\'t sam. sam doesn\'t come down here. nobody comes down here for you.');},2600);}
 
-// ===== the Sawman: the boss of chapter 2 =====
+// ===== Anxiety (the Sawman in the code): the boss of chapter 2 =====
+// U87: his name is Anxiety; a card with it comes up as he breaks through the alley door, and it's his name in the boss replays.
 // He has no head. A long quilted olive coat buttoned to the throat, a black roll-neck with nothing above it but a wet red
 // stump, baggy grey trousers bunched into black boots, a canvas bag slung across him. He carries a chainsaw in both hands.
 // The first time, he comes through a steel door in the alley and runs you down through the back lots. The second time he
 // drops from the ceiling of the ticket hall. Bullets, blades, the hammer: he bleeds, he doesn't care. Only the fire axe, at
-// the right moment: have it on you when he comes at you, hold the saw off, duck the next swing, and put the axe in him.
+// the right moment: have it on you when he comes at you, block the saw four times (a quick-time fight: each block from a
+// different side, each a little faster), and only then swing the axe into him.
 // One touch of the saw kills you.
 const _sm=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.8},o||{}));
 const SAW_COAT_T=cvTex(128,256,(x,w,h)=>{x.fillStyle='#3c3826';x.fillRect(0,0,w,h);
@@ -2658,7 +2660,7 @@ function sawPose(E,dt){const T=E.T;E.lastDt=dt;
 // ring closes (in VR, with your hand; otherwise the arrow keys, or tap the ring). Five blocks and he's wide open: swing the
 // axe into him. Miss one and the saw goes through you.
 const AXQ={on:false},AXK={press:0,spot:null};
-const AXQ_SPOTS=['high','left','right','low','center'],AXQ_N=5,AXQ_WIN=[1.2,1.08,0.98,0.9,0.82];
+const AXQ_SPOTS=['high','left','right','low','center'],AXQ_N=4,AXQ_WIN=[1.2,1.05,0.95,0.86];   // four blocks, each from a different side, each a little faster; then the swing
 const AXQ_OFF={high:[0,0.2,0.42],left:[-0.38,-0.1,0.42],right:[0.38,-0.1,0.42],low:[0.04,-0.55,0.46],center:[0,-0.28,0.4]};   // [right, up, ahead] from your eyes
 // off a headset, the axe goes to the spot you pick (camera space: the butt of the haft, and its turn)
 const AXQ_AXE={high:[0.4,0.2,-0.45,0,Math.PI/2,0],center:[0.4,-0.26,-0.42,0,Math.PI/2,0.1],low:[0.36,-0.53,-0.5,0,Math.PI/2,0.3],left:[-0.38,-0.5,-0.42,Math.PI/2,0,0],right:[0.38,-0.5,-0.42,Math.PI/2,0,0],rest:[0.4,-0.22,-0.42,0.1,Math.PI/2,0.2]};
@@ -2673,7 +2675,8 @@ function axqStart(E){if(AXQ.on)return;const h=playerHead(new V3());let dx=E.pos.
   // turn you to face him
   const f=lookDir(),hy=Math.atan2(-f.x,-f.z),want=Math.atan2(-dx,-dz);if(XR_ON())snapTurn(Math.atan2(Math.sin(want-hy),Math.cos(want-hy)));else{P.yaw=want;P.pitch=-0.16;}
   let hand=-1;for(let i=0;i<2;i++)if(XR.held[i]&&XR.held[i].id==='axe')hand=i;if(hand<0)hand=XR.right>=0?XR.right:1;
-  Object.assign(AXQ,{on:true,E,t:0,ph:'block',pt:0,n:0,cur:null,gap:0.5,last:null,pos:P.pos.clone(),rig:rig.position.clone(),rot:rig.rotation.y,trig:[false,false],hl:[new V3(),new V3()],hand,fw:new V3(dx,0,dz),pick:'rest'});
+  const order=AXQ_SPOTS.slice();for(let i=order.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  Object.assign(AXQ,{on:true,E,t:0,ph:'block',pt:0,n:0,cur:null,gap:0.5,last:null,order,pos:P.pos.clone(),rig:rig.position.clone(),rot:rig.rotation.y,trig:[false,false],hl:[new V3(),new V3()],hand,fw:new V3(dx,0,dz),pick:'rest'});
   for(let i=0;i<2;i++)if(XR.grip[i])AXQ.hl[i].copy(XR.grip[i].position);for(const p of PROPS)if(p.id==='axe'&&p.hand>=0)p.m.visible=false;
   axqUI(true);sawClang(null,1.3);sparks(h.clone().addScaledVector(AXQ.fw,0.45).add(_swV.set(0,-0.15,0)),24,AXQ.fw.clone().negate());vrHaptic(0,1,200);vrHaptic(1,1,200);AXK.press=0;AXK.spot=null;}   // the first one: you got the axe up just in time
 function axqEnd(){if(!AXQ.on&&!AXQ.ui)return;AXQ.on=false;axqUI(false);for(const p of PROPS)if(p.id==='axe')p.m.visible=true;const E=AXQ.E;if(E){E.poseOv=null;if(E.mode==='qte'&&!E.dead){sawSet(E,'fight');E.fs='rec';E.ft=0;E.rt=1;}}}
@@ -2708,10 +2711,10 @@ function axqStep(dt){if(!AXQ.on)return;const E=AXQ.E;if(!E||E.dead||P.dead||stat
   if(!XRT&&ax){if(inp.spot)AXQ.pick=inp.spot;const a=AXQ_AXE[AXQ.pick]||AXQ_AXE.rest,k=Math.min(1,dt*22);ax.position.lerp(_swV.set(a[0],a[1],a[2]),k);ax.quaternion.slerp(_swQ.setFromEuler(_swE.set(a[3],a[4],a[5])),k);}   // the axe goes where you pick
   if(AXQ.ph==='block'){
     if(!AXQ.cur){AXQ.gap-=dt;E.poseOv=null;E.pose='ready';E.poseK=14;AXQ.ring.visible=false;
-      if(AXQ.gap<=0){let s;do s=AXQ_SPOTS[Math.floor(rnd()*AXQ_SPOTS.length)];while(s===AXQ.last);AXQ.last=s;AXQ.cur={s,t:0,T:AXQ_WIN[Math.min(AXQ.n,AXQ_WIN.length-1)],pt:new V3()};if(!XRT)AXQ.pick='rest';sawOne(E,'revup',0.7,1.1+AXQ.n*0.05);}}
+      if(AXQ.gap<=0){let s=AXQ.order&&AXQ.order[AXQ.n];if(!s)do s=AXQ_SPOTS[Math.floor(rnd()*AXQ_SPOTS.length)];while(s===AXQ.last);AXQ.last=s;AXQ.cur={s,t:0,T:AXQ_WIN[Math.min(AXQ.n,AXQ_WIN.length-1)],pt:new V3()};if(!XRT)AXQ.pick='rest';sawOne(E,'revup',0.7,1.1+AXQ.n*0.05);}}
     else{const C=AXQ.cur;C.t+=dt;axqSpot(C.s,C.pt);const k=C.t/C.T,R=AXQ.ring;R.visible=true;R.position.copy(C.pt);R.quaternion.copy(camera.getWorldQuaternion(_swQ2));R.scale.setScalar(1);AXQ.rr.scale.setScalar(1+1.6*Math.max(0,1-k));
       const inPlace=XRT?axqReach(C.pt)<0.2:AXQ.pick===C.s;AXQ.rr.material.color.setHex(inPlace?0x40ff60:0xffd030);AXQ.rd.material.color.setHex(inPlace?0x40ff60:0xffd030);
-      axqLabel('BLOCK '+AXQ_NAME[C.s]+(XRT?'\nput the axe on the ring':COARSE?'\ntap the ring':'\npress '+AXQ_KN[C.s]),inPlace?'#60ff80':'#ffd040');
+      axqLabel('BLOCK '+AXQ_NAME[C.s]+'   '+(AXQ.n+1)+'/'+AXQ_N+(XRT?'\nput the axe on the ring':COARSE?'\ntap the ring':'\npress '+AXQ_KN[C.s]),inPlace?'#60ff80':'#ffd040');
       // him: wound up for that one, then the saw comes in at the spot
       if(k<0.85){E.poseOv=null;E.pose=AXQ_WIND[C.s];E.poseK=11;E.thr=1;}
       else{if(!C.sw){C.sw=1;whoosh(1);}const ch=E.pos.clone().add(_swV.set(0,1.3,0)),zS=C.pt.clone().sub(ch);if(C.s==='high')zS.y-=0.5;zS.normalize();
@@ -4496,6 +4499,7 @@ function c2DoorDown(){const D=C2.sdoor;if(!D)return;D.t=1;D.g.rotation.x=-Math.P
 function c2GateShut(q){const G=C2.sgate;if(!G)return;G.g.rotation.y=0;G.shut=true;if(WALLS.indexOf(G.w)<0)WALLS.push(G.w);G.lock.visible=true;navPatch(32.8,-0.8,35.2,0.5,0);}
 // ---- the chase: through the door, down the alley, round the back lots ----
 function c2SawChase(){const E=C2.saw;if(!E||C2.chase||P.flags.c2_sawgate||E.mode!=='lurk')return;writeSave();C2.chase=true;SAWB.adren=true;sawSet(E,'burst');E.sc=0;c2DoorFall();
+  setTimeout(()=>{if(C2.chase&&state==='play')showCard('ANXIETY','',[],3.2);},1500);   // his name, as he comes through the door
   setTimeout(()=>{if(C2.chase&&state==='play')sms('UNKNOWN','run.');},800);}
 // the gate: you get through, turn and slam it shut, and he runs straight into it, his own saw going into his chest
 const CUT2={on:false};
@@ -6196,7 +6200,7 @@ function pigStep(dt){if(!PIG.L.length)return;const t=performance.now()/1000;let 
 // ---------- PACIFIST: nothing dies by your hand, and the bosses let you go ----------
 {const _he=hurtEnemy;hurtEnemy=function(E,dmg,hit){if(modeId()==='pacifist'&&!E.dead&&E.hp-dmg<=0)dmg=Math.max(0,E.hp-1);return _he(E,dmg,hit);};}
 {const _bs=bossStart;bossStart=function(E){if(modeId()!=='pacifist')return _bs(E);if(E.spared)return;E.spared=true;E.g.visible=true;dread=0.6;
-  const L=['you didn\'t kill one of them. not one.','not the twitchers. not the man with the saw. not me.','i don\'t know how to write you like this.','fine. keep your pen. i\'ll leave you alone.'];
+  const L=['you didn\'t kill one of them. not one.','not the twitchers. not anxiety. not me.','i don\'t know how to write you like this.','fine. keep your pen. i\'ll leave you alone.'];
   L.forEach((l,i)=>setTimeout(()=>bossSay(l),800+i*3400));
   setTimeout(()=>{bossStatic(E,1.5);E.g.visible=false;E.dead=true;E.deadT=99;try{bossClear(E);}catch(_){}P.flags.c4_boss_won=true;dread=0;sms('','The pen is free. The last page is waiting.',true);setTimeout(()=>writeSave(),5000);},800+4*3400);};}
 // the Sawman: the last swing breaks the saw, not him. He goes down on his knees and stays there.
@@ -7536,14 +7540,14 @@ function rangeClick(id){if(id==='reset')rangeReset();else if(id==='stock')rangeR
 // Die and the tape rewinds to the start of the fight. Win and you're back at the range a few seconds later.
 // Hold B or Y for a couple of seconds to give up and go back. Nothing here touches your story tape.
 const BOSSES=[
-  {id:'saw1',name:'THE SAWMAN',sub:'THE CHASE',where:'CHAPTER 2 · RAIN',ch:2,boss:'sawman',at:[7.5,0,2.0],yaw:-Math.PI/2,
+  {id:'saw1',name:'ANXIETY',sub:'THE CHASE',where:'CHAPTER 2 · RAIN',ch:2,boss:'sawman',at:[7.5,0,2.0],yaw:-Math.PI/2,
     flags:{c2_b0:true,c2_b1:true,c2_b2:true,c2_gate:true,c2_vm:true},won:f=>!!f.c2_sawgate,
     line:'The alley behind Wexler St. Something heavy behind the steel door.',
     tip:'THE CHASE. Walk on down the alley. When the door comes off, RUN: out onto the street and through the gate at the far end. One touch of the saw kills you.'},
-  {id:'saw2',name:'THE SAWMAN',sub:'THE TICKET HALL',where:'CHAPTER 2 · RAIN',ch:2,boss:'sawman',at:[31.25,-2.95,12.3],yaw:Math.PI,
+  {id:'saw2',name:'ANXIETY',sub:'THE TICKET HALL',where:'CHAPTER 2 · RAIN',ch:2,boss:'sawman',at:[31.25,-2.95,12.3],yaw:Math.PI,
     flags:{c2_b0:true,c2_b1:true,c2_b2:true,c2_gate:true,c2_vm:true,c2_sawgate:true},won:f=>!!f.c2_sawdead,
     line:'The stairs down to Line 4. He\'s waiting above the ticket hall.',
-    tip:'THE TICKET HALL. Guns won\'t stop him. The fire axe is in the case on the wall, right of the way in. Hold the saw off with it, duck his swing, then put the axe in him.'},
+    tip:'THE TICKET HALL. Guns won\'t stop him. The fire axe is in the case on the wall, right of the way in. Keep it in your hands and let him swing: block the saw four times (put the axe where the ring is), then swing the axe into him.'},
   {id:'you',name:'YOU',sub:'THE MANUSCRIPT',where:'CHAPTER 7 · THE INNER ABYSS',ch:4,boss:'double',at:[4,0,-33.2],yaw:0,
     flags:{c4_a:true},won:f=>!!f.c4_boss_won,
     line:'The last island. Someone in your clothes is writing at the book.',
