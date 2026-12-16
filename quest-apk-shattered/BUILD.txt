@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 82: rounder, real-size hands, arms and body with cloth, leather and skin textures.
+# Shattered Static Quest app (Bubblewrap). Build for Update 83: better gun models, a pistol-size pipe SMG, and the pump shotgun removed.
