@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 74: the old man's pipe SMG remodelled (long tube up front, screws, big-holed grip, holed magazines, a sling strap).
+# Shattered Static Quest app (Bubblewrap). Build for Update 75: more detail on the pipe SMG (sloped back end, real holes, guard cut-out) and a long, floppy sling.
