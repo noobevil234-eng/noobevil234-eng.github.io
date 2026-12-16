@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 81 · THE FIRE AXE</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 82 · NEW HANDS AND ARMS</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2713,30 +2713,79 @@ const SLEEVE=(()=>{const t=cvTex(128,128,(x,w,h)=>{x.fillStyle='#34402f';x.fillR
     for(let i=0;i<6;i++){const g=x.createLinearGradient(0,0,w,0);const c=Math.random()*w;g.addColorStop(Math.max(0,c/w-0.08),'rgba(0,0,0,0)');g.addColorStop(c/w,'rgba(0,0,0,.28)');g.addColorStop(Math.min(1,c/w+0.08),'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,w,h);}});
   const m=new THREE.MeshStandardMaterial({map:t,roughness:1});try{m.normalMap=normalFrom(t,3);m.normalScale.set(0.8,0.8);}catch(e){}return m;})();
 // low-poly look: flat-shaded blocks, bare forearms, brown fingerless gloves, grey t-shirt sleeve at the elbow
-const LP_SKIN=new THREE.MeshStandardMaterial({color:0xa87a64,roughness:0.9,flatShading:true});
-const LP_GLOVE=new THREE.MeshStandardMaterial({color:0x5a3a22,roughness:0.85,flatShading:true});
-const LP_GLOVE2=new THREE.MeshStandardMaterial({color:0x3e2816,roughness:0.85,flatShading:true});
-const LP_SHIRT=new THREE.MeshStandardMaterial({color:0x23262b,roughness:0.92,flatShading:true});   // the hoodie (the same one YOU wears)
+// ---------- round shapes for your hands and body (instead of boxes): rounded boxes, capsules, tapered tubes ----------
+// rounded box (a squashed sphere pushed out toward the corners): e near 1 is an egg, lower is boxier
+function rbox(w,h,d,e,sx,sy){const g=new THREE.SphereGeometry(1,sx||18,sy||12),pa=g.attributes.position,f=v=>Math.sign(v)*Math.pow(Math.abs(v),e);
+  for(let i=0;i<pa.count;i++)pa.setXYZ(i,f(pa.getX(i))*w/2,f(pa.getY(i))*h/2,f(pa.getZ(i))*d/2);g.computeVertexNormals();return g;}
+// a capsule running from 0 to -len along z: radius r0 at the near end, r1 at the far end, both ends round; sx/sy flatten it
+function capsuleZ(len,r0,r1,seg,sx,sy){const p=[],n=4;
+  for(let k=0;k<=n;k++){const a=-Math.PI/2+k/n*Math.PI/2;p.push(new THREE.Vector2(Math.max(1e-4,Math.cos(a)*r0),Math.sin(a)*r0));}
+  for(let k=1;k<=n;k++){const a=k/n*Math.PI/2;p.push(new THREE.Vector2(Math.max(1e-4,Math.cos(a)*r1),len+Math.sin(a)*r1));}
+  const g=new THREE.LatheGeometry(p,seg||10);g.scale(sx||1,1,sy||1);g.rotateX(-Math.PI/2);g.computeVertexNormals();return g;}
+// a tube along +z from z0 to z1, oval, tapering from (rx0,ry0) to (rx1,ry1); `bump(t,a)` can push the surface in and out (folds)
+function tubeZ(z0,z1,rx0,ry0,rx1,ry1,seg,rings,capped,bump){const g=new THREE.CylinderGeometry(1,1,1,seg||12,rings||1,!capped);g.rotateX(Math.PI/2);
+  const pa=g.attributes.position;for(let i=0;i<pa.count;i++){const x=pa.getX(i),y=pa.getY(i),t=pa.getZ(i)+0.5,a=Math.atan2(y,x),k=bump&&(x||y)?1+bump(t,a):1;
+    pa.setXYZ(i,x*(rx0+(rx1-rx0)*t)*k,y*(ry0+(ry1-ry0)*t)*k,z0+(z1-z0)*t);}g.computeVertexNormals();return g;}
+// cloth, leather and skin, in grey so the closet's colours still show through
+const LPT={};
+function lpTex(kind){if(LPT[kind])return LPT[kind];let s=0;for(const c of kind)s=s*31+c.charCodeAt(0);s=s%2147483647||7;const r=()=>(s=s*16807%2147483647)/2147483647;let t;
+  if(kind==='knit')t=cvTex(128,128,(x,w,h)=>{x.fillStyle='#e4e4e4';x.fillRect(0,0,w,h);
+    for(let j=0;j<h;j+=2){x.fillStyle=`rgba(0,0,0,${0.05+r()*0.06})`;x.fillRect(0,j,w,1);}for(let i=0;i<w;i+=3){x.fillStyle=`rgba(255,255,255,${0.05+r()*0.04})`;x.fillRect(i,0,1,h);}
+    for(let i=0;i<9;i++){const y=r()*h,g=x.createLinearGradient(0,y-9,0,y+9);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(0.5,`rgba(0,0,0,${0.1+r()*0.12})`);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,y-9,w,18);}
+    for(let i=0;i<120;i++){x.fillStyle=`rgba(255,255,255,${r()*0.12})`;x.fillRect(r()*w,r()*h,1+r()*2,1);}});
+  else if(kind==='denim')t=cvTex(128,128,(x,w,h)=>{x.fillStyle='#dcdcdc';x.fillRect(0,0,w,h);x.strokeStyle='rgba(0,0,0,.14)';x.lineWidth=1;
+    for(let k=-h;k<w;k+=3){x.beginPath();x.moveTo(k,0);x.lineTo(k+h,h);x.stroke();}for(let i=0;i<500;i++){x.fillStyle=`rgba(255,255,255,${r()*0.22})`;x.fillRect(r()*w,r()*h,1,1+r()*3);}
+    for(let i=0;i<7;i++){const y=r()*h,g=x.createLinearGradient(0,y-10,0,y+10);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(0.5,'rgba(255,255,255,.14)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,y-10,w,20);}});
+  else if(kind==='leather')t=cvTex(128,128,(x,w,h)=>{x.fillStyle='#d6d6d6';x.fillRect(0,0,w,h);for(let i=0;i<2600;i++){const v=r()<0.5;x.fillStyle=v?`rgba(0,0,0,${0.03+r()*0.05})`:`rgba(255,255,255,${0.03+r()*0.05})`;x.fillRect(r()*w,r()*h,1,1);}
+    for(let i=0;i<10;i++){x.fillStyle=`rgba(0,0,0,${0.03+r()*0.04})`;x.beginPath();x.arc(r()*w,r()*h,5+r()*10,0,7);x.fill();}});
+  else if(kind==='skin')t=cvTex(128,128,(x,w,h)=>{x.fillStyle='#f2f2f2';x.fillRect(0,0,w,h);for(let i=0;i<1600;i++){const v=r()<0.6;x.fillStyle=v?`rgba(120,70,60,${0.03+r()*0.05})`:`rgba(255,255,255,${0.05})`;x.fillRect(r()*w,r()*h,1,1);}
+    for(let i=0;i<8;i++){x.fillStyle=`rgba(120,60,50,${0.05+r()*0.06})`;x.beginPath();x.arc(r()*w,r()*h,1+r()*2,0,7);x.fill();}
+    x.strokeStyle='rgba(110,60,60,.07)';x.lineWidth=0.8;for(let i=0;i<12;i++){x.beginPath();const y=r()*h;x.moveTo(0,y);for(let k=1;k<=6;k++)x.lineTo(k*w/6,y+(r()-0.5)*4);x.stroke();}});
+  else if(kind==='canvas')t=cvTex(64,64,(x,w,h)=>{x.fillStyle='#d4d4d4';x.fillRect(0,0,w,h);for(let j=0;j<h;j+=2)for(let i=0;i<w;i+=2){x.fillStyle=`rgba(0,0,0,${((i+j)/2)%2?0.08:0.02})`;x.fillRect(i,j,2,2);}
+    for(let i=0;i<200;i++){x.fillStyle=`rgba(0,0,0,${r()*0.1})`;x.fillRect(r()*w,r()*h,1,1);}});
+  return LPT[kind]=t;}
+function lpLook(m,kind,rep,bump){m.flatShading=false;const t=lpTex(kind).clone();t.needsUpdate=true;t.repeat.set(rep[0],rep[1]);m.map=t;
+  if(bump){try{const n=normalFrom(lpTex(kind),bump);n.repeat.set(rep[0],rep[1]);m.normalMap=n;m.normalScale.set(0.6,0.6);}catch(e){}}m.needsUpdate=true;}
+const LP_SKIN=new THREE.MeshStandardMaterial({color:0xa87a64,roughness:0.62});
+const LP_GLOVE=new THREE.MeshStandardMaterial({color:0x5a3a22,roughness:0.7});
+const LP_GLOVE2=new THREE.MeshStandardMaterial({color:0x3e2816,roughness:0.7});
+const LP_SHIRT=new THREE.MeshStandardMaterial({color:0x23262b,roughness:0.95});   // the hoodie (the same one YOU wears)
+const LP_NAIL=new THREE.MeshStandardMaterial({color:0xd8b0a0,roughness:0.3});
+lpLook(LP_SKIN,'skin',[1,1],1.0);lpLook(LP_GLOVE,'leather',[1,1],1.2);lpLook(LP_GLOVE2,'leather',[2,1],1.2);lpLook(LP_SHIRT,'knit',[2,2],1.6);
+// your hand: a gloved palm (fingerless gloves: the leather stops at the first knuckle), round fingers with nails, a thumb
+// with the fleshy pad under it, a strap round the wrist; then the hoodie sleeve up the forearm to the elbow
 function makeHand(s){const root=new THREE.Group(),g=new THREE.Group();root.add(g);
   g.rotation.set(0.35,0,-Math.PI/2*s);g.position.set(0,-0.012,0.035);   // palm faces in toward the other hand, thumb on top
-  // gloved palm + wrist strap
-  const palm=new THREE.Mesh(box(0.084,0.03,0.094),LP_GLOVE);palm.position.z=0.005;g.add(palm);palm.userData.hp='palm';
-  const strap=new THREE.Mesh(box(0.088,0.034,0.022),LP_GLOVE2);strap.position.z=0.045;g.add(strap);strap.userData.hp='strap';
-  const fingers=[],xs=[-0.03,-0.01,0.01,0.03],lens=[0.082,0.09,0.084,0.066];
-  // fingers: the glove covers the first bone, the rest is bare skin (fingerless gloves)
-  const chain=(parent,len,rad)=>{const segs=[];let par=parent;const L=[len*0.42,len*0.32,len*0.26];for(let k=0;k<3;k++){const sg=new THREE.Group();sg.position.z=k?-L[k-1]:0;par.add(sg);
-      const gm=box(rad*2-k*0.002+(k?0:0.003),rad*1.8-k*0.002+(k?0:0.003),L[k]);gm.translate(0,0,-L[k]/2);const sm=new THREE.Mesh(gm,k===0?LP_GLOVE:LP_SKIN);sm.userData.hp='f'+k;sg.add(sm);segs.push(sg);par=sg;}return segs;};
-  for(let f=0;f<4;f++){const base=new THREE.Group();base.position.set(xs[f]*s,0,-0.04);g.add(base);fingers.push({segs:chain(base,lens[f],0.0085),trig:f===0});}
-  const tb=new THREE.Group();tb.position.set(-0.045*s,-0.006,0.005);tb.rotation.y=0.75*s;g.add(tb);const thumb=chain(tb,0.07,0.0095);
-  // forearm: one straight block from the wrist to the elbow, a little wider toward the elbow
+  const tag=(o,t)=>{o.userData.hp=t;return o;};
+  // the palm: rounded, a bit narrower at the wrist, the back of the hand slightly domed
+  const pgp=new THREE.Group();g.add(pgp);
+  {const pg=rbox(0.08,0.027,0.092,0.38,24,14),pa=pg.attributes.position;for(let i=0;i<pa.count;i++){const z=pa.getZ(i),y=pa.getY(i),x=pa.getX(i),t=(z+0.046)/0.092;
+      pa.setX(i,x*(1-0.16*clamp(t,0,1)));if(y>0)pa.setY(i,y+0.0035*(1-Math.min(1,(x/0.04)**2)));}pg.computeVertexNormals();
+    const palm=tag(new THREE.Mesh(pg,LP_GLOVE),'palm');palm.position.z=0.005;pgp.add(palm);}
+  // the pad under the thumb, and the knuckles under the leather
+  {const pad=tag(new THREE.Mesh(new THREE.SphereGeometry(1,12,8),LP_GLOVE),'palm');pad.scale.set(0.02,0.011,0.03);pad.position.set(-0.025*s,-0.008,0.017);pad.rotation.y=0.3*s;pgp.add(pad);}
+  const fingers=[],xs=[-0.029,-0.0095,0.0095,0.028],lens=[0.08,0.088,0.082,0.064];
+  for(let f=0;f<4;f++){const k=new THREE.Mesh(new THREE.SphereGeometry(0.0082,10,6),LP_GLOVE);k.scale.set(1.05,0.75,0.9);k.position.set(xs[f]*s,0.009,-0.036);tag(k,'palm');pgp.add(k);}
+  gmerge(pgp);pgp.traverse(o=>{if(o.isMesh)o.userData.hp='palm';});
+  // the strap round the wrist
+  {const st=tag(new THREE.Mesh(tubeZ(0.027,0.043,0.0356,0.0166,0.0352,0.0164,18,1,false),LP_GLOVE2),'strap');g.add(st);}
+  // fingers: three round segments each; the first in leather, the others bare, a nail on the last one
+  const chain=(parent,len,rad,thumb)=>{const segs=[];let par=parent;const L=[len*0.42,len*0.32,len*0.26];
+    for(let k=0;k<3;k++){const sg=new THREE.Group();sg.position.z=k?-L[k-1]:0;par.add(sg);
+      const gl=k===0,r0=rad*(1-k*0.08)+(gl?0.0011:0),r1=rad*(1-(k+1)*0.08)+(gl?0.0011:0),last=k===2,len2=last?L[k]-r1*0.9:L[k];
+      const sm=tag(new THREE.Mesh(capsuleZ(len2,r0,r1,10,1.06,0.9),gl?LP_GLOVE:LP_SKIN),'f'+k);sg.add(sm);
+      segs.push(sg);par=sg;}return segs;};
+  for(let f=0;f<4;f++){const base=new THREE.Group();base.position.set(xs[f]*s,0,-0.04);g.add(base);fingers.push({segs:chain(base,lens[f],0.0082),trig:f===0});}
+  const tb=new THREE.Group();tb.position.set(-0.043*s,-0.006,0.005);tb.rotation.y=0.75*s;g.add(tb);const thumb=chain(tb,0.07,0.0095,true);
+  // forearm: the hoodie sleeve, round, a little bigger toward the elbow, bunched with a few folds near the cuff
   const a=new V3(0,-0.012,0.05),b=new V3(0,-0.035,0.3),len=a.distanceTo(b),dir=b.clone().sub(a).normalize();
-  const fg=box(0.05,0.056,len);fg.translate(0,0,len/2);{const pa=fg.attributes.position;for(let i=0;i<pa.count;i++){const t=pa.getZ(i)/len;pa.setX(i,pa.getX(i)*(1+0.18*t));pa.setY(i,pa.getY(i)*(1+0.14*t));}fg.computeVertexNormals();}
-  const arm=new THREE.Mesh(fg,LP_SHIRT);   // the hoodie sleeve
-  // the elbow end of the forearm (the upper arm, with the t-shirt sleeve, is part of the body)
-  const elbow=new THREE.Mesh(box(0.06,0.064,0.05),LP_SKIN);elbow.position.z=len+0.02;
+  const fold=(t,ang)=>t<0.5?0.028*Math.sin(t*34+ang*2)*(0.5-t)/0.5:0.008*Math.sin(t*11+ang*3);
+  const arm=new THREE.Mesh(tubeZ(0.034,len,0.032,0.029,0.039,0.036,16,10,false,fold),LP_SHIRT);
+  const cuff=new THREE.Mesh(tubeZ(0.016,0.04,0.0318,0.0288,0.0326,0.0296,16,2,true,(t,ang)=>0.012*Math.cos(ang*16)),LP_SHIRT);   // the cuff (ribbed); your wrist goes into it
+  const elbow=new THREE.Mesh(new THREE.SphereGeometry(1,12,9),LP_SHIRT);elbow.scale.set(0.039,0.037,0.042);elbow.position.z=len+0.016;
   const tip=new THREE.Object3D();tip.position.z=-lens[0]*0.26;fingers[0].segs[2].add(tip);
   const armG=new THREE.Group();armG.position.copy(a);armG.quaternion.setFromUnitVectors(new V3(0,0,1),dir);root.add(armG);
-  for(const o of [arm,elbow])armG.add(o);
+  for(const o of [arm,cuff,elbow])armG.add(o);gmerge(armG);
   root.userData={fingers,thumb,s,grip:0,trig:0,tip,point:0,armG,foreLen:len,dir0:dir.clone(),armLen:len+0.045,fit:1};if(typeof handStyle==='function')handStyle(root);return root;}
 // ---------- your body (VR) ----------
 // Low-poly like the hands: grey t-shirt, dark trousers, brown boots. It hangs from your head: the neck sits just behind and
@@ -2758,21 +2807,34 @@ function ik2(S,T,a,b,pole,out){const ax=new V3().subVectors(T,S);let d=ax.length
   const pv=new V3().subVectors(pole,S);pv.addScaledVector(ax,-pv.dot(ax));if(pv.lengthSq()<1e-8)pv.set(0,-1,0).addScaledVector(ax,ax.y);if(pv.lengthSq()<1e-8)pv.set(1,0,0);pv.normalize();
   return out.copy(S).addScaledVector(ax,x).addScaledVector(pv,r);}
 const BODY=(()=>{const g=new THREE.Group();g.visible=false;rig.add(g);
+  lpLook(LP_PANTS,'denim',[2,2],2.0);lpLook(LP_BOOT,'canvas',[3,3],1.5);lpLook(LP_BOOT2,'leather',[2,2],2.0);LP_SOLE.flatShading=false;LP_SOLE.needsUpdate=true;
   const M=(geo,mat,par)=>{const m=new THREE.Mesh(geo,mat);par.add(m);return m;};
-  const seg=(w,h,z0,z1,mat,par)=>{const geo=box(w,h,z1-z0);geo.translate(0,0,(z0+z1)/2);return M(geo,mat,par);};   // a block from z0 to z1 (limbs are 0 to 1, stretched to length)
   const grp=()=>{const o=new THREE.Group();g.add(o);return o;};
-  // torso: hips at y 0, shoulders at y 1, a little narrower and thinner at the waist; the t-shirt hangs over the trousers
-  const torso=grp();{const tg=box(0.38,1,0.2);tg.translate(0,0.5,0);const pa=tg.attributes.position;for(let i=0;i<pa.count;i++){const y=pa.getY(i);pa.setX(i,pa.getX(i)*(0.9+0.1*y));pa.setZ(i,pa.getZ(i)*(0.92+0.08*y));}tg.computeVertexNormals();M(tg,LP_SHIRT,torso);}
-  const hips=grp();M(box(0.33,0.17,0.205),LP_PANTS,hips);
-  const legs=[-1,1].map(s=>{const thigh=grp();seg(0.15,0.155,0,1,LP_PANTS,thigh);const knee=grp();M(box(0.142,0.15,0.13),LP_PANTS,knee);
-    const shin=grp();seg(0.128,0.132,0,1,LP_PANTS,shin);
-    // boot, around the ankle: forward is -z, the sole sits on the floor
-    const boot=grp();M(box(0.13,0.12,0.15),LP_BOOT,boot).position.set(0,-0.015,0.015);M(box(0.136,0.032,0.156),LP_BOOT2,boot).position.set(0,0.055,0.015);
-    M(box(0.13,0.075,0.27),LP_BOOT,boot).position.set(0,-0.0375,-0.06);M(box(0.138,0.022,0.285),LP_SOLE,boot).position.set(0,-0.064,-0.062);
+  const ball=(rx,ry,rz,mat,par)=>{const m=M(new THREE.SphereGeometry(1,14,10),mat,par);m.scale.set(rx,ry,rz);return m;};
+  // torso: hips at y 0, shoulders at y 1 (stretched to fit you); round, narrower and thinner at the waist, shoulders sloping
+  const torso=grp();{const tg=new THREE.CylinderGeometry(1,1,1,18,6,false);tg.translate(0,0.5,0);const pa=tg.attributes.position;
+    for(let i=0;i<pa.count;i++){const y=pa.getY(i),x=pa.getX(i),z=pa.getZ(i),w=0.19*(0.86+0.14*y)*(y>0.85?1-0.55*((y-0.85)/0.15)**2:1),d=0.105*(0.9+0.1*y)*(1+0.06*Math.sin(y*Math.PI));
+      pa.setXYZ(i,x*w,y,z*d);}tg.computeVertexNormals();M(tg,LP_SHIRT,torso);
+    // the hood, down, bunched behind your neck; the front pocket
+    const hood=M(new THREE.TorusGeometry(0.085,0.032,8,16,Math.PI*1.3),LP_SHIRT,torso);hood.rotation.set(Math.PI/2,0,-Math.PI*0.15);hood.position.set(0,1.0,0.02);hood.scale.set(1.1,1.0,1);
+    const pk=M(rbox(0.24,0.12,0.03,0.4,14,8),LP_SHIRT,torso);pk.position.set(0,0.3,-0.098);gmerge(torso);}
+  const hips=grp();{const hg=new THREE.CylinderGeometry(1,1,0.17,16,2,false);const pa=hg.attributes.position;for(let i=0;i<pa.count;i++)pa.setXYZ(i,pa.getX(i)*0.166,pa.getY(i),pa.getZ(i)*0.104);hg.computeVertexNormals();M(hg,LP_PANTS,hips);
+    const belt=M(new THREE.CylinderGeometry(1,1,0.035,16,1,true),LP_BOOT2,hips);belt.scale.set(0.169,1,0.107);belt.position.y=0.07;}
+  // legs: round jeans, a knee, and trainers (a rounded upper, a white sole, laces)
+  const legs=[-1,1].map(s=>{const thigh=grp();M(tubeZ(0,1,0.076,0.078,0.064,0.066,14,1,false),LP_PANTS,thigh);const knee=grp();ball(0.066,0.068,0.068,LP_PANTS,knee);
+    const shin=grp();M(tubeZ(0,1,0.063,0.065,0.057,0.059,14,1,false),LP_PANTS,shin);
+    const boot=grp();
+    {const up=new THREE.Shape(),P=[[0.08,-0.053],[0.084,-0.01],[0.076,0.045],[0.06,0.068],[0.005,0.062],[-0.035,0.036],[-0.1,0.005],[-0.155,-0.014],[-0.19,-0.03],[-0.198,-0.053]];
+      P.forEach(([z,y],k)=>k?up.lineTo(-z,y):up.moveTo(-z,y));const ug=new THREE.ExtrudeGeometry(up,{depth:0.084,bevelEnabled:true,bevelThickness:0.014,bevelSize:0.012,bevelSegments:3,curveSegments:4});
+      ug.rotateY(Math.PI/2);ug.translate(-0.042,0,0);ug.computeVertexNormals();M(ug,LP_BOOT,boot);
+      const so=new THREE.Shape(),Q=[[0.088,-0.071],[0.09,-0.054],[-0.2,-0.054],[-0.212,-0.062],[-0.202,-0.071]];Q.forEach(([z,y],k)=>k?so.lineTo(-z,y):so.moveTo(-z,y));
+      const sg=new THREE.ExtrudeGeometry(so,{depth:0.1,bevelEnabled:true,bevelThickness:0.012,bevelSize:0.004,bevelSegments:2,curveSegments:4});sg.rotateY(Math.PI/2);sg.translate(-0.05,0,0);M(sg,LP_SOLE,boot);
+      for(let k=0;k<4;k++){const l=M(new THREE.BoxGeometry(0.058,0.005,0.009),LP_SOLE,boot);l.position.set(0,[0.0695,0.0565,0.0452,0.0357][k],-0.005-k*0.02);l.rotation.x=-0.5;}
+      ball(0.05,0.016,0.035,LP_BOOT2,boot).position.set(0,0.064,0.05);gmerge(boot);}   // the padded collar at the back
     return {s,thigh,knee,shin,boot,hip:new V3(),k:new V3(),f:new V3()};});
-  // upper arm: elbow at z 0, shoulder at z 1, all hoodie sleeve
-  const arms=[-1,1].map(s=>{const up=grp();seg(0.084,0.088,-0.02,1.04,LP_SHIRT,up);
-    const elbow=grp();M(box(0.09,0.092,0.092),LP_SHIRT,elbow);const shoulder=grp();M(box(0.1,0.1,0.11),LP_SHIRT,shoulder);
+  // upper arm: elbow at z 0, shoulder at z 1, all hoodie sleeve; a round elbow and shoulder
+  const arms=[-1,1].map(s=>{const up=grp();M(tubeZ(-0.02,1.04,0.041,0.043,0.047,0.049,14,1,false),LP_SHIRT,up);
+    const elbow=grp();ball(0.044,0.045,0.046,LP_SHIRT,elbow);const shoulder=grp();ball(0.056,0.054,0.062,LP_SHIRT,shoulder);
     return {s,up,elbow,shoulder,sh:new V3()};});
   return {g,torso,hips,legs,arms,on:false,init:false,yaw:0,es:0,k:1,ph:0,spd:0,mdir:new V3(0,0,-1),prev:null,f:new V3(),r:new V3(),S0:new V3(),chestL:new V3(),bagL:new V3()};})();
 const toWorld=v=>v.clone().applyQuaternion(rig.quaternion).add(rig.position);   // rig space to world, right now (even if the rig moved this frame)

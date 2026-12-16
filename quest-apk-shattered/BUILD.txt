@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 81: new fire axe model, hold it anywhere on the handle, swing it with both hands.
+# Shattered Static Quest app (Bubblewrap). Build for Update 82: rounder, real-size hands, arms and body with cloth, leather and skin textures.
