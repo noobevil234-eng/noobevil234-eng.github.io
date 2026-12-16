@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 77 · PIPE GUN RELOAD</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 78 · SHOOTING RANGE</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -3947,7 +3947,7 @@ function fireShotgun(p,i){const G=p.gun,D=G.def;if(G.cool>0)return false;G.cool=
   for(let k=0;k<D.pellets;k++){const d=base.clone().add(new V3((rnd()-0.5)*2,(rnd()-0.5)*2,(rnd()-0.5)*2).multiplyScalar(D.spread)).normalize();
     const w=rayWalls(o,d,60),sh=selfShot(o,d,w.t);if(sh){me=me||sh;continue;}const e=rayEnemy(o,d,w.t),rg=ragRay(o,d,e?e.t:w.t),onBody=rg&&(!e||rg.t<e.t),end=o.clone().addScaledVector(d,onBody?rg.t:e?e.t:w.t);
     if(e&&!onBody){const h=hits.get(e.E)||{dmg:0,p:end.clone(),head:false,d};h.dmg+=D.dmg*(e.head?1.6:1)*Math.max(0.3,1-e.t/22);h.head=h.head||e.head;hits.set(e.E,h);}
-    else if(onBody)ragShot(rg,o,d,1.3,false);else if(w.n&&rnd()<0.5)bulletHole(end,w.n);}
+    else if(onBody)ragShot(rg,o,d,1.3,false);else if(w.n&&(CH.n===21||rnd()<0.5))bulletHole(end,w.n);}
   if(me)selfHarm(me.kind,me.p,base);
   for(const [E,h] of hits){hurtEnemy(E,h.dmg,{o,d:h.d,p:h.p,head:h.head,f:3.4,gun:true});if(!E.dead)E.stag=Math.max(E.stag,h.dmg>40?1.1:0.6);}if(hits.size)hitSndE();
   shotgunSnd();noise(o,36);vrHaptic(i,1,120);const other=offOf(i);if(XR.gunGrab[other]&&XR.gunGrab[other].p===p)vrHaptic(other,0.85,90);
@@ -5885,11 +5885,11 @@ function menuDraw(x,P){vuiBack(P,'#050608');const W=P.px;
   x.save();x.font='bold 76px "Courier New",monospace';x.textAlign='center';x.fillStyle='#660000';x.fillText('SHATTERED',W/2+4,118);x.fillStyle='#004466';x.fillText('SHATTERED',W/2-4,118);x.fillStyle='#e4e4e4';x.fillText('SHATTERED',W/2,118);
   x.font='bold 40px "Courier New",monospace';x.fillStyle='#bdbdbd';x.fillText('S T A T I C',W/2,168);x.restore();
   const bw=640,bx=(W-bw)/2;
-  if(MENU.scr==='main'){const sv=menuSaveLine(),beat=menuEndings().length>0;let y=200;const B=(id,l,o)=>{vuiBtn(P,id,bx,y,bw,74,l,Object.assign({font:'bold 34px "Courier New",monospace'},o||{}));y+=88;};
+  if(MENU.scr==='main'){const sv=menuSaveLine(),beat=menuEndings().length>0;let y=200;const B=(id,l,o)=>{vuiBtn(P,id,bx,y,bw,68,l,Object.assign({font:'bold 32px "Courier New",monospace'},o||{}));y+=78;};
     if(sv)B('cont','CONTINUE · '+sv,{font:'bold 32px "Courier New",monospace'});
     B('new','NEW STORY');
     if(typeof CHAL!=='undefined')B('chal',beat?'CHALLENGES':'CHALLENGES (beat the story)',{dis:!beat,font:beat?'bold 34px "Courier New",monospace':'bold 24px "Courier New",monospace'});
-    B('online','ONLINE · VOICE CHAT');B('closet','CLOSET');
+    B('range','SHOOTING RANGE (SANDBOX)',{font:'bold 30px "Courier New",monospace'});B('online','ONLINE · VOICE CHAT');B('closet','CLOSET');
     const e=menuEndings();vuiText(P,e.length?'ENDINGS FOUND: '+e.map(k=>k==='morning'?'MORNING':'STATIC').join(', ')+' (of 2)':'point at an option and pull the trigger',W/2,P.py-30,'22px "Courier New",monospace','#6e6e6e','center');}
   else if(MENU.scr==='closet'){x.fillStyle='#050608';x.fillRect(0,0,W,P.py);vuiBack(P,'#050608');closetDraw(x,P);}
   else if(MENU.scr!=='confirm'&&typeof menuDrawMore==='function')menuDrawMore(x,P);
@@ -5901,6 +5901,7 @@ function menuClick(id){
   if(id==='yes'){try{localStorage.removeItem(SKEY);}catch(_){}menuNew();return;}
   if(id==='no'){MENU.scr='main';return;}
   if(id==='online'){menuLeave();onlineEnter();return;}
+  if(id==='range'){menuLeave();rangeEnter();return;}
   if(id==='closet'){MENU.scr='closet';return;}
   if(MENU.scr==='closet'){closetClick(id);return;}
   if(typeof menuClickMore==='function')menuClickMore(id);}
@@ -7118,6 +7119,210 @@ const PG={tmp:new V3(),tmp2:new V3()};
   if(p.id==='pipebarrel'){p.sh=w.sh||null;pgShellLook(p);}if(p.id==='shell1'&&w.hull){p.hull=true;consumeProp(p);}};}
 // an empty hull on the ground goes away after a while
 {const _f=fxFrame;fxFrame=function(dt){_f(dt);for(const p of PROPS)if(p.id==='shell1'&&p.hull&&p.hand<0&&p.slot<0){p.gt=(p.gt||0)+dt;if(p.gt>25){consumeProp(p);break;}}};}
+
+// ==================== SANDBOX: THE RANGE (from the main menu) ====================
+// An open field on a grey afternoon. A covered firing line with a long table: every gun in the game, loaded, with its
+// ammunition beside it (the table restocks itself). Downrange: paper targets at 5, 10, 15 and 25 m, a rack of steel
+// plates that fall, tin cans on a log, two steel silhouettes, a target that runs on a track, and a gong at 44 m.
+// The board at the end of the table keeps score and resets things. Nothing here writes over a story tape.
+const RANGE={on:false,T:[],spots:[],shots:0,hits:0,shotHit:-1,score:0,last:'',view:null,mover:true,inf:false,P:null,sky:null,t:0,stockT:0,loose:[]};
+const RANGE_ENV={bg:0x8c96a2,fog:0x8c96a2,fogD:0.011,sky:0xc4ccd6,ground:0x4a4a38,hemi:1.05,amb:0x6a707a,ambI:0.9};
+CHAPTERS[21]={name:'The Range',sandbox:true,outdoor:true,cardLines:['Everything you\'ve ever fired, on one table. Nothing out there shoots back.'],spawn:new V3(0,0,1.2),yaw:0,
+  nav:{x0:-26,z0:-50,w:52,h:60},env:RANGE_ENV,build(){rangeBuild();},intro(){}};
+CHNUM[21]=CHNUM[21]||'';
+// nothing in the sandbox writes over your tape
+{const _ws=writeSave;writeSave=function(){if(CHAPTERS[CH.n]&&CHAPTERS[CH.n].sandbox)return;return _ws();};}
+// ---------- getting in and out ----------
+function rangeEnter(){if(state==='trans')return;state='trans';FADE.to=1;audioInit();
+  setTimeout(()=>{try{P.flags={chapter:21,range:true};SKEY='shattered-static-range';loadChapter(21);P.hp=100;P.dead=false;}catch(e){showErr(e);}
+    setTimeout(()=>{FADE.to=0;state='play';$('#hud').style.display='block';showCard('SANDBOX','The Range',CHAPTERS[21].cardLines,5);
+      setTimeout(()=>{if(CH.n===21)vrToast('Pick anything up off the table. The board on the right keeps score: point at it and pull the trigger to reset targets, restock, or leave.',10);},2500);},400);},1100);}
+function rangeLeave(){if(state==='trans')return;state='trans';FADE.to=1;
+  setTimeout(()=>{const s=XR_ON()?renderer.xr.getSession():null;try{if(s)s.end();}catch(_){}setTimeout(()=>location.reload(),700);},1100);}
+// ---------- materials ----------
+const RT={};
+function rangeMats(){if(RT.ok)return RT;RT.ok=true;const r=srnd(2101);
+  RT.grass=new THREE.MeshStandardMaterial({roughness:1,map:cvTex(256,256,(x,w,h)=>{x.fillStyle='#4c5236';x.fillRect(0,0,w,h);
+    for(let i=0;i<220;i++){x.fillStyle=`rgba(${50+r()*40},${60+r()*40},${30+r()*16},${0.3+r()*0.3})`;x.beginPath();x.arc(r()*w,r()*h,4+r()*14,0,7);x.fill();}
+    for(let i=0;i<2600;i++){const c=r();x.strokeStyle=c<0.6?`rgba(${70+r()*40},${86+r()*40},${40+r()*20},.7)`:c<0.85?`rgba(${120+r()*30},${116+r()*20},${70+r()*20},.6)`:'rgba(40,44,26,.6)';
+      const px=r()*w,py=r()*h,a=-1.57+(r()-0.5)*0.9,l=2+r()*5;x.lineWidth=0.7;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(a)*l,py+Math.sin(a)*l);x.stroke();}})});
+  RT.grav=new THREE.MeshStandardMaterial({roughness:1,map:cvTex(128,128,(x,w,h)=>{x.fillStyle='#6a665c';x.fillRect(0,0,w,h);for(let i=0;i<900;i++){const v=70+r()*90|0;x.fillStyle=`rgb(${v},${v-4|0},${v-12|0})`;x.beginPath();x.arc(r()*w,r()*h,0.6+r()*1.8,0,7);x.fill();}})});
+  RT.dirt=new THREE.MeshStandardMaterial({roughness:1,flatShading:true,map:cvTex(128,128,(x,w,h)=>{x.fillStyle='#5a4a36';x.fillRect(0,0,w,h);for(let i=0;i<500;i++){x.fillStyle=`rgba(${60+r()*50},${48+r()*36},${30+r()*24},.6)`;x.beginPath();x.arc(r()*w,r()*h,1+r()*5,0,7);x.fill();}
+    for(let i=0;i<120;i++){x.fillStyle=`rgba(${70+r()*30},${90+r()*30},${40},.5)`;x.fillRect(r()*w,r()*h,1,3+r()*4);}})});
+  RT.wood=colMat(0x7a6040,{roughness:0.85});RT.wood2=colMat(0x5a4630,{roughness:0.9});RT.top=colMat(0x8a7454,{roughness:0.75});
+  RT.steel=colMat(0x3a3c3e,{metalness:0.6,roughness:0.5});RT.orange=colMat(0xd8661c,{roughness:0.55,metalness:0.2});RT.white=colMat(0xe8e4d8,{roughness:0.7,metalness:0.1});
+  RT.can=colMat(0xb8bcc0,{metalness:0.8,roughness:0.3});RT.canL=colMat(0xb02a22,{metalness:0.3,roughness:0.5});
+  RT.paper=new THREE.MeshStandardMaterial({roughness:0.95,map:cvTex(256,256,(x,w,h)=>{x.fillStyle='#ece6d4';x.fillRect(0,0,w,h);const c=w/2,k=w/2/0.3*0.028;
+    for(let ring=1;ring<=10;ring++){const rr=(11-ring)*k;x.beginPath();x.arc(c,c,rr,0,7);x.fillStyle=ring>=7?'#111':'#ece6d4';x.fill();x.lineWidth=1;x.strokeStyle=ring>=7?'#ece6d4':'#111';x.stroke();
+      if(ring<10&&ring>0){x.fillStyle=ring>=7?'#ece6d4':'#111';x.font='bold 9px sans-serif';x.textAlign='center';x.fillText(String(ring),c,c-rr+k*0.7);}}
+    x.fillStyle='#ece6d4';x.beginPath();x.arc(c,c,k*0.35,0,7);x.fill();x.strokeStyle='#999';x.lineWidth=2;x.strokeRect(2,2,w-4,h-4);})});
+  return RT;}
+// ---------- the level ----------
+function rangeBuild(){const T=rangeMats();Object.assign(RANGE,{on:true,T:[],spots:[],shots:0,hits:0,shotHit:-1,score:0,last:'',view:null,t:0,stockT:0,loose:[]});
+  ground(-70,-90,70,30,0,T.grass);ground(-6.5,-1.6,6.5,4,0.01,T.grav);
+  // the berm at the end, and lower ones down both sides (they catch what you miss)
+  rangeBerm('x',-34,34,-50,8,5.5);rangeBerm('z',-46,-6,-23.5,5,2.6);rangeBerm('z',-46,-6,23.5,5,2.6);
+  // the covered firing line: posts, a roof, a long table with everything on it
+  for(const x of [-6.2,-2.1,2.1,6.2])for(const z of [-1.3,3.6])block(x-0.08,0,z-0.08,x+0.08,2.7,z+0.08,T.wood);
+  block(-6.6,2.7,-1.6,6.6,2.84,3.9,T.wood2,false);for(const z of [-1.3,3.6])block(-6.4,2.55,z-0.06,6.4,2.7,z+0.06,T.wood);
+  block(-2.95,0.86,-0.85,2.95,0.9,0.05,T.top);for(const x of [-2.85,-0.05,2.75])for(const z of [-0.75,-0.05])block(x,0,z,x+0.1,0.86,z+0.1,T.wood2);
+  block(-2.95,0.4,-0.8,2.95,0.43,0,T.wood2,false);
+  tubeLight(-3,2.53,1.2,'on',0xfff2dc,0.7,6);tubeLight(3,2.53,1.2,'on',0xfff2dc,0.7,6);
+  sign(['THE RANGE'],2.2,0.42,0,2.3,-1.4,0,'#f2ece0','#3a2a1c');
+  sign(['KEEP IT POINTED','DOWNRANGE'],0.9,0.34,-4.6,1.4,-1.22,0,'#1a1a1a','#e8c43a');
+  // walking limits (you can go downrange to look at your paper)
+  fence(-25,0,8,25,4,9);fence(-25,0,-48,-24,4,9);fence(24,0,-48,25,4,9);fence(-25,0,-49,25,4,-48);
+  // targets
+  for(const [x,z] of [[-3.4,-5],[-1.2,-10],[1.2,-15],[3.4,-25]])rangePaper(x,z);
+  rangePlates(6.3,-12);rangeCans(-6.9,-7);rangeSil(-8,-22,1);rangeSil(0,-36,1.15);rangeMover(-18);rangeGong(11,-44);
+  for(const [x,z,l] of [[-3.4,-5,'5 m'],[-1.2,-10,'10 m'],[1.2,-15,'15 m'],[3.4,-25,'25 m'],[6.3,-12,'12 m'],[-6.9,-7,'7 m'],[-8,-22,'22 m'],[0,-36,'36 m'],[11,-44,'44 m']])
+    sign([l],0.34,0.14,x,0.2,z+0.32,0,'#111','#e8e2d0');
+  rangeTrees();rangeSky();
+  // the board: score, the last target you hit, and the buttons
+  block(3.3,0,-0.3,3.4,1.05,-0.2,T.steel);
+  const B=vuiPanel({name:'range',w:0.86,h:0.6,px:1024,py:714,draw:rangeDraw,click:rangeClick});B.m.position.set(3.55,1.33,-0.3);B.m.rotation.y=-0.45;LVL.add(B.m);RANGE.P=B;
+  // the table
+  rangeSpots();for(const s of RANGE.spots)rangeStock(s);}
+// a long earth bank, trapezoid in section. ax 'x': runs along x at z=c; 'z': runs along z at x=c
+function rangeBerm(ax,a0,a1,c,base,hgt){const sh=new THREE.Shape(),hb=base/2,ht=base*0.16;sh.moveTo(-hb,0);sh.lineTo(hb,0);sh.lineTo(ht,hgt);sh.lineTo(-ht,hgt);sh.lineTo(-hb,0);
+  const g=new THREE.ExtrudeGeometry(sh,{depth:a1-a0,bevelEnabled:false,steps:1});const pa=g.attributes.position,uv=g.attributes.uv;for(let i=0;i<pa.count;i++)uv.setXY(i,(pa.getX(i)+pa.getZ(i))/4,pa.getY(i)/4);
+  RT.dirt.map.wrapS=RT.dirt.map.wrapT=THREE.RepeatWrapping;const m=new THREE.Mesh(g,RT.dirt);
+  if(ax==='x'){m.rotation.y=Math.PI/2;m.position.set(a0,0,c);}else m.position.set(c,0,a0);LVL.add(m);m.userData.merged=1;
+  // bullets stop in it: boxes stepping up its slope
+  for(let k=0;k<5;k++){const f=k/5,hh=hgt*(1-f*0.85),w=hb*(1-f)+0.2;
+    if(ax==='x')WALLS.push({x0:a0,x1:a1,y0:0,y1:hgt*(f+0.2),z0:c-w,z1:c+w});else WALLS.push({z0:a0,z1:a1,y0:0,y1:hgt*(f+0.2),x0:c-w,x1:c+w});}}
+// ---------- the targets ----------
+function rangeTarget(o){RANGE.T.push(o);return o;}
+function rangePaper(x,z){const T=RT,g=new THREE.Group();g.position.set(x,0,z);LVL.add(g);
+  gbox(g,0.05,1.85,0.05,T.wood,-0.36,0.925,0);gbox(g,0.05,1.85,0.05,T.wood,0.36,0.925,0);gbox(g,0.77,0.04,0.04,T.wood,0,1.77,-0.01);gbox(g,0.77,0.04,0.04,T.wood,0,1.13,-0.01);
+  gbox(g,0.7,0.7,0.012,T.wood2,0,1.45,-0.012);const f=new THREE.Mesh(new THREE.PlaneGeometry(0.6,0.6),T.paper);f.position.set(0,1.45,0.0);g.add(f);
+  const w={x0:x-0.3,x1:x+0.3,y0:1.15,y1:1.75,z0:z-0.02,z1:z};WALLS.push(w);rangeTarget({kind:'paper',g,w,c:new V3(x,1.45,z),holes:[],best:0});}
+function rangePlates(x,z){const T=RT,g=new THREE.Group();g.position.set(x,0,z);LVL.add(g);
+  gbox(g,1.6,0.06,0.3,T.steel,0,0.83,0.06);gbox(g,0.06,0.8,0.06,T.steel,-0.7,0.4,0.06);gbox(g,0.06,0.8,0.06,T.steel,0.7,0.4,0.06);gbox(g,1.8,0.04,0.5,T.steel,0,0.02,0.06);
+  for(let k=0;k<5;k++){const px=-0.6+k*0.3,pg=new THREE.Group();pg.position.set(px,0.86,0);g.add(pg);
+    const d=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,0.012,20),T.orange);d.rotation.x=Math.PI/2;d.position.set(0,0.13,0);pg.add(d);gbox(pg,0.03,0.05,0.012,T.steel,0,0.025,0);
+    const w={x0:x+px-0.1,x1:x+px+0.1,y0:0.89,y1:1.09,z0:z-0.01,z1:z+0.006};WALLS.push(w);rangeTarget({kind:'plate',g:pg,w,c:new V3(x+px,0.99,z),a:0,down:false});}}
+function rangeCans(x,z){const T=RT,lg=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.18,2.0,10),T.wood2);lg.rotation.z=Math.PI/2;lg.position.set(x,0.17,z);LVL.add(lg);WALLS.push({x0:x-1,x1:x+1,y0:0,y1:0.33,z0:z-0.16,z1:z+0.16});
+  for(let k=0;k<5;k++){const cx=x-0.7+k*0.35,g=new THREE.Group();LVL.add(g);const b=new THREE.Mesh(new THREE.CylinderGeometry(0.033,0.033,0.12,12),T.can);g.add(b);const l=new THREE.Mesh(new THREE.CylinderGeometry(0.0335,0.0335,0.07,12),T.canL);g.add(l);
+    const home=new V3(cx,0.4,z);g.position.copy(home);const w={x0:cx-0.034,x1:cx+0.034,y0:0.34,y1:0.46,z0:z-0.034,z1:z+0.034};WALLS.push(w);rangeTarget({kind:'can',g,w,c:home.clone(),home,v:new V3(),spin:new V3(),fly:false});}}
+function rangeSil(x,z,s){const T=RT,g=new THREE.Group();g.position.set(x,0,z);LVL.add(g);
+  gbox(g,0.06,2.1*s,0.06,T.steel,-0.42*s,1.05*s,-0.05);gbox(g,0.06,2.1*s,0.06,T.steel,0.42*s,1.05*s,-0.05);gbox(g,0.9*s,0.06,0.06,T.steel,0,2.1*s,-0.05);
+  const pv=new THREE.Group();pv.position.set(0,2.05*s,0);g.add(pv);
+  for(const sx of [-0.12,0.12]){const ch=gbox(pv,0.012,0.22*s,0.012,T.steel,sx*s,-0.11*s,0);}
+  const sh=new THREE.Shape();const H=1.25*s,W=0.23*s;sh.moveTo(-W,0);sh.lineTo(W,0);sh.lineTo(W,H*0.62);sh.quadraticCurveTo(W,H*0.7,W*0.45,H*0.72);sh.lineTo(W*0.3,H*0.74);
+  sh.absarc(0,H*0.86,W*0.48,-0.9,Math.PI+0.9,false);sh.lineTo(-W*0.45,H*0.72);sh.quadraticCurveTo(-W,H*0.7,-W,H*0.62);sh.lineTo(-W,0);
+  const m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:0.012,bevelEnabled:false}),T.white);m.position.set(0,-0.22*s-H,-0.006);pv.add(m);
+  const y0=2.05*s-0.22*s-H;const w={x0:x-W,x1:x+W,y0,y1:y0+H*0.86+W*0.48,z0:z-0.006,z1:z+0.006};WALLS.push(w);
+  rangeTarget({kind:'sil',g:pv,w,c:new V3(x,y0+H*0.55,z),headY:y0+H*0.74,a:0,v:0});}
+function rangeGong(x,z){const T=RT,g=new THREE.Group();g.position.set(x,0,z);LVL.add(g);
+  gbox(g,0.08,2.6,0.08,T.steel,-0.55,1.3,-0.05);gbox(g,0.08,2.6,0.08,T.steel,0.55,1.3,-0.05);gbox(g,1.2,0.08,0.08,T.steel,0,2.6,-0.05);
+  const pv=new THREE.Group();pv.position.set(0,2.55,0);g.add(pv);gbox(pv,0.012,0.4,0.012,T.steel,-0.15,-0.2,0);gbox(pv,0.012,0.4,0.012,T.steel,0.15,-0.2,0);
+  const d=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,0.015,28),T.orange);d.rotation.x=Math.PI/2;d.position.set(0,-0.75,0);pv.add(d);
+  const w={x0:x-0.35,x1:x+0.35,y0:1.45,y1:2.15,z0:z-0.008,z1:z+0.008};WALLS.push(w);rangeTarget({kind:'gong',g:pv,w,c:new V3(x,1.8,z),a:0,v:0});}
+function rangeMover(z){const T=RT;block(-9.5,0,z-0.3,9.5,0.12,z-0.12,T.steel,false);block(-9.6,0,z-0.12,9.6,0.4,z+0.06,T.wood2,false);
+  const g=new THREE.Group();g.position.set(0,0,z);LVL.add(g);gbox(g,0.3,0.1,0.2,T.steel,0,0.17,-0.2);gbox(g,0.04,0.45,0.04,T.steel,0,0.42,-0.2);
+  const pl=new THREE.Group();pl.position.set(0,0.82,-0.2);g.add(pl);gbox(pl,0.36,0.36,0.012,T.orange,0,0,0);
+  const w={x0:-0.18,x1:0.18,y0:0.64,y1:1.0,z0:z-0.21,z1:z-0.19};WALLS.push(w);rangeTarget({kind:'mover',g,pl,w,c:new V3(0,0.82,z-0.2),spin:0,ph:0});}
+// ---------- scenery: woods round the field, an overcast sky ----------
+function rangeTrees(){const r=srnd(2102),pts=[];
+  for(let i=0;i<150;i++){const a=r()*6.283,d=32+r()*30;const x=Math.cos(a)*d,z=-18+Math.sin(a)*d*0.95;if(z>-50&&z<10&&Math.abs(x)<30)continue;pts.push([x,z,0.8+r()*0.7]);}
+  const cg=new THREE.ConeGeometry(2.2,7,7),tg=new THREE.CylinderGeometry(0.18,0.25,2.2,6);
+  const C=new THREE.InstancedMesh(cg,colMat(0x2a3626,{roughness:1,flatShading:true}),pts.length*2),Tr=new THREE.InstancedMesh(tg,colMat(0x3a2e22,{roughness:1}),pts.length);
+  const M=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new V3();let k=0;
+  pts.forEach(([x,z,s],i)=>{sc.set(s,s,s);M.compose(new V3(x,1.1*s,z),q,sc);Tr.setMatrixAt(i,M);M.compose(new V3(x,(2.2+3.5)*s,z),q,sc);C.setMatrixAt(k++,M);
+    sc.set(s*0.75,s*0.7,s*0.75);M.compose(new V3(x,(2.2+6)*s,z),q,sc);C.setMatrixAt(k++,M);});
+  for(const o of [C,Tr]){o.userData.merged=1;o.frustumCulled=false;LVL.add(o);}}
+function rangeSky(){const tex=cvTex(4,128,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#5c6878');g.addColorStop(0.42,'#9aa4b0');g.addColorStop(0.5,'#a8b0b8');g.addColorStop(1,'#7c8478');x.fillStyle=g;x.fillRect(0,0,w,h);});
+  const m=new THREE.Mesh(new THREE.SphereGeometry(70,24,16),new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,fog:false,depthWrite:false}));m.renderOrder=-2;m.userData.merged=1;LVL.add(m);RANGE.sky=m;}
+// ---------- the table ----------
+const RANGE_GUNS=[['pistol','pistol'],['rifle','rifle'],['shotgun','shotgun'],['pipesmg','pipe SMG'],['pipegun','pipe shotgun']];
+function rangeSpots(){const S=RANGE.spots,gx=[-2.3,-1.15,0,1.15,2.3],Y=0.9;
+  RANGE_GUNS.forEach(([id,l],i)=>S.push({gun:true,id,label:l,x:gx[i]-0.12,y:Y+0.045,z:-0.42,ry:0,rz:Math.PI/2}));
+  const mag=(id,l,x,z)=>S.push({id,label:l,x,y:Y+0.03,z,ry:0.15,rz:Math.PI/2});
+  mag('pmag','pistol magazine',-1.92,-0.25);mag('pmag','pistol magazine',-1.92,-0.5);
+  mag('rmag','rifle magazine',-0.75,-0.2);mag('rmag','rifle magazine',-0.75,-0.5);
+  S.push({id:'shells',label:'box of shells',x:0.4,y:Y+0.06,z:-0.3,ry:0.2,rz:0});
+  mag('smag','pipe SMG magazine',1.55,-0.2);mag('smag','pipe SMG magazine',1.55,-0.5);
+  for(let k=0;k<4;k++)S.push({id:'shell1',label:'shell',x:2.66+k*0.055,y:Y+0.012,z:-0.18,ry:0,rx:Math.PI/2,rz:0});
+  S.push({id:'shells',label:'box of shells',x:2.72,y:Y+0.06,z:-0.45,ry:-0.2,rz:0});}
+function rangeStock(s){const p=pickup(s.id,s.x,s.y,s.z,s.label);if(!PROPS.includes(p))return null;p.m.rotation.set(s.rx||0,s.ry||0,s.rz||0);p.rest=true;p.taken=false;
+  if(s.gun)rangeFill(p);else if(s.id==='shells')magAmmo(p,12);else if(MAGCAP[s.id])magAmmo(p,MAGCAP[s.id]);
+  s.p=p;s.t=0;return p;}
+function rangeFill(p){const D=GUN[p.id];if(!D)return;if(p.id==='pipegun'){gunSetMag(p,0);const G=p.gun;if(G.bar!==false){G.ch=true;G.spent=false;}}else{gunSetMag(p,D.cap);p.gun.ch=true;p.gun.lock=false;}}
+const rangeHeld=p=>XR.held[0]===p||XR.held[1]===p||p.holster||p.back||p.belt||p.chest||p.slot>=0||p.hand>=0||p.sling;
+function rangeRestock(){for(const s of RANGE.spots){if(!s.gun)continue;let p=PROPS.find(q=>q.id===s.id&&q.gun);
+    if(!p){rangeStock(s);continue;}if(rangeHeld(p)){rangeFill(p);continue;}
+    p.m.position.set(s.x,s.y,s.z);p.m.rotation.set(0,s.ry,s.rz);p.vel&&p.vel.set(0,0,0);p.rest=true;rangeFill(p);s.p=p;}
+  // empties lying about go away
+  for(const p of PROPS.slice())if(!rangeHeld(p)&&(MAGCAP[p.id]||p.id==='shells'||p.id==='shell1'||p.id==='pipebarrel')&&!RANGE.spots.some(s=>s.p===p)){if(p.id==='pipebarrel')continue;consumeProp(p);}
+  for(const s of RANGE.spots)if(!s.gun&&(!s.p||!PROPS.includes(s.p)||rangeHeld(s.p)||s.p.m.position.distanceTo(new V3(s.x,s.y,s.z))>0.3))rangeStock(s);
+  vrToast('TABLE RESTOCKED',2);}
+// ammunition put back on the table by itself, a couple of seconds after you take it
+function rangeStockStep(dt){RANGE.stockT-=dt;if(RANGE.stockT>0)return;RANGE.stockT=0.5;
+  for(const s of RANGE.spots){if(s.gun)continue;const gone=!s.p||!PROPS.includes(s.p)||rangeHeld(s.p)||s.p.m.position.distanceTo(new V3(s.x,s.y,s.z))>0.3;
+    if(!gone){s.t=0;continue;}s.t+=0.5;if(s.t>=2.5){if(s.p&&PROPS.includes(s.p))RANGE.loose.push(s.p);s.p=null;rangeStock(s);}}
+  // too much lying about: the oldest empties go
+  RANGE.loose=RANGE.loose.filter(p=>PROPS.includes(p));const lying=PROPS.filter(p=>!rangeHeld(p)&&(MAGCAP[p.id]||p.id==='shell1'||p.id==='shells')&&!RANGE.spots.some(s=>s.p===p));
+  if(lying.length>24)for(const p of lying.slice(0,lying.length-24))consumeProp(p);}
+// ---------- what a bullet does out there ----------
+function rangeDist(c){const h=playerHead(new V3());return Math.round(Math.hypot(c.x-h.x,c.z-h.z));}
+function rangeDing(c,f,big){if(!ac)return;const t=now()+Math.hypot(c.x-P.pos.x,c.z-P.pos.z)/343,v=Math.max(0.12,0.5-Math.hypot(c.x-P.pos.x,c.z-P.pos.z)/120);
+  tone(t,f,big?1.6:0.7,0.22*v*2,'sine');tone(t,f*1.47,big?1.1:0.45,0.12*v*2,'sine');tone(t,f*2.76,0.18,0.06*v*2,'triangle');}
+function rangeCountHit(){if(RANGE.shotHit!==RANGE.shots){RANGE.shotHit=RANGE.shots;RANGE.hits++;}}
+function rangeHit(p,n){
+  if(p.y<0.03||p.z<-44.7&&!RANGE.T.some(t=>t.kind==='gong'&&rInBox(t.w,p))||Math.abs(p.x)>21.5){puff(p,new V3(0,0.7,0),1,false);return 'nohole';}
+  for(const t of RANGE.T){if(t.w.ghost||!rInBox(t.w,p))continue;const d=rangeDist(t.c);rangeCountHit();RANGE.P&&(RANGE.P.dirty=true);
+    if(t.kind==='paper'){const dx=p.x-t.c.x,dy=p.y-t.c.y,r=Math.hypot(dx,dy),ring=r<0.28?10-Math.floor(r/0.028):0;t.holes.push([dx,dy,ring]);if(t.holes.length>40)t.holes.shift();
+      RANGE.score+=ring;RANGE.view=t;RANGE.last=(ring?'PAPER · '+ring+(ring===10?' (BULLSEYE)':''):'PAPER · OUTSIDE THE RINGS')+' · '+d+' m';return 'hole';}
+    if(t.kind==='plate'){t.down=true;t.w.ghost=true;rangeDing(t.c,1900);sparkSpray(p,new V3(0,0.3,1),5,1.4,0.03);RANGE.last='STEEL PLATE · '+d+' m';
+      if(RANGE.T.filter(q=>q.kind==='plate').every(q=>q.down)){RANGE.last='ALL FIVE PLATES · '+d+' m';setTimeout(()=>{for(const q of RANGE.T)if(q.kind==='plate')rangeUp(q);},2500);}return 'nohole';}
+    if(t.kind==='can'){const h=playerHead(new V3()),dir=p.clone().sub(h).setY(0).normalize();t.fly=true;t.w.ghost=true;t.v.copy(dir).multiplyScalar(3+rnd()*2.5).add(new V3((rnd()-0.5)*1.5,2.5+rnd()*2,0));
+      t.spin.set((rnd()-0.5)*30,(rnd()-0.5)*20,(rnd()-0.5)*30);if(ac){const tt=now()+d/343;tone(tt,1300,0.08,0.18,'triangle',500);nz(tt,0.06,4000,2,0.15);}RANGE.last='TIN CAN · '+d+' m';return 'nohole';}
+    if(t.kind==='sil'){const head=p.y>t.headY;t.v-=head?2.2:1.4;rangeDing(t.c,head?1500:1150);sparkSpray(p,new V3(0,0.3,1),5,1.4,0.03);RANGE.last=(head?'HEADSHOT':'SILHOUETTE · BODY')+' · '+d+' m';return 'nohole';}
+    if(t.kind==='gong'){t.v-=1.2;rangeDing(t.c,720,true);sparkSpray(p,new V3(0,0.3,1),6,1.4,0.035);RANGE.last='GONG · '+d+' m';return 'nohole';}
+    if(t.kind==='mover'){t.spin=1;rangeDing(t.c,1700);sparkSpray(p,new V3(0,0.3,1),5,1.4,0.03);RANGE.last='MOVING TARGET · '+d+' m';return 'nohole';}}
+  return 'hole';}
+const rInBox=(w,p)=>p.x>=w.x0-0.012&&p.x<=w.x1+0.012&&p.y>=w.y0-0.012&&p.y<=w.y1+0.012&&p.z>=w.z0-0.012&&p.z<=w.z1+0.012;
+function rangeUp(t){t.down=false;t.w.ghost=false;}
+function rangeReset(){for(const t of RANGE.T){if(t.kind==='plate')rangeUp(t);if(t.kind==='paper')t.holes.length=0;
+    if(t.kind==='can'){t.fly=false;t.w.ghost=false;t.g.position.copy(t.home);t.g.rotation.set(0,0,0);t.c.copy(t.home);}if(t.kind==='sil'||t.kind==='gong'){t.a=0;t.v=0;}}
+  for(const h of HOLES)h.parent&&h.parent.remove(h);HOLES.length=0;Object.assign(RANGE,{shots:0,hits:0,shotHit:-1,score:0,last:'',view:null});vrToast('TARGETS RESET',2);}
+{const _bh=bulletHole;bulletHole=function(p,n){if(CH.n===21&&RANGE.on){let r='hole';try{r=rangeHit(p,n);}catch(e){showErr(e);}if(r==='nohole')return;}return _bh(p,n);};}
+// the ground stops bullets out here (indoors there's always a wall first)
+{const _rw=rayWalls;rayWalls=function(o,d,maxT){const r=_rw(o,d,maxT);if(CH.n===21&&d.y<-1e-4&&o.y>0.001){const tg=-o.y/d.y;if(tg<r.t)return {t:tg,n:new V3(0,1,0)};}return r;};}
+// count your shots; with INFINITE AMMO the magazine in the gun you're holding stays full
+{const _fg=fireGun;fireGun=function(p,i){const r=_fg(p,i);if(r&&CH.n===21){RANGE.shots++;if(RANGE.P)RANGE.P.dirty=true;}return r;};}
+{const _c=cullShow;cullShow=function(y0,y1,cx,cz,rad){if(CH.n!==21)return _c(y0,y1,cx,cz,rad);return Math.hypot(cx-P.pos.x,cz-P.pos.z)-rad<75;};}
+// ---------- every frame ----------
+function rangeStep(dt){if(CH.n!==21||!RANGE.on||!dt)return;RANGE.t+=dt;
+  if(RANGE.sky){const h=playerHead(new V3());RANGE.sky.position.set(h.x,0,h.z);}
+  for(const t of RANGE.T){
+    if(t.kind==='plate'){const goal=t.down?-1.45:0;t.a+=(goal-t.a)*Math.min(1,dt*(t.down?14:6));t.g.rotation.x=t.a;}
+    else if(t.kind==='sil'||t.kind==='gong'){t.v+=(-t.a*26-t.v*1.6)*dt;t.a+=t.v*dt;t.g.rotation.x=t.a;}
+    else if(t.kind==='can'&&t.fly){t.v.y-=9.8*dt;t.g.position.addScaledVector(t.v,dt);t.g.rotation.x+=t.spin.x*dt;t.g.rotation.y+=t.spin.y*dt;t.g.rotation.z+=t.spin.z*dt;
+      if(t.g.position.y<0.035){t.g.position.y=0.035;t.v.y*=-0.3;t.v.x*=0.6;t.v.z*=0.6;t.spin.multiplyScalar(0.5);if(Math.abs(t.v.y)<0.4){t.v.set(0,0,0);t.spin.set(0,0,0);t.fly=false;t.g.rotation.x=Math.PI/2;}}}
+    else if(t.kind==='mover'){if(RANGE.mover)t.ph+=dt*0.55;const x=Math.sin(t.ph)*8.6;t.g.position.x=x;t.c.x=x;t.w.x0=x-0.18;t.w.x1=x+0.18;
+      if(t.spin>0){t.spin=Math.max(0,t.spin-dt*1.6);t.pl.rotation.y=(1-t.spin)*Math.PI*2*(t.spin>0?1:0);}}}
+  if(RANGE.inf)for(let i=0;i<2;i++){const p=XR.held[i];if(!p||!p.gun)continue;const G=p.gun,D=G.def;if(D.cap>0&&G.mag&&G.mag.ammo<D.cap){gunSetMag(p,D.cap);if(!G.ch&&D.kind!=='s'){G.ch=true;G.lock=false;}}}
+  rangeStockStep(dt);}
+{const _lp=lightPoolStep;let t0=0;lightPoolStep=function(){const r=_lp.apply(this,arguments);if(CH.n===21){const t=performance.now()/1000,dt=t0?Math.min(0.05,Math.max(0,t-t0)):0;t0=t;try{rangeStep(dt);}catch(e){showErr(e);}}return r;};}
+{const _cl=clearLevel;clearLevel=function(){RANGE.on=false;RANGE.T=[];RANGE.spots=[];RANGE.P=null;RANGE.sky=null;return _cl.apply(this,arguments);};}
+// ---------- the board ----------
+function rangeDraw(x,P){vuiBack(P,'#07090a');const W=P.px,F='"Courier New",monospace';
+  vuiText(P,'THE RANGE',28,58,'bold 44px '+F,'#f0e6d0');vuiText(P,'SANDBOX',W-28,58,'bold 26px '+F,'#ffb060','right');
+  // the paper you last hit, close up
+  const cx=200,cy=290,R=170;x.fillStyle='#ece6d4';x.fillRect(cx-R,cy-R,R*2,R*2);const k=R/0.3;
+  for(let ring=1;ring<=10;ring++){const rr=(11-ring)*0.028*k;x.beginPath();x.arc(cx,cy,rr,0,7);x.fillStyle=ring>=7?'#111':'#ece6d4';x.fill();x.strokeStyle=ring>=7?'#ece6d4':'#111';x.lineWidth=1.5;x.stroke();}
+  const t=RANGE.view;if(t){for(let i=0;i<t.holes.length;i++){const [dx,dy]=t.holes[i],last=i===t.holes.length-1;x.beginPath();x.arc(cx+dx*k,cy-dy*k,last?8:6,0,7);x.fillStyle=last?'#ff3a2a':'#3aa0ff';x.fill();x.strokeStyle='#fff';x.lineWidth=2;x.stroke();}
+    vuiText(P,'LAST PAPER · '+rangeDist(t.c)+' m',cx,cy+R+34,'bold 24px '+F,'#cfd8d2','center');}
+  else vuiText(P,'shoot some paper',cx,cy+R+34,'22px '+F,'#7a847e','center');
+  const acc=RANGE.shots?Math.round(RANGE.hits/RANGE.shots*100):0;let y=130;const L=(a,b)=>{vuiText(P,a,410,y,'bold 28px '+F,'#9fb8a8');vuiText(P,b,W-30,y,'bold 32px '+F,'#ffffff','right');y+=46;};
+  L('SHOTS',String(RANGE.shots));L('HITS',String(RANGE.hits));L('ACCURACY',RANGE.shots?acc+'%':'-');L('PAPER SCORE',String(RANGE.score));
+  vuiText(P,'LAST HIT',410,y+4,'bold 24px '+F,'#9fb8a8');y=vuiWrap(P,RANGE.last||'-',410,y+40,W-440,34,'bold 28px '+F,'#ffd25a');
+  const by=530,bw=(W-80)/3,o={font:'bold 26px '+F};
+  vuiBtn(P,'reset',30,by,bw-10,70,'RESET TARGETS',o);vuiBtn(P,'stock',30+bw,by,bw-10,70,'RESTOCK TABLE',o);vuiBtn(P,'mover',30+bw*2,by,bw-10,70,'MOVER: '+(RANGE.mover?'ON':'OFF'),Object.assign({sel:RANGE.mover},o));
+  vuiBtn(P,'inf',30,by+84,bw*2-10,70,'INFINITE AMMO: '+(RANGE.inf?'ON':'OFF'),Object.assign({sel:RANGE.inf},o));vuiBtn(P,'exit',30+bw*2,by+84,bw-10,70,'EXIT TO MENU',o);}
+function rangeClick(id){if(id==='reset')rangeReset();else if(id==='stock')rangeRestock();else if(id==='mover')RANGE.mover=!RANGE.mover;else if(id==='inf'){RANGE.inf=!RANGE.inf;vrToast(RANGE.inf?'INFINITE AMMO: the magazine in your hand stays full':'INFINITE AMMO OFF',3);}else if(id==='exit')rangeLeave();}
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
