@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 87: the Sawman is now Anxiety, and it takes four blocks before you can swing the axe into him.
+# Shattered Static Quest app (Bubblewrap). Build for Update 88: the fight with Anxiety is four rounds of six blocks, three seconds apart, faster every round.
