@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 91 · THE AXE</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 92 · THE TOMB-SPIDER</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -7936,6 +7936,232 @@ function dgPlay(v,E){if(!ac||!DGS.buf)return false;if(DGS.live>=3&&v<0.9)return 
 {const D=ETYPE.drowned;for(const k of ['onAlert','onAttack','onHurt','onDie','sound','chaseSpeed','pre']){const f=D[k];if(typeof f!=='function')continue;D[k]=function(E){DGS.E=E;try{return f.apply(this,arguments);}finally{DGS.E=null;}};}
   // under the water: now and then a slow gurgle comes up through it
   const pr=D.pre;D.pre=function(E,dt,d){if(E.sub&&d<9&&rnd()<dt*0.12){DGS.E=E;gurgle(0.35*(1-d/9));DGS.E=null;}return pr.apply(this,arguments);};}
+
+// ===== the Crawler, remade: the Tomb-Spider (U92, from the user's drawing) =====
+// A heap of grave-dirt and rotten flesh that walks. A headstone stands up out of its back (IHS, ANNO 1673), a smaller
+// carved one leans off its side with a winged skull on it, a round stone on the other side, an old sword driven in
+// at the top. Three skulls in the heap: a big one in front for a face, its jaw working, two smaller ones above it. It
+// walks on eight legs: four bony human arms in front (two of them holding knives) and four long black spider legs.
+// It climbs: up the walls, across the ceiling, and drops on you from above. Some of them start up there, waiting.
+// (Its behaviour on the floor is still the old crawler's: bursts, rearing up, a lunge, a bite, then it backs off.)
+const TSM={};
+function tsMats(){if(TSM.ok)return TSM;TSM.ok=true;const r=srnd(7301);
+  // the heap: dark purple-grey grave dirt, rust-brown rot and mossy ochre patches, wet black streaks
+  TSM.mound=new THREE.MeshStandardMaterial({roughness:0.9,map:cvTex(256,256,(x,w,h)=>{x.fillStyle='#140f19';x.fillRect(0,0,w,h);
+    for(let i=0;i<90;i++){const c=r(),cx=r()*w,cy=r()*h,rr=6+r()*34,g=x.createRadialGradient(cx,cy,0,cx,cy,rr);
+      const col=c<0.35?'70,32,12':c<0.55?'54,44,18':c<0.8?'38,28,46':'8,5,8';g.addColorStop(0,`rgba(${col},${0.3+r()*0.35})`);g.addColorStop(1,`rgba(${col},0)`);x.fillStyle=g;x.fillRect(cx-rr,cy-rr,rr*2,rr*2);}
+    for(let i=0;i<60;i++){x.strokeStyle=`rgba(8,4,8,${0.25+r()*0.4})`;x.lineWidth=0.6+r()*1.6;const cx=r()*w,cy=r()*h;x.beginPath();x.moveTo(cx,cy);x.bezierCurveTo(cx+(r()-0.5)*20,cy+8,cx+(r()-0.5)*20,cy+16,cx+(r()-0.5)*10,cy+18+r()*24);x.stroke();}
+    for(let i=0;i<500;i++){x.fillStyle=`rgba(${r()<0.5?10:90},${r()<0.5?8:66},${r()<0.5?10:52},${r()*0.16})`;x.fillRect(r()*w,r()*h,1+r()*2,1+r()*2);}})});
+  try{TSM.mound.normalMap=normalFrom(TSM.mound.map,4);TSM.mound.normalScale.set(1.2,1.2);}catch(e){}
+  // stone: grey-violet, pitted, with rust-orange lichen
+  const stone=(seed,txt,relief)=>cvTex(128,160,(x,w,h)=>{const q=srnd(seed);x.fillStyle='#4c4652';x.fillRect(0,0,w,h);
+    for(let i=0;i<400;i++){const v=q();x.fillStyle=`rgba(${v<0.5?20:120},${v<0.5?18:112},${v<0.5?24:126},${q()*0.18})`;x.fillRect(q()*w,q()*h,1+q()*2,1+q()*2);}
+    for(let i=0;i<12;i++){const cx=q()*w,cy=h*(0.45+0.55*q()),rr=4+q()*16,g=x.createRadialGradient(cx,cy,0,cx,cy,rr);g.addColorStop(0,`rgba(120,74,24,${0.35+q()*0.3})`);g.addColorStop(1,'rgba(120,74,24,0)');x.fillStyle=g;x.fillRect(cx-rr,cy-rr,rr*2,rr*2);}
+    if(txt){x.fillStyle='rgba(16,12,20,0.75)';x.font='bold 20px serif';x.textAlign='center';x.fillText('I H S',w/2,34);x.font='bold 12px serif';x.fillText('ANNO',w*0.42,74);x.fillText('1673',w*0.62,96);
+      x.strokeStyle='rgba(16,12,20,0.55)';x.lineWidth=1.2;x.beginPath();x.moveTo(w/2,8);x.lineTo(w/2,18);x.moveTo(w/2-4,12);x.lineTo(w/2+4,12);x.stroke();x.font='9px serif';x.fillText('* * *',w/2,118);}
+    if(relief){x.fillStyle='rgba(18,14,22,0.55)';x.beginPath();x.ellipse(w/2,58,12,14,0,0,7);x.fill();x.fillStyle='rgba(120,110,124,0.55)';x.beginPath();x.ellipse(w/2,56,9,11,0,0,7);x.fill();
+      x.fillStyle='rgba(18,14,22,0.7)';x.fillRect(w/2-6,52,4,4);x.fillRect(w/2+2,52,4,4);
+      for(const s of [-1,1])for(let k=0;k<5;k++){x.strokeStyle='rgba(18,14,22,0.55)';x.lineWidth=1.4;x.beginPath();x.moveTo(w/2+s*12,58);x.quadraticCurveTo(w/2+s*(26+k*3),46+k*4,w/2+s*(36+k*2),54+k*7);x.stroke();}
+      x.strokeStyle='rgba(18,14,22,0.5)';x.strokeRect(10,92,w-20,50);}});
+  TSM.stone=new THREE.MeshStandardMaterial({roughness:0.9,map:stone(11)});TSM.stoneTxt=new THREE.MeshStandardMaterial({roughness:0.9,map:stone(12,true)});TSM.stoneRel=new THREE.MeshStandardMaterial({roughness:0.9,map:stone(13,false,true)});
+  // old bone: pinkish beige, darker in the joints
+  TSM.bone=new THREE.MeshStandardMaterial({roughness:0.64,map:cvTex(64,64,(x,w,h)=>{x.fillStyle='#7c5644';x.fillRect(0,0,w,h);for(let i=0;i<200;i++){const v=r();x.fillStyle=v<0.5?`rgba(70,44,34,${r()*0.2})`:`rgba(210,184,160,${r()*0.18})`;x.fillRect(r()*w,r()*h,1+r()*3,1);}})});
+  TSM.black=new THREE.MeshStandardMaterial({color:0x080607,roughness:0.42,metalness:0.1});TSM.dark=new THREE.MeshBasicMaterial({color:0x040303});
+  TSM.steel=new THREE.MeshStandardMaterial({color:0x6a6e72,metalness:0.6,roughness:0.36});TSM.hilt=new THREE.MeshStandardMaterial({color:0x1e1814,roughness:0.6});
+  TSM.brass=new THREE.MeshStandardMaterial({color:0x5a4424,metalness:0.5,roughness:0.45});TSM.drip=new THREE.MeshStandardMaterial({color:0x0c070b,roughness:0.25});
+  return TSM;}
+// a lump: a sphere pushed about by a little noise (the same lump every time for the same seed)
+function tsLump(rx,ry,rz,seed,ws,hs,amp){const g=new THREE.SphereGeometry(1,ws||16,hs||12),p=g.attributes.position,q=srnd(seed),o=[q()*9,q()*9,q()*9];
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),n=1+(amp||0.12)*(Math.sin(x*3.1+o[0])*Math.sin(y*2.7+o[1])*Math.sin(z*3.3+o[2])+0.4*Math.sin(x*7.3+o[1])*Math.sin(z*6.1+o[0]));
+    p.setXYZ(i,x*rx*n,(y<-0.55?-0.55+(y+0.55)*0.35:y)*ry*n,z*rz*n);}g.computeVertexNormals();return g;}
+// a skull, about 0.2 m tall at s=1, looking down +z; its jaw a child you can open
+function tsSkull(s){const M=tsMats(),g=new THREE.Group();g.scale.setScalar(s);
+  const add=(geo,m,x,y,z,sx,sy,sz,par)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(sx)o.scale.set(sx,sy,sz);(par||g).add(o);return o;},sm=new THREE.SphereGeometry(1,10,8);
+  // one piece of bone: a round cranium that narrows and drops into the face, with cheekbones (a sphere pushed into shape)
+  {const cg=new THREE.SphereGeometry(1,18,16),p=cg.attributes.position,sst=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
+   for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);const fr=sst(0.1,0.75,z),lo=sst(-0.15,-0.95,y);
+     x*=1-0.34*lo*fr;y=y*(1+0.32*lo*fr)-0.06*fr*lo;z=z*(1-0.12*lo)+0.06*fr*(1-lo);
+     x+=Math.sign(x)*0.12*Math.exp(-((y+0.25)**2)/0.03-((z-0.45)**2)/0.06);   // cheekbones
+     p.setXYZ(i,x*0.07,y*0.085+0.025,z*0.092);}cg.computeVertexNormals();g.add(new THREE.Mesh(cg,M.bone));}
+  for(const x of [-1,1]){add(sm,M.dark,x*0.031,0.01,0.081,0.021,0.024,0.016);add(sm,M.bone,x*0.031,0.036,0.079,0.024,0.009,0.014);}   // big dark eye sockets under little brows, a bridge of bone between them
+  {const n=new THREE.Mesh(new THREE.ConeGeometry(0.012,0.028,3),M.dark);n.rotation.z=Math.PI;n.position.set(0,-0.024,0.088);n.scale.z=0.6;g.add(n);}
+  for(let i=0;i<10;i++){const a=(i-4.5)*0.15;add(new THREE.BoxGeometry(0.008,0.019,0.009),M.bone,Math.sin(a)*0.036,-0.064,0.058+Math.cos(a)*0.024).rotation.y=a;}
+  add(new THREE.BoxGeometry(0.07,0.012,0.02),M.dark,0,-0.073,0.06);   // the dark behind the teeth
+  const jaw=new THREE.Group();jaw.position.set(0,-0.064,0.0);g.add(jaw);
+  {const j=new THREE.Mesh(new THREE.TorusGeometry(0.04,0.009,6,14,Math.PI),M.bone);j.rotation.set(Math.PI/2,0,0);j.position.set(0,-0.014,0.036);j.scale.set(1,1.12,1);jaw.add(j);
+   add(sm,M.bone,0,-0.02,0.078,0.018,0.015,0.012,jaw);
+   for(let i=0;i<10;i++){const a=(i-4.5)*0.15;add(new THREE.BoxGeometry(0.0075,0.015,0.008),M.bone,Math.sin(a)*0.034,-0.002,0.038+Math.cos(a)*0.038,0,0,0,jaw).rotation.y=a;}
+   for(const x of [-1,1])add(new THREE.BoxGeometry(0.009,0.05,0.022),M.bone,x*0.044,0.012,0.0,0,0,0,jaw);}
+  audMerge(jaw);audMerge(g);return {g,jaw};}
+// a limb in a vertical plane: an upper part rising out from the body, a lower part reaching down to the ground. Each part
+// is built along its group's +x. bone=true: a human arm (humerus, two forearm bones, a hand of finger bones); else a black spider leg
+function tsLimb(body,at,yaw,bone,L1,L2,knife){const M=tsMats(),sh=new THREE.Group();sh.position.copy(at);sh.rotation.order='YXZ';body.add(sh);
+  const seg=(r0,r1,L,m,y,z)=>{const c=new THREE.CylinderGeometry(r1,r0,L,7);c.rotateZ(-Math.PI/2);c.translate(L/2,0,0);const o=new THREE.Mesh(c,m);o.position.set(0,y||0,z||0);return o;},knob=(r,m)=>new THREE.Mesh(new THREE.SphereGeometry(r,8,6),m);
+  const el=new THREE.Group();el.position.x=L1;sh.add(el);const hand=new THREE.Group();hand.position.x=L2;el.add(hand);
+  if(bone){sh.add(seg(0.013,0.011,L1,M.bone));{const k=knob(0.021,M.bone);sh.add(k);const k2=knob(0.019,M.bone);k2.position.x=L1;sh.add(k2);}
+    el.add(seg(0.0085,0.007,L2,M.bone,0,0.008),seg(0.0078,0.0065,L2,M.bone,0,-0.008));{const k=knob(0.015,M.bone);k.position.x=L2;el.add(k);}
+    // the hand: a knot of wrist bones and long fingers splayed out flat (or closed round a knife)
+    {const c=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.018,0.04),M.bone);c.position.x=0.02;hand.add(c);
+     for(let f=0;f<5;f++){const th=f===4,z=th?0.026:(f-1.5)*0.014,a=th?0.7:(f-1.5)*0.12;let x0=0.04;
+       for(let k=0;k<3;k++){const L=[0.04,0.03,0.022][k]*(th?0.8:1),p=seg(0.0055-k*0.001,0.0045-k*0.001,L,M.bone);p.position.set(x0*Math.cos(a)+0.0,knife?0.012*k:-0.004*k,z+x0*Math.sin(a));p.rotation.set(0,-a,knife?0.6*k:-0.15*k);hand.add(p);x0+=L*0.95;}}
+     if(knife){const kf=new THREE.Group();kf.position.set(0.06,0.012,0);kf.rotation.set(0,0,-0.08);hand.add(kf);
+       const bl=new THREE.BoxGeometry(0.22,0.004,0.024),bp=bl.attributes.position;for(let i=0;i<bp.count;i++){const x=bp.getX(i)+0.11;bp.setZ(i,bp.getZ(i)*(1-Math.max(0,x-0.13)/0.1));bp.setX(i,x+0.03);}bl.computeVertexNormals();kf.add(new THREE.Mesh(bl,M.steel));
+       const gd=new THREE.Mesh(new THREE.BoxGeometry(0.01,0.012,0.05),M.brass);gd.position.x=0.03;kf.add(gd);const gr=new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.01,0.07,7),M.hilt);gr.rotation.z=Math.PI/2;gr.position.x=-0.008;kf.add(gr);audMerge(kf);}}}
+  else{sh.add(seg(0.017,0.012,L1,M.black));{const k=knob(0.02,M.black);sh.add(k);const k2=knob(0.015,M.black);k2.position.x=L1;sh.add(k2);}
+    el.add(seg(0.011,0.0075,L2,M.black));{const k=knob(0.0095,M.black);k.position.x=L2;el.add(k);}
+    const ts=seg(0.007,0.0022,0.22,M.black);ts.rotation.z=-0.45;hand.add(ts);}
+  audMerge(sh);audMerge(el);audMerge(hand);
+  return {sh,el,hand,yaw,bone,L1,L2,at:at.clone(),s:Math.sign(at.x)||1,front:bone};}
+ETYPE.crawler.build=function(E){const g=E.g,M=tsMats();
+  const body=new THREE.Group();body.position.y=0.5;g.add(body);
+  // the heap
+  body.add(new THREE.Mesh(tsLump(0.36,0.3,0.4,1),M.mound));
+  {const l2=new THREE.Mesh(tsLump(0.24,0.18,0.26,2),M.mound);l2.position.set(-0.08,0.16,-0.04);body.add(l2);const l3=new THREE.Mesh(tsLump(0.2,0.15,0.2,3),M.mound);l3.position.set(0.12,0.14,0.05);body.add(l3);}
+  for(let i=0;i<5;i++){const q=srnd(40+i),L=0.05+q()*0.1,d=new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.0015,L,5).translate(0,-L/2,0),M.drip);d.position.set((q()-0.5)*0.36,-0.22,(q()-0.5)*0.4);body.add(d);}   // dripping underneath
+  // the stones: the big headstone up out of its back, the carved one leaning off its left side, a round one on its right
+  {const hp=new THREE.Shape();hp.moveTo(-0.145,-0.19);hp.lineTo(0.145,-0.19);hp.lineTo(0.145,0.15);hp.quadraticCurveTo(0.14,0.19,0.1,0.19);hp.lineTo(0.03,0.19);hp.lineTo(0.015,0.175);hp.lineTo(-0.11,0.19);hp.quadraticCurveTo(-0.145,0.19,-0.145,0.15);hp.lineTo(-0.145,-0.19);
+   const hg=new THREE.ExtrudeGeometry(hp,{depth:0.09,bevelEnabled:true,bevelThickness:0.006,bevelSize:0.006,bevelSegments:1});hg.translate(0,0,-0.045);{const uv=hg.attributes.uv,pp=hg.attributes.position;for(let k=0;k<uv.count;k++)uv.setXY(k,(pp.getX(k)+0.15)/0.3,(pp.getY(k)+0.195)/0.39);}
+   const hs=new THREE.Mesh(hg,[M.stoneTxt,M.stone]);hs.position.set(0.0,0.34,-0.12);hs.rotation.set(-0.16,0.12,0.04);body.add(hs);
+   const sh=new THREE.Shape();sh.moveTo(-0.1,0);sh.lineTo(0.1,0);sh.lineTo(0.1,0.2);sh.quadraticCurveTo(0.1,0.27,0.04,0.27);sh.quadraticCurveTo(0,0.31,-0.04,0.27);sh.quadraticCurveTo(-0.1,0.27,-0.1,0.2);sh.lineTo(-0.1,0);
+   const og=new THREE.ExtrudeGeometry(sh,{depth:0.045,bevelEnabled:false});og.translate(0,0,-0.0225);const uv=og.attributes.uv,op=og.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,(op.getX(i)+0.1)/0.2,op.getY(i)/0.31);
+   const os=new THREE.Mesh(og,M.stoneRel);os.position.set(-0.27,0.06,0.04);os.rotation.set(0.05,0.55,0.62);body.add(os);
+   for(const x of [-1,1]){const cu=new THREE.Mesh(new THREE.TorusGeometry(0.018,0.007,5,10),M.stone);cu.position.set(x*0.085,0.255,0);os.add(cu);}
+   const rs=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,0.05,16,1,false,0,Math.PI),M.stone);rs.rotation.set(Math.PI/2,0,Math.PI/2);rs.position.set(0.26,0.2,-0.06);rs.rotateY(-0.5);rs.rotateX(0.4);body.add(rs);}
+  // the sword, driven in at the top
+  {const sw=new THREE.Group();sw.position.set(0.15,0.3,-0.18);sw.rotation.set(-0.12,0,-0.32);body.add(sw);
+   const bl=new THREE.BoxGeometry(0.04,0.46,0.008),bp=bl.attributes.position;for(let i=0;i<bp.count;i++){const y=bp.getY(i);if(y<-0.15)bp.setX(i,bp.getX(i)*(1-(-0.15-y)/0.1*0.9));}bl.computeVertexNormals();const b=new THREE.Mesh(bl,M.steel);b.position.y=0.06;sw.add(b);
+   const gd=new THREE.Mesh(new THREE.BoxGeometry(0.11,0.02,0.024),M.brass);gd.position.y=0.3;sw.add(gd);
+   const gr=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.016,0.13,8),M.hilt);gr.position.y=0.375;sw.add(gr);for(let i=0;i<3;i++){const rg=new THREE.Mesh(new THREE.TorusGeometry(0.016,0.004,4,10),M.brass);rg.rotation.x=Math.PI/2;rg.position.y=0.33+i*0.045;sw.add(rg);}
+   const pm=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.014,10),M.brass);pm.position.y=0.45;sw.add(pm);audMerge(sw);}
+  // the skulls: a big one in front for a face (its jaw works), two smaller ones half buried above it
+  const neck=new THREE.Group();neck.position.set(0,-0.02,0.3);body.add(neck);const big=tsSkull(1.2);big.g.position.set(0,0.02,0.02);big.g.rotation.x=0.18;neck.add(big.g);const head=big.g;
+  for(const [x,y,z,ry,s] of [[-0.12,0.2,0.2,-0.35,0.78],[0.11,0.22,0.17,0.3,0.74]]){const k=tsSkull(s);k.g.position.set(x,y,z);k.g.rotation.set(0.25,ry,0);k.jaw.rotation.x=0.15;body.add(k.g);}
+  // the legs: four bony arms in front (the outer two hold knives), four long black legs behind
+  const limbs=[];const L=(x,y,z,yaw,bone,L1,L2,kn,ph)=>{const l=tsLimb(body,new V3(x,y,z),yaw,bone,L1,L2,kn);l.ph=ph;limbs.push(l);return l;};
+  L(0.12,-0.1,0.26,0.42,true,0.32,0.72,false,0);L(-0.12,-0.1,0.26,-0.42,true,0.32,0.72,false,Math.PI);
+  L(0.24,-0.08,0.16,1.0,true,0.34,0.74,true,Math.PI);L(-0.24,-0.08,0.16,-1.0,true,0.34,0.74,true,0);
+  L(0.3,-0.04,-0.04,1.75,false,0.42,0.88,false,0);L(-0.3,-0.04,-0.04,-1.75,false,0.42,0.88,false,Math.PI);
+  L(0.22,-0.04,-0.24,2.4,false,0.44,0.92,false,Math.PI);L(-0.22,-0.04,-0.24,-2.4,false,0.44,0.92,false,0);
+  for(const l of limbs){l.a0=l.bone?0.85:0.86;l.fy=l.bone?0:0.09;}   // how high each upper part rises when it's standing; how far off the ground its joint stays
+  for(const o of body.children)if(o.isMesh&&Array.isArray(o.material))o.userData.keep=true;audMerge(body);
+  Object.assign(E,{body,neck,head,jaw:big.jaw,limbs,tw:new V3(),twT:0,cl:null,clT:1+rnd(),clCool:2+rnd()*3});};
+Object.assign(ETYPE.crawler,{height:0.95,cy:0.5,eye:0.5,stride:3.2});
+// a pose for one leg: lifted u (0..1) and swung forward a; the knee is worked out so the foot reaches the ground (or a little above it)
+function tsLeg(l,bodyY,swing,lift,dt,E,k){const ay=l.at.y+bodyY,a=l.a0+0.28*lift+(k||0),ey=ay+l.L1*Math.sin(a),fy=(l.fy||0)+lift*0.1,s=clamp((fy-ey)/l.L2,-1,1),g=a-Math.asin(s);
+  l.sh.rotation.set(0,l.yaw-Math.PI/2+swing,a);l.el.rotation.z=-g;l.hand.rotation.z=g-a;}
+ETYPE.crawler.anim=function(E,dt,c){const T=E.T,t=E.t;
+  if(c.dead){const D=E.deadT;
+    // dead up a wall or on the ceiling: it falls first
+    if(E.clDead){const F=E.clDead;F.vy-=9.8*dt;E.pos.y+=F.vy*dt;const gy=groundAt(E.pos.x,E.pos.z,E.pos.y+0.5);if(E.pos.y<=gy){E.pos.y=gy;E.clDead=null;}else{E.g.position.copy(E.pos);E.g.quaternion.slerp(_tsQ.setFromEuler(new THREE.Euler(0,E.yaw,Math.PI)),Math.min(1,dt*6));}}
+    if(!E.clDead){E.g.rotation.set(0,E.yaw,0);const k=easeIO(clamp(D/0.6,0,1)),hop=Math.sin(clamp(D/0.6,0,1)*Math.PI)*0.25;E.body.position.y=0.5+hop-0.12*k;E.body.rotation.set(0,0,Math.PI*k);
+      E.limbs.forEach((l,i)=>{const tw=D>1&&D<14?spr(E,'dl'+i,0,dt,40,4):0;l.sh.rotation.set(0,l.yaw-Math.PI/2,l.a0+0.6*k+tw);l.el.rotation.z=-(1.6+0.9*k);l.hand.rotation.z=-0.8*k;});
+      if(D>1&&D<14&&rnd()<dt*1.2){const s=E.sp['dl'+Math.floor(rnd()*8)];if(s)s.v+=10*(rnd()<0.5?1:-1);}E.jaw.rotation.x=0.55;}
+    return;}
+  const bl=1-Math.exp(-dt/0.12);E.chaseW+=((E.state==='chase'?1:0)-E.chaseW)*bl;E.alertW+=((E.alertT>0?1:0)-E.alertW)*(1-Math.exp(-dt/0.07));
+  const mv=Math.min(1,E.speed/1.5),ph=E.walk,al=E.alertW,stag=E.stag>0?Math.min(1,E.stag/0.25):0,q=E.atk>0?1-E.atk/T.atkT:-1,rear=q>=0&&q<0.45,stab=q>=0.45&&q<0.8,back=E.fleeT>0;
+  // the heap bobs and rolls as it walks; it rears up to hiss and to strike
+  const up=0.16*Math.max(al,rear?1:0),by=spr(E,'by',0.5+0.03*Math.sin(2*ph)*mv+up,dt,120,12);E.body.position.y=by;
+  E.body.rotation.set(spr(E,'bx',-0.2*Math.max(al,rear?1:0)+(stab?0.25:0)+0.25*stag,dt,140,13),Math.sin(ph)*0.06*mv,Math.sin(ph)*0.07*mv);
+  // eight legs in two alternating sets of four; the bony arms rise up and stab when it strikes
+  E.limbs.forEach(l=>{const p=ph+l.ph,lift=Math.max(0,Math.cos(p))*mv;let sw=-Math.sin(p)*0.32*mv*(back?-1:1);
+    if(l.bone&&(al>0.3||rear||stab)){const inw=-0.3*Math.sign(l.yaw);if(stab){l.sh.rotation.set(0,l.yaw-Math.PI/2+inw*1.2,0.42);l.el.rotation.z=-0.28;l.hand.rotation.z=-0.1;}
+      else{l.sh.rotation.set(0,l.yaw-Math.PI/2+inw,0.9+0.08*Math.sin(t*14+l.yaw*3));l.el.rotation.z=-1.25;l.hand.rotation.z=0.3;}return;}
+    tsLeg(l,by,spr(E,'sw'+l.yaw,sw,dt,220,18),lift,dt,E);});
+  // the big skull's jaw works; it snaps when it bites; the little skulls twitch
+  E.twT-=dt;if(E.twT<=0){E.twT=0.06+rnd()*(E.state==='chase'?0.25:0.8);E.tw.set((rnd()-0.5)*0.3,(rnd()-0.5)*0.5,(rnd()-0.5)*0.3);}
+  E.head.rotation.set(0.18+E.tw.x,E.tw.y,E.tw.z);E.jaw.rotation.x=spr(E,'jw',(rear?0.7:stab?0.05:0.12+0.1*Math.max(0,Math.sin(t*7)))+(al>0.3?0.5:0),dt,300,16);};
+// ---------- climbing: up the walls, across the ceiling, down onto you ----------
+// While it climbs, the middle of its body (C.c) is what moves; its feet are on whatever it's stuck to (C.n points away
+// from that). Turning from one surface onto the next it pivots round the middle of its body, so nothing jumps.
+const _tsQ=new THREE.Quaternion(),_tsM=new THREE.Matrix4(),_tsV=new V3(),_tsV2=new V3(),_tsX=new V3(),_tsUp=new V3(0,1,0);
+// the ceiling over a spot: the lowest thin slab overhead (OVER: ceilings, the floor above), or null outdoors
+function tsCeil(x,z,y){let best=null;for(const o of OVER){if(x<o.x0||x>o.x1||z<o.z0||z>o.z1||o.y<y+1.8)continue;if(best===null||o.y<best)best=o.y;}return best;}
+function tsInWall(x,y,z,m){for(const w of WALLS){if(w.ghost)continue;if(x>w.x0-m&&x<w.x1+m&&z>w.z0-m&&z<w.z1+m&&y>w.y0&&y<w.y1)return true;}return false;}
+// the nearest tall wall face in front of it, within reach
+function tsFace(E,reach){const p=E.pos,fy=p.y;let best=null,bd=reach;
+  for(const w of WALLS){if(w.ghost||w.y1-fy<1.5||w.y0>fy+0.3||w.y1-w.y0<1.2)continue;
+    const faces=[['x',1,w.x1,p.x-w.x1,p.z,w.z0,w.z1],['x',-1,w.x0,w.x0-p.x,p.z,w.z0,w.z1],['z',1,w.z1,p.z-w.z1,p.x,w.x0,w.x1],['z',-1,w.z0,w.z0-p.z,p.x,w.x0,w.x1]];
+    for(const [ax,sd,c,dist,u,u0,u1] of faces){if(dist<0.05||dist>bd||u<u0+0.35||u>u1-0.35)continue;
+      if(tsInWall(ax==='x'?c+sd*0.3:p.x,fy+1,ax==='z'?c+sd*0.3:p.z,0.02))continue;bd=dist;best={w,ax,sd,c,n:ax==='x'?new V3(sd,0,0):new V3(0,0,sd),u0,u1};}}
+  return best;}
+function tsBasis(n,f){_tsX.copy(n).cross(f).normalize();_tsV2.copy(f).addScaledVector(n,-f.dot(n)).normalize();_tsM.makeBasis(_tsX,n,_tsV2);return _tsQ.setFromRotationMatrix(_tsM);}
+function tsNew(E,mode,n,c,fw){E.g.rotation.set(0,E.yaw,0);const was=E.pos.clone().add(new V3(0,0.5,0));
+  E.cl={mode,n,c,fw,q:E.g.quaternion.clone(),off:was.sub(c),floor:E.pos.y,t:0,stuck:0,sp:0,bt:0,fz:0,wait:0};return E.cl;}
+function tsStartWall(E,F){const out=E.pos.clone().addScaledVector(F.n,0.35),ceil=tsCeil(out.x,out.z,E.pos.y);
+  const c=E.pos.clone();if(F.ax==='x')c.x=F.c+F.sd*0.5;else c.z=F.c+F.sd*0.5;c.y=E.pos.y+0.55;
+  const C=tsNew(E,'wall',F.n.clone(),c,new V3(0,1,0));C.F=F;C.ceil=(ceil!=null&&ceil<=F.w.y1+0.4)?ceil:null;C.top=Math.min(F.w.y1,C.ceil!=null?C.ceil:F.w.y1);hiss(0.8);skitter(1);}
+function tsStartCeil(E,ceil){const C=tsNew(E,'ceil',new V3(0,-1,0),new V3(E.pos.x,ceil-0.5,E.pos.z),new V3(Math.sin(E.yaw),0,Math.cos(E.yaw)));C.ceil=ceil;C.lurk=true;C.off.set(0,0,0);
+  C.q.copy(tsBasis(C.n,C.fw));}
+function tsDrop(E,at){const C=E.cl;if(!C||C.mode==='drop')return;C.mode='drop';C.v=new V3();
+  if(at){const dx=at.x-C.c.x,dz=at.z-C.c.z,dl=Math.hypot(dx,dz);if(dl>0.05){const s=Math.min(3.2,dl*1.6);C.v.set(dx/dl*s,0,dz/dl*s);}}
+  if(C.n.y>-0.5&&C.n.y<0.5)C.v.addScaledVector(C.n,1.3);hiss(1.2);skitter(1);}
+function tsLand(E,gy){const C=E.cl;E.pos.set(C.c.x,gy,C.c.z);E.cl=null;E.clCool=6+rnd()*5;
+  const d=Math.hypot(P.pos.x-E.pos.x,P.pos.z-E.pos.z);E.yaw=Math.atan2(P.pos.x-E.pos.x,P.pos.z-E.pos.z);E.g.quaternion.identity();E.g.rotation.set(0,E.yaw,0);E.g.position.copy(E.pos);
+  E.state='chase';E.aware=2;E.seenT=0;E.lastSeen.copy(P.pos);E.speed=0;if(d<1.6&&E.atk<=0){E.atk=E.T.atkT*0.75;hiss(1);}else E.alertT=0.25;skitter(1);thudAt(E.pos,0.6);}
+function thudAt(p,v){if(!ac)return;const t=now();tone(t,70,0.25,0.12*v,'sine',40);nz(t,0.15,600,1,0.1*v);}
+// one step of climbing. Returns false once it's back on the floor (then the usual ground behaviour takes over)
+function tsClimb(E,dt,d,head){const C=E.cl,T=E.T;C.t+=dt;
+  // it sees you from up there as well as from the floor (better with your light on), and hears you
+  const sees=d<T.sight&&los(C.c,head);
+  if(sees){E.aware=Math.min(2,E.aware+dt*(P.light||P.gunLight?3:1.2));E.lastSeen.copy(P.pos);E.seenT=0;}else E.seenT+=dt;
+  for(const n of NOISES)if(hears(E,n)){E.aware=Math.min(2,E.aware+dt*4);E.lastSeen.copy(n.p);}
+  if(E.state!=='chase'&&E.aware>=1){E.state='chase';hiss(1);dread=Math.max(dread,0.8);}if(E.state==='chase'&&E.seenT>T.forget){E.state='patrol';E.aware=0.5;}
+  if(E.stag>0)E.stag-=dt;
+  // pace: a steady crawl, sudden bursts, dead stops
+  let sp=1.9;if(C.fz>0){C.fz-=dt;sp=0;}else if(C.bt>0){C.bt-=dt;sp=3.4;}else if(rnd()<dt*1.3){C.bt=0.3+rnd()*0.4;skitter(0.7*Math.max(0.2,1-d/12));}else if(rnd()<dt*0.6)C.fz=0.2+rnd()*0.35;
+  if(E.stag>0)sp=0;
+  let move=null;const hx=P.pos.x-C.c.x,hz=P.pos.z-C.c.z,hd=Math.hypot(hx,hz);
+  if(C.mode==='wall'){const F=C.F,across=F.ax==='x'?new V3(0,0,1):new V3(1,0,0);
+    // up the wall (drifting sideways toward you)
+    const goal=C.ceil!=null?C.ceil-0.5:Math.min(C.top-0.45,C.floor+2.0);
+    if(C.c.y>=goal-0.01){
+      if(C.ceil!=null){C.mode='ceil';C.n=new V3(0,-1,0);C.fw=F.n.clone();C.lurk=E.state!=='chase';skitter(1);}   // over the top and onto the ceiling (pivoting round its middle)
+      else if(E.state==='chase'&&hd<3.4&&sees)tsDrop(E,P.pos);   // no ceiling: it waits up the wall, then throws itself at you
+      else C.wait+=dt;}
+    else{const tw=E.state==='chase'?clamp((F.ax==='x'?hz:hx)*0.4,-0.7,0.7):0;move=new V3(0,1,0).addScaledVector(across,tw).normalize();
+      const u=clamp((F.ax==='x'?C.c.z:C.c.x)+move.dot(across)*sp*dt,F.u0+0.35,F.u1-0.35);if(F.ax==='x')C.c.z=u;else C.c.x=u;C.c.y=Math.min(goal,C.c.y+move.y*sp*dt);C.fw.copy(move);}
+    if(C.wait>6&&E.state!=='chase')tsDrop(E,null);}
+  else if(C.mode==='ceil'){
+    // across the ceiling to right over you, then down; with nobody about it hangs there, waiting
+    const below=P.pos.y<C.c.y-0.3&&P.pos.y>C.c.y-4.5;
+    if(below&&hd<(E.state==='chase'?0.75:2.0)&&(sees||hd<1.2)&&E.stag<=0)tsDrop(E,P.pos);
+    else if(E.state==='chase'){const L=E.seenT<0.6?P.pos:E.lastSeen,dx=L.x-C.c.x,dz=L.z-C.c.z,dl=Math.hypot(dx,dz);
+      if(dl>0.2){move=new V3(dx/dl,0,dz/dl);const nx=C.c.x+move.x*sp*dt,nz=C.c.z+move.z*sp*dt,cy=tsCeil(nx,nz,C.floor+0.3);
+        if(cy!=null&&Math.abs(cy-C.ceil)<0.25&&!tsInWall(nx,C.ceil-0.3,nz,0.3)){C.c.x=nx;C.c.z=nz;C.stuck=Math.max(0,C.stuck-dt);C.fw.copy(move);}else{C.stuck+=dt;move=null;}}
+      if(C.stuck>1.4&&hd<4)tsDrop(E,P.pos);else if(C.stuck>3)tsDrop(E,null);}}
+  if(C.mode==='drop'){C.v.y-=9.8*dt;C.c.addScaledVector(C.v,dt);if(tsInWall(C.c.x,C.c.y,C.c.z,0.25)){C.c.x-=C.v.x*dt;C.c.z-=C.v.z*dt;C.v.x=C.v.z=0;}
+    C.n.lerp(_tsUp,Math.min(1,dt*7)).normalize();if(hd>0.05)C.fw.set(hx/hd,0,hz/hd);
+    const gy=groundAt(C.c.x,C.c.z,C.c.y+0.2);if(C.c.y-0.5*Math.max(0.3,C.n.y)<=gy+0.01){tsLand(E,gy);return false;}}
+  // where it is: feet on the surface, the middle of its body half a metre off it
+  C.sp+=((move?sp:0)-C.sp)*Math.min(1,dt*8);E.speed=C.sp;E.walk+=dt*E.speed*T.stride;
+  C.q.slerp(tsBasis(C.n,C.fw),Math.min(1,dt*(C.mode==='drop'?9:7)));C.off.multiplyScalar(Math.exp(-dt*7));
+  E.g.quaternion.copy(C.q);E.g.position.copy(C.c).add(C.off).sub(_tsV.set(0,0.5,0).applyQuaternion(C.q));
+  // for being shot and heard: its position is the middle of its body, less half its height
+  E.pos.copy(C.c);E.pos.y-=0.45;E.yaw=Math.atan2(C.fw.x,C.fw.z);
+  if(C.mode==='ceil'&&C.lurk&&E.state!=='chase'&&rnd()<dt*0.25)skitter(0.25*Math.max(0,1-d/10));   // up there in the dark, the odd click
+  T.anim(E,dt,{d});if(T.sound)T.sound(E,dt,d);return true;}
+// hooked into the crawler: some start up on the ceiling; on the floor it now and then goes for a wall (more when you're
+// far off, most of all when it's backing away after a bite); hurt badly up there and it falls; killed up there, it drops
+{const T=ETYPE.crawler,P0=T.pre;
+  T.pre=function(E,dt,d,head,same){if(E.cl)return tsClimb(E,dt,d,head);
+    if(E.clStart===undefined){E.clStart=true;const c=tsCeil(E.pos.x,E.pos.z,E.pos.y);if(c!=null&&c-E.pos.y<3.6&&c-E.pos.y>1.9&&rnd()<0.5){tsStartCeil(E,c);return tsClimb(E,dt,d,head);}}
+    if(P0&&P0.call(this,E,dt,d,head,same))return true;
+    // making for a wall it means to go up: straight there, then up
+    if(E.goWall){const G=E.goWall,F=G.F;G.t+=dt;if(G.t>3.5||E.stag>0||E.atk>0||(E.state==='chase'&&d<2.2)){E.goWall=null;}
+      else{const near=tsFace(E,0.8);if(near&&near.w===F.w&&near.ax===F.ax&&near.sd===F.sd){E.goWall=null;E.fleeT=0;tsStartWall(E,near);return tsClimb(E,dt,d,head);}
+        const sp=E.T.chaseSpeed?Math.max(2.4,E.T.chaseSpeed(E,dt,d)):3;if(enemyMove(E,G.p,sp,dt)){const bl=1-Math.exp(-dt/0.15);E.speed+=(sp-E.speed)*bl;E.walk+=dt*E.speed*E.T.stride;
+          const gh=groundAt(E.pos.x,E.pos.z,E.pos.y+0.3);if(gh>-50)E.pos.y=gh;E.g.position.copy(E.pos);E.g.rotation.set(0,E.yaw,0);E.T.anim(E,dt,{d});if(E.T.sound)E.T.sound(E,dt,d);return true;}
+        E.goWall=null;}}
+    if((E.clCool-=dt)<=0&&(E.clT-=dt)<=0&&E.atk<=0&&E.stag<=0&&E.alertT<=0){E.clT=0.3;
+      const want=E.fleeT>0?0.6:E.state==='chase'?(d>3.5?0.2:0.03):0.02;
+      if(rnd()<want){const F=tsFace(E,1.0);if(F){E.fleeT=0;tsStartWall(E,F);return tsClimb(E,dt,d,head);}}
+      // further off: now and then it makes for the nearest wall that reaches a ceiling, to come at you from above
+      else if(E.state==='chase'&&d>4&&rnd()<0.09){const F=tsFace(E,4.5);if(F){const p=E.pos.clone();if(F.ax==='x')p.x=F.c+F.sd*0.55;else p.z=F.c+F.sd*0.55;
+        if(tsCeil(p.x,p.z,E.pos.y)!=null&&los(_tsV.set(E.pos.x,E.pos.y+0.4,E.pos.z),_tsV2.set(p.x,E.pos.y+0.4,p.z)))E.goWall={F,p,t:0};}}}
+    return false;};
+  const H0=T.onHurt;T.onHurt=function(E){if(H0)H0(E);if(E.cl&&E.cl.mode!=='drop'&&(rnd()<0.45||E.hp<E.T.hp*0.5)){tsDrop(E,null);E.stag=0.3;}};
+  const D0=T.onDie;T.onDie=function(E){if(D0)D0(E);if(E.cl){E.clDead={vy:E.cl.mode==='drop'?E.cl.v.y:0};E.pos.copy(E.cl.c);E.pos.y-=0.5;E.cl=null;}};
+  const R0=T.reset;T.reset=function(E){if(R0)R0(E);E.cl=null;E.clDead=null;E.goWall=null;E.clStart=undefined;E.clCool=3;E.g.quaternion.identity();E.g.rotation.set(0,E.yaw,0);};}
 
 // ===== dying: you go down like everything else does =====
 // U89. When you die your body drops as a ragdoll (the same physics the monsters fall with) and your view goes down with
