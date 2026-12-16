@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 79: boss fight buttons at the shooting range (replay the Sawman chase, the ticket hall and YOU).
+# Shattered Static Quest app (Bubblewrap). Build for Update 80: guns drop when you let go (stow at hip or shoulder), rifle without full auto, tip and range fixes.

@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 79 · BOSS REPLAYS</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 80 · DROP YOUR GUN</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -52,7 +52,7 @@ Left stick: move (click it to run) · Right stick: turn<br>Grip: grab / use / op
 <script>
 var ERRS=[];function showErr(e){const m=(e&&(e.message||e.reason&&e.reason.message||e))+'';if(ERRS.indexOf(m)>=0)return;ERRS.push(m);console.error(e);
   const el=document.getElementById('err');if(el){el.style.display='block';el.textContent='Shattered Static error (send a photo of this to Claude):\n'+ERRS.slice(-4).join('\n');}
-  try{if(typeof VRT!=='undefined'&&renderer.xr.isPresenting){const x=VRT.cv.getContext('2d');x.clearRect(0,0,512,160);x.fillStyle='rgba(60,0,0,.9)';x.fillRect(0,0,512,160);x.fillStyle='#fcc';x.font='18px monospace';x.fillText('ERROR: '+m.slice(0,44),12,40);x.fillText(m.slice(44,88),12,70);x.fillText(m.slice(88,132),12,100);VRT.tex.needsUpdate=true;VRT.m.visible=true;VRT.t=12;}}catch(_){}}
+  try{if(typeof VRT!=='undefined'&&renderer.xr.isPresenting){const x=VRT.cv.getContext('2d'),H=VRT.cv.height;x.clearRect(0,0,512,H);x.fillStyle='rgba(60,0,0,.9)';x.fillRect(0,0,512,H);x.fillStyle='#fcc';x.font='18px monospace';x.fillText('ERROR: '+m.slice(0,44),12,40);x.fillText(m.slice(44,88),12,70);x.fillText(m.slice(88,132),12,100);VRT.tex.needsUpdate=true;VRT.m.visible=true;VRT.t=12;}}catch(_){}}
 window.addEventListener('error',e=>showErr(e.error||e.message));window.addEventListener('unhandledrejection',e=>showErr(e.reason));
 
 'use strict';
@@ -3090,7 +3090,10 @@ function useHeld(i){const p=XR.held[i];if(!p)return;const other=XR.grip[i===XR.l
 
 // a floating text panel for VR (messages, notes, keypad display)
 const VRT=(()=>{const cv=document.createElement('canvas');cv.width=512;cv.height=160;const tex=new THREE.CanvasTexture(cv);const m=new THREE.Mesh(new THREE.PlaneGeometry(0.8,0.25),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false}));m.renderOrder=10;m.visible=false;camera.add(m);m.position.set(0,-0.25,-0.9);return {cv,tex,m,t:0};})();
-function vrToast(text,secs){if(!XR_ON())return;const x=VRT.cv.getContext('2d');x.clearRect(0,0,512,160);x.fillStyle='rgba(8,12,10,.85)';x.fillRect(0,0,512,160);x.fillStyle='#cfe';x.font='22px monospace';let y=36;for(const l of wrap(text,38).slice(0,5)){x.fillText(l,16,y);y+=28;}VRT.tex.needsUpdate=true;VRT.m.visible=true;VRT.t=secs||6;}
+// a long tip makes the box taller (it used to cut off after five lines)
+function vrToast(text,secs){if(!XR_ON())return;const L=wrap(text,38).slice(0,16),H=Math.max(160,24+L.length*28);
+  if(VRT.cv.height!==H){VRT.cv.height=H;VRT.tex.dispose();VRT.tex=new THREE.CanvasTexture(VRT.cv);VRT.m.material.map=VRT.tex;VRT.m.material.needsUpdate=true;VRT.m.scale.y=H/160;VRT.m.position.y=-0.25-(0.25*H/160-0.25)/2;}
+  const x=VRT.cv.getContext('2d');x.clearRect(0,0,512,H);x.fillStyle='rgba(8,12,10,.85)';x.fillRect(0,0,512,H);x.fillStyle='#cfe';x.font='21px monospace';let y=36;for(const l of L){x.fillText(l,16,y);y+=28;}VRT.tex.needsUpdate=true;VRT.m.visible=true;VRT.t=secs||Math.max(6,L.length*1.2);}
 // the watch on your left wrist: health, phone battery, memories
 const WATCH=(()=>{const cv=document.createElement('canvas');cv.width=128;cv.height=96;const tex=new THREE.CanvasTexture(cv);const g=new THREE.Group();
   const band=new THREE.Mesh(new THREE.TorusGeometry(0.034,0.008,6,16),MAT.dark);band.rotation.y=Math.PI/2;g.add(band);
@@ -3117,7 +3120,7 @@ function xrInput(dt){gunAim(dt);knifeWeight();bodyStep(dt);armIK(0);armIK(1);arm
   const trigDown=[false,false];if(XR.left>=0)trigDown[XR.left]=bt(gl,0);if(XR.right>=0)trigDown[XR.right]=bt(gr,0);
   syringeStep(dt,stickDown,trigDown);gunStep(dt,trigDown);
   // B / Y: on a gun hand, the gun's light; otherwise Y reads your last message and B is the phone torch
-  if(press('y',bt(gl,5))){const hp=XR.held[XR.left];if(hp&&hp.gun)gunLight(hp);else{const m=PHONE.msgs[PHONE.msgs.length-1];vrToast(m?m.from+': '+m.text:'No messages.',5);}}
+  if(press('y',bt(gl,5))){const hp=XR.held[XR.left];if(hp&&hp.gun)gunLight(hp);else{const m=PHONE.msgs[PHONE.msgs.length-1];if(m)vrToast(m.from+': '+m.text,5);}}
   if(press('b',bt(gr,5))){const hp=XR.held[XR.right];if(hp&&hp.gun)gunLight(hp);else toggleLight();}
   for(const [hi,hg,hn] of [[XR.left,gl,'xbtn'],[XR.right,gr,'abtn']]){if(hi<0)continue;if(press(hn,bt(hg,4))){const hp=XR.held[hi];if(hp&&hp.gun)dropMag(hp,hi);}}
   // the knife: slicing, stabbing and ripping (see knifeStep)
@@ -3504,7 +3507,7 @@ function memToast(){vrToast('Memory found ('+P.memories+'/4)',4);}
 //  - Rifle: grab the handguard with your other hand to aim with two hands (it steadies the recoil). It has a red-dot sight;
 //    the pistol has glowing night sights.
 //  - B / Y on the gun hand switches the gun's light on and off.
-//  - Let go of a gun and it stays on you: the pistol goes into the holster on your right hip, the rifle onto your back.
+//  - Let go of a gun at your right hip (pistol) or over your right shoulder (long guns) and it stays on you; anywhere else it drops.
 // Your hands close round the gun: a firing grip with your finger on the trigger, your other hand on the slide or the handguard.
 // Gunshots are LOUD: everything within about 30 m hears them. Ammo is scarce. Headshots do double damage.
 const GUN={pistol:{kind:'p',cap:17,dmg:26,rate:0.12,auto:false,travel:0.035,kick:0.2,yaw:0.05,climb:0,tilt:-0.39,gc:new V3(0,-0.0285,0.014),hu:-0.004,
@@ -3744,9 +3747,11 @@ function gunMode(p){const G=p.gun;if(!G||!G.def.auto)return false;G.mode=G.mode=
 function gunLight(p){const G=p.gun;if(!G)return;G.light=!G.light;tone(now(),G.light?1800:1200,0.025,0.1,'square');}
 const GTIPS={};
 function gunTip(p){if(GTIPS[p.id])return;GTIPS[p.id]=true;
-  if(p.id==='pistol')vrToast('PISTOL. Trigger fires. A/X drops the magazine; push one up into the grip. Grab the back of the slide with your other hand, pull it back and let go to load a round. Grip under it with your other hand to hold it two-handed: it kicks less. Lift your finger off the trigger and it rests on the frame. B/Y: light. Let go of it and it goes into the holster on your right hip; grab it from there.',14);
-  else if(p.id==='rifle')vrToast('RIFLE. Hold the trigger: full auto. Click the thumbstick to switch to semi-auto or 3-round burst. A/X drops the magazine; push one into the well in front of the trigger. Pull the charging handle (top, at the back) with your other hand. Grab the front to aim with two hands. B/Y: light. Let go of it and it goes on your back; reach over your right shoulder to grab it.',16);
-  else if(p.id==='shells')vrToast('Shells: '+(p.ammo==null?MAGCAP.shells:p.ammo)+'. Hold the box up to a shotgun to load it.',5);else vrToast(magWord(p.id)+' magazine: '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds. Push it into a matching gun.',5);}
+  if(p.id==='pistol')vrToast('PISTOL. Trigger fires. A/X drops the magazine; push one up into the grip. Grab the back of the slide with your other hand, pull it back and let go to load a round. Grip under it with your other hand: it kicks less. B/Y: light. To holster it, let go of it at your right hip. Let go anywhere else and it drops.',14);
+  else if(p.id==='rifle')vrToast('RIFLE. Semi-auto: one shot each time you pull the trigger. Click the thumbstick for a 3-round burst (click again for single shots). A/X drops the magazine; push one into the well in front of the trigger. Pull the charging handle (top, at the back) with your other hand. Grab the front to aim with two hands. B/Y: light. To sling it, let go of it over your right shoulder. Let go anywhere else and it drops.',16);
+  else if(p.id==='shotgun')vrToast('SHOTGUN. Trigger fires. Pull the pump back and push it forward with your other hand to load the next shell. Hold a box of shells up to the port under the gun to feed it. Keep your other hand on the pump: it kicks. To sling it, let go of it over your right shoulder. Let go anywhere else and it drops.',14);
+  else if(p.id==='shells')vrToast('Shells: '+(p.ammo==null?MAGCAP.shells:p.ammo)+'. Hold the box up to a shotgun to load it.',5);
+  else if(MAGCAP[p.id])vrToast((MAGNAME[p.id]||'magazine').replace(/^./,c=>c.toUpperCase())+': '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds. Push it into a matching gun.',5);}
 // ----- your other hand on the gun: the slide, the charging handle, or the rifle's handguard -----
 XR.gunGrab=[null,null];
 function gunGrabTry(i,h){for(let j=0;j<2;j++){if(j===i)continue;const p=XR.held[j];if(!p||!p.gun)continue;p.m.updateWorldMatrix(true,false);const D=p.gun.def,lp=p.m.worldToLocal(h.clone());
@@ -3987,7 +3992,7 @@ const _relW=releaseProp;releaseProp=function(i){const p=XR.held[i];
   _relW(i);};
 const _holdW=holdProp;holdProp=function(p,i){p.belt=false;p.back=false;_holdW(p,i);if(p.id==='hammer'||p.id==='hatchet'||p.id==='shotgun')P.flags['got_'+p.id]=true;
   if(p.id==='shotgun'&&!GTIPS.shotgun){GTIPS.shotgun=true;vrToast('SHOTGUN. Trigger fires. Pull the pump back and push it forward with your other hand to load the next shell. Hold a box of shells up to the port under the gun to feed it. Keep your other hand on the pump: it kicks.',14);}
-  if((p.id==='hammer'||p.id==='hatchet')&&!GTIPS[p.id]){GTIPS[p.id]=true;vrToast((p.id==='hammer'?'SLEDGEHAMMER':'HATCHET')+'. Swing it: the harder you swing, the more it hurts.'+(p.id==='hatchet'?' You can throw it.':'')+' Let go of it and it stays on you ('+(p.id==='hatchet'?'left hip':'your back')+').',9);}};
+  if((p.id==='hammer'||p.id==='hatchet')&&!GTIPS[p.id]){GTIPS[p.id]=true;vrToast((p.id==='hammer'?'SLEDGEHAMMER':'HATCHET')+'. Swing it: the harder you swing, the more it hurts.'+(p.id==='hatchet'?' You can throw it. To keep it, let go of it at your hip.':' To keep it, let go of it over your shoulder.')+' Let go anywhere else and it drops.',9);}};
 // ----- the fire axe (the ticket hall in chapter 2): held like the hammer, swung like it; the only thing that stops the Sawman -----
 HOLD.axe={p:[0,-0.012,-0.02],r:[-0.4,0,0]};MELEE.axe={a:new V3(0,-0.1,-0.72),b:new V3(0,-0.16,-0.78),r:0.09,v0:2.0,base:24,k:24,max:160,head:1.6,cd:0.45,snd:'crunch'};
 // a pale hickory handle, a red-painted head: a broad blade with a bright edge one side, a pick the other
@@ -3997,7 +4002,7 @@ function axeMesh(){const g=new THREE.Group(),wood=colMat(0xb48a50,{roughness:0.6
   gbox(g,0.042,0.07,0.075,red,0,0,-0.77);gbox(g,0.014,0.1,0.1,red,0,-0.085,-0.77);gbox(g,0.006,0.016,0.12,edge,0,-0.14,-0.77);
   const pk=new THREE.Mesh(new THREE.ConeGeometry(0.018,0.13,4),red);pk.position.set(0,0.1,-0.77);g.add(pk);gmerge(g);return g;}
 const _propMeshA=propMesh;propMesh=function(id,o){if(id==='axe')return axeMesh();return _propMeshA(id,o);};
-const _holdA=holdProp;holdProp=function(p,i){_holdA(p,i);if(p.id==='axe'){P.flags.got_axe=true;if(!GTIPS.axe){GTIPS.axe=true;vrToast('FIRE AXE. Keep it on you. When he comes at you, he hits the axe instead of you: push him off, duck, then swing.',10);}}};
+const _holdA=holdProp;holdProp=function(p,i){_holdA(p,i);if(p.id==='axe'){P.flags.got_axe=true;if(!GTIPS.axe){GTIPS.axe=true;vrToast('FIRE AXE. Keep it on you (let go of it over your shoulder to carry it on your back). When he comes at you, he hits the axe instead of you: push him off, duck, then swing.',10);}}};
 const _holsW=holsterStep;holsterStep=function(){_holsW();const B=BODY;if(!B.on)return;const k=B.k,yaw=B.yaw+rigYaw(),UP=new V3(0,1,0),fw=new V3(-Math.sin(yaw),0,-Math.cos(yaw)),rw=new V3(Math.cos(yaw),0,-Math.sin(yaw));
   for(const p of PROPS){if(p.hand>=0)continue;
     if(p.belt){p.m.position.copy(toWorld(B.hips.position.clone().addScaledVector(B.r,-0.2*k).addScaledVector(UP,-0.05*k)));p.m.rotation.set(Math.PI/2,yaw,0,'YXZ');}
@@ -6424,12 +6429,12 @@ function pipeGunMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(bo
 {const _pm=propMesh;propMesh=function(id,o){if(id==='flare')return flareMesh();if(id==='pipe')return pipeMesh();if(id==='pipesmg')return pipeSmgMesh();if(id==='pipegun')return pipeGunMesh();if(id==='smag')return smagMesh();return _pm(id,o);};}
 // tips the first time you pick each one up; where they go when you let go of them
 {const _t=gunTip;gunTip=function(p){if(p.id==='pipesmg'||p.id==='pipegun'||p.id==='smag'){if(GTIPS[p.id])return;GTIPS[p.id]=true;
-    if(p.id==='pipesmg')vrToast('PIPE SMG. Hold the trigger: full auto. A/X drops the magazine; push one into the well in front of the trigger. Pull the knob on top back with your other hand to load it. Grab the front of it to steady it. No light on this one.',15);
-    else if(p.id==='pipegun')vrToast('PIPE SHOTGUN. One shot. Trigger fires. To reload: grab the front handle and pull the front pipe right out of the back one. Pull the old shell out of its back end with your free hand, push a new one in (or hold the box of shells to it), then slide the pipe back in. Hold the front handle when you fire: it kicks like a mule.',18);
+    if(p.id==='pipesmg')vrToast('PIPE SMG. Hold the trigger: full auto (click the thumbstick for semi-auto or bursts). A/X drops the magazine; push one into the well in front of the trigger. Pull the knob on top back with your other hand to load it. Grab the front of it to steady it. To sling it, let go of it over your right shoulder; anywhere else it drops.',15);
+    else if(p.id==='pipegun')vrToast('PIPE SHOTGUN. One shot. Trigger fires. To reload: grab the front handle and pull the front pipe right out of the back one. Pull the old shell out of its back end with your free hand, push a new one in (or hold the box of shells to it), then slide the pipe back in. Hold the front handle when you fire: it kicks like a mule. Let go of it over your shoulder to carry it; anywhere else it drops.',18);
     else vrToast('Pipe SMG magazine: '+(p.ammo==null?MAGCAP.smag:p.ammo)+' rounds.',5);return;}return _t(p);};}
 {const _h=holdProp;holdProp=function(p,i){_h(p,i);if(p.id==='pipesmg'||p.id==='pipegun')P.flags['got_'+p.id]=true;
   if(p.id==='flare'&&!GTIPS.flare){GTIPS.flare=true;vrToast('FLARE. Pull the trigger to strike it. It burns for about a minute. Throw it to light up what\'s ahead, or to give them something else to look at. Don\'t wave it about if you don\'t want to be seen.',11);}
-  if(p.id==='pipe'&&!GTIPS.pipe){GTIPS.pipe=true;say('pipe');vrToast('PIPE. Swing it if you have to. Let go and it goes on your back.',6);}};}
+  if(p.id==='pipe'&&!GTIPS.pipe){GTIPS.pipe=true;say('pipe');vrToast('PIPE. Swing it if you have to. Let go of it over your shoulder to carry it on your back; anywhere else it drops.',7);}};}
 // two long guns: the SMG on your back, the shotgun on your belt if your back's taken
 {const _r=releaseProp;releaseProp=function(i){const p=XR.held[i];
   if(p&&p.id==='pipegun'&&BODY.on&&PROPS.some(q=>q!==p&&q.sling)){const wp=p.m.getWorldPosition(new V3()),intoBag=(BAGUI.hand<0&&wp.distanceTo(BAG.open)<0.24&&SLOTS.some(q=>!q.prop))||bagCellAt(wp)>=0;
@@ -7264,7 +7269,9 @@ function rangeStockStep(dt){RANGE.stockT-=dt;if(RANGE.stockT>0)return;RANGE.stoc
     if(!gone){s.t=0;continue;}s.t+=0.5;if(s.t>=2.5){if(s.p&&PROPS.includes(s.p))RANGE.loose.push(s.p);s.p=null;rangeStock(s);}}
   // too much lying about: the oldest empties go
   RANGE.loose=RANGE.loose.filter(p=>PROPS.includes(p));const lying=PROPS.filter(p=>!rangeHeld(p)&&(MAGCAP[p.id]||p.id==='shell1'||p.id==='shells')&&!RANGE.spots.some(s=>s.p===p));
-  if(lying.length>24)for(const p of lying.slice(0,lying.length-24))consumeProp(p);}
+  // magazines and shells you've put down go away after a while (the table always has fresh ones), so it doesn't pile up
+  for(const p of lying){p._ly=(p._ly||0)+0.5;if(p._ly>18)consumeProp(p);}
+  const left=lying.filter(p=>PROPS.includes(p));if(left.length>12)for(const p of left.slice(0,left.length-12))consumeProp(p);}
 // ---------- what a bullet does out there ----------
 function rangeDist(c){const h=playerHead(new V3());return Math.round(Math.hypot(c.x-h.x,c.z-h.z));}
 function rangeDing(c,f,big){if(!ac)return;const t=now()+Math.hypot(c.x-P.pos.x,c.z-P.pos.z)/343,v=Math.max(0.12,0.5-Math.hypot(c.x-P.pos.x,c.z-P.pos.z)/120);
@@ -7408,6 +7415,29 @@ function rangeBack(B){if(BRP.leaving)return;BRP.leaving=true;FADE.to=1;const won
 // a fight you can't win from here (the story's own "what next") never starts while you're replaying
 {const _eg=endGame;endGame=function(){if(P.flags&&P.flags.replay){rangeBack(BOSSES.find(b=>b.id===P.flags.replay));return;}return _eg.apply(this,arguments);};}
 {const _rs=rangeStep;rangeStep=function(dt){_rs(dt);bossBtnStep(dt);};}
+
+// ==================== U80: letting go of weapons; the rifle; small fixes ====================
+// Let go of a weapon and it DROPS (or flies, if you throw it), in every chapter and mode. It only stays on you if you let
+// go of it where it's carried: a pistol at your right hip (the holster), a hatchet at your hip (the belt), and anything
+// long (the rifle, the shotguns, the SMG, the hammer, the axe, the pipe, the spear) over your shoulder, on your back.
+function stowZone(i){const B=BODY;if(!B.on||!XR.grip[i]||!B.hips)return null;const h=XR.grip[i].getWorldPosition(new V3()),k=B.k||1,UP=new V3(0,1,0);
+  const lHip=toWorld(B.hips.position.clone().addScaledVector(B.r,-0.2*k).addScaledVector(UP,-0.05*k)),bL=toWorld(B.S0.clone().addScaledVector(B.f,-0.14*k).addScaledVector(B.r,-0.12*k).addScaledVector(UP,-0.1*k));
+  const head=playerHead(new V3()),yaw=B.yaw+rigYaw(),fw=new V3(-Math.sin(yaw),0,-Math.cos(yaw)),rel=h.clone().sub(head);
+  if(h.distanceTo(HOLSTER.slingW)<0.34||h.distanceTo(bL)<0.34||(rel.dot(fw)<-0.02&&rel.y>-0.3&&Math.hypot(rel.x,rel.z)<0.5))return 'back';
+  if(h.distanceTo(HOLSTER.w)<0.24||h.distanceTo(lHip)<0.24)return 'hip';return null;}
+function weaponDrop(p,i){if(p.gun){if(p.m.userData.trg)p.m.userData.trg.rotation.x=0;const o=offOf(i);if(XR.gunGrab[o]&&XR.gunGrab[o].p===p)XR.gunGrab[o]=null;}
+  _rel1(i);if(p.gun)clearHand(i);
+  if(p.gun&&!GTIPS._drop){GTIPS._drop=true;vrToast('Dropped. To keep a gun on you, let go of it at your right hip (pistol) or over your right shoulder (long guns).',6);}}
+{const _r=releaseProp;releaseProp=function(i){const p=XR.held[i];
+  if(p&&BODY.on&&(p.gun||MELEE[p.id])&&p.id!=='knife'){const wp=p.m.getWorldPosition(new V3()),intoBag=(BAGUI.hand<0&&wp.distanceTo(BAG.open)<0.24&&SLOTS.some(q=>!q.prop))||bagCellAt(wp)>=0;
+    const z=stowZone(i),hipOne=p.id==='pistol'||p.id==='hatchet';
+    if(!intoBag&&z!==(hipOne?'hip':'back')){weaponDrop(p,i);return;}}
+  _r(i);};}
+// the rifle (the AR) has no full auto: single shots, or click the thumbstick for 3-round bursts. (The pipe SMG keeps it.)
+{const _gi=gunInit;gunInit=function(p){const had=!!p.gun,G=_gi(p);if(G&&!had&&p.id==='rifle')G.mode='semi';return G;};}
+{const _gm=gunMode;gunMode=function(p){if(p&&p.id==='rifle'&&p.gun){const G=p.gun;G.mode=G.mode==='burst'?'semi':'burst';G.bq=0;
+    if(ac){tone(now(),1500,0.02,0.12,'square');tone(now()+0.03,900,0.02,0.08,'square');}vrToast(G.mode==='semi'?'SEMI-AUTO':'BURST (3 rounds)',2);return true;}return _gm(p);};}
+{const _gs=gunStep;gunStep=function(dt,trig){for(const p of PROPS)if(p.id==='rifle'&&p.gun&&p.gun.mode==='auto')p.gun.mode='semi';return _gs(dt,trig);};}
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
