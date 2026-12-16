@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 92: the crawler is now the Tomb-Spider and climbs walls and ceilings.
+# Shattered Static Quest app (Bubblewrap). Build for Update 93: the Tomb-Spider drops on you (punch the spots), the old blocky arms, boss deaths reset the fight.

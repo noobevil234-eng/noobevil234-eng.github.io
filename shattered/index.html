@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 92 · THE TOMB-SPIDER</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 93 · IT DROPS ON YOU</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -1027,37 +1027,41 @@ const PIN_NEED=4,PIN_SPOTS=6,_pk=new V3();
 const PIN_AT=[['head',0,0.13,0.11],['head',-0.075,0.03,0.09],['head',0.075,0.03,0.09],['head',0,-0.09,0.1],['torso',-0.19,0.52,0.17],['torso',0.19,0.52,0.17],['torso',0,0.36,0.2]];
 const PIN_TEX=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');const g=x.createRadialGradient(64,64,4,64,64,60);g.addColorStop(0,'rgba(255,245,170,1)');g.addColorStop(0.35,'rgba(255,214,30,1)');g.addColorStop(0.55,'rgba(255,190,0,0.55)');g.addColorStop(1,'rgba(255,180,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(cv);})();
 const PIN_RTEX=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');x.strokeStyle='rgba(255,224,60,1)';x.lineWidth=7;x.beginPath();x.arc(64,64,56,0,6.3);x.stroke();return new THREE.CanvasTexture(cv);})();
-function pinStart(E){if(PIN.on)return;Object.assign(PIN,{on:true,E,t:0,hits:0,miss:0,n:0,cur:null,gap:0.45,last:-1,bite:-1,click:false});patSet(E,'pin');E.lu=null;E.push=0;E.rec=0;
+// Anything else that can get on top of you brings its own E.T.pin: {at (where its spots come up: [part of E, x, y, z]),
+// start(E,lookDir,head) (puts it on you), cry, msg, hit, miss, bite, win (thrown off)}. Without one it's the patient.
+function pinStart(E){if(PIN.on)return;const H=E.T.pin;Object.assign(PIN,{on:true,E,t:0,hits:0,miss:0,n:0,cur:null,gap:0.45,last:-1,bite:-1,bit:false,click:false});if(!H){patSet(E,'pin');E.lu=null;}E.push=0;E.rec=0;
   PIN.pos.copy(P.pos);PIN.rig.copy(rig.position);PIN.rot=rig.rotation.y;PIN.fy=P.pos.y;P.vel.set(0,0,0);
   const ld=lookDir();ld.y=0;if(ld.lengthSq()<1e-4)ld.set(0,0,-1);ld.normalize();const h=playerHead(new V3());
-  E.pos.set(h.x+ld.x*1.12,P.pos.y,h.z+ld.z*1.12);E.yaw=Math.atan2(-ld.x,-ld.z);E.g.position.copy(E.pos);E.g.rotation.y=E.yaw;
+  if(H)H.start(E,ld,h);else{E.pos.set(h.x+ld.x*1.12,P.pos.y,h.z+ld.z*1.12);E.yaw=Math.atan2(-ld.x,-ld.z);E.g.position.copy(E.pos);E.g.rotation.y=E.yaw;}
   for(let i=0;i<2;i++){const g=XR.grip&&XR.grip[i];if(g)PIN.hl[i].copy(g.position);}
-  hurt(6);dread=1;stinger();patScream(1.2);vrHaptic(0,1,300);vrHaptic(1,1,300);
-  sms('',P.flags.pin_help?'Punch the yellow spots!':'He\'s on top of you! PUNCH THE YELLOW SPOTS to throw him off. Four hits, or he bites.',true);P.flags.pin_help=1;}
-function pinSpot(){const E=PIN.E;let i;do{i=Math.floor(rnd()*PIN_AT.length);}while(i===PIN.last);PIN.last=i;const a=PIN_AT[i];
+  hurt(6);dread=1;stinger();if(H)H.cry(E);else patScream(1.2);vrHaptic(0,1,300);vrHaptic(1,1,300);
+  if(H)H.msg(E);else{sms('',P.flags.pin_help?'Punch the yellow spots!':'He\'s on top of you! PUNCH THE YELLOW SPOTS to throw him off. Four hits, or he bites.',true);P.flags.pin_help=1;}}
+function pinSpot(){const E=PIN.E,H=E.T.pin,AT=(H&&H.at)||PIN_AT;let i;do{i=Math.floor(rnd()*AT.length);}while(i===PIN.last);PIN.last=i;const a=AT[i];
   const g=new THREE.Group(),dot=new THREE.Sprite(new THREE.SpriteMaterial({map:PIN_TEX,depthTest:false,transparent:true,fog:false})),ring=new THREE.Sprite(new THREE.SpriteMaterial({map:PIN_RTEX,depthTest:false,transparent:true,fog:false}));
-  dot.scale.setScalar(0.09);dot.renderOrder=30;ring.renderOrder=31;g.add(dot);g.add(ring);g.position.set(a[1],a[2],a[3]);(a[0]==='head'?E.head:E.torso).add(g);
-  PIN.cur={g,dot,ring,t:0,T:Math.max(0.9,1.35-PIN.n*0.07)};PIN.n++;if(ac)tone(now(),1150,0.07,0.05,'square',1150);}
+  const par=H?E[a[0]]:(a[0]==='head'?E.head:E.torso),sc=H?1/par.getWorldScale(new V3()).x:1;   // (the same size on a part that's scaled up)
+  dot.scale.setScalar(0.09*sc);dot.renderOrder=30;ring.renderOrder=31;g.add(dot);g.add(ring);g.position.set(a[1],a[2],a[3]);par.add(g);
+  PIN.cur={g,dot,ring,t:0,T:Math.max(0.9,1.35-PIN.n*0.07),sc};PIN.n++;if(ac)tone(now(),1150,0.07,0.05,'square',1150);}
 function pinDrop(S){if(S&&S.g.parent)S.g.parent.remove(S.g);if(S){S.dot.material.dispose();S.ring.material.dispose();}PIN.cur=null;}
-function pinStep(dt){if(!PIN.on)return;const E=PIN.E;if(!E||P.dead||state!=='play'){pinEnd();return;}if(E.dead){pinWin(true);return;}PIN.t+=dt;
+function pinStep(dt){if(!PIN.on)return;const E=PIN.E,H=E&&E.T.pin;if(!E||P.dead||state!=='play'){pinEnd();return;}if(E.dead){pinWin(true);return;}PIN.t+=dt;
   // flat on your back: you can't walk off or turn away, only fight
   P.pos.copy(PIN.pos);P.vel.set(0,0,0);if(XR_ON()){rig.position.set(PIN.rig.x,PIN.fy,PIN.rig.z);rig.rotation.y=PIN.rot;}else rig.position.set(PIN.pos.x,PIN.fy,PIN.pos.z);
   rig.position.y+=PIN.fy+0.3-playerHead(_pk).y;rig.updateMatrixWorld(true);   // your eyes a foot off the floor
   for(const p of PROPS)if(p.gun&&p.hand>=0)p.gun.cool=Math.max(p.gun.cool,0.2);   // no room to aim a gun
   for(let i=0;i<2;i++){const g=XR.grip&&XR.grip[i];if(!g)continue;PIN.hs[i]=g.position.distanceTo(PIN.hl[i])/Math.max(dt,1e-3);PIN.hl[i].copy(g.position);}
-  if(PIN.bite>=0){PIN.bite+=dt;E.push=Math.min(1.6,E.push+dt*5);if(PIN.bite>0.3&&!PIN.bit){PIN.bit=true;if(ac){const t=now();nz(t,0.25,300,0.6,0.6);nz(t+0.03,0.12,2600,2,0.35);patScream(1.4);}hurtFlash(1);hurt(500);}return;}
+  if(PIN.bite>=0){PIN.bite+=dt;E.push=Math.min(1.6,E.push+dt*5);if(PIN.bite>0.3&&!PIN.bit){PIN.bit=true;if(H&&H.bite)H.bite(E);else if(ac){const t=now();nz(t,0.25,300,0.6,0.6);nz(t+0.03,0.12,2600,2,0.35);patScream(1.4);}hurtFlash(1);hurt(500);}return;}
   const S=PIN.cur;
   if(!S){PIN.gap-=dt;if(PIN.gap<=0&&PIN.n<PIN_SPOTS)pinSpot();}
-  else{S.t+=dt;const k=S.t/S.T;S.ring.scale.setScalar(0.09+0.17*Math.max(0,1-k));S.dot.material.opacity=k>0.75?0.55+0.45*Math.sin(S.t*40):1;
+  else{S.t+=dt;const k=S.t/S.T;S.ring.scale.setScalar((0.09+0.17*Math.max(0,1-k))*(S.sc||1));S.dot.material.opacity=k>0.75?0.55+0.45*Math.sin(S.t*40):1;
     const wp=S.g.getWorldPosition(new V3());let hit=false;
     if(XR_ON()){for(let i=0;i<2;i++){const g=XR.grip&&XR.grip[i];if(!g)continue;const hw=g.localToWorld(_pk.set(0,-0.01,-0.06));if(hw.distanceTo(wp)<0.13&&PIN.hs[i]>0.45){hit=true;vrHaptic(i,1,90);break;}}}   // your knuckles, a little in front of the grip
     else if(PIN.click){if(COARSE)hit=true;else{const h=playerHead(new V3()),to=wp.clone().sub(h).normalize();if(to.dot(lookDir())>0.955)hit=true;}}
     PIN.click=false;
-    if(hit){pinDrop(S);PIN.hits++;E.rec=1;PIN.gap=0.22;if(ac){const t=now();nz(t,0.09,320,0.8,0.55);tone(t,95,0.14,0.22,'sine',50);}moan(0.8);}
-    else if(k>=1){pinDrop(S);PIN.miss++;E.push=Math.min(1,E.push+0.34);PIN.gap=0.3;hurt(3);if(ac){const t=now();tone(t,85,0.45,0.12,'sawtooth',60);nz(t,0.4,500,1,0.15);}}}
+    if(hit){pinDrop(S);PIN.hits++;E.rec=1;PIN.gap=0.22;if(ac){const t=now();nz(t,0.09,320,0.8,0.55);tone(t,95,0.14,0.22,'sine',50);}if(H&&H.hit)H.hit(E);else moan(0.8);}
+    else if(k>=1){pinDrop(S);PIN.miss++;E.push=Math.min(1,E.push+0.34);PIN.gap=0.3;hurt(3);if(ac){const t=now();tone(t,85,0.45,0.12,'sawtooth',60);nz(t,0.4,500,1,0.15);}if(H&&H.miss)H.miss(E);}}
   if(PIN.hits>=PIN_NEED){pinWin(false);return;}
   if(PIN.miss>PIN_SPOTS-PIN_NEED){pinDrop(PIN.cur);PIN.bite=0;PIN.bit=false;}}
-function pinWin(dead){const E=PIN.E;pinDrop(PIN.cur);PIN.on=false;PIN.E=null;if(!E||dead)return;
+function pinWin(dead){const E=PIN.E;pinDrop(PIN.cur);PIN.on=false;PIN.E=null;PIN.endT=performance.now();if(!E||dead)return;
+  if(E.T.pin){E.T.pin.win(E);E.rec=0;E.push=0;vrHaptic(0,0.8,150);vrHaptic(1,0.8,150);setTimeout(()=>say('pinwin'),500);return;}
   // thrown off you, onto his back, dazed for a few seconds; then he's off to hide again
   const away=new V3(E.pos.x-P.pos.x,0,E.pos.z-P.pos.z);if(away.lengthSq()<1e-4)away.set(0,0,1);away.normalize();E.tv=away.multiplyScalar(3.2);E.tv.y=2.2;E.pos.y+=0.2;patSet(E,'thrown');E.cd=7;E.rec=0;E.push=0;
   vrHaptic(0,0.8,150);vrHaptic(1,0.8,150);setTimeout(()=>say('pinwin'),500);}
@@ -2886,46 +2890,35 @@ function lpTex(kind){if(LPT[kind])return LPT[kind];let s=0;for(const c of kind)s
   return LPT[kind]=t;}
 function lpLook(m,kind,rep,bump){m.flatShading=false;const t=lpTex(kind).clone();t.needsUpdate=true;t.repeat.set(rep[0],rep[1]);m.map=t;
   if(bump){try{const n=normalFrom(lpTex(kind),bump);n.repeat.set(rep[0],rep[1]);m.normalMap=n;m.normalScale.set(0.6,0.6);}catch(e){}}m.needsUpdate=true;}
-const LP_SKIN=new THREE.MeshStandardMaterial({color:0xa87a64,roughness:0.62});
-const LP_GLOVE=new THREE.MeshStandardMaterial({color:0x5a3a22,roughness:0.7});
-const LP_GLOVE2=new THREE.MeshStandardMaterial({color:0x3e2816,roughness:0.7});
-const LP_SHIRT=new THREE.MeshStandardMaterial({color:0x23262b,roughness:0.95});   // the hoodie (the same one YOU wears)
-const LP_NAIL=new THREE.MeshStandardMaterial({color:0xd8b0a0,roughness:0.3});
-lpLook(LP_SKIN,'skin',[1,1],1.0);lpLook(LP_GLOVE,'leather',[1,1],1.2);lpLook(LP_GLOVE2,'leather',[2,1],1.2);lpLook(LP_SHIRT,'knit',[2,2],1.6);
-// your hand: a gloved palm (fingerless gloves: the leather stops at the first knuckle), round fingers with nails, a thumb
-// with the fleshy pad under it, a strap round the wrist; then the hoodie sleeve up the forearm to the elbow
+// your hands and arms keep the old low-poly look: flat-shaded blocks, brown fingerless gloves, the hoodie sleeve to the elbow
+const LP_SKIN=new THREE.MeshStandardMaterial({color:0xa87a64,roughness:0.9,flatShading:true});
+const LP_GLOVE=new THREE.MeshStandardMaterial({color:0x5a3a22,roughness:0.85,flatShading:true});
+const LP_GLOVE2=new THREE.MeshStandardMaterial({color:0x3e2816,roughness:0.85,flatShading:true});
+const LP_SHIRT=new THREE.MeshStandardMaterial({color:0x23262b,roughness:0.95});   // the hoodie (the same one YOU wears), on your body
+const LP_SLEEVE=new THREE.MeshStandardMaterial({color:0x23262b,roughness:0.92,flatShading:true});   // its sleeves, plain like the old ones (they take the hoodie's colour)
+lpLook(LP_SHIRT,'knit',[2,2],1.6);
+// your hand, the old blocky one: a gloved palm and wrist strap, fingers of three blocks each (fingerless gloves: the
+// leather covers the first one), a thumb, and the hoodie sleeve up the forearm as one block
 function makeHand(s){const root=new THREE.Group(),g=new THREE.Group();root.add(g);
   g.rotation.set(0.35,0,-Math.PI/2*s);g.position.set(0,-0.012,0.035);   // palm faces in toward the other hand, thumb on top
-  const tag=(o,t)=>{o.userData.hp=t;return o;};
-  // the palm: rounded, a bit narrower at the wrist, the back of the hand slightly domed
-  const pgp=new THREE.Group();g.add(pgp);
-  {const pg=rbox(0.08,0.027,0.092,0.38,24,14),pa=pg.attributes.position;for(let i=0;i<pa.count;i++){const z=pa.getZ(i),y=pa.getY(i),x=pa.getX(i),t=(z+0.046)/0.092;
-      pa.setX(i,x*(1-0.16*clamp(t,0,1)));if(y>0)pa.setY(i,y+0.0035*(1-Math.min(1,(x/0.04)**2)));}pg.computeVertexNormals();
-    const palm=tag(new THREE.Mesh(pg,LP_GLOVE),'palm');palm.position.z=0.005;pgp.add(palm);}
-  // the pad under the thumb, and the knuckles under the leather
-  {const pad=tag(new THREE.Mesh(new THREE.SphereGeometry(1,12,8),LP_GLOVE),'palm');pad.scale.set(0.02,0.011,0.03);pad.position.set(-0.025*s,-0.008,0.017);pad.rotation.y=0.3*s;pgp.add(pad);}
-  const fingers=[],xs=[-0.029,-0.0095,0.0095,0.028],lens=[0.08,0.088,0.082,0.064];
-  for(let f=0;f<4;f++){const k=new THREE.Mesh(new THREE.SphereGeometry(0.0082,10,6),LP_GLOVE);k.scale.set(1.05,0.75,0.9);k.position.set(xs[f]*s,0.009,-0.036);tag(k,'palm');pgp.add(k);}
-  gmerge(pgp);pgp.traverse(o=>{if(o.isMesh)o.userData.hp='palm';});
-  // the strap round the wrist
-  {const st=tag(new THREE.Mesh(tubeZ(0.027,0.043,0.0356,0.0166,0.0352,0.0164,18,1,false),LP_GLOVE2),'strap');g.add(st);}
-  // fingers: three round segments each; the first in leather, the others bare, a nail on the last one
-  const chain=(parent,len,rad,thumb)=>{const segs=[];let par=parent;const L=[len*0.42,len*0.32,len*0.26];
-    for(let k=0;k<3;k++){const sg=new THREE.Group();sg.position.z=k?-L[k-1]:0;par.add(sg);
-      const gl=k===0,r0=rad*(1-k*0.08)+(gl?0.0011:0),r1=rad*(1-(k+1)*0.08)+(gl?0.0011:0),last=k===2,len2=last?L[k]-r1*0.9:L[k];
-      const sm=tag(new THREE.Mesh(capsuleZ(len2,r0,r1,10,1.06,0.9),gl?LP_GLOVE:LP_SKIN),'f'+k);sg.add(sm);
-      segs.push(sg);par=sg;}return segs;};
-  for(let f=0;f<4;f++){const base=new THREE.Group();base.position.set(xs[f]*s,0,-0.04);g.add(base);fingers.push({segs:chain(base,lens[f],0.0082),trig:f===0});}
-  const tb=new THREE.Group();tb.position.set(-0.043*s,-0.006,0.005);tb.rotation.y=0.75*s;g.add(tb);const thumb=chain(tb,0.07,0.0095,true);
-  // forearm: the hoodie sleeve, round, a little bigger toward the elbow, bunched with a few folds near the cuff
+  // gloved palm + wrist strap
+  const palm=new THREE.Mesh(box(0.084,0.03,0.094),LP_GLOVE);palm.position.z=0.005;g.add(palm);palm.userData.hp='palm';
+  const strap=new THREE.Mesh(box(0.088,0.034,0.022),LP_GLOVE2);strap.position.z=0.045;g.add(strap);strap.userData.hp='strap';
+  const fingers=[],xs=[-0.03,-0.01,0.01,0.03],lens=[0.082,0.09,0.084,0.066];
+  // fingers: the glove covers the first bone, the rest is bare skin (fingerless gloves)
+  const chain=(parent,len,rad)=>{const segs=[];let par=parent;const L=[len*0.42,len*0.32,len*0.26];for(let k=0;k<3;k++){const sg=new THREE.Group();sg.position.z=k?-L[k-1]:0;par.add(sg);
+      const gm=box(rad*2-k*0.002+(k?0:0.003),rad*1.8-k*0.002+(k?0:0.003),L[k]);gm.translate(0,0,-L[k]/2);const sm=new THREE.Mesh(gm,k===0?LP_GLOVE:LP_SKIN);sm.userData.hp='f'+k;sg.add(sm);segs.push(sg);par=sg;}return segs;};
+  for(let f=0;f<4;f++){const base=new THREE.Group();base.position.set(xs[f]*s,0,-0.04);g.add(base);fingers.push({segs:chain(base,lens[f],0.0085),trig:f===0});}
+  const tb=new THREE.Group();tb.position.set(-0.045*s,-0.006,0.005);tb.rotation.y=0.75*s;g.add(tb);const thumb=chain(tb,0.07,0.0095);
+  // forearm: one straight block from the wrist to the elbow, a little wider toward the elbow
   const a=new V3(0,-0.012,0.05),b=new V3(0,-0.035,0.3),len=a.distanceTo(b),dir=b.clone().sub(a).normalize();
-  const fold=(t,ang)=>t<0.5?0.028*Math.sin(t*34+ang*2)*(0.5-t)/0.5:0.008*Math.sin(t*11+ang*3);
-  const arm=new THREE.Mesh(tubeZ(0.034,len,0.032,0.029,0.039,0.036,16,10,false,fold),LP_SHIRT);
-  const cuff=new THREE.Mesh(tubeZ(0.016,0.04,0.0318,0.0288,0.0326,0.0296,16,2,true,(t,ang)=>0.012*Math.cos(ang*16)),LP_SHIRT);   // the cuff (ribbed); your wrist goes into it
-  const elbow=new THREE.Mesh(new THREE.SphereGeometry(1,12,9),LP_SHIRT);elbow.scale.set(0.039,0.037,0.042);elbow.position.z=len+0.016;
+  const fg=box(0.05,0.056,len);fg.translate(0,0,len/2);{const pa=fg.attributes.position;for(let i=0;i<pa.count;i++){const t=pa.getZ(i)/len;pa.setX(i,pa.getX(i)*(1+0.18*t));pa.setY(i,pa.getY(i)*(1+0.14*t));}fg.computeVertexNormals();}
+  const arm=new THREE.Mesh(fg,LP_SLEEVE);   // the hoodie sleeve
+  // the elbow end of the forearm (the upper arm, with the t-shirt sleeve, is part of the body)
+  const elbow=new THREE.Mesh(box(0.06,0.064,0.05),LP_SKIN);elbow.position.z=len+0.02;
   const tip=new THREE.Object3D();tip.position.z=-lens[0]*0.26;fingers[0].segs[2].add(tip);
   const armG=new THREE.Group();armG.position.copy(a);armG.quaternion.setFromUnitVectors(new V3(0,0,1),dir);root.add(armG);
-  for(const o of [arm,cuff,elbow])armG.add(o);gmerge(armG);
+  for(const o of [arm,elbow])armG.add(o);
   root.userData={fingers,thumb,s,grip:0,trig:0,tip,point:0,armG,foreLen:len,dir0:dir.clone(),armLen:len+0.045,fit:1};if(typeof handStyle==='function')handStyle(root);return root;}
 // ---------- your body (VR) ----------
 // Low-poly like the hands: grey t-shirt, dark trousers, brown boots. It hangs from your head: the neck sits just behind and
@@ -2972,14 +2965,14 @@ const BODY=(()=>{const g=new THREE.Group();g.visible=false;rig.add(g);
       for(let k=0;k<4;k++){const l=M(new THREE.BoxGeometry(0.058,0.005,0.009),LP_SOLE,boot);l.position.set(0,[0.0695,0.0565,0.0452,0.0357][k],-0.005-k*0.02);l.rotation.x=-0.5;}
       ball(0.05,0.016,0.035,LP_BOOT2,boot).position.set(0,0.064,0.05);gmerge(boot);}   // the padded collar at the back
     return {s,thigh,knee,shin,boot,hip:new V3(),k:new V3(),f:new V3()};});
-  // upper arm: elbow at z 0, shoulder at z 1, all hoodie sleeve; a round elbow and shoulder
-  const arms=[-1,1].map(s=>{const up=grp();M(tubeZ(-0.02,1.04,0.041,0.043,0.047,0.049,14,1,false),LP_SHIRT,up);
-    const elbow=grp();ball(0.044,0.045,0.046,LP_SHIRT,elbow);const shoulder=grp();ball(0.056,0.054,0.062,LP_SHIRT,shoulder);
+  // upper arm: elbow at z 0, shoulder at z 1, all hoodie sleeve; blocks, like the hands (the old ones)
+  const arms=[-1,1].map(s=>{const up=grp();{const ug=box(0.084,0.088,1.06);ug.translate(0,0,0.51);M(ug,LP_SLEEVE,up);}
+    const elbow=grp();M(box(0.09,0.092,0.092),LP_SLEEVE,elbow);const shoulder=grp();M(box(0.1,0.1,0.11),LP_SLEEVE,shoulder);
     return {s,up,elbow,shoulder,sh:new V3()};});
   return {g,torso,hips,legs,arms,on:false,init:false,yaw:0,es:0,k:1,ph:0,spd:0,mdir:new V3(0,0,-1),prev:null,f:new V3(),r:new V3(),S0:new V3(),chestL:new V3(),bagL:new V3()};})();
 const toWorld=v=>v.clone().applyQuaternion(rig.quaternion).add(rig.position);   // rig space to world, right now (even if the rig moved this frame)
 function rigYaw(){const f=new V3(0,0,-1).applyQuaternion(rig.quaternion);return Math.atan2(-f.x,-f.z);}
-function bodyStep(dt){const B=BODY;B.on=XR_ON();B.g.visible=B.on;if(!B.on)return;
+function bodyStep(dt){const B=BODY;LP_SLEEVE.color.copy(LP_SHIRT.color);B.on=XR_ON();B.g.visible=B.on;if(!B.on)return;
   const E=camera.position,qh=camera.quaternion,UP=new V3(0,1,0);
   // how tall you stand: the highest your eyes have been (sizes the body)
   B.es=clamp(Math.max(B.es,E.y),1.3,2.05);const k=B.k=B.es/1.62;
@@ -8011,7 +8004,7 @@ function tsLimb(body,at,yaw,bone,L1,L2,knife){const M=tsMats(),sh=new THREE.Grou
     el.add(seg(0.011,0.0075,L2,M.black));{const k=knob(0.0095,M.black);k.position.x=L2;el.add(k);}
     const ts=seg(0.007,0.0022,0.22,M.black);ts.rotation.z=-0.45;hand.add(ts);}
   audMerge(sh);audMerge(el);audMerge(hand);
-  return {sh,el,hand,yaw,bone,L1,L2,at:at.clone(),s:Math.sign(at.x)||1,front:bone};}
+  return {sh,el,hand,yaw,bone,L1,L2,at:at.clone(),s:Math.sign(at.x)||1,front:bone,kn:!!knife};}
 ETYPE.crawler.build=function(E){const g=E.g,M=tsMats();
   const body=new THREE.Group();body.position.y=0.5;g.add(body);
   // the heap
@@ -8035,7 +8028,7 @@ ETYPE.crawler.build=function(E){const g=E.g,M=tsMats();
    const pm=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.014,10),M.brass);pm.position.y=0.45;sw.add(pm);audMerge(sw);}
   // the skulls: a big one in front for a face (its jaw works), two smaller ones half buried above it
   const neck=new THREE.Group();neck.position.set(0,-0.02,0.3);body.add(neck);const big=tsSkull(1.2);big.g.position.set(0,0.02,0.02);big.g.rotation.x=0.18;neck.add(big.g);const head=big.g;
-  for(const [x,y,z,ry,s] of [[-0.12,0.2,0.2,-0.35,0.78],[0.11,0.22,0.17,0.3,0.74]]){const k=tsSkull(s);k.g.position.set(x,y,z);k.g.rotation.set(0.25,ry,0);k.jaw.rotation.x=0.15;body.add(k.g);}
+  const sks=[];for(const [x,y,z,ry,s] of [[-0.12,0.2,0.2,-0.35,0.78],[0.11,0.22,0.17,0.3,0.74]]){const k=tsSkull(s);k.g.position.set(x,y,z);k.g.rotation.set(0.25,ry,0);k.jaw.rotation.x=0.15;body.add(k.g);sks.push(k.g);}
   // the legs: four bony arms in front (the outer two hold knives), four long black legs behind
   const limbs=[];const L=(x,y,z,yaw,bone,L1,L2,kn,ph)=>{const l=tsLimb(body,new V3(x,y,z),yaw,bone,L1,L2,kn);l.ph=ph;limbs.push(l);return l;};
   L(0.12,-0.1,0.26,0.42,true,0.32,0.72,false,0);L(-0.12,-0.1,0.26,-0.42,true,0.32,0.72,false,Math.PI);
@@ -8044,7 +8037,7 @@ ETYPE.crawler.build=function(E){const g=E.g,M=tsMats();
   L(0.22,-0.04,-0.24,2.4,false,0.44,0.92,false,Math.PI);L(-0.22,-0.04,-0.24,-2.4,false,0.44,0.92,false,0);
   for(const l of limbs){l.a0=l.bone?0.85:0.86;l.fy=l.bone?0:0.09;}   // how high each upper part rises when it's standing; how far off the ground its joint stays
   for(const o of body.children)if(o.isMesh&&Array.isArray(o.material))o.userData.keep=true;audMerge(body);
-  Object.assign(E,{body,neck,head,jaw:big.jaw,limbs,tw:new V3(),twT:0,cl:null,clT:1+rnd(),clCool:2+rnd()*3});};
+  Object.assign(E,{body,neck,head,jaw:big.jaw,limbs,sk0:sks[0],sk1:sks[1],tw:new V3(),twT:0,cl:null,clT:1+rnd(),clCool:2+rnd()*3});};
 Object.assign(ETYPE.crawler,{height:0.95,cy:0.5,eye:0.5,stride:3.2});
 // a pose for one leg: lifted u (0..1) and swung forward a; the knee is worked out so the foot reaches the ground (or a little above it)
 function tsLeg(l,bodyY,swing,lift,dt,E,k){const ay=l.at.y+bodyY,a=l.a0+0.28*lift+(k||0),ey=ay+l.L1*Math.sin(a),fy=(l.fy||0)+lift*0.1,s=clamp((fy-ey)/l.L2,-1,1),g=a-Math.asin(s);
@@ -8057,6 +8050,7 @@ ETYPE.crawler.anim=function(E,dt,c){const T=E.T,t=E.t;
       E.limbs.forEach((l,i)=>{const tw=D>1&&D<14?spr(E,'dl'+i,0,dt,40,4):0;l.sh.rotation.set(0,l.yaw-Math.PI/2,l.a0+0.6*k+tw);l.el.rotation.z=-(1.6+0.9*k);l.hand.rotation.z=-0.8*k;});
       if(D>1&&D<14&&rnd()<dt*1.2){const s=E.sp['dl'+Math.floor(rnd()*8)];if(s)s.v+=10*(rnd()<0.5?1:-1);}E.jaw.rotation.x=0.55;}
     return;}
+  if((PIN.on&&PIN.E===E)||E.tsKill){tsPinPose(E,dt);return;}
   const bl=1-Math.exp(-dt/0.12);E.chaseW+=((E.state==='chase'?1:0)-E.chaseW)*bl;E.alertW+=((E.alertT>0?1:0)-E.alertW)*(1-Math.exp(-dt/0.07));
   const mv=Math.min(1,E.speed/1.5),ph=E.walk,al=E.alertW,stag=E.stag>0?Math.min(1,E.stag/0.25):0,q=E.atk>0?1-E.atk/T.atkT:-1,rear=q>=0&&q<0.45,stab=q>=0.45&&q<0.8,back=E.fleeT>0;
   // the heap bobs and rolls as it walks; it rears up to hiss and to strike
@@ -8092,12 +8086,18 @@ function tsStartWall(E,F){const out=E.pos.clone().addScaledVector(F.n,0.35),ceil
   const C=tsNew(E,'wall',F.n.clone(),c,new V3(0,1,0));C.F=F;C.ceil=(ceil!=null&&ceil<=F.w.y1+0.4)?ceil:null;C.top=Math.min(F.w.y1,C.ceil!=null?C.ceil:F.w.y1);hiss(0.8);skitter(1);}
 function tsStartCeil(E,ceil){const C=tsNew(E,'ceil',new V3(0,-1,0),new V3(E.pos.x,ceil-0.5,E.pos.z),new V3(Math.sin(E.yaw),0,Math.cos(E.yaw)));C.ceil=ceil;C.lurk=true;C.off.set(0,0,0);
   C.q.copy(tsBasis(C.n,C.fw));}
-function tsDrop(E,at){const C=E.cl;if(!C||C.mode==='drop')return;C.mode='drop';C.v=new V3();
-  if(at){const dx=at.x-C.c.x,dz=at.z-C.c.z,dl=Math.hypot(dx,dz);if(dl>0.05){const s=Math.min(3.2,dl*1.6);C.v.set(dx/dl*s,0,dz/dl*s);}}
-  if(C.n.y>-0.5&&C.n.y<0.5)C.v.addScaledVector(C.n,1.3);hiss(1.2);skitter(1);}
-function tsLand(E,gy){const C=E.cl;E.pos.set(C.c.x,gy,C.c.z);E.cl=null;E.clCool=6+rnd()*5;
+function tsDrop(E,at){const C=E.cl;if(!C||C.mode==='drop')return;C.mode='drop';C.v=new V3();C.atk=!!at;const wall=C.n.y>-0.5&&C.n.y<0.5;
+  if(at){// at you: the jump that lands it where you'll be (a little ahead of you if you're moving), never back into the wall
+    const vy0=wall?1.4:0,H=Math.max(0.2,C.c.y-0.5-at.y),tf=(vy0+Math.sqrt(vy0*vy0+19.6*H))/9.8,pv=E.pv&&E.pv.v;
+    let dx=at.x+(pv?pv.x*tf*0.6:0)-C.c.x,dz=at.z+(pv?pv.z*tf*0.6:0)-C.c.z;if(wall){const o=dx*C.n.x+dz*C.n.z;if(o<0.35){dx+=C.n.x*(0.35-o);dz+=C.n.z*(0.35-o);}}
+    const dl=Math.hypot(dx,dz),sp=Math.min(4.5,dl/tf);C.v.set(dl>0.02?dx/dl*sp:0,vy0,dl>0.02?dz/dl*sp:0);}
+  else if(wall)C.v.addScaledVector(C.n,1.3);
+  hiss(1.2);skitter(1);}
+// it can take you down now: you're up and about, nothing else is on you, and you've had a moment since the last one
+function tsPinOK(E){return !PIN.on&&!P.dead&&state==='play'&&!E.dead&&performance.now()-(PIN.endT||-1e9)>3500;}
+function tsLand(E,gy){const C=E.cl,missed=C.atk;E.pos.set(C.c.x,gy,C.c.z);E.cl=null;E.clCool=6+rnd()*5;
   const d=Math.hypot(P.pos.x-E.pos.x,P.pos.z-E.pos.z);E.yaw=Math.atan2(P.pos.x-E.pos.x,P.pos.z-E.pos.z);E.g.quaternion.identity();E.g.rotation.set(0,E.yaw,0);E.g.position.copy(E.pos);
-  E.state='chase';E.aware=2;E.seenT=0;E.lastSeen.copy(P.pos);E.speed=0;if(d<1.6&&E.atk<=0){E.atk=E.T.atkT*0.75;hiss(1);}else E.alertT=0.25;skitter(1);thudAt(E.pos,0.6);}
+  E.state='chase';E.aware=2;E.seenT=0;E.lastSeen.copy(P.pos);E.speed=0;if(missed){E.stag=0.55;hiss(1.3);}else if(d<1.6&&E.atk<=0){E.atk=E.T.atkT*0.75;hiss(1);}else E.alertT=0.25;skitter(1);thudAt(E.pos,0.6);}   // jumped at you and missed: it hits the floor hard
 function thudAt(p,v){if(!ac)return;const t=now();tone(t,70,0.25,0.12*v,'sine',40);nz(t,0.15,600,1,0.1*v);}
 // one step of climbing. Returns false once it's back on the floor (then the usual ground behaviour takes over)
 function tsClimb(E,dt,d,head){const C=E.cl,T=E.T;C.t+=dt;
@@ -8131,7 +8131,11 @@ function tsClimb(E,dt,d,head){const C=E.cl,T=E.T;C.t+=dt;
       if(C.stuck>1.4&&hd<4)tsDrop(E,P.pos);else if(C.stuck>3)tsDrop(E,null);}}
   if(C.mode==='drop'){C.v.y-=9.8*dt;C.c.addScaledVector(C.v,dt);if(tsInWall(C.c.x,C.c.y,C.c.z,0.25)){C.c.x-=C.v.x*dt;C.c.z-=C.v.z*dt;C.v.x=C.v.z=0;}
     C.n.lerp(_tsUp,Math.min(1,dt*7)).normalize();if(hd>0.05)C.fw.set(hx/hd,0,hz/hd);
-    const gy=groundAt(C.c.x,C.c.z,C.c.y+0.2);if(C.c.y-0.5*Math.max(0.3,C.n.y)<=gy+0.01){tsLand(E,gy);return false;}}
+    // coming down on you: it takes you down with it
+    if(C.atk&&tsPinOK(E)){const hh=playerHead(_tsW);if(Math.hypot(hh.x-C.c.x,hh.z-C.c.z)<0.6&&C.c.y<hh.y+0.4&&C.c.y>P.pos.y+0.25){E.cl=null;pinStart(E);return true;}}
+    const gy=groundAt(C.c.x,C.c.z,C.c.y+0.2);if(C.c.y-0.5*Math.max(0.3,C.n.y)<=gy+0.01){
+      if(C.atk&&tsPinOK(E)&&hd<1.15&&Math.abs(P.pos.y-gy)<0.8){E.pos.set(C.c.x,gy,C.c.z);E.cl=null;pinStart(E);return true;}   // landed right by you: straight onto you
+      tsLand(E,gy);return false;}}
   // where it is: feet on the surface, the middle of its body half a metre off it
   C.sp+=((move?sp:0)-C.sp)*Math.min(1,dt*8);E.speed=C.sp;E.walk+=dt*E.speed*T.stride;
   C.q.slerp(tsBasis(C.n,C.fw),Math.min(1,dt*(C.mode==='drop'?9:7)));C.off.multiplyScalar(Math.exp(-dt*7));
@@ -8143,7 +8147,11 @@ function tsClimb(E,dt,d,head){const C=E.cl,T=E.T;C.t+=dt;
 // hooked into the crawler: some start up on the ceiling; on the floor it now and then goes for a wall (more when you're
 // far off, most of all when it's backing away after a bite); hurt badly up there and it falls; killed up there, it drops
 {const T=ETYPE.crawler,P0=T.pre;
-  T.pre=function(E,dt,d,head,same){if(E.cl)return tsClimb(E,dt,d,head);
+  T.pre=function(E,dt,d,head,same){tsTrack(E,dt);
+    if(PIN.on&&PIN.E===E){E.g.position.copy(E.pos);E.g.quaternion.identity();E.g.rotation.set(0,E.yaw,0);T.anim(E,dt,{d});return true;}   // the struggle runs it (pinStep)
+    if(E.tsKill){if(P.dead){E.g.position.copy(E.pos);T.anim(E,dt,{d});return true;}E.tsKill=false;E.tsFace=null;}
+    if(E.tsTh)return tsThrown(E,dt,d);
+    if(E.cl)return tsClimb(E,dt,d,head);
     if(E.clStart===undefined){E.clStart=true;const c=tsCeil(E.pos.x,E.pos.z,E.pos.y);if(c!=null&&c-E.pos.y<3.6&&c-E.pos.y>1.9&&rnd()<0.5){tsStartCeil(E,c);return tsClimb(E,dt,d,head);}}
     if(P0&&P0.call(this,E,dt,d,head,same))return true;
     // making for a wall it means to go up: straight there, then up
@@ -8159,9 +8167,73 @@ function tsClimb(E,dt,d,head){const C=E.cl,T=E.T;C.t+=dt;
       else if(E.state==='chase'&&d>4&&rnd()<0.09){const F=tsFace(E,4.5);if(F){const p=E.pos.clone();if(F.ax==='x')p.x=F.c+F.sd*0.55;else p.z=F.c+F.sd*0.55;
         if(tsCeil(p.x,p.z,E.pos.y)!=null&&los(_tsV.set(E.pos.x,E.pos.y+0.4,E.pos.z),_tsV2.set(p.x,E.pos.y+0.4,p.z)))E.goWall={F,p,t:0};}}}
     return false;};
-  const H0=T.onHurt;T.onHurt=function(E){if(H0)H0(E);if(E.cl&&E.cl.mode!=='drop'&&(rnd()<0.45||E.hp<E.T.hp*0.5)){tsDrop(E,null);E.stag=0.3;}};
-  const D0=T.onDie;T.onDie=function(E){if(D0)D0(E);if(E.cl){E.clDead={vy:E.cl.mode==='drop'?E.cl.v.y:0};E.pos.copy(E.cl.c);E.pos.y-=0.5;E.cl=null;}};
-  const R0=T.reset;T.reset=function(E){if(R0)R0(E);E.cl=null;E.clDead=null;E.goWall=null;E.clStart=undefined;E.clCool=3;E.g.quaternion.identity();E.g.rotation.set(0,E.yaw,0);};}
+  const H0=T.onHurt;T.onHurt=function(E){if(H0)H0(E);if(PIN.E===E)E.rec=1;if(E.cl&&E.cl.mode!=='drop'&&(rnd()<0.45||E.hp<E.T.hp*0.5)){tsDrop(E,null);E.stag=0.3;}};
+  const D0=T.onDie;T.onDie=function(E){if(D0)D0(E);if(PIN.E===E)pinWin(true);if(E.cl){E.clDead={vy:E.cl.mode==='drop'?E.cl.v.y:0};E.pos.copy(E.cl.c);E.pos.y-=0.5;E.cl=null;}};
+  const R0=T.reset;T.reset=function(E){if(R0)R0(E);if(PIN.E===E)pinEnd();E.tsTh=null;E.tsKill=false;E.tsFace=null;E.jab=null;E.pv=null;E.cl=null;E.clDead=null;E.goWall=null;E.clStart=undefined;E.clCool=3;E.g.quaternion.identity();E.g.rotation.set(0,E.yaw,0);};}
+
+// ---------- on top of you: the struggle, like the patient's (punch the yellow spots) ----------
+// It comes down on you and pins you on your back: the heap on your chest, the big skull in your face, the two plain bony
+// arms planted either side of your head, the knife arms up, blades turned on you. Miss a spot and it jabs a knife at you;
+// miss three and it drives both in. Land four and you throw it off: it goes over onto its back, legs going, rights itself
+// and runs.
+const _tsW=new V3(),_tsL=new V3(),_tsL2=new V3(),_tsL3=new V3(),_tsR=new V3(),_tsU=new V3(),_tsF=new V3();
+// where you're going (for aiming its jumps): your speed, smoothed
+function tsTrack(E,dt){if(!(dt>0))return;const V=E.pv||(E.pv={p:P.pos.clone(),v:new V3()});const vx=(P.pos.x-V.p.x)/dt,vz=(P.pos.z-V.p.z)/dt;
+  if(Math.abs(vx)<7&&Math.abs(vz)<7){const k=Math.min(1,dt*5);V.v.x+=(vx-V.v.x)*k;V.v.z+=(vz-V.v.z)*k;}V.p.copy(P.pos);}
+// one limb's hand to a point in its body's space: two bones in the limb's own upright plane, the elbow up or down.
+function tsIK(l,tgt,up){const v=_tsL3.copy(tgt).sub(l.at),hd=Math.hypot(v.x,v.z),yw=Math.atan2(v.x,v.z),L1=l.L1,L2=l.L2;
+  const D=clamp(Math.hypot(hd,v.y),Math.abs(L2-L1)+0.02,L1+L2-0.005),ph=Math.atan2(v.y,hd),al=Math.acos(clamp((L1*L1+D*D-L2*L2)/(2*L1*D),-1,1)),a=ph+(up?al:-al);
+  const ex=L1*Math.cos(a),ey=L1*Math.sin(a),b=Math.atan2(D*Math.sin(ph)-ey,D*Math.cos(ph)-ex);
+  l.sh.rotation.set(0,yw-Math.PI/2,a);l.el.rotation.z=b-a;l.hand.rotation.z=-b;return {yw,b,hx:ex+L2*Math.cos(b),hy:ey+L2*Math.sin(b)};}
+function tsPinPose(E,dt){const t=E.t,push=E.push||0,kill=!!E.tsKill,rec=E.rec=Math.max(0,(E.rec||0)-dt*3);
+  const bite=kill?1:(PIN.on&&PIN.E===E&&PIN.bite>=0)?Math.min(1,PIN.bite/0.3):0;if(E.jab){E.jab.t+=dt;if(E.jab.t>0.5)E.jab=null;}
+  // the heap: down on your chest, shoving closer as you miss, rocking back when you land one
+  const sh=Math.sin(t*23)*0.008+Math.sin(t*37)*0.006;
+  E.body.position.set(0,spr(E,'by',0.4-0.04*push+0.06*rec+sh,dt,260,18),spr(E,'bz',0.05*push-0.12*rec+0.08*bite,dt,260,18));
+  E.body.rotation.set(spr(E,'bx',0.32+0.1*push-0.34*rec+0.1*bite,dt,260,18),0.05*Math.sin(t*2.6),0.04*Math.sin(t*4.3));
+  E.g.updateMatrixWorld(true);
+  const F=kill&&E.tsFace?_tsF.copy(E.tsFace):playerHead(_tsF),fl=E.body.worldToLocal(_tsL2.copy(F)).clone();   // your face, in the world and in its body's space
+  const Y=E.yaw,u=_tsU.set(Math.sin(Y),0,Math.cos(Y)),r=_tsR.set(Math.cos(Y),0,-Math.sin(Y)),fy=E.pos.y;   // u: from it toward you; r: its right
+  E.limbs.forEach((l,i)=>{const s=l.s;
+    if(l.bone&&!l.kn){// the plain arms: hands flat on the floor either side of your head
+      const w=_tsW.copy(F).addScaledVector(r,s*0.3).addScaledVector(u,0.04);w.y=fy+0.03;tsIK(l,E.body.worldToLocal(_tsL.copy(w)),true);return;}
+    if(l.kn){// the knife arms: up either side of you; a jab past your face when you miss; both driven in at the end
+      const w=_tsW.copy(E.g.position).addScaledVector(u,0.3+0.06*push).addScaledVector(r,s*0.5);w.y=fy+0.74+0.03*Math.sin(t*7+s);
+      const J=E.jab&&E.jab.s===s?E.jab:null;let k=0;if(J){const q=J.t/0.5;k=q<0.22?easeIO(q/0.22):q<0.4?1:Math.max(0,1-(q-0.4)/0.6);}
+      if(bite>0)k=Math.max(k,bite*bite);
+      if(k>0){const tw=_tsL.copy(F).addScaledVector(u,bite>0?-0.08:-0.33).addScaledVector(r,s*(bite>0?0.05:0.14));tw.y+=bite>0?-0.12:0.03;w.lerp(tw,k);}
+      const q=tsIK(l,E.body.worldToLocal(_tsL.copy(w)),false),hp=_tsL3.set(Math.sin(q.yw)*q.hx,q.hy,Math.cos(q.yw)*q.hx).add(l.at);
+      const dh=(fl.x-hp.x)*Math.sin(q.yw)+(fl.z-hp.z)*Math.cos(q.yw);l.hand.rotation.z=Math.atan2(fl.y-hp.y,dh)-q.b;return;}   // the blade turned on your face
+    tsLeg(l,E.body.position.y,s*0.12+0.08*Math.sin(t*5+i),0,dt,E,0.08);});   // the black legs: planted wide, kneading
+  // the big skull stares into your face; jerks back when you hit it; the jaw chatters, gapes when it stabs
+  E.head.lookAt(F);E.head.rotateX(-0.35*rec+(rnd()-0.5)*0.05);E.head.rotateY((rnd()-0.5)*0.06);
+  E.jaw.rotation.x=spr(E,'jw',bite>0?0.9:0.2+0.45*Math.max(0,Math.sin(t*15)),dt,400,14);}
+// thrown off you: over onto its back, legs going, then it rolls back over and runs
+function tsThrown(E,dt,d){const S=E.tsTh;S.t+=dt;
+  if(!S.land){S.v.y-=9.8*dt;const nx=E.pos.x+S.v.x*dt,nz=E.pos.z+S.v.z*dt;if(!tsInWall(nx,E.pos.y+0.45,nz,0.3)){E.pos.x=nx;E.pos.z=nz;}else{S.v.x*=-0.25;S.v.z*=-0.25;}
+    E.pos.y+=S.v.y*dt;const gy=groundAt(E.pos.x,E.pos.z,E.pos.y+0.6);if(S.v.y<0&&E.pos.y<=gy){E.pos.y=gy;S.land=true;S.lt=0;thudAt(E.pos,1);skitter(0.8);}}
+  else S.lt+=dt;
+  const k=S.land?(S.lt<1.6?1:1-easeIO(clamp((S.lt-1.6)/0.4,0,1))):easeIO(clamp(S.t/0.4,0,1));
+  E.g.position.copy(E.pos);E.g.quaternion.identity();E.g.rotation.set(0,E.yaw,0);E.speed=0;
+  E.body.position.set(0,0.5-0.12*k,0);E.body.rotation.set(0,0,Math.PI*k*S.spin);
+  E.limbs.forEach((l,i)=>{const w=Math.sin(E.t*(13+i*1.3)+i*1.7)*k;l.sh.rotation.set(0,l.yaw-Math.PI/2+0.3*w,l.a0+0.6*k+0.3*w);l.el.rotation.z=-(1.6+0.9*k)+0.35*w;l.hand.rotation.z=-0.8*k;});
+  E.head.rotation.set(0.18+(rnd()-0.5)*0.25*k,(rnd()-0.5)*0.35*k,0);E.jaw.rotation.x=0.45+0.3*Math.sin(E.t*21);
+  if(S.land&&S.lt>2.0){E.tsTh=null;E.sp={};E.state='chase';E.aware=2;E.seenT=0;E.lastSeen.copy(P.pos);E.fleeT=1.6+rnd()*0.8;E.clCool=2+rnd()*2;E.clT=0;E.alertT=0.3;hiss(1.2);skitter(1);}
+  return true;}
+ETYPE.crawler.pin={
+  // where the yellow spots come up: the big skull (brow, both eye holes, teeth), the two small skulls, the heap either side
+  at:[['head',0,0.065,0.088],['head',-0.031,0.012,0.094],['head',0.031,0.012,0.094],['head',0,-0.062,0.092],['sk0',0,0.03,0.088],['sk1',0,0.03,0.088],['body',-0.2,0.06,0.32],['body',0.2,0.06,0.32]],
+  start(E,ld,h){E.cl=null;E.goWall=null;E.tsTh=null;E.tsKill=false;E.jab=null;E.atk=0;E.stag=0;E.alertT=0;E.fleeT=0;E.speed=0;E.state='chase';E.aware=2;
+    // on your chest, facing you (pulled in closer if there's a wall there)
+    let D=0.78;for(const dd of [0.78,0.62,0.5]){D=dd;if(!tsInWall(h.x+ld.x*dd,PIN.fy+0.4,h.z+ld.z*dd,0.22))break;}
+    E.pos.set(h.x+ld.x*D,PIN.fy,h.z+ld.z*D);E.yaw=Math.atan2(-ld.x,-ld.z);E.g.quaternion.identity();E.g.rotation.set(0,E.yaw,0);E.g.position.copy(E.pos);E.sp={};thudAt(E.pos,1.2);},
+  cry(E){hiss(1.7);skitter(1);},
+  msg(E){sms('',P.flags.pin_help_ts?'Punch the yellow spots!':'It\'s on top of you! PUNCH THE YELLOW SPOTS to throw it off. Four hits, or it stabs you.',true);P.flags.pin_help_ts=1;},
+  hit(E){hiss(1.1);if(ac){const t=now();nz(t,0.05,2300,3,0.3);}},
+  miss(E){E.jab={s:rnd()<0.5?1:-1,t:0};hiss(0.9);if(ac){const t=now();nz(t+0.06,0.1,3400,1.5,0.25);}},
+  bite(E){E.tsKill=true;E.tsFace=playerHead(new V3());hiss(1.6);if(ac){const t=now();nz(t,0.18,420,0.8,0.7);nz(t+0.04,0.12,1900,2,0.4);nz(t+0.09,0.22,300,0.7,0.5);}},
+  win(E){const a=_tsW.set(E.pos.x-P.pos.x,0,E.pos.z-P.pos.z);if(a.lengthSq()<1e-4)a.set(-Math.sin(E.yaw),0,-Math.cos(E.yaw));a.normalize();
+    E.tsTh={t:0,v:new V3(a.x*3.2,2.4,a.z*3.2),land:false,lt:0,spin:rnd()<0.5?1:-1};E.jab=null;hiss(1.8);skitter(1);}};
 
 // ===== dying: you go down like everything else does =====
 // U89. When you die your body drops as a ragdoll (the same physics the monsters fall with) and your view goes down with
@@ -8188,16 +8260,21 @@ function pdLid(t){const K=PD_LIDS;if(t<=0)return K[0][1];for(let i=1;i<K.length;
 // your head against the floor or a wall
 function pdTouch(q,R){if(q.gy>-50&&q.p.y<=q.gy+q.r+0.015)return true;const p=q.p,r=q.r+0.015;
   for(const w of R.walls){const dx=Math.max(w.x0-p.x,0,p.x-w.x1),dy=Math.max(w.y0-p.y,0,p.y-w.y1),dz=Math.max(w.z0-p.z,0,p.z-w.z1);if(dx*dx+dy*dy+dz*dz<r*r)return true;}return false;}
-function pdStart(){Object.assign(PD,{on:true,done:false,t:0,hit:false,ht:0,shk:0,beat:0,hid:[]});P.dead=true;state='dying';
+function pdStart(){Object.assign(PD,{on:true,done:false,t:0,hit:false,ht:0,shk:0,beat:0,hid:[]});PD.boss=pdBossNow();P.dead=true;state='dying';
   const look=lookDir(),fl=Math.hypot(look.x,look.z)>1e-3?new V3(look.x,0,look.z).normalize():new V3(0,0,-1),yaw=Math.atan2(fl.x,fl.z);
   // your body, where you're standing, facing where you were looking
   const D={g:new THREE.Group(),T:{},yaw,speed:0,dead:true,deadT:0,t:0,sp:{}};buildYou(D,false,'me',lookPal(false));
-  const feet=P.pos.clone();D.g.position.copy(feet);D.g.rotation.y=yaw;scene.add(D.g);D.g.traverse(o=>{if(o.isMesh)o.castShadow=true;});D.g.updateMatrixWorld(true);
+  const feet=P.pos.clone();D.g.position.copy(feet);D.g.rotation.y=yaw;
+  // pinned on your back when it ends (the patient, the spider): the body starts lying there, head under your eyes
+  const pinned=typeof PIN!=='undefined'&&PIN.on,cp=camera.getWorldPosition(new V3());
+  if(pinned){D.g.rotation.order='YXZ';D.g.rotation.set(-Math.PI/2,yaw,0);D.g.position.set(cp.x+fl.x*1.74,P.pos.y+0.12,cp.z+fl.z*1.74);}
+  scene.add(D.g);D.g.traverse(o=>{if(o.isMesh)o.castShadow=true;});D.g.updateMatrixWorld(true);
   // the blow: away from whatever was closest to you; with nothing near, you just go over backwards
   let src=null,bd=4;for(const E of ENEMIES){if(E.dead)continue;const d=Math.hypot(E.pos.x-P.pos.x,E.pos.z-P.pos.z);if(d<bd){bd=d;src=E;}}
   const dir=src?new V3(P.pos.x-src.pos.x,0,P.pos.z-src.pos.z):fl.clone().negate();if(dir.lengthSq()<1e-6)dir.copy(fl).negate();dir.normalize();dir.y=0.12;
-  ragStart(D,{d:dir,p:feet.clone().add(new V3(0,1.35,0)),f:src?3.4:1.8});const R=D.rag;
-  if(R)for(const g of R.sp.legs)R.P[g.kn].o.addScaledVector(fl,-0.7/60);   // and your knees give
+  if(pinned)ragStart(D,{d:new V3(0,-1,0),p:new V3(cp.x+fl.x*0.45,P.pos.y+0.15,cp.z+fl.z*0.45),f:0.6});
+  else ragStart(D,{d:dir,p:feet.clone().add(new V3(0,1.35,0)),f:src?3.4:1.8});const R=D.rag;
+  if(R&&!pinned)for(const g of R.sp.legs)R.P[g.kn].o.addScaledVector(fl,-0.7/60);   // and your knees give
   D.head.visible=false;PD.D=D;   // you're inside it
   // the view starts where your eyes really are and eases onto your body's head
   D.head.updateWorldMatrix(true,false);const eye=D.head.localToWorld(PD_EYE.clone());PD.off=camera.getWorldPosition(new V3()).sub(eye);
@@ -8254,6 +8331,20 @@ function pdClean(){if(!PD.on)return;PD.on=false;PD.done=false;const D=PD.D;PD.D=
 {const _rs=restart;restart=function(){pdClean();return _rs.apply(this,arguments);};}
 {const _ps=playStep;playStep=function(dt){if(PD.on)pdClean();return _ps(dt);};}   // however you get back into the game, you get back up
 {const _fs=fadeStep;fadeStep=function(dt){_fs(dt);if(PD.on&&state==='dying')pdFrame(dt);};}
+
+// ---------- dying in a boss fight: the whole place starts again ----------
+// (a boss replay from the range, or Anxiety or YOU after you in the story). In a headset the usual rewind only puts you
+// back where you saved and leaves the room as it was; here the level is built again from the tape, so your blood and
+// anything you dropped are gone and every item is back where it was. (On a flat screen the page reloads anyway.)
+function pdBossNow(){try{if(P.flags&&P.flags.replay)return true;return ENEMIES.some(E=>!E.dead&&(E.type==='sawman'||E.type==='double')&&(E.state==='chase'||E.aware>=1||E.atk>0));}catch(e){return false;}}
+{const _r=restart;restart=function(){const boss=PD.boss;PD.boss=false;if(!boss||!XR_ON())return _r.apply(this,arguments);
+  pdClean();unSway();clearScratches();DRUG.k=0;DRUG.hold=0;
+  const B=P.flags&&P.flags.replay&&typeof BOSSES!=='undefined'?BOSSES.find(b=>b.id===P.flags.replay):null,s=B?null:save0();
+  try{if(B)bossSetup(B);else if(s){P.flags=Object.assign({},s.flags);loadChapter(s.ch||1);loadGame(s);}else{const f=P.flags;loadChapter(CH.n);P.flags=f;}}
+  catch(e){showErr(e);return _r.apply(this,arguments);}
+  P.hp=Math.max(P.hp,60);P.vel.set(0,0,0);P.dead=false;P.hurtT=0;
+  const head=playerHead(new V3());rig.position.x+=P.pos.x-head.x;rig.position.z+=P.pos.z-head.z;rig.position.y=P.pos.y;
+  $('#card').style.display='none';state='play';VRT.m.visible=false;vrToast(B?'The fight starts again.':s?'The tape rewinds.':'The page tears. It starts again.',4);P.lastPos.copy(P.pos);};}
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
