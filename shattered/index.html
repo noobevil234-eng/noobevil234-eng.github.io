@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 75 · SMG DETAIL + SLING</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 76 · NEW SMG BARREL</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -3776,7 +3776,7 @@ function supHold(id,s){const k=id+s;if(SUPHOLD[k])return SUPHOLD[k];const D=GUN[
   return SUPHOLD[k]=handInGun(s,D.gc.clone().addScaledVector(X,0.047*s).addScaledVector(Bk,0.004).addScaledVector(U,D.hu-0.014),X.clone().multiplyScalar(s),Bk.clone().negate());}
 function offHold(p,s,g){const D=p.gun.def,sl=p.gun.slide*D.travel;
   if(g.part==='sup')return supHold(p.id,s);
-  if(g.part==='fore')return handInGun(s,new V3(s*0.022,0.04,g.z),new V3(0.3*s,-1,0),new V3(-s,0.2,0));            // under the handguard, fingers round the far side
+  if(g.part==='fore')return handInGun(s,new V3(s*(D.foreX||0.022),D.foreY!=null?D.foreY:0.04,g.z),new V3(0.3*s,-1,0),new V3(-s,0.2,0));            // under the handguard, fingers round the far side
   if(D.kind==='s')return D.offH?D.offH(s,sl):handInGun(s,new V3(s*0.012,-0.056,-0.325+sl),new V3(0.3*s,-1,0),new V3(-s,0.2,0));               // round the shotgun's pump, from underneath
   if(D.kind==='p')return handInGun(s,new V3(s*0.015,0.064,0.024+sl),new V3(0.3*s,1,0),new V3(-s,-0.4,0));             // overhand on the back of the slide
   return handInGun(s,new V3(0.02*s,0.121,0.101+sl),new V3(0,1,0.12),new V3(0,-0.16,-1));}                               // palm on the stock, two fingers hooked over the wings
@@ -6328,11 +6328,11 @@ function pipeMesh(){const g=new THREE.Group();const L=0.56;gcyl(g,0.0172,L,PIPE_
 // the pipe SMG: a long square receiver bent out of sheet steel, a dark lower frame, a thin barrel out of the front,
 // a raked grip full of holes, a long stick magazine full of holes, a ring on top for a sling
 GUN.pipesmg={kind:'r',magId:'smag',noLight:true,cap:24,dmg:15,rate:0.075,auto:true,travel:0.055,kick:0.07,yaw:0.03,climb:0.05,tilt:-0.38,gc:new V3(0,-0.05,0.13),hu:0.012,
-  muzzle:new V3(0,0.084,-0.645),well:new V3(0,0.012,-0.15),rack:[new V3(0,0.13,0.0),new V3(0,0.13,0.045)],fore:[new V3(0,0.084,-0.36),new V3(0,0.084,-0.56)],
-  light:new V3(0,0.084,-0.55),port:new V3(0.026,0.095,-0.075),name:'pipe SMG'};
+  muzzle:new V3(0,0.084,-0.652),well:new V3(0,0.012,-0.15),rack:[new V3(0,0.13,0.0),new V3(0,0.13,0.045)],fore:[new V3(0,0.084,-0.37),new V3(0,0.084,-0.6)],foreY:0.058,foreX:0.014,
+  light:new V3(0,0.084,-0.6),port:new V3(0.026,0.095,-0.075),name:'pipe SMG'};
 MAGOF.smag='r';MAGCAP.smag=24;MAGNAME.smag='pipe SMG magazine';HOLD.smag={p:[0,0,-0.05],r:[-0.4,0,0]};HOLD.pipesmg={p:[0,0,0],r:[0,0,0]};
 const SMG_ST=colMat(0x8e9195,{metalness:0.55,roughness:0.4}),SMG_DK=colMat(0x2a2b2d,{metalness:0.45,roughness:0.55}),SMG_BR=colMat(0x55585c,{metalness:0.7,roughness:0.35}),SMG_H=colMat(0x050505,{roughness:1}),
-  SMG_TB=colMat(0x5c5f63,{metalness:0.7,roughness:0.3}),SMG_SL=colMat(0x111111,{roughness:0.92});
+  SMG_TB=colMat(0x5c5f63,{metalness:0.7,roughness:0.3}),SMG_SL=colMat(0x111111,{roughness:0.92}),SMG_BL=colMat(0x3c3e42,{metalness:0.7,roughness:0.38});
 // the magazine: a long sheet-metal stick with a row of big holes down each side
 function smagBody(par,y0){gbox(par,0.032,0.2,0.04,SMG_DK,0,y0-0.1,0);gbox(par,0.037,0.013,0.046,SMG_DK,0,y0-0.205,0);
   for(let k=0;k<6;k++)for(const s of [-1,1]){const d=new THREE.Mesh(new THREE.CircleGeometry(0.0058,10),SMG_H);d.position.set(s*0.01605,y0-0.03-k*0.029,0.002);d.rotation.y=s*Math.PI/2;par.add(d);}}
@@ -6353,9 +6353,10 @@ function pipeSmgMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(bo
     const bt=new THREE.Mesh(new THREE.CylinderGeometry(0.0098,0.0098,0.003,18),BR);bt.rotation.z=Math.PI/2;bt.position.set(s*0.0262,0.097,0.112);body.add(bt);   // a big round button at the back
     const bi=new THREE.Mesh(new THREE.CylinderGeometry(0.0052,0.0052,0.0034,14),ST);bi.rotation.z=Math.PI/2;bi.position.set(s*0.0266,0.097,0.112);body.add(bi);}
   smgScrew(body,0,0.088,-0.318);
-  // a thick tube out of the front, as long again as the receiver, with the barrel inside it
-  gcyl(body,0.0215,0.33,SMG_TB,0,0.084,-0.476,16);gdisc(body,0.0215,SMG_TB,0,0.084,-0.6411);gdisc(body,0.0075,H,0,0.084,-0.6418);
-  const rg=new THREE.Mesh(new THREE.TorusGeometry(0.0205,0.0018,5,16),SMG_TB);rg.position.set(0,0.084,-0.318);body.add(rg);
+  // the front: a short collar like a big nut, and a long thin barrel out of it
+  gcyl(body,0.0185,0.034,SMG_TB,0,0.084,-0.334,16);{const ch=new THREE.Mesh(new THREE.CylinderGeometry(0.0115,0.0185,0.008,16),SMG_TB);ch.rotation.x=-Math.PI/2;ch.position.set(0,0.084,-0.355);body.add(ch);}
+  for(const z of [-0.322,-0.346]){const r=new THREE.Mesh(new THREE.TorusGeometry(0.0184,0.0012,4,16),H);r.position.set(0,0.084,z);body.add(r);}
+  gcyl(body,0.0085,0.293,SMG_BL,0,0.084,-0.5055,12);gdisc(body,0.0085,SMG_BL,0,0.084,-0.6521);gdisc(body,0.0045,H,0,0.084,-0.6528);
   // the lower frame and the grip: one plate, the trigger guard cut out of it, the grip raked back and full of holes
   {const k=0.38,ax=[Math.sin(k),-Math.cos(k)],pp=[Math.cos(k),Math.sin(k)],T0=[0.117,0.0],hs=[smgSlot(-0.065,0.001,0.062,0.041,0.011)];
     for(const [a2,b2] of [[0.032,-0.012],[0.066,-0.012],[0.1,-0.012],[0.049,0.012],[0.083,0.012],[0.117,0.012]])hs.push(smgHole(T0[0]+a2*ax[0]+b2*pp[0],T0[1]+a2*ax[1]+b2*pp[1],0.0085));
@@ -6365,7 +6366,8 @@ function pipeSmgMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(bo
   gbox(body,0.042,0.05,0.052,DK,0,0.034,-0.15);gbox(body,0.004,0.016,0.012,BR,-0.023,0.022,-0.125);   // the magwell, the release lever
   gbox(body,0.002,0.026,0.062,H,0.0256,0.095,-0.075);gbox(body,0.003,0.017,0.03,BR,0.0262,0.093,-0.07);   // the ejection port and the bolt in it
   // sling loops on the left side (the sling itself hangs off them: see slingFrame)
-  for(const [y,z] of [[0.112,-0.285],[0.1,0.118]]){const lp=new THREE.Mesh(new THREE.TorusGeometry(0.009,0.0022,5,12),BR);lp.rotation.x=Math.PI/2;lp.position.set(-0.031,y,z);body.add(lp);}
+  {const lp=new THREE.Mesh(new THREE.TorusGeometry(0.009,0.0022,5,12),BR);lp.rotation.x=Math.PI/2;lp.position.set(-0.031,0.1,0.118);body.add(lp);}
+  gbox(body,0.034,0.003,0.03,BR,0,0.1225,-0.278);for(const s of [-1,1])gbox(body,0.004,0.014,0.012,BR,s*0.015,0.129,-0.278);gbox(body,0.034,0.004,0.012,BR,0,0.137,-0.278);smgScrew(body,0,0.1245,-0.262).rotation.set(0,0,0);
   gbox(body,0.006,0.002,0.075,H,0,0.1205,0.04);   // the cocking slot
   const slide=new THREE.Group();body.add(slide);const kn=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.009,0.022,10),BR);kn.position.set(0,0.13,0.02);slide.add(kn);
   const lt=new THREE.Group();lt.position.set(0,0.084,-0.55);body.add(lt);const lens=new THREE.Mesh(new THREE.CircleGeometry(0.001,4),GM.lens.clone());lens.visible=false;lt.add(lens);
@@ -6377,7 +6379,7 @@ function pipeSmgMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(bo
 const SMG_SLM=new THREE.MeshStandardMaterial({color:0x141414,roughness:0.9,side:THREE.DoubleSide});
 function slingInit(m){const N=18,g=new THREE.BufferGeometry(),pos=new Float32Array(N*2*3);g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(N*2*3),3));
   const idx=[];for(let i=0;i<N-1;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}g.setIndex(idx);const mesh=new THREE.Mesh(g,SMG_SLM);mesh.frustumCulled=false;mesh.visible=false;mesh.userData.keep=true;m.add(mesh);
-  m.userData.sl={N,mesh,pts:Array.from({length:N},()=>new V3()),prv:Array.from({length:N},()=>new V3()),L:0.95,init:false,F:new V3(-0.036,0.112,-0.285),R:new V3(-0.036,0.1,0.118),inv:new THREE.Matrix4()};}
+  m.userData.sl={N,mesh,pts:Array.from({length:N},()=>new V3()),prv:Array.from({length:N},()=>new V3()),L:0.95,init:false,F:new V3(-0.006,0.131,-0.278),R:new V3(-0.036,0.1,0.118),inv:new THREE.Matrix4()};}
 const _slA=new V3(),_slB=new V3(),_slT=new V3(),_slW=new V3(),_slX=new V3(),_slV=new V3(),_slH=new V3();
 function slingFrame(dt){if(!dt)return;dt=Math.min(dt,1/30);const h=playerHead(_slH);
   for(const p of PROPS){if(p.id!=='pipesmg')continue;const m=p.m,S=m.userData.sl;if(!S)continue;
@@ -6393,8 +6395,11 @@ function slingFrame(dt){if(!dt)return;dt=Math.min(dt,1/30);const h=playerHead(_s
     const g=9.8*dt*dt;for(let i=1;i<N-1;i++){const a=P2[i],q=Q[i],vx=(a.x-q.x)*0.982,vy=(a.y-q.y)*0.982,vz=(a.z-q.z)*0.982;q.copy(a);a.x+=vx;a.y+=vy-g;a.z+=vz;if(a.y<fy){a.y=fy;q.x=a.x-vx*0.4;q.z=a.z-vz*0.4;q.y=a.y;}}
     for(let it=0;it<12;it++)for(let i=0;i<N-1;i++){const a=P2[i],b=P2[i+1],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6,e=(d-seg)/d,wa=i===0?0:1,wb=i+1===N-1?0:1,ws=wa+wb;if(!ws)continue;
       a.x+=dx*e*wa/ws;a.y+=dy*e*wa/ws;a.z+=dz*e*wa/ws;b.x-=dx*e*wb/ws;b.y-=dy*e*wb/ws;b.z-=dz*e*wb/ws;}
+    S.inv.copy(m.matrixWorld).invert();
+    for(let i=1;i<N-1;i++){const v=_slV.copy(P2[i]).applyMatrix4(S.inv);if(v.x>-0.032&&v.x<0.032&&v.y>0.05&&v.y<0.128&&v.z>-0.325&&v.z<0.145){const dx0=v.x+0.032,dx1=0.032-v.x,dy1=0.128-v.y,dy0=v.y-0.05,mn=Math.min(dx0,dx1,dy1,dy0);
+        if(mn===dx0)v.x=-0.032;else if(mn===dx1)v.x=0.032;else if(mn===dy1)v.y=0.128;else v.y=0.05;P2[i].copy(v.applyMatrix4(m.matrixWorld));}}
     // draw it: a strap about two and a half centimetres wide, lying flat against the gun's side where it starts
-    S.inv.copy(m.matrixWorld).invert();_slX.set(1,0,0).transformDirection(m.matrixWorld);const pos=S.mesh.geometry.attributes.position.array;
+    _slX.set(1,0,0).transformDirection(m.matrixWorld);const pos=S.mesh.geometry.attributes.position.array;
     for(let i=0;i<N;i++){const a=P2[Math.min(N-1,i+1)],b=P2[Math.max(0,i-1)];_slT.subVectors(a,b);_slW.crossVectors(_slT,_slX);if(_slW.lengthSq()<1e-10)_slW.set(0,1,0);_slW.normalize().multiplyScalar(0.0125);
       _slV.copy(P2[i]).add(_slW).applyMatrix4(S.inv);pos[i*6]=_slV.x;pos[i*6+1]=_slV.y;pos[i*6+2]=_slV.z;_slV.copy(P2[i]).sub(_slW).applyMatrix4(S.inv);pos[i*6+3]=_slV.x;pos[i*6+4]=_slV.y;pos[i*6+5]=_slV.z;}
     const ge=S.mesh.geometry;ge.attributes.position.needsUpdate=true;ge.computeVertexNormals();S.mesh.visible=true;}}
