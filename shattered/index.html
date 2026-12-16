@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 88 · FOUR ROUNDS</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 89 · GOING DOWN</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -7923,6 +7923,98 @@ function dgPlay(v,E){if(!ac||!DGS.buf)return false;if(DGS.live>=3&&v<0.9)return 
 {const D=ETYPE.drowned;for(const k of ['onAlert','onAttack','onHurt','onDie','sound','chaseSpeed','pre']){const f=D[k];if(typeof f!=='function')continue;D[k]=function(E){DGS.E=E;try{return f.apply(this,arguments);}finally{DGS.E=null;}};}
   // under the water: now and then a slow gurgle comes up through it
   const pr=D.pre;D.pre=function(E,dt,d){if(E.sub&&d<9&&rnd()<dt*0.12){DGS.E=E;gurgle(0.35*(1-d/9));DGS.E=null;}return pr.apply(this,arguments);};}
+
+// ===== dying: you go down like everything else does =====
+// U89. When you die your body drops as a ragdoll (the same physics the monsters fall with) and your view goes down with
+// your head: knocked away from whatever was closest to you, otherwise backwards. The world carries on around you in slow
+// motion. The moment your head hits the floor or a wall there's a crack, a flash of red, the world goes muffled, your ears
+// ring, your heartbeat slows, and over four seconds your eyes close: they flutter half open, then again, then it's black.
+// Then the usual: YOU DIED, the tape rewinds. (A headset gets three quarters of the head's turning, to go easier on you.)
+const PD={on:false,done:false,hid:[]};
+const PD_EYE=new V3(0,0.13,0.11);   // where your eyes are in your head (at the front of it, so you don't see the inside of your own hood)
+const _pdV=new V3(),_pdV2=new V3(),_pdQ=new THREE.Quaternion(),_pdQ2=new THREE.Quaternion(),_pdQ3=new THREE.Quaternion(),_pdI=new THREE.Quaternion();
+// eyelids: a shell round your eyes, black outside an opening that narrows to nothing, a wash of red when your head hits
+const PDV=(()=>{const mat=new THREE.ShaderMaterial({uniforms:{uOpen:{value:1},uDark:{value:0},uRed:{value:0}},transparent:true,depthTest:false,depthWrite:false,side:THREE.BackSide,
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:`uniform float uOpen,uDark,uRed;varying vec3 vP;
+void main(){vec3 d=normalize(vP);float fz=max(-d.z,0.04),ax=atan(d.x,fz),ay=atan(d.y,fz);
+  float H=0.85*uOpen,W=0.75+0.85*uOpen,e=length(vec2(ax/W,(ay+0.07*(1.0-uOpen))/max(H,0.0015)));
+  float lid=d.z>0.35?1.0:smoothstep(0.74,1.06,e),inside=1.0-lid,vig=smoothstep(0.3,1.0,e)*0.6;
+  float a=clamp(max(max(lid,uDark),(uRed*0.55+vig)*inside),0.0,1.0);
+  gl_FragColor=vec4(vec3(0.32,0.012,0.012)*uRed*inside*(1.0-uDark),a);}`});
+  const m=new THREE.Mesh(new THREE.SphereGeometry(0.2,28,18),mat);m.renderOrder=1001;m.visible=false;m.frustumCulled=false;camera.add(m);return {m,u:mat.uniforms};})();
+// how far open your eyes are, second by second after your head hits
+const PD_LIDS=[[0,0.78],[0.1,0.4],[0.55,0.62],[1.1,0.26],[1.5,0.44],[2.2,0.13],[2.65,0.27],[3.3,0.05],[3.8,0]];
+function pdLid(t){const K=PD_LIDS;if(t<=0)return K[0][1];for(let i=1;i<K.length;i++)if(t<=K[i][0]){const a=K[i-1],b=K[i],k=(t-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*k*k*(3-2*k);}return 0;}
+// your head against the floor or a wall
+function pdTouch(q,R){if(q.gy>-50&&q.p.y<=q.gy+q.r+0.015)return true;const p=q.p,r=q.r+0.015;
+  for(const w of R.walls){const dx=Math.max(w.x0-p.x,0,p.x-w.x1),dy=Math.max(w.y0-p.y,0,p.y-w.y1),dz=Math.max(w.z0-p.z,0,p.z-w.z1);if(dx*dx+dy*dy+dz*dz<r*r)return true;}return false;}
+function pdStart(){Object.assign(PD,{on:true,done:false,t:0,hit:false,ht:0,shk:0,beat:0,hid:[]});P.dead=true;state='dying';
+  const look=lookDir(),fl=Math.hypot(look.x,look.z)>1e-3?new V3(look.x,0,look.z).normalize():new V3(0,0,-1),yaw=Math.atan2(fl.x,fl.z);
+  // your body, where you're standing, facing where you were looking
+  const D={g:new THREE.Group(),T:{},yaw,speed:0,dead:true,deadT:0,t:0,sp:{}};buildYou(D,false,'me',lookPal(false));
+  const feet=P.pos.clone();D.g.position.copy(feet);D.g.rotation.y=yaw;scene.add(D.g);D.g.traverse(o=>{if(o.isMesh)o.castShadow=true;});D.g.updateMatrixWorld(true);
+  // the blow: away from whatever was closest to you; with nothing near, you just go over backwards
+  let src=null,bd=4;for(const E of ENEMIES){if(E.dead)continue;const d=Math.hypot(E.pos.x-P.pos.x,E.pos.z-P.pos.z);if(d<bd){bd=d;src=E;}}
+  const dir=src?new V3(P.pos.x-src.pos.x,0,P.pos.z-src.pos.z):fl.clone().negate();if(dir.lengthSq()<1e-6)dir.copy(fl).negate();dir.normalize();dir.y=0.12;
+  ragStart(D,{d:dir,p:feet.clone().add(new V3(0,1.35,0)),f:src?3.4:1.8});const R=D.rag;
+  if(R)for(const g of R.sp.legs)R.P[g.kn].o.addScaledVector(fl,-0.7/60);   // and your knees give
+  D.head.visible=false;PD.D=D;   // you're inside it
+  // the view starts where your eyes really are and eases onto your body's head
+  D.head.updateWorldMatrix(true,false);const eye=D.head.localToWorld(PD_EYE.clone());PD.off=camera.getWorldPosition(new V3()).sub(eye);
+  PD.hq0=D.head.getWorldQuaternion(new THREE.Quaternion());PD.rigQ=rig.quaternion.clone();
+  // your hands, what's in them and the body you see in a headset: gone, you're the ragdoll now (lights stay on)
+  const hide=r=>{if(r)r.traverse(o=>{if((o.isMesh||o.isLine||o.isPoints||o.isSprite)&&o.visible){o.visible=false;PD.hid.push(o);}});};
+  for(let i=0;i<2;i++)hide(XR.grip[i]);if(typeof BODY!=='undefined'&&BODY.g)hide(BODY.g);
+  PD.mg=master?master.gain.value:null;PD.lp=DRUG&&DRUG.lp?DRUG.lp.frequency.value:null;
+  if(ac){const t=now();nz(t,0.25,500,0.8,0.25,'lowpass');}}
+function pdFrame(dt){if(!PD.on||PD.done)return;PD.t+=dt;const D=PD.D,R=D&&D.rag;
+  // the world goes on without you, slowly
+  const sl=dt*0.35;for(const E of ENEMIES){try{enemyStep(E,sl);}catch(e){}}for(let i=NOISES.length-1;i>=0;i--){NOISES[i].t-=sl;if(NOISES[i].t<=0)NOISES.splice(i,1);}
+  if(CH.rain){try{rainStep(dt);}catch(e){}}
+  // you fall
+  D.deadT+=dt;if(R){try{ragStep(D,dt);}catch(e){}}
+  // your view: at your eyes, turning as your head turns
+  D.head.updateWorldMatrix(true,false);const eye=D.head.localToWorld(_pdV.copy(PD_EYE)),hq=D.head.getWorldQuaternion(_pdQ);
+  const dq=_pdQ2.copy(hq).multiply(_pdQ3.copy(PD.hq0).invert());if(XR_ON())dq.slerp(_pdI,0.25);rig.quaternion.copy(dq).multiply(PD.rigQ);
+  const off=_pdV2.copy(PD.off).multiplyScalar(Math.max(0,1-PD.t/0.35));
+  if(PD.shk>0.01){PD.shk*=Math.exp(-dt*12);off.x+=(rnd()-0.5)*0.03*PD.shk;off.y+=(rnd()-0.5)*0.03*PD.shk;off.z+=(rnd()-0.5)*0.03*PD.shk;
+    rig.quaternion.multiply(_pdQ3.setFromEuler(new THREE.Euler((rnd()-0.5)*0.05*PD.shk,0,(rnd()-0.5)*0.05*PD.shk)));}
+  rig.position.copy(eye).add(off).sub(camera.position.clone().applyQuaternion(rig.quaternion));rig.updateMatrixWorld(true);
+  // the moment your head hits something (or if it somehow never does)
+  if(!PD.hit&&R){const q=R.P[R.sp.ht];if((PD.t>0.12&&pdTouch(q,R))||PD.t>2.6)pdImpact(q.p.clone());}
+  if(!PD.hit)return;PD.ht+=dt;const h=PD.ht,U=PDV.u;
+  PDV.m.visible=true;U.uOpen.value=pdLid(h);U.uRed.value=Math.exp(-h*2.6);U.uDark.value=h>=3.8?1:0.85*Math.pow(smooth01(0.3,3.8,h),1.5);
+  // your heart, slowing down
+  const B=[0.35,1.35,2.55,3.75];if(PD.beat<B.length&&h>=B[PD.beat]){pdBeat(0.9-PD.beat*0.18);PD.beat++;}
+  if(h>1&&!PD.ex){PD.ex=true;try{goreSnd('exhale',0.8,eye);}catch(e){}}
+  if(h>=4)pdEnd();}
+function pdImpact(p){PD.hit=true;PD.ht=0;PD.shk=1;vrHaptic(0,1,220);vrHaptic(1,1,220);
+  try{goreSnd('crunch',1.0,p);goreSnd('thud',1.2,p);}catch(e){}
+  if(!ac)return;const t=now();tone(t,46,0.9,0.4,'sine',30);
+  // the world goes muffled and far away
+  if(DRUG&&DRUG.lp){DRUG.lp.frequency.cancelScheduledValues(t);DRUG.lp.frequency.setValueAtTime(DRUG.lp.frequency.value,t);DRUG.lp.frequency.exponentialRampToValueAtTime(320,t+0.4);}
+  if(master){master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.setTargetAtTime(0.0001,t+0.4,1.1);}
+  // a ringing in your ears (straight out, not through the muffle)
+  const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=3650;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.05,t+0.08);g.gain.setValueAtTime(0.05,t+1.2);g.gain.exponentialRampToValueAtTime(0.0001,t+4.1);
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+4.2);}
+function pdBeat(v){if(!ac)return;const t=now(),one=(at,f,a)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(f*0.65,at+0.14);
+    g.gain.setValueAtTime(0.0001,at);g.gain.exponentialRampToValueAtTime(a,at+0.02);g.gain.exponentialRampToValueAtTime(0.0001,at+0.18);o.connect(g);g.connect(ac.destination);o.start(at);o.stop(at+0.2);};
+  one(t,58,0.32*v);one(t+0.24,52,0.24*v);}
+// black: now it's the old death screen (over black)
+function pdEnd(){PD.done=true;PDV.u.uDark.value=1;PDV.u.uOpen.value=0;FADE.a=FADE.to=1;FADE.m.material.opacity=1;FADE.m.visible=true;
+  if(master&&PD.mg!=null&&ac){master.gain.cancelScheduledValues(now());master.gain.value=PD.mg;}
+  PD.die();   // (it sets you dead, plays its sting, shows the card)
+  if(XR_ON()){VRT.m.visible=false;VRT.t=0;const s=save0();showCard('YOU DIED',s?'The tape rewinds.':'The page tears. It starts again.',['Pull the trigger to try again.'],100000);}}
+// back to it: everything put back the way it was
+function pdClean(){if(!PD.on)return;PD.on=false;PD.done=false;const D=PD.D;PD.D=null;if(D){scene.remove(D.g);try{disposeTree(D.g);}catch(e){}}
+  for(const o of PD.hid)o.visible=true;PD.hid=[];PDV.m.visible=false;PDV.u.uOpen.value=1;PDV.u.uDark.value=0;PDV.u.uRed.value=0;
+  if(PD.rigQ)rig.quaternion.copy(PD.rigQ);FADE.to=0;CARD.t=0;
+  if(ac){const t=now();if(master&&PD.mg!=null){master.gain.cancelScheduledValues(t);master.gain.value=PD.mg;}if(DRUG&&DRUG.lp&&PD.lp!=null){DRUG.lp.frequency.cancelScheduledValues(t);DRUG.lp.frequency.value=PD.lp;}}}
+{const _die=die;PD.die=_die;die=function(){if(PD.on)return;if(state!=='play')return _die();try{pdStart();}catch(e){showErr(e);try{pdClean();}catch(_){}state='play';P.dead=false;_die();}};}
+{const _rs=restart;restart=function(){pdClean();return _rs.apply(this,arguments);};}
+{const _ps=playStep;playStep=function(dt){if(PD.on)pdClean();return _ps(dt);};}   // however you get back into the game, you get back up
+{const _fs=fadeStep;fadeStep=function(dt){_fs(dt);if(PD.on&&state==='dying')pdFrame(dt);};}
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
