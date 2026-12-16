@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 85 · ONLY THE EYES</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 86 · THE WEEPER</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2163,41 +2163,173 @@ function bossAnim(E,dt,c){if(c.dead){if(!E.rag)E.g.visible=false;return;}
 // A woman kneeling with her face in her hands, crying. She doesn't hunt you. Walk right up to her, keep your light on
 // her, or make a loud noise near her, and she gets up screaming and runs you down faster than anything else in the game.
 // Leave her be and she leaves you be: if she loses you, she sinks down wherever she is and starts crying again.
+// U86, from the user's drawing: tall and thin in a white slip dress, grey skin going black at the hands and feet, and for
+// a head a smooth ivory shell with a ram's coil on each side, two black holes for eyes and a seam down the middle of the
+// face. When she wakes her head splits open down the seam into a mouth lined with teeth, and she blares like a siren.
+// Her crying and her scream are recordings (weeper_cry.mp3: a woman sobbing, then a thin wail; weeper_scream.mp3).
 const _wpQ=new THREE.Quaternion();
-ETYPE.weeper={hp:120,eye:1.6,cy:0.7,height:1.8,hitR:0.28,headAt:0.85,sight:18,sightK:1.2,hear:1.0,forget:12,walk:1.1,run:5.0,reach:1.25,dmg:30,atkT:0.55,hitAt:0.22,alert:0,stride:2.5,stagT:0.3,rad:0.3,front:0.25,
+ETYPE.weeper={hp:120,eye:1.6,cy:0.7,height:1.95,hitR:0.28,headAt:0.86,headR:0.19,sight:18,sightK:1.2,hear:1.0,forget:12,walk:1.1,run:5.0,reach:1.25,dmg:30,atkT:0.55,hitAt:0.22,alert:0,stride:2.5,stagT:0.3,rad:0.3,front:0.25,
   noThroat:true,noSever:true,bloodC:0x2a0606,
-  build(E){buildYou(E,false,'weeper',{top:0x232126,legs:0x232126,skin:0xb4b8bc,shoe:0x151517,glove:0xb4b8bc,plain:true,hair:0x0c0a0a,long:true,coat:true});
-    E.calm=true;E.lit=0;E.sob=1+rnd()*2;E.sobK=0;E.wph=0;E.rise=0;E.scr=0;},
+  build(E){wpBuild(E);wpLoad();
+    E.calm=true;E.lit=0;E.sob=1+rnd()*2;E.sobK=0;E.wph=0;E.rise=0;E.scr=0;E.scrT=0;},
   reset(E){E.calm=true;E.lit=0;E.rise=0;},
   pre(E,dt,d,head,same){if(!E.calm)return false;
     E.g.position.set(E.pos.x,E.pos.y,E.pos.z);E.g.rotation.y=E.yaw;E.speed=0;E.rise=Math.max(0,E.rise-dt*0.8);weeperPose(E,dt);
-    // the crying: a sob every few seconds, louder the closer you are
-    if(same&&d<14&&(E.sob-=dt)<=0){E.sob=2.2+rnd()*2.4;E.sobK=1;if(ac){const v=0.16*Math.max(0,1-d/14),t=now();nz(t,0.3,900,1.6,v*0.8);tone(t+0.05,470,0.32,v*0.4,'sine',330);nz(t+0.55,0.5,750,1.4,v*0.6);tone(t+0.6,420,0.55,v*0.35,'sine',260);}}
+    // the crying: she never stops while you can hear her (louder the closer you are, in the ear she's in); a sob shakes her every few seconds
+    const rec=wpCry(E,d,same);
+    if((E.sob-=dt)<=0){E.sob=2.2+rnd()*2.4;E.sobK=1;
+      if(!rec&&same&&d<14&&ac){const v=0.16*Math.max(0,1-d/14),t=now();nz(t,0.3,900,1.6,v*0.8);tone(t+0.05,470,0.32,v*0.4,'sine',330);nz(t+0.55,0.5,750,1.4,v*0.6);tone(t+0.6,420,0.55,v*0.35,'sine',260);}}
     // what sets her off: walking right up to her, your light held on her, a loud noise close to her
     let wake=same&&d<2.0&&los(_ep.set(E.pos.x,E.pos.y+0.8,E.pos.z),head);
     if(!wake&&(P.light||P.gunLight)&&same&&d<9){const e=_ep.set(E.pos.x,E.pos.y+0.7,E.pos.z),to=e.clone().sub(head);to.normalize();
       if(to.dot(lookDir())>0.92&&los(head,e)){E.lit+=dt;if(E.lit>0.8)wake=true;}else E.lit=Math.max(0,E.lit-dt*0.5);}
     if(!wake)for(const n of NOISES)if(hears(E,n,0.25)){wake=true;break;}
     if(wake)weeperWake(E);return true;},
-  onHurt(E){if(E.calm)weeperWake(E);weeperScream(0.7);},
+  onHurt(E){if(E.calm)weeperWake(E);weeperScream(0.7,E);},
   onLose(E){E.calm=true;E.lit=0;E.sob=3;},
-  sound(E,dt,d){if(E.state==='chase'&&(E.scr-=dt)<=0){E.scr=1.8+rnd()*1.4;weeperScream(Math.max(0.15,1-d/22));}},
+  onDie(E){wpHush(E);weeperScream(0.9,E,1.1);},
+  sound(E,dt,d){if(E.state==='chase'&&(E.scr-=dt)<=0){E.scr=2.4+rnd()*1.8;weeperScream(Math.max(0.15,1-d/22),E);}},
   anim(E,dt,c){if(c.dead)return;E.rise=Math.min(1,E.rise+dt/0.55);weeperPose(E,dt);}};
-function weeperScream(v){if(!ac)return;const t=now(),f=620+rnd()*120;tone(t,f,1.1,0.14*v,'sawtooth',f*1.7);tone(t,f*1.5,0.9,0.06*v,'square',f*2.2);nz(t,1.0,2600,0.9,0.22*v);}
-function weeperWake(E){if(!E.calm)return;E.calm=false;E.aware=2;E.state='chase';E.alertT=0.55;E.listenT=0;E.seenT=0;E.lastSeen.copy(P.pos);E.scr=0.9;dread=1;weeperScream(1.2);}
+function weeperScream(v,E,len,at){if(E)E.scrT=len||1.8;if(wpScream(v,E,len,at))return;if(!ac)return;const t=now(),f=620+rnd()*120;tone(t,f,1.1,0.14*v,'sawtooth',f*1.7);tone(t,f*1.5,0.9,0.06*v,'square',f*2.2);nz(t,1.0,2600,0.9,0.22*v);}
+function weeperWake(E){if(!E.calm)return;E.calm=false;E.aware=2;E.state='chase';E.alertT=0.55;E.listenT=0;E.seenT=0;E.lastSeen.copy(P.pos);E.scr=2.6;dread=1;wpHush(E);weeperScream(1.25,E,2.3,0.3);}
 // one pose that blends from kneeling (rise 0: sitting back on her heels, bent over, both hands over her face, shoulders
 // shaking) to running (rise 1: leaning in, arms thrown back, head tipped back, screaming)
 function weeperPose(E,dt){const k=easeIO(E.rise),q=1-k;E.t2=(E.t2||0)+dt;E.sobK=Math.max(0,E.sobK-dt*0.9);
   const sp=E.speed||0,att=E.atk>0?1:0;E.wph+=dt*(2.2+sp*2.0);const m=Math.min(1,sp/2)*k,sw=Math.sin(E.wph)*m,heave=Math.sin(E.t2*13)*0.035*E.sobK;
-  if(E.coat)E.coat.visible=k>0.5;
   E.hips.position.y=0.3+0.65*k;E.hips.rotation.x=0.12*q;
   E.torso.rotation.set(0.62*q+heave+(0.38+0.15*att)*m,0,sw*0.08);E.head.rotation.set(0.5*q-0.4*k+heave*0.5,0,Math.sin(E.t2*1.3)*0.06*q);
-  E.legs.forEach((L,i)=>{const s=i?-sw:sw;L.hp.rotation.x=-1.15*q+s*0.95;L.kn.rotation.x=2.72*q+(Math.max(0,-s)*1.25+0.12)*k;});
+  E.legs.forEach((L,i)=>{const s=i?-sw:sw;L.hp.rotation.x=-1.15*q+s*0.72;L.kn.rotation.x=2.72*q+(Math.max(0,-s)*1.25+0.12)*k;});
   for(let i=0;i<2;i++){const A=E.arms[i];
-    if(k<0.5){const L1=Math.abs(A.el.position.y),L2=Math.abs(A.hand.position.y),tg=new V3(A.s*0.05,0.57,0.21+0.02*k);
-      const be=thIK(A.sh.position,tg,L1,L2,new V3(A.s*0.25,-0.7,0.6),-1,_wpQ);A.sh.quaternion.copy(_wpQ);A.el.rotation.set(be,0,0);A.hand.rotation.set(0,0,0);}
+    if(k<0.5){const L1=Math.abs(A.el.position.y),L2=Math.abs(A.hand.position.y),tg=new V3(A.s*0.07,0.585,0.28+0.02*k);
+      const be=thIK(A.sh.position,tg,L1,L2,new V3(A.s*0.25,-0.7,0.6),-1,_wpQ);A.sh.quaternion.copy(_wpQ);A.el.rotation.set(be,0,0);A.hand.rotation.set(0.25,0,0);}
     else if(att){A.sh.rotation.set(-1.5+Math.sin(E.t2*18+i)*0.25,0,A.s*0.25);A.el.rotation.set(-0.5,0,0);A.hand.rotation.set(-0.4,0,0);}
-    else{A.sh.rotation.set(1.0*m+(i?sw:-sw)*0.45+0.25,0,A.s*(0.3+0.3*m));A.el.rotation.set(-0.35,0,0);A.hand.rotation.set(0,0,0);}}}
+    else{A.sh.rotation.set(1.0*m+(i?sw:-sw)*0.45+0.25,0,A.s*(0.3+0.3*m));A.el.rotation.set(-0.35,0,0);A.hand.rotation.set(0,0,0);}}
+  // the dress: pooled round her on the floor while she kneels, stretched and swinging when she runs
+  if(E.wsk){const a=Math.abs(sw);E.wsk.scale.set(1+0.15*a,1,1+0.95*a);E.wsk.rotation.x=0.09*sw;E.wskM.morphTargetInfluences[0]=q;}
+  // the head: shut while she cries (a crack opens when she sobs), split wide while she screams, snapping shut as she bites
+  const H=E.wh;if(H){let o=0;if(E.scrT>0)E.scrT-=dt;
+    if(E.calm)o=k<0.2?0.035*E.sobK*Math.abs(Math.sin(E.t2*11)):0;
+    else{o=0.66+0.08*Math.sin(E.t2*5.3)+(E.scrT>0?0.3:0);if(E.stag>0)o=0.35;if(att){const qa=1-E.atk/E.T.atkT;o=qa<0.3?1.05:qa<0.48?0.02:0.85;}o*=Math.min(1,k*1.6);}
+    H.o+=(o-H.o)*Math.min(1,dt*(o>H.o?13:att?34:4));const a=H.o;
+    for(const h of H.halves)h.g.rotation.set(-0.12*a,h.s*0.78*a,-h.s*0.5*a);H.tg.rotation.x=0.1*Math.sin(E.t2*9)*a;H.tg.scale.set(1,0.25+0.75*Math.min(1,a*1.3),1);H.tg.visible=a>0.06;
+    // where her head is, for being shot in it
+    E.head.updateWorldMatrix(true,false);E.headP=(E.headP||new V3()).copy(WP_HC).applyMatrix4(E.head.matrixWorld);E.hpT=E.t;E.bodyH=Math.max(0.6,E.headP.y-E.pos.y-0.14);E.hgt=clamp(E.headP.y-E.pos.y+0.17,0.9,2.3);}}
+// ---------- her body ----------
+const WPM={};
+function wpMats(){if(WPM.ok)return WPM;WPM.ok=true;const r=srnd(5101);
+  WPM.skin=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.56,metalness:0.02});   // grey, going black toward the hands and feet
+  WPM.grey=new THREE.MeshStandardMaterial({color:0x4a4b50,roughness:0.56});WPM.black=new THREE.MeshStandardMaterial({color:0x0c0c0e,roughness:0.5});
+  // the dress: white satin gone grey at the hem, soft folds running down it, grimy
+  const dt=cvTex(128,256,(x,w,h)=>{x.fillStyle='#efefeb';x.fillRect(0,0,w,h);
+    for(let i=0;i<28;i++){const px=r()*w,wd=3+r()*10,g=x.createLinearGradient(px-wd,0,px+wd,0),a=0.05+r()*0.09;g.addColorStop(0,'rgba(110,110,120,0)');g.addColorStop(0.5,`rgba(110,110,120,${a})`);g.addColorStop(1,'rgba(110,110,120,0)');x.fillStyle=g;x.fillRect(px-wd,0,wd*2,h);}
+    for(let i=0;i<14;i++){x.fillStyle=`rgba(255,255,255,${0.08+r()*0.12})`;x.fillRect(r()*w,0,2+r()*5,h);}
+    const g=x.createLinearGradient(0,h*0.42,0,h);g.addColorStop(0,'rgba(80,80,88,0)');g.addColorStop(0.7,'rgba(74,74,80,0.45)');g.addColorStop(1,'rgba(52,52,58,0.85)');x.fillStyle=g;x.fillRect(0,0,w,h);
+    {const g2=x.createLinearGradient(0,0,w,0);g2.addColorStop(0,'rgba(70,70,76,0.32)');g2.addColorStop(0.35,'rgba(70,70,76,0)');g2.addColorStop(0.7,'rgba(70,70,76,0)');g2.addColorStop(1,'rgba(70,70,76,0.25)');x.fillStyle=g2;x.fillRect(0,0,w,h);}   // shadow down her sides
+    for(let i=0;i<34;i++){const px=r()*w,py=h*(0.62+0.38*r()),ln=10+r()*50,g3=x.createLinearGradient(0,py-ln,0,py);g3.addColorStop(0,'rgba(50,48,52,0)');g3.addColorStop(1,`rgba(50,48,52,${0.08+r()*0.16})`);x.fillStyle=g3;x.fillRect(px,py-ln,1+r()*3,ln);}});
+  WPM.dress=new THREE.MeshStandardMaterial({map:dt,roughness:0.4,metalness:0.03,side:THREE.DoubleSide});WPM.skirt=WPM.dress.clone();WPM.skirt.morphTargets=true;WPM.skirt.morphNormals=true;
+  // the head: old ivory, faintly stained
+  const bt=cvTex(128,128,(x,w,h)=>{x.fillStyle='#eee5b8';x.fillRect(0,0,w,h);for(let i=0;i<900;i++){const v=r()<0.5;x.fillStyle=v?`rgba(120,104,64,${r()*0.09})`:`rgba(255,252,232,${r()*0.1})`;x.fillRect(r()*w,r()*h,1+r()*2,1+r()*2);}
+    for(let i=0;i<12;i++){x.fillStyle=`rgba(150,128,74,${0.04+r()*0.07})`;x.beginPath();x.ellipse(r()*w,r()*h,4+r()*14,3+r()*10,r()*3,0,7);x.fill();}});
+  WPM.bone=new THREE.MeshStandardMaterial({map:bt,roughness:0.46,metalness:0.02});
+  WPM.mouth=new THREE.MeshStandardMaterial({color:0x2e0907,roughness:0.4,side:THREE.DoubleSide});WPM.teeth=new THREE.MeshStandardMaterial({color:0xf2ecd4,roughness:0.28});
+  WPM.tongue=new THREE.MeshStandardMaterial({color:0x1e0c06,roughness:0.34});WPM.dark=new THREE.MeshBasicMaterial({color:0x040303});return WPM;}
+// a limb hanging down from its joint, a little fuller in the middle, its colour running from c0 at the top to c1 at the end
+function wpLimb(r0,r1,len,c0,c1,bul){const g=new THREE.CylinderGeometry(r0,r1,len,8,5);g.translate(0,-len/2,0);const p=g.attributes.position,C=[],a=new THREE.Color(c0),b=new THREE.Color(c1),c=new THREE.Color();
+  for(let i=0;i<p.count;i++){const t=clamp(-p.getY(i)/len,0,1),f=1+(bul==null?0.1:bul)*Math.sin(Math.PI*Math.min(1,t*1.35));p.setX(i,p.getX(i)*f);p.setZ(i,p.getZ(i)*f);c.copy(a).lerp(b,Math.pow(t,0.8));C.push(c.r,c.g,c.b);}
+  g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.computeVertexNormals();return new THREE.Mesh(g,wpMats().skin);}
+// a tube of cloth round the body: rings [y or y(angle), rx, rz]; angle 0 is the front; fold(angle, 0..1 down the rings) ripples it
+function wpTube(rings,seg,fold,v0,v1){const n=rings.length,P=[],U=[],I=[];
+  for(let i=0;i<n;i++){const R=rings[i];for(let k=0;k<=seg;k++){const a=k/seg*Math.PI*2-Math.PI,y=typeof R[0]==='function'?R[0](a):R[0],f=1+(fold?fold(a,i/(n-1)):0);
+    P.push(Math.sin(a)*R[1]*f,y,Math.cos(a)*R[2]*f+(R[3]||0));U.push(k/seg,v0+(v1-v0)*i/(n-1));}}
+  for(let i=0;i<n-1;i++)for(let k=0;k<seg;k++){const a=i*(seg+1)+k,b=a+seg+1;I.push(a,b,a+1,b,b+1,a+1);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return g;}
+// a tube swept along points with a radius at each one (for the coils)
+function wpSweep(pts,rad,seg){const P=[],I=[],N=pts.length;let np=null;
+  for(let i=0;i<N;i++){const t=(i<N-1?pts[i+1].clone().sub(pts[i]):pts[i].clone().sub(pts[i-1])).normalize();
+    let n=np?np.clone().addScaledVector(t,-np.dot(t)):new V3(0,1,0).cross(t);if(n.lengthSq()<1e-8)n=new V3(1,0,0).cross(t);n.normalize();np=n;const b=t.clone().cross(n);
+    for(let k=0;k<=seg;k++){const a=k/seg*Math.PI*2,ca=Math.cos(a)*rad[i],sa=Math.sin(a)*rad[i];P.push(pts[i].x+n.x*ca+b.x*sa,pts[i].y+n.y*ca+b.y*sa,pts[i].z+n.z*ca+b.z*sa);}}
+  for(let i=0;i<N-1;i++)for(let k=0;k<seg;k++){const a=i*(seg+1)+k,c=a+seg+1;I.push(a,a+1,c,c,a+1,c+1);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();
+  const uv=[];for(let i=0;i<N;i++)for(let k=0;k<=seg;k++)uv.push(k/seg,i/(N-1));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));return g;}
+// the head: rounded on top, widest low down where the coils are, narrowing to a chin; a point on the unit sphere -> the head
+const WP_HC=new V3(0,0.17,0.015),WP_HR=[0.125,0.168,0.134],WP_HINGE=new V3(0,0.04,-0.045);
+function wpHead(x,y,z){const w=1+0.1*Math.exp(-(((y+0.12)/0.45)**2))-0.44*smooth01(-0.3,-1,y),dp=1-0.22*smooth01(-0.35,-1,y),fz=z>0?1-0.1*z*z:1;
+  return new V3(x*WP_HR[0]*w,y*WP_HR[1],z*WP_HR[2]*dp*fz).add(WP_HC);}
+// one half of it (s=1 on her left, x>0): the shell, the flat inside of it, teeth along the seam, an eye hole, a coil
+function wpHalf(s){const M=wpMats(),half=new THREE.Group();half.position.copy(WP_HINGE);const off=WP_HINGE.clone().negate();
+  const sg=new THREE.SphereGeometry(1,12,14,s>0?Math.PI/2:-Math.PI/2,Math.PI),p=sg.attributes.position;
+  for(let i=0;i<p.count;i++){const v=wpHead(p.getX(i),p.getY(i),p.getZ(i)).add(off);p.setXYZ(i,v.x,v.y,v.z);}sg.computeVertexNormals();half.add(new THREE.Mesh(sg,M.bone));
+  // the inside: flat, dark red, across the cut
+  const ring=[];for(let j=0;j<=24;j++){const th=j/24*Math.PI;ring.push(wpHead(0,Math.cos(th),Math.sin(th)));}for(let j=23;j>0;j--){const th=j/24*Math.PI;ring.push(wpHead(0,Math.cos(th),-Math.sin(th)));}
+  {const P=[],I=[],c=WP_HC.clone();P.push(s*0.0015,c.y+off.y,c.z+off.z);for(const v of ring)P.push(s*0.0015,v.y+off.y,v.z+off.z);for(let j=1;j<=ring.length;j++)I.push(0,j,j%ring.length+1);
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();half.add(new THREE.Mesh(g,M.mouth));}
+  // teeth: long and thin, all down the seam from the crown to the chin, pointing across at the other half
+  const tg=new THREE.Group();half.add(tg);
+  for(let j=0;j<13;j++){const th=(0.1+0.82*j/12)*Math.PI,e=wpHead(0,Math.cos(th),Math.sin(th)),inw=WP_HC.clone().sub(e).normalize(),len=0.024+0.02*Math.sin(Math.PI*j/12)+(j%2)*0.006;
+    const cg=new THREE.ConeGeometry(0.0062,len,4);cg.translate(0,len/2,0);const t=new THREE.Mesh(cg,M.teeth);t.position.copy(e).addScaledVector(inw,0.009).add(off);t.position.x=s*0.003;
+    t.quaternion.setFromUnitVectors(new V3(0,1,0),new V3(-s,0.1*Math.cos(th),0.2).normalize());tg.add(t);}
+  audMerge(tg);
+  // an eye: a black hole up near the seam
+  {const e=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),M.dark),n=new V3(s*0.2,0.34,0.92).normalize();e.position.copy(wpHead(n.x,n.y,n.z)).addScaledVector(n,-0.005).add(off);e.scale.set(0.014,0.032,0.012);
+    e.quaternion.setFromUnitVectors(new V3(0,0,1),n);e.rotateZ(-s*0.42);half.add(e);}
+  // the coil: a ram's horn curled tight against the side of her head
+  {const n0=new V3(s*0.94,-0.2,0.28).normalize(),C=wpHead(n0.x,n0.y,n0.z).addScaledVector(n0,-0.012),N=new V3(s*0.92,-0.12,0.38).normalize(),up=new V3(0,1,0).addScaledVector(N,-N.y).normalize(),e1=up.clone().cross(N).multiplyScalar(s);
+    const pts=[],rad=[],T=2.2,K=60;for(let i=0;i<=K;i++){const u=i/K,ph=Math.PI*0.62+u*T*Math.PI*2,r=0.064*(1-0.86*u);
+      pts.push(C.clone().addScaledVector(up,Math.sin(ph)*r).addScaledVector(e1,Math.cos(ph)*r).addScaledVector(N,0.003+0.016*u).add(off));rad.push(0.019*(1-0.78*u)+0.003);}
+    half.add(new THREE.Mesh(wpSweep(pts,rad,8),M.bone));}
+  audMerge(half);return {g:half,s};}
+function wpBuild(E){const g=E.g,M=wpMats();
+  const hips=new THREE.Group();hips.position.y=0.95;g.add(hips);{const pv=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),M.grey);pv.scale.set(0.14,0.1,0.1);hips.add(pv);}
+  // the skirt: from the waist to the middle of her shins, flaring a little, the hem cut on a slant
+  const wsk=new THREE.Group();hips.add(wsk);
+  const fold=(a,t)=>t*(0.045*Math.sin(7*a+1.3)+0.022*Math.sin(13*a)),skG=wpTube([[0.03,0.146,0.105],[-0.17,0.168,0.13],[-0.38,0.19,0.152],[-0.58,0.207,0.17],[a=>-0.79-0.075*Math.sin(a+0.9),0.222,0.186]],18,fold,0.58,0.0),
+    knG=wpTube([[0.03,0.146,0.105],[-0.07,0.205,0.2,0.05],[-0.15,0.245,0.31,0.12],[-0.245,0.275,0.37,0.14],[a=>-0.288-0.006*Math.sin(a+0.9),0.33,0.43,0.15]],18,(a,t)=>fold(a,t)*1.4,0.58,0.0);
+  skG.morphAttributes.position=[knG.attributes.position];skG.morphAttributes.normal=[knG.attributes.normal];
+  const wskM=new THREE.Mesh(skG,M.skirt);wskM.morphTargetInfluences=[0];wsk.add(wskM);
+  const torso=new THREE.Group();torso.position.y=0.06;hips.add(torso);
+  // bare grey chest and shoulders, the dress's bodice over them: a deep V at the front, thin straps over the shoulders
+  {const ch=new THREE.Mesh(new THREE.SphereGeometry(1,12,10),M.grey);ch.scale.set(0.165,0.125,0.1);ch.position.y=0.4;torso.add(ch);
+   const wa=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),M.grey);wa.scale.set(0.13,0.2,0.092);wa.position.y=0.17;torso.add(wa);}
+  torso.add(new THREE.Mesh(wpTube([[-0.05,0.15,0.107],[0.08,0.142,0.102],[0.2,0.154,0.112],[a=>0.355-0.14*Math.exp(-a*a/0.14),0.163,0.122]],18,(a,t)=>t>0.6?0.07*Math.exp(-((Math.abs(a)-0.42)**2)/0.03):0,0.6,1.0),M.dress));
+  for(const s of [-1,1]){const c=new THREE.CatmullRomCurve3([new V3(s*0.074,0.335,0.104),new V3(s*0.095,0.45,0.075),new V3(s*0.11,0.515,0),new V3(s*0.09,0.45,-0.085),new V3(s*0.075,0.33,-0.112)]);torso.add(new THREE.Mesh(new THREE.TubeGeometry(c,10,0.0055,4),M.dress));}
+  const neck=new THREE.Group();neck.position.y=0.53;torso.add(neck);{const nm=wpLimb(0.025,0.03,0.09,0x2a2b2f,0x3a3b40,0.02);nm.position.y=0.05;neck.add(nm);}
+  // the head, in two halves that swing apart; between them, when they do, something brown and wet comes up out of her throat
+  const head=new THREE.Group();head.position.y=0.01;neck.add(head);const halves=[wpHalf(1),wpHalf(-1)];for(const h of halves)head.add(h.g);
+  const tg=new THREE.Group();tg.position.set(0,0.0,-0.01);head.add(tg);{const pts=[],rad=[];for(let i=0;i<=40;i++){const u=i/40;pts.push(new V3(0,0.01+u*0.27,0.018*Math.sin(u*2.6)));rad.push(0.034*(1-0.62*u)*(1+0.13*Math.max(0,Math.sin(u*44)))+0.002);}tg.add(new THREE.Mesh(wpSweep(pts,rad,10),M.tongue));}
+  // the arms: long and thin, grey going black, long black fingers
+  const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.185,0.47,0);torso.add(sh);sh.add(wpLimb(0.037,0.029,0.31,0x4e4f54,0x333438,0.14));
+    const el=new THREE.Group();el.position.y=-0.31;sh.add(el);el.add(wpLimb(0.029,0.02,0.29,0x333438,0x101012,0.1));
+    const hand=new THREE.Group();hand.position.y=-0.29;el.add(hand);{const pm=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),M.black);pm.scale.set(0.014,0.042,0.03);pm.position.y=-0.035;hand.add(pm);}
+    const fg=new THREE.Group();fg.position.y=-0.07;hand.add(fg);
+    for(let f=0;f<4;f++){const L=0.1+(f===1||f===2?0.022:0),fm=new THREE.Mesh(new THREE.CylinderGeometry(0.0062,0.0032,L,5).translate(0,-L/2,0),M.black);fm.position.z=(f-1.5)*0.013;fm.rotation.z=s*0.18;fg.add(fm);}
+    {const th=new THREE.Mesh(new THREE.CylinderGeometry(0.0065,0.0035,0.075,5).translate(0,-0.0375,0),M.black);th.position.set(-s*0.004,0.035,0.026);th.rotation.x=-0.55;fg.add(th);}
+    audMerge(fg);hand.updateMatrix();return {s,sh,el,hand,fg};});
+  const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.09,-0.03,0);hips.add(hp);hp.add(wpLimb(0.056,0.04,0.44,0x404146,0x2e2f33,0.08));
+    const kn=new THREE.Group();kn.position.y=-0.44;hp.add(kn);kn.add(wpLimb(0.04,0.024,0.42,0x2e2f33,0x101012,0.13));
+    const ft=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),M.black);ft.scale.set(0.03,0.024,0.105);ft.position.set(0,-0.452,0.05);kn.add(ft);return {hp,kn};});
+  for(const q of [hips,torso])audMerge(q);
+  Object.assign(E,{hips,torso,neck,head,arms,legs,face:null,jaw:null,coat:null,wsk,wskM,wh:{halves,tg,o:0}});}
+// ---------- her voice: the recordings ----------
+const WPS={cry:null,scr:null,req:false,live:0};
+const WP_CRY=[[0.5,3.3],[2.9,6.5],[3.4,6.0],[7.1,11.5],[9.5,14.8],[11.4,15.0],[15.45,19.5],[15.45,19.5]];   // stretches of weeper_cry.mp3 (the last two: the wail)
+const WP_SCR=[0.3,4.45,8.45,13.25,16.15,18.95,23.25,26.75,29.6,32.4];   // where each blare in weeper_scream.mp3 starts
+function wpLoad(){if(WPS.req||!ac)return;WPS.req=true;const get=f=>fetch(f).then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no)));
+  get('weeper_cry.mp3').then(b=>{WPS.cry=b;}).catch(()=>{WPS.req=false;});get('weeper_scream.mp3').then(b=>{WPS.scr=b;}).catch(()=>{WPS.req=false;});}
+function wpPan(E){if(!E||!E.pos)return 0;const h=playerHead(new V3()),f=lookDir(),rgt=new V3(-f.z,0,f.x).normalize(),dx=E.pos.x-h.x,dz=E.pos.z-h.z,dl=Math.hypot(dx,dz)||1;return clamp((dx*rgt.x+dz*rgt.z)/dl,-0.85,0.85);}
+// her crying has its own channel, so it can follow her as you move and stop dead the moment she wakes
+function wpVoice(E){if(E.wv)return E.wv;const g=ac.createGain();g.gain.value=0;let p=null;if(ac.createStereoPanner){p=ac.createStereoPanner();g.connect(p);p.connect(master);}else g.connect(master);return E.wv={g,p,next:0,srcs:[]};}
+function wpCry(E,d,same){if(!ac)return false;wpLoad();if(!WPS.cry)return false;const V=wpVoice(E),t=now(),vol=same&&d<18?0.9*Math.pow(1-d/18,1.5):0;
+  V.g.gain.setTargetAtTime(vol,t,0.12);if(V.p)V.p.pan.setTargetAtTime(wpPan(E),t,0.08);
+  if(vol>0.001&&t>=V.next-0.3){const sg=WP_CRY[Math.floor(rnd()*WP_CRY.length)],st=sg[0]+rnd()*0.4,len=Math.max(1.2,Math.min(sg[1]-st,2.6+rnd()*3)),rate=0.93+rnd()*0.1,dur=len/rate;
+    const src=ac.createBufferSource(),e=ac.createGain();src.buffer=WPS.cry;src.playbackRate.value=rate;e.gain.setValueAtTime(0.0001,t);e.gain.exponentialRampToValueAtTime(1,t+0.2);e.gain.setValueAtTime(1,t+Math.max(0.25,dur-0.35));e.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    src.connect(e);e.connect(V.g);src.start(t,st,len+0.05);V.srcs.push(src);src.onended=()=>{const i=V.srcs.indexOf(src);if(i>=0)V.srcs.splice(i,1);};V.next=t+dur;}
+  return true;}
+function wpHush(E){const V=E&&E.wv;if(!V||!ac)return;const t=now();V.g.gain.cancelScheduledValues(t);V.g.gain.setTargetAtTime(0,t,0.03);V.next=t+0.8;for(const s of V.srcs){try{s.stop(t+0.2);}catch(e){}}V.srcs.length=0;}
+function wpScream(v,E,len,at){if(!ac)return false;wpLoad();if(!WPS.scr)return false;if(WPS.live>=2&&v<1)return true;const t=now(),st=at!=null?at:WP_SCR[Math.floor(rnd()*WP_SCR.length)],L=len||1.4+rnd()*0.9,src=ac.createBufferSource();
+  src.buffer=WPS.scr;src.playbackRate.value=0.95+rnd()*0.09;const vol=Math.min(1.3,v)*0.55,e=ac.createGain();e.gain.setValueAtTime(0.0001,t);e.gain.exponentialRampToValueAtTime(vol,t+0.04);e.gain.setValueAtTime(vol,t+L*0.78);e.gain.exponentialRampToValueAtTime(0.0001,t+L);
+  src.connect(e);e.connect(audOut(1,wpPan(E)));WPS.live++;src.onended=()=>{WPS.live=Math.max(0,WPS.live-1);};src.start(t,st,L+0.05);return true;}
+// leaving the level: whoever was crying stops
+{const _cl=clearLevel;clearLevel=function(){try{for(const E of ENEMIES)if(E.type==='weeper')wpHush(E);}catch(e){}return _cl.apply(this,arguments);};}
 
 // ===== people: Sam, Mrs. Lund, Dr. Hale =====
 // Story characters, built on the same body as you (and YOU). They aren't monsters: nothing you fire hits them and they
