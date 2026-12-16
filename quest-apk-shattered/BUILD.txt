@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 83: better gun models, a pistol-size pipe SMG, and the pump shotgun removed.
+# Shattered Static Quest app (Bubblewrap). Build for Update 84: the Drowned remade as a flayed thing in a shroud of skin, with a new gurgling voice.

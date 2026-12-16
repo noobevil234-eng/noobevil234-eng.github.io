@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 83 · BETTER GUNS</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 84 · THE DROWNED</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -7640,6 +7640,84 @@ const SMG_S=0.55;
   const sl=u.slide;if(sl&&sl.parent===u.body){u.body.remove(sl);m.add(sl);sl.scale.setScalar(S);sl.position.set(0,0,0);}
   const L=u.sl;if(L){L.F.multiplyScalar(S);L.R.multiplyScalar(S);L.L*=S;}return m;};}
 {const _f=smagMesh;smagMesh=function(){const g=_f.apply(this,arguments);for(const c of g.children)c.scale.setScalar(SMG_S);return g;};}
+
+// ==================== U84: the Drowned, as a flayed thing in a shroud of its own skin ====================
+// A tall hooded figure of raw red flesh, the shroud flaring out to the floor in heavy folds and soaked dark at the hem.
+// Pale muscle fibres run down it, veins under them. Two black holes for eyes, a jutting mouth of yellow teeth with
+// something hanging from it. Its arms stay folded away inside; they come out when it rises, reaches or grabs.
+// It still lies under the floodwater and rises at a splash, lurches after you and bites. It sounds like a stomach
+// turning over underwater (a recording, drowned.mp3: a different stretch of it each time).
+const DRW={};
+function drowMats(){if(DRW.ok)return DRW;DRW.ok=true;const r=srnd(4501);
+  const t=cvTex(256,512,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#93342e');g.addColorStop(0.16,'#86302a');g.addColorStop(0.42,'#742420');g.addColorStop(0.66,'#5c1715');g.addColorStop(0.86,'#3c0a09');g.addColorStop(1,'#1e0403');x.fillStyle=g;x.fillRect(0,0,w,h);
+    for(let i=0;i<340;i++){const x0=r()*w,y0=r()*h*0.95,len=30+r()*110,ang=Math.PI/2+(r()-0.5)*0.5;x.strokeStyle=`rgba(${190+r()*40|0},${96+r()*40|0},${88+r()*30|0},${0.05+r()*0.1})`;x.lineWidth=1.2+r()*2.6;
+      x.beginPath();x.moveTo(x0,y0);x.quadraticCurveTo(x0+Math.cos(ang)*len*0.5+(r()-0.5)*14,y0+Math.sin(ang)*len*0.5,x0+Math.cos(ang)*len,y0+Math.sin(ang)*len);x.stroke();}   // muscle fibres
+    for(let i=0;i<46;i++){let px=r()*w,py=r()*h;x.strokeStyle=`rgba(40,4,4,${0.22+r()*0.3})`;x.lineWidth=0.7+r();x.beginPath();x.moveTo(px,py);for(let k=0;k<6;k++){px+=(r()-0.5)*16;py+=6+r()*14;x.lineTo(px,py);}x.stroke();}   // veins
+    for(let i=0;i<90;i++){const px=r()*w,py=h*(0.45+0.5*r()),ln=20+r()*h*0.4,wd=2+r()*7,g2=x.createLinearGradient(0,py,0,py+ln);g2.addColorStop(0,'rgba(30,3,3,0)');g2.addColorStop(0.3,`rgba(28,3,3,${0.25+r()*0.3})`);g2.addColorStop(1,`rgba(16,2,2,${0.35+r()*0.35})`);x.fillStyle=g2;x.fillRect(px,py,wd,ln);}   // old blood, run down to the hem
+    for(let i=0;i<160;i++){const py=h*(0.7+0.3*Math.pow(r(),0.7)),px=r()*w;x.fillStyle=`rgba(${18+r()*20|0},2,2,${0.15+r()*0.35})`;x.beginPath();x.ellipse(px,py,0.8+r()*3,1+r()*5,0,0,7);x.fill();}
+    for(const cx of [0,w]){const rg=x.createRadialGradient(cx,h*0.3,4,cx,h*0.3,h*0.22);rg.addColorStop(0,'rgba(236,170,160,0.42)');rg.addColorStop(1,'rgba(236,170,160,0)');x.fillStyle=rg;x.fillRect(0,0,w,h);
+      for(let i=0;i<26;i++){const a=Math.PI*(0.15+0.7*r())*(cx?-1:1)+(cx?Math.PI:0),l=40+r()*90;x.strokeStyle=`rgba(240,190,180,${0.1+r()*0.12})`;x.lineWidth=1+r()*2;x.beginPath();x.moveTo(cx,h*0.3);x.lineTo(cx+Math.cos(a)*l*0.4,h*0.3+Math.abs(Math.sin(a))*l);x.stroke();}}   // the pale chest the fibres fan out from
+    for(let i=0;i<60;i++){x.fillStyle=`rgba(255,190,180,${r()*0.06})`;x.beginPath();x.ellipse(r()*w,r()*h*0.7,2+r()*6,4+r()*16,0,0,7);x.fill();}});   // wet sheen
+  DRW.flesh=new THREE.MeshStandardMaterial({map:t,color:0xc2a8a6,roughness:0.5,metalness:0.04,side:THREE.DoubleSide});try{DRW.flesh.normalMap=normalFrom(t,2.4);DRW.flesh.normalScale.set(0.7,0.7);}catch(e){}
+  DRW.dark=new THREE.MeshBasicMaterial({color:0x050202});DRW.teeth=new THREE.MeshStandardMaterial({color:0x9c8e62,roughness:0.55});return DRW;}
+// a low-poly organic shell: rings [y, rx, rz, dz] from the bottom up, `seg` round, a little uneven; v runs v0..v1
+function fleshShell(rings,seg,v0,v1,jit,seed,bump,yj,sq){const r=srnd(seed),n=rings.length,J=[],Y=[],P=[],U=[],I=[];
+  for(let i=0;i<n;i++)for(let k=0;k<seg;k++){J.push((r()-0.5)*2*jit);Y.push(yj?(r()-0.5)*2*yj(i):0);}
+  for(let i=0;i<n;i++){const [y,rx,rz,dz]=rings[i];for(let k=0;k<=seg;k++){const kk=k%seg,a=k/seg*Math.PI*2,aa=a>Math.PI?a-Math.PI*2:a,f=1+J[i*seg+kk]+(bump?bump(aa,i):0);
+      const e=sq?sq(i):1,sx=Math.sign(Math.sin(a))*Math.pow(Math.abs(Math.sin(a)),e),sz=Math.sign(Math.cos(a))*Math.pow(Math.abs(Math.cos(a)),e);P.push(sx*rx*f,y+Y[i*seg+kk],sz*rz*f+(dz||0));U.push(k/seg,v0+(v1-v0)*i/(n-1));}}
+  for(let i=0;i<n-1;i++)for(let k=0;k<seg;k++){const a=i*(seg+1)+k,b=a+seg+1;I.push(a,a+1,b,b,a+1,b+1);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return g;}
+ETYPE.drowned.build=function(E){const g=E.g,M=drowMats(),FL=M.flesh,DK=M.dark,TE=M.teeth;dgLoad();
+  const hips=new THREE.Group();hips.position.y=0.95;g.add(hips);const torso=new THREE.Group();hips.add(torso);
+  // below the waist: the shroud, flaring to the floor in heavy folds, the hem ragged
+  const skirt=new THREE.Mesh(fleshShell([[-0.95,0.45,0.39],[-0.74,0.41,0.34],[-0.5,0.345,0.285],[-0.25,0.285,0.225],[0.0,0.228,0.172],[0.17,0.2,0.152]],10,0,0.45,0.035,11,
+    (a,i)=>i<4?0.07*Math.sin(5*a+0.7)*(1-i/4):0,i=>i===0?0.045:0.01),FL);hips.add(skirt);
+  // the chest and shoulders: hunched, broad, the arms folded away under the skin making a bulge on each side
+  const side=(a,i)=>i>=1&&i<=3?0.1*Math.exp(-((Math.abs(a)-Math.PI/2)**2)/0.12):0;
+  torso.add(new THREE.Mesh(fleshShell([[-0.07,0.232,0.178],[0.12,0.25,0.186,-0.008],[0.3,0.262,0.186],[0.45,0.29,0.176,-0.01],[0.56,0.25,0.152,-0.015],[0.64,0.14,0.12,-0.01],[0.72,0.09,0.09]],12,0.45,0.85,0.025,12,side,null,i=>i>=2&&i<=4?0.62:0.85),FL));
+  const neck=new THREE.Group();neck.position.y=0.6;torso.add(neck);
+  // the hood: tall and a little pointed, the face flattened at the front
+  const head=new THREE.Group();head.position.y=0.13;neck.add(head);const hs=new THREE.Group();hs.scale.setScalar(0.9);head.add(hs);
+  const face=(a,i)=>i>=1&&i<=3?-0.12*Math.exp(-(a*a)/0.35):0;
+  hs.add(new THREE.Mesh(fleshShell([[-0.2,0.138,0.128,-0.01],[-0.08,0.132,0.138],[0.02,0.136,0.142],[0.1,0.124,0.13],[0.16,0.1,0.108,-0.01],[0.205,0.062,0.07,-0.016],[0.228,0.018,0.02,-0.02],[0.232,0.001,0.001,-0.02]],10,0.85,1.0,0.02,13,face),FL));
+  // two black holes for eyes
+  for(const s of [-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),DK);e.scale.set(0.021,0.012,0.008);e.position.set(s*0.043,0.042,0.119);e.rotation.z=s*0.3;hs.add(e);
+    const br=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),FL);br.scale.set(0.03,0.006,0.009);br.position.set(s*0.043,0.057,0.116);br.rotation.z=-s*0.2;hs.add(br);}   // sunk under a heavy brow
+  // the jutting mouth: a muzzle of flesh, a row of teeth top and bottom, black inside; something hanging from it
+  {const mz=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),FL);mz.scale.set(0.046,0.026,0.04);mz.position.set(0,-0.022,0.118);hs.add(mz);}   // the upper lip, pulled up off the teeth
+  const ut=new THREE.Group();ut.position.set(0,-0.046,0.152);hs.add(ut);for(let i=0;i<7;i++){const t=new THREE.Mesh(new THREE.BoxGeometry(0.0082,0.016+(i%2)*0.004,0.007),TE);t.position.set((i-3)*0.0094,-0.005,-Math.abs(i-3)*0.0035);ut.add(t);}
+  const jaw=new THREE.Mesh(new THREE.CircleGeometry(0.03,10),DK);jaw.position.set(0,-0.058,0.146);jaw.scale.set(1,0.5,1);hs.add(jaw);
+  const jl=new THREE.Group();jl.position.set(0,-0.07,0.149);hs.add(jl);for(let i=0;i<7;i++){const t=new THREE.Mesh(new THREE.BoxGeometry(0.0078,0.014,0.007),TE);t.position.set((i-3)*0.009,0.005,0.004-Math.abs(i-3)*0.0035);jl.add(t);}
+  {const ch=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),FL);ch.scale.set(0.042,0.02,0.034);ch.position.set(0,-0.014,-0.006);jl.add(ch);}
+  const strand=new THREE.Group();strand.position.set(0.006,-0.01,0.008);jl.add(strand);{const sg=new THREE.CylinderGeometry(0.0055,0.0016,0.3,5);sg.translate(0,-0.15,0);strand.add(new THREE.Mesh(sg,FL));}
+  // the arms: long and thin, kept folded away inside; they come out to reach and grab
+  const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*0.24,0.48,0);torso.add(sh);sh.add(limbG(0.048,0.038,0.5,FL));const el=new THREE.Group();el.position.y=-0.5;sh.add(el);el.add(limbG(0.038,0.026,0.48,FL));
+    const hand=new THREE.Group();hand.position.y=-0.48;el.add(hand);for(let f=0;f<4;f++){const fg=limbG(0.008,0.004,0.17,FL);fg.position.x=(f-1.5)*0.016;fg.rotation.x=0.3;hand.add(fg);}sh.visible=false;sh.scale.setScalar(0.05);return {s,sh,el,hand};});
+  // no legs to see: whatever walks under there stays under there
+  const legs=[-1,1].map(s=>{const hp=new THREE.Group();hp.position.set(s*0.12,0,0);hips.add(hp);const kn=new THREE.Group();kn.position.y=-0.48;hp.add(kn);return {hp,kn};});
+  Object.assign(E,{hips,torso,neck,head,jaw,arms,legs,hairs:[],dr:{skirt,jl,strand,armK:0}});
+  };
+// the arms come out when it rises, startles, reaches or grabs; the jaw drops; the strand hangs straight down whatever its head does
+{const A0=ETYPE.drowned.anim;ETYPE.drowned.anim=function(E,dt,c){A0.call(this,E,dt,c);const D=E.dr;if(!D)return;const T=E.T,q=E.atk>0?1-E.atk/T.atkT:-1;
+  const out=!c.dead&&(c.rise!=null||E.alertW>0.3||(q>=0&&q<0.85)||E.stag>0);D.armK+=((out?1:0)-D.armK)*Math.min(1,dt*(out?9:4));
+  for(const A of E.arms){A.sh.visible=D.armK>0.04;A.sh.scale.setScalar(Math.max(0.04,D.armK));}
+  const open=clamp((E.jaw.scale.y-0.8)/1.6,0,1);D.jl.position.y=-0.07-open*0.035;D.jl.rotation.x=open*0.35;E.jaw.scale.y=0.5+open*1.4;
+  D.strand.rotation.x=-E.head.rotation.x*0.85-D.jl.rotation.x+0.08*Math.sin(E.t*1.7);D.strand.rotation.z=-E.head.rotation.z*0.85+0.07*Math.sin(E.t*1.3);
+  E.head.rotation.z*=0.35;E.head.rotation.x*=0.6;E.torso.rotation.z*=0.3;
+  const mv=Math.min(1,E.speed||0);D.skirt.rotation.set(0.04*Math.sin(E.walk||0)*mv,0,-0.05*Math.sin((E.walk||0)+0.6)*mv);};}
+// ---------- its voice: the recording ----------
+const DGS={buf:null,req:false,live:0,E:null};const DG_AT=[2.0,3.4,5.9,6.9,8.6,9.6,10.6,11.6,12.2,13.3,22.4,23.6,24.4,27.0];
+function dgLoad(){if(DGS.req||!ac)return;DGS.req=true;fetch('drowned.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{DGS.buf=b;}).catch(()=>{DGS.req=false;});}
+function dgPlay(v,E){if(!ac||!DGS.buf)return false;if(DGS.live>=3&&v<0.9)return true;const t=now(),len=1.4+rnd()*2.4+(v>0.9?1:0),st=DG_AT[Math.floor(rnd()*DG_AT.length)]+rnd()*0.4,src=ac.createBufferSource();
+  src.buffer=DGS.buf;src.playbackRate.value=0.8+rnd()*0.28;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=E&&E.sub?700:1600+rnd()*1600;
+  let pan=0;if(E&&E.pos){const h=playerHead(new V3()),f=lookDir(),rgt=new V3(-f.z,0,f.x).normalize(),dx=E.pos.x-h.x,dz=E.pos.z-h.z,dl=Math.hypot(dx,dz)||1;pan=clamp((dx*rgt.x+dz*rgt.z)/dl,-0.85,0.85);}
+  const vol=Math.min(1.25,v)*1.15,gn=audOut(1,pan);const env=ac.createGain();env.gain.setValueAtTime(0.0001,t);env.gain.exponentialRampToValueAtTime(vol,t+0.1);env.gain.setValueAtTime(vol,t+len*0.75);env.gain.exponentialRampToValueAtTime(0.0001,t+len);
+  src.connect(lp);lp.connect(env);env.connect(gn);DGS.live++;src.onended=()=>{DGS.live=Math.max(0,DGS.live-1);};src.start(t,st,len+0.05);return true;}
+{const _g=gurgle;gurgle=function(v){dgLoad();if(dgPlay(v,DGS.E))return;return _g(v);};}
+// every one of its sounds knows which one of them made it (for which ear to put it in)
+{const D=ETYPE.drowned;for(const k of ['onAlert','onAttack','onHurt','onDie','sound','chaseSpeed','pre']){const f=D[k];if(typeof f!=='function')continue;D[k]=function(E){DGS.E=E;try{return f.apply(this,arguments);}finally{DGS.E=null;}};}
+  // under the water: now and then a slow gurgle comes up through it
+  const pr=D.pre;D.pre=function(E,dt,d){if(E.sub&&d<9&&rnd()<dt*0.12){DGS.E=E;gurgle(0.35*(1-d/9));DGS.E=null;}return pr.apply(this,arguments);};}
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
