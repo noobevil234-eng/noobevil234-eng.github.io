@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 78: a shooting range sandbox from the main menu, with every gun and its ammo on a table.
+# Shattered Static Quest app (Bubblewrap). Build for Update 79: boss fight buttons at the shooting range (replay the Sawman chase, the ticket hall and YOU).
