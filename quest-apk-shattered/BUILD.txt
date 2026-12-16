@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 72: map gaps fixed (fall-through strips, door slivers, a monster in a crate).
+# Shattered Static Quest app (Bubblewrap). Build for Update 73: the train derails into a new chapter 4, The Woods (flares, fleeing patients, the old man, two pipe guns, the hospital gate).

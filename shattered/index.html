@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 72 · MAP FIXES</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 73 · THE WOODS</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -2981,7 +2981,7 @@ const BAGUI=(()=>{const g=new THREE.Group();g.visible=false;scene.add(g);
   return {g,cells,hand:-1};})();
 function bagCellTex(C,p,hot){const sig=(p?p.id+'|'+(p.ammo!=null?p.ammo:'')+'|'+(p.gun&&p.gun.mag?p.gun.mag.ammo:''):'-')+(hot?'*':'');if(C.sig===sig)return;C.sig=sig;const x=C.c.getContext('2d');x.clearRect(0,0,128,128);
   x.fillStyle=hot?'rgba(120,190,255,0.28)':'rgba(255,255,255,0.08)';x.fillRect(4,4,120,120);x.strokeStyle=hot?'#9fd8ff':'rgba(220,230,255,0.55)';x.lineWidth=4;x.strokeRect(4,4,120,120);
-  if(p){const nm={pmag:'PISTOL MAG',rmag:'RIFLE MAG',morphine:'MORPHINE',battery:'BATTERY',tape:'TAPE',note:'NOTE',photo:'PHOTO',key:'KEY',knife:'KNIFE',pistol:'PISTOL',rifle:'RIFLE',phone:'PHONE',pen:'PEN',fuse:'FUSE',cutters:'CUTTERS'}[p.id]||String(p.label||p.id).toUpperCase().slice(0,11);
+  if(p){const nm={pmag:'PISTOL MAG',rmag:'RIFLE MAG',smag:'SMG MAG',flare:p.fl&&p.fl.spent?'DEAD FLARE':'FLARE',pipe:'PIPE',pipesmg:'PIPE SMG',pipegun:'PIPE GUN',shells:'SHELLS',morphine:'MORPHINE',battery:'BATTERY',tape:'TAPE',note:'NOTE',photo:'PHOTO',key:'KEY',knife:'KNIFE',pistol:'PISTOL',rifle:'RIFLE',phone:'PHONE',pen:'PEN',fuse:'FUSE',cutters:'CUTTERS'}[p.id]||String(p.label||p.id).toUpperCase().slice(0,11);
     x.fillStyle='#e8eef8';x.font='bold 15px monospace';x.textAlign='center';x.fillText(nm,64,116);const am=p.ammo!=null?p.ammo:(p.gun&&p.gun.mag?p.gun.mag.ammo:null);if(am!=null){x.font='bold 18px monospace';x.fillText(am+'',104,26);}}
   else{x.fillStyle='rgba(220,230,255,0.35)';x.font='14px monospace';x.textAlign='center';x.fillText('empty',64,70);}C.t.needsUpdate=true;}
 // an empty box near this point (for putting something in), or -1
@@ -3512,7 +3512,9 @@ const GUN={pistol:{kind:'p',cap:17,dmg:26,rate:0.12,auto:false,travel:0.035,kick
   rifle:{kind:'r',cap:30,dmg:19,rate:0.085,auto:true,travel:0.07,kick:0.07,yaw:0.025,climb:0.04,tilt:-0.3,gc:new V3(0,-0.03,0.006),hu:0.011,
     muzzle:new V3(0,0.083,-0.678),well:new V3(0,-0.012,-0.135),rack:[new V3(0,0.1,0.02),new V3(0,0.1,0.06)],fore:[new V3(0,0.083,-0.21),new V3(0,0.083,-0.44)],
     light:new V3(0.034,0.083,-0.542),port:new V3(0.021,0.084,-0.115),sight:new V3(0,0.15,-0.026),sightR:0.0145,name:'rifle'}};
-const MAGOF={pmag:'p',rmag:'r'},MAGCAP={pmag:17,rmag:30};
+const MAGOF={pmag:'p',rmag:'r'},MAGCAP={pmag:17,rmag:30},MAGNAME={pmag:'pistol magazine',rmag:'rifle magazine'};
+const magWord=id=>(MAGNAME[id]||'magazine').replace(/ magazine$/,'').replace(/^./,c=>c.toUpperCase());
+function gunAmmo(id){const D=GUN[id];if(!D)return 'pmag';return D.magId||(D.kind==='r'?'rmag':D.kind==='s'?'shells':'pmag');}
 HOLD.pistol={p:[0,0,0],r:[0,0,0]};HOLD.rifle={p:[0,0,0],r:[0,0,0]};HOLD.pmag={p:[0,0,-0.04],r:[-0.4,0,0]};HOLD.rmag={p:[0,0,-0.05],r:[-0.4,0,0]};
 // materials: a stippled polymer grip, brushed steel, flat dark earth magazines, glass, the light's lens, the green night-sight dots
 const GM=(()=>{const st=cvTex(64,64,(x,w,h)=>{x.fillStyle='#1d1e20';x.fillRect(0,0,w,h);for(let i=0;i<500;i++){const v=rnd()<0.5?10:34;x.fillStyle=`rgb(${v},${v},${v+2})`;x.fillRect(rnd()*w,rnd()*h,1.5,1.5);}},[3,3]);
@@ -3734,7 +3736,7 @@ function fireGun(p,i){const G=p.gun,D=G.def;if(G.cool>0)return;G.cool=D.rate;p.m
   gunSetMag(p,G.mag?G.mag.ammo:null);if(p.m.userData.cover)p.m.userData.cover.rotation.z=-1.6;return true;}
 function rackRelease(p){const G=p.gun;if(!G.racked)return;G.racked=false;G.lock=false;if(G.mag&&G.mag.ammo>0){G.mag.ammo--;G.ch=true;gunSetMag(p,G.mag.ammo);}rackSnd(false,G.def.kind==='r');}
 function dropMag(p,i){const G=p.gun;if(!G||!G.mag)return;p.m.updateWorldMatrix(true,false);const a=G.mag.ammo;gunSetMag(p,null);magSnd(false,G.def.kind==='r');vrHaptic(i,0.4,30);
-  const id=G.def.kind==='p'?'pmag':'rmag',w=p.m.localToWorld(G.def.well.clone().add(new V3(0,-0.05,0))),mp=pickup(id,w.x,w.y,w.z,id==='pmag'?'pistol magazine':'rifle magazine');
+  const id=G.def.magId||(G.def.kind==='p'?'pmag':'rmag'),w=p.m.localToWorld(G.def.well.clone().add(new V3(0,-0.05,0))),mp=pickup(id,w.x,w.y,w.z,MAGNAME[id]||'magazine');
   magAmmo(mp,a);mp.taken=true;mp.m.quaternion.copy(p.m.getWorldQuaternion(new THREE.Quaternion()));mp.rest=false;mp.vel.set(0,-1.2,0).add(XR.hv[i]||new V3());}
 // the rifle's selector: click the thumbstick of the hand holding it to go AUTO > SEMI > BURST
 function gunMode(p){const G=p.gun;if(!G||!G.def.auto)return false;G.mode=G.mode==='auto'?'semi':G.mode==='semi'?'burst':'auto';G.bq=0;
@@ -3744,7 +3746,7 @@ const GTIPS={};
 function gunTip(p){if(GTIPS[p.id])return;GTIPS[p.id]=true;
   if(p.id==='pistol')vrToast('PISTOL. Trigger fires. A/X drops the magazine; push one up into the grip. Grab the back of the slide with your other hand, pull it back and let go to load a round. Grip under it with your other hand to hold it two-handed: it kicks less. Lift your finger off the trigger and it rests on the frame. B/Y: light. Let go of it and it goes into the holster on your right hip; grab it from there.',14);
   else if(p.id==='rifle')vrToast('RIFLE. Hold the trigger: full auto. Click the thumbstick to switch to semi-auto or 3-round burst. A/X drops the magazine; push one into the well in front of the trigger. Pull the charging handle (top, at the back) with your other hand. Grab the front to aim with two hands. B/Y: light. Let go of it and it goes on your back; reach over your right shoulder to grab it.',16);
-  else vrToast((p.id==='pmag'?'Pistol':'Rifle')+' magazine: '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds. Push it into a matching gun.',5);}
+  else if(p.id==='shells')vrToast('Shells: '+(p.ammo==null?MAGCAP.shells:p.ammo)+'. Hold the box up to a shotgun to load it.',5);else vrToast(magWord(p.id)+' magazine: '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds. Push it into a matching gun.',5);}
 // ----- your other hand on the gun: the slide, the charging handle, or the rifle's handguard -----
 XR.gunGrab=[null,null];
 function gunGrabTry(i,h){for(let j=0;j<2;j++){if(j===i)continue;const p=XR.held[j];if(!p||!p.gun)continue;p.m.updateWorldMatrix(true,false);const D=p.gun.def,lp=p.m.worldToLocal(h.clone());
@@ -3775,7 +3777,7 @@ function supHold(id,s){const k=id+s;if(SUPHOLD[k])return SUPHOLD[k];const D=GUN[
 function offHold(p,s,g){const D=p.gun.def,sl=p.gun.slide*D.travel;
   if(g.part==='sup')return supHold(p.id,s);
   if(g.part==='fore')return handInGun(s,new V3(s*0.022,0.04,g.z),new V3(0.3*s,-1,0),new V3(-s,0.2,0));            // under the handguard, fingers round the far side
-  if(D.kind==='s')return handInGun(s,new V3(s*0.012,-0.056,-0.325+sl),new V3(0.3*s,-1,0),new V3(-s,0.2,0));               // round the shotgun's pump, from underneath
+  if(D.kind==='s')return D.offH?D.offH(s,sl):handInGun(s,new V3(s*0.012,-0.056,-0.325+sl),new V3(0.3*s,-1,0),new V3(-s,0.2,0));               // round the shotgun's pump, from underneath
   if(D.kind==='p')return handInGun(s,new V3(s*0.015,0.064,0.024+sl),new V3(0.3*s,1,0),new V3(-s,-0.4,0));             // overhand on the back of the slide
   return handInGun(s,new V3(0.02*s,0.121,0.101+sl),new V3(0,1,0.12),new V3(0,-0.16,-1));}                               // palm on the stock, two fingers hooked over the wings
 // the thumb on the gun hand wraps behind the grip and lies along the far side of the frame: [x curl, y swing] per bone
@@ -3850,7 +3852,7 @@ function gunStep(dt,trigDown){if(!gunAimed)gunAim(dt);gunAimed=false;
     if(G.bq>0&&G.cool<=0){if(G.ch){fireGun(p,i);G.bq--;}else G.bq=0;}   // the rest of a burst
     else if(D.auto&&G.mode==='auto'&&trigDown&&trigDown[i]&&G.cool<=0&&G.ch)fireGun(p,i);
     // a magazine pushed into the magwell clicks in
-    if(!G.mag){const well=p.m.localToWorld(D.well.clone());for(let j=0;j<2;j++){const mp=XR.held[j];if(!mp||MAGOF[mp.id]!==D.kind)continue;mp.m.updateWorldMatrix(true,false);const top=mp.m.localToWorld(new V3(0,0.055,0));
+    if(!G.mag){const well=p.m.localToWorld(D.well.clone());for(let j=0;j<2;j++){const mp=XR.held[j];if(!mp||MAGOF[mp.id]!==D.kind||(D.magId?mp.id!==D.magId:mp.id==='smag'))continue;mp.m.updateWorldMatrix(true,false);const top=mp.m.localToWorld(new V3(0,0.055,0));
         if(top.distanceTo(well)<0.07){const a=mp.ammo==null?MAGCAP[mp.id]:mp.ammo;consumeProp(mp);gunSetMag(p,a);magSnd(true,D.kind==='r');vrHaptic(j,0.6,40);vrHaptic(i,0.5,40);break;}}}
     // the slide: your hand drives it while you hold it, a spring sends it home when you let go
     if(og&&og.p===p&&og.part==='rack'&&XR.grip[o]){const lp=p.m.worldToLocal(XR.grip[o].getWorldPosition(new V3()));const pull=clamp(og.s0+(lp.z-og.z0)/D.travel,0,1);
@@ -3874,13 +3876,13 @@ function spawnLoot(n){const L=LOOT[n];if(!L)return;const [nMagMin,rifleChance]=[
   if(avail.length){gid=avail.length>1?(rnd()<rifleChance?'rifle':'pistol'):avail[0];const gp=place(gid,spots[k++]);gunSetMag(gp,Math.floor(GUN[gid].cap*(0.3+rnd()*0.4)));}
   // and a few spare magazines, mostly for that gun (or one you're already carrying)
   const have=PROPS.filter(q=>q.gun&&(q.hand>=0||q.slot>=0||q.holster||q.sling)).map(q=>q.id);const nm=Math.min(spots.length-1,Math.floor(nMagMin+rnd()*1.6));
-  for(let j=0;j<nm;j++){const want=gid&&rnd()<0.7?gid:(have.length&&rnd()<0.75?have[Math.floor(rnd()*have.length)]:(rnd()<0.5?'pistol':'rifle')),id=want==='rifle'?'rmag':want==='shotgun'?'shells':'pmag',mp=place(id,spots[k++]);magAmmo(mp,Math.floor(MAGCAP[id]*(0.35+rnd()*0.65)));}}
+  for(let j=0;j<nm;j++){const want=gid&&rnd()<0.7?gid:(have.length&&rnd()<0.75?have[Math.floor(rnd()*have.length)]:(rnd()<0.5?'pistol':'rifle')),id=gunAmmo(want),mp=place(id,spots[k++]);magAmmo(mp,Math.floor(MAGCAP[id]*(0.35+rnd()*0.65)));}}
 // ----- saving: what's in each gun and magazine, and whether it's holstered or slung -----
 function propState(p){if(p.gun)return {mag:p.gun.mag?p.gun.mag.ammo:null,ch:p.gun.ch,lock:p.gun.lock,holster:!!p.holster,sling:!!p.sling};if(MAGOF[p.id])return {ammo:p.ammo==null?MAGCAP[p.id]:p.ammo};return {};}
 function propLoad(p,w){if(GUN[p.id]){gunSetMag(p,w.mag==null?null:w.mag);p.gun.ch=!!w.ch;p.gun.lock=!!w.lock;p.holster=!!w.holster;p.sling=!!w.sling;}if(MAGOF[p.id])magAmmo(p,w.ammo==null?MAGCAP[p.id]:w.ammo);}
 // picking one up (from the floor, the bag, the holster or the sling): get it ready and show how it works (the first time)
 const _hold1=holdProp;holdProp=function(p,i){p.holster=false;p.sling=false;_hold1(p,i);if(GUN[p.id])gunInit(p);if(GUN[p.id]||MAGOF[p.id])gunTip(p);};
-const _uh1=useHeld;useHeld=function(i){const p=XR.held[i];if(p&&p.gun){const G=p.gun;if(G.bq>0)return;if(fireGun(p,i)&&G.mode==='burst')G.bq=2;return;}if(p&&MAGOF[p.id]){vrToast((p.id==='pmag'?'Pistol':'Rifle')+' magazine: '+(p.ammo==null?MAGCAP[p.id]:p.ammo)+' rounds.',3);return;}return _uh1(i);};
+const _uh1=useHeld;useHeld=function(i){const p=XR.held[i];if(p&&p.gun){const G=p.gun;if(G.bq>0)return;if(fireGun(p,i)&&G.mode==='burst')G.bq=2;return;}if(p&&MAGOF[p.id]){const n=p.ammo==null?MAGCAP[p.id]:p.ammo;vrToast(p.id==='shells'?'Shells: '+n+' left.':magWord(p.id)+' magazine: '+n+' rounds.',3);return;}return _uh1(i);};
 // ---------- more weapons: a pump shotgun with a pistol grip, a sledgehammer, a hatchet ----------
 // The shotgun: five shells in a tube under the barrel, one in the chamber. Fire, then pull the pump back and push it home
 // with your other hand. Feed it by holding a box of shells up to the loading port under the gun. Eight pellets a shot:
@@ -3888,7 +3890,7 @@ const _uh1=useHeld;useHeld=function(i){const p=XR.held[i];if(p&&p.gun){const G=p
 GUN.shotgun={kind:'s',cap:5,dmg:13,pellets:8,spread:0.055,rate:0.32,auto:false,travel:0.09,kick:0.95,yaw:0.09,climb:0,tilt:-0.32,gc:new V3(0,-0.06,0.075),hu:0.009,
   muzzle:new V3(0,0.026,-0.505),port:new V3(0.026,0.026,-0.05),well:new V3(0,-0.02,-0.08),loadPt:new V3(0,-0.03,-0.08),rack:[new V3(0,-0.004,-0.39),new V3(0,-0.004,-0.26)],light:new V3(0,-0.004,-0.48)};
 // (no light on the shotgun: B/Y does nothing with it)
-const _lightW=gunLight;gunLight=function(p){if(p.gun&&p.gun.def.kind==='s')return;return _lightW(p);};
+const _lightW=gunLight;gunLight=function(p){if(p.gun&&(p.gun.def.kind==='s'||p.gun.def.noLight))return;return _lightW(p);};
 MAGOF.shells='s';MAGCAP.shells=6;HOLD.shells={p:[0,-0.01,-0.05],r:[-0.3,0,0]};
 function shotgunMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(body);const K=colMat(0x141516,{metalness:0.35,roughness:0.55}),PL=colMat(0x101010,{roughness:0.85}),RB=colMat(0x0d0d0d,{roughness:0.95});
   // the receiver: flat-topped and black, an ejection port on the right, the loading port underneath, the safety on top at the back
@@ -4511,7 +4513,7 @@ function wheelchair(x,z,ry){const g=new THREE.Group();g.position.set(x,0,z);g.ro
   add(box(0.46,0.05,0.44),f,0,0.5,0);add(box(0.46,0.42,0.04),f,0,0.75,0.22);
   for(const s of [-1,1]){add(new THREE.TorusGeometry(0.28,0.018,6,18),m,s*0.27,0.3,0.05,0,Math.PI/2);add(new THREE.TorusGeometry(0.07,0.012,5,10),m,s*0.2,0.07,-0.25,0,Math.PI/2);add(box(0.03,0.03,0.5),m,s*0.24,0.62,0);}
   WALLS.push({x0:x-0.32,y0:0,z0:z-0.32,x1:x+0.32,y1:0.9,z1:z+0.32});}
-CHAPTERS[3]={name:'Ashgrove',cardLines:['The station stairs come up behind the reception desk. The door bangs shut below you.'],spawn:new V3(2.0,0,4.0),yaw:-Math.PI/2,nav:{x0:-1,z0:-1,w:42,h:17},
+CHAPTERS[3]={name:'Ashgrove',cardLines:['Up the drive and in through the front doors. They lock behind you.'],spawn:new V3(2.0,0,4.0),yaw:-Math.PI/2,nav:{x0:-1,z0:-1,w:42,h:17},
   env:{bg:0x0e1210,fog:0x111714,fogD:0.03,sky:0x34403a,ground:0x0a0b0a,hemi:0.55,amb:0x1a201c,ambI:1.35},
   intro(){setTimeout(()=>{if(CH.n===3)sms('UNKNOWN','ashgrove. you know this shitty smell. bleach and old rain.');},5000);},
   build(){const W=xmat('asyl'),F=xmat('check'),C=MAT.conc;
@@ -4526,7 +4528,7 @@ CHAPTERS[3]={name:'Ashgrove',cardLines:['The station stairs come up behind the r
     ramp(37,39.5,6.5,12.5,0,-3);block(36.7,-3,6.5,37,2.8,12.5,C);block(39.5,-3,6.5,39.8,2.8,12.5,C);block(36.7,2.8,6.5,39.8,3.0,12.5,MAT.ceil,false);
     room(37,12.5,39.5,15,-3,C);wallZ(37,12.5,15,-3,[],2.8,C);wallZ(39.5,12.5,15,-3,[],2.8,C);wallX(15,37,39.5,-3,[[37.75,38.75]],2.8,C);
     // ----- doors -----
-    makeDoor(0,0,3.5,'z',1,{locked:true,msg:'Chained shut from the outside.'});
+    makeDoor(0,0,3.5,'z',1,{locked:true,msg:'Locked behind you. Chained, from the outside.'});
     makeDoor(11.5,0,3,'x',1,{ajar:0.4});makeDoor(15.5,0,3,'x',1,{});makeDoor(19.5,0,3,'x',1,{ajar:-0.3});makeDoor(23,0,3,'x',1,{});makeDoor(31.5,0,3,'x',1,{});
     makeDoor(12,0,5.5,'x',1,{ajar:0.6});makeDoor(22.5,0,5.5,'x',1,{});makeDoor(27,0,5.5,'x',1,{ajar:-0.5});
     KEYPAD.door=makeDoor(34,0,3.75,'z',1,{locked:true,metal:true});
@@ -4790,7 +4792,7 @@ const C5={g:3,w:1};
 // ================= two more chapters between Ashgrove and the Abyss =================
 // Order of play: 1 Apartment, 2 Rain, 10 The Line (the train), 3 Ashgrove, 6 Under Ashgrove, 4 The Inner Abyss, 5 Epilogue.
 // (Internal numbers stay as they were so old saves still load; CHNUM is the number shown on the title cards.)
-const CHNUM={1:1,2:2,10:3,3:4,6:5,4:6};
+const CHNUM={1:1,2:2,10:3,11:4,3:5,6:6,4:7};
 // new things to carry: a key and a pair of bolt cutters
 HOLD.key={p:[0,-0.005,-0.035],r:[-0.4,0,0]};HOLD.cutters={p:[0,-0.01,-0.12],r:[-0.3,0,0]};
 const _propMesh7=propMesh;
@@ -4964,7 +4966,7 @@ function c10Breach(quiet){P.flags.c10_breach=true;if(C10.breach)C10.breach.visib
 function c10Done(quiet){P.flags.c10_done=true;const km=bloodKnife(knifeMesh());km.position.set(0.04,0.17,0);km.rotation.set(0,0.5,Math.PI/2);C10.suit.add(km);
   for(const L of C10.lights)c10LightOff(L);if(C10.flash)C10.flash.intensity=0;
   if(quiet){C10.lid.rotation.x=0;return;}C10.lidT=0;setTimeout(()=>{tone(now(),70,0.25,0.4,'square',40);nz(now(),0.25,300,1,0.45);},280);
-  sms('UNKNOWN','good boy. now get off my train.');C10.stopT=0;noise(P.pos,30);}
+  sms('UNKNOWN','good boy. now get off my train.');noise(P.pos,30);derailStart();}
 function c10Stop(dt){const t=(C10.stopT+=dt),q=C10.quiet;C10.v=Math.max(0,16*(1-t/4.2));
   if(!C10.sq){C10.sq=true;if(!q&&ac){nz(now(),4.0,3300,7,0.13);tone(now(),2300,3.8,0.025,'sawtooth',1700);nz(now(),1.2,9000,0.6,0.08,'highpass');}}
   if(t>4.2&&!C10.halt){C10.halt=true;C10.v=0;C10.leftWall.visible=false;C10.st.visible=true;if(!q){tone(now(),45,0.5,0.35,'square',30);nz(now(),0.4,200,1,0.4);}}
@@ -5057,7 +5059,7 @@ CHAPTERS[10]={name:'The Line',cardLines:['The train is moving. Nobody is driving
     ramp(8,10,-5.2,-9.2,0,2.0);block(7.7,0,-9.2,8,3.4,-5.2,T);block(10,0,-9.2,10.3,3.4,-5.2,T);block(7.7,3.4,-9.2,10.3,3.6,-5.2,MAT.ceil,false);
     C10.stL=[-8,4,14,26].map(x=>{const l=pointLight(x,2.9,-2.6,0xd8f0e0,0,9);l.userData.on=0.95;return l;});
     const st=new THREE.Group();LVL.add(st);for(const o of LVL.children.slice(n0,-1))st.add(o);st.visible=false;C10.st=st;
-    trigger('c10_exit',8,0,-6.8,10,-5.3,()=>goChapter(3));
+    trigger('c10_exit',8,0,-6.8,10,-5.3,()=>goChapter(11,true));
     // ----- story -----
     trigger('c10_suit',7.5,0,0,13,W,()=>sms('UNKNOWN','that\'s my suitcase. there\'s room in it for one more thing.'));
     trigger('c10_car4',57.5,0,0,62,W,()=>{dread=Math.max(dread,0.5);sms('UNKNOWN','all the way at the back. where they put the ones nobody wants to sit next to.');});
@@ -5075,7 +5077,7 @@ CHAPTERS[10]={name:'The Line',cardLines:['The train is moving. Nobody is driving
       if(C10.lidT>=0){C10.lidT+=dt;const k=Math.min(1,C10.lidT/0.3);C10.lid.rotation.x=1.65*(1-k*k);if(k>=1)C10.lidT=-1;}
       if(!f.c10_breach&&P.pos.x>47&&P.pos.x<57)c10Breach();
       if((C10.chk-=dt)<=0){C10.chk=3;if(!f.c10_done)c10Ensure();}};
-    CH.restore=()=>{const f=P.flags;if(f.c10_knife)c10Red();if(f.c10_done&&!C10.halt){C10.quiet=true;c10Done(true);C10.stopT=100;c10Stop(0);C10.quiet=false;}};}};
+    CH.restore=()=>{const f=P.flags;if(f.c10_knife)c10Red();if(f.c10_done&&!C10.halt){C10.quiet=true;c10Done(true);C10.quiet=false;setTimeout(()=>{if(CH.n===10&&typeof derailStart==='function')derailStart();},1500);}};}};
 LOOT[10]=[[1.6,0.5],[9.2,0.47,0.3],[17,0.02,1.5],[30,0.47,2.72],[44,0.47,0.28],[52.5,0.02,1.5],[66,0.47,2.72],[24,0.02,1.5]];
 
 // ---------- interludes: sometimes, between two chapters, you end up somewhere else first. Long halls with one door at the end. ----------
@@ -6140,6 +6142,884 @@ function doorFrame(D){if(!D||!D.pivot||D.frame)return;const metal=D.panel&&D.pan
   for(const x of [0.02,D.w-0.02]){const j=new THREE.Mesh(box(0.05,2.12,0.32),m);j.position.set(x,y0+1.06,0);fr.add(j);}
   const h=new THREE.Mesh(box(D.w+0.06,0.07,0.32),m);h.position.set(D.w/2,y0+2.085,0);fr.add(h);LVL.add(fr);D.frame=fr;}
 {const _md=makeDoor;makeDoor=function(){const D=_md.apply(this,arguments);try{doorFrame(D);}catch(e){showErr(e);}return D;};}
+
+// ==================== CHAPTER 4: THE WOODS (internal number 11) ====================
+// The knife goes back into the suitcase, and the train comes off the line. You wake up in the woods with nothing: no bag,
+// no guns, not even your phone. Only flares. Things in the trees, and patients running the other way, away from the
+// hospital. A faceless old man in a log house wants four lengths of pipe; he makes two guns out of it and gives you the
+// key to the hospital gate.
+
+// ---------- a seeded random, so the woods grow the same way every time ----------
+function srnd(seed){let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
+const smooth01=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+
+// ---------- particles: flames, sparks, embers, smoke ----------
+// Two pools of camera-facing squares (glowing ones added on top of the picture, and smoke), each drawn in one go.
+// Every particle has its own fade, so the pools need a little extra in the shader.
+const FX_BLOB=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(0.22,'rgba(255,255,255,0.8)');g.addColorStop(0.55,'rgba(255,255,255,0.22)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(cv);})();
+const FX_SMOKE=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d'),r=srnd(77);
+  for(let i=0;i<16;i++){const px=20+r()*24,py=20+r()*24,rr=9+r()*13,g=x.createRadialGradient(px,py,0,px,py,rr);g.addColorStop(0,'rgba(255,255,255,0.3)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);}
+  return new THREE.CanvasTexture(cv);})();
+const FXP={pools:{},t:0,cq:new THREE.Quaternion(),q:new THREE.Quaternion(),m:new THREE.Matrix4(),s:new V3(),p:new V3(),c:new THREE.Color(),z:new V3(0,0,1)};
+function fxPool(n,tex,add){const g=new THREE.PlaneGeometry(1,1),al=new THREE.InstancedBufferAttribute(new Float32Array(n),1);al.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aAlpha',al);
+  const m=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending,fog:true,side:THREE.DoubleSide});
+  m.onBeforeCompile=sh=>{sh.vertexShader='attribute float aAlpha;\nvarying float vAlpha;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n\tvAlpha=aAlpha;');
+    sh.fragmentShader='varying float vAlpha;\n'+sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );','vec4 diffuseColor = vec4( diffuse, opacity*vAlpha );');};
+  const im=new THREE.InstancedMesh(g,m,n);im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);im.setColorAt(0,FXP.c.setRGB(1,1,1));im.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  im.frustumCulled=false;im.count=0;im.renderOrder=3;im.userData.merged=1;scene.add(im);KEEP3D.add(im);return {im,al,n,ps:[],free:[]};}
+function fxInit(){if(FXP.pools.add)return;FXP.pools.add=fxPool(520,FX_BLOB,true);FXP.pools.smoke=fxPool(240,FX_SMOKE,false);}
+// one particle: where, how fast, how long, size from/to, colour from (and to), fade from/to, gravity (negative rises), drag
+function fxEmit(pool,px,py,pz,vx,vy,vz,life,s0,s1,r,g,b,a0,a1,grav,drag,c2){fxInit();const P=FXP.pools[pool];let p=P.free.pop();if(!p){if(P.ps.length>=P.n)return null;p={};}
+  p.x=px;p.y=py;p.z=pz;p.vx=vx;p.vy=vy;p.vz=vz;p.t=0;p.L=life;p.s0=s0;p.s1=s1;p.r=r;p.g=g;p.b=b;p.a0=a0;p.a1=a1;p.gr=grav||0;p.dr=drag||0;p.c2=c2||null;p.rot=Math.random()*6.28;p.sp=(Math.random()-0.5)*1.5;P.ps.push(p);return p;}
+function fxFrame(dt){if(!FXP.pools.add)return;camera.getWorldQuaternion(FXP.cq);
+  for(const k in FXP.pools){const P=FXP.pools[k],ps=P.ps,im=P.im,al=P.al.array;
+    for(let i=ps.length-1;i>=0;i--){const p=ps[i];p.t+=dt;if(p.t>=p.L){ps[i]=ps[ps.length-1];ps.pop();P.free.push(p);continue;}
+      p.vy-=p.gr*dt;if(p.dr){const f=Math.max(0,1-p.dr*dt);p.vx*=f;p.vy*=f;p.vz*=f;}p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;}
+    let n=0;for(const p of ps){const u=p.t/p.L,s=p.s0+(p.s1-p.s0)*u;FXP.q.setFromAxisAngle(FXP.z,p.rot+p.t*p.sp).premultiply(FXP.cq);
+      FXP.m.compose(FXP.p.set(p.x,p.y,p.z),FXP.q,FXP.s.set(s,s,s));im.setMatrixAt(n,FXP.m);
+      if(p.c2)FXP.c.setRGB(p.r+(p.c2[0]-p.r)*u,p.g+(p.c2[1]-p.g)*u,p.b+(p.c2[2]-p.b)*u);else FXP.c.setRGB(p.r,p.g,p.b);im.setColorAt(n,FXP.c);
+      al[n]=(p.a0+(p.a1-p.a0)*u)*Math.min(1,u*10);n++;}
+    im.count=n;im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true;P.al.needsUpdate=true;}}
+function fxClear(){for(const k in FXP.pools){const P=FXP.pools[k];for(const p of P.ps)P.free.push(p);P.ps.length=0;P.im.count=0;}}
+
+// ---------- fires (the wreck, a fireball): flames, smoke, embers, a flickering light, crackling ----------
+const FIRES=[];
+function fireAdd(x,y,z,k,o){o=o||{};const L=pointLight(x,y+0.7*k,z,o.col||0xff7a28,0,o.dist||(8+6*k));
+  const F={p:new V3(x,y,z),k,L,fx:o.fx!==false,on:o.on!==false,acc:0,sacc:0,eacc:0,ph:Math.random()*9,base:o.base||(1.5+0.9*k),w:o.w||0.6,smoke:o.smoke!=null?o.smoke:1,boost:0};FIRES.push(F);return F;}
+const FIRESND={src:null,g:null,f:null,pop:0};
+function fireFrame(dt){const t=performance.now()/1000,h=FIRES.length?playerHead(_frH):null;let near=99;
+  for(const F of FIRES){if(!F.on){F.L.intensity=0;continue;}const k=F.k,b=F.boost;F.boost=Math.max(0,b-dt*0.6);
+    F.L.intensity=(F.base+b*4)*(0.78+0.14*Math.sin(t*11+F.ph)+0.1*Math.sin(t*23.7+F.ph*2)+0.06*Math.random());
+    const d=h.distanceTo(F.p);if(!F.fx)continue;near=Math.min(near,d);if(d>45)continue;
+    F.acc+=dt*(26+40*b)*k;while(F.acc>1){F.acc-=1;const w=F.w*k;
+      fxEmit('add',F.p.x+(Math.random()-0.5)*w,F.p.y+Math.random()*0.25*k,F.p.z+(Math.random()-0.5)*w,(Math.random()-0.5)*0.4,0.8+Math.random()*0.9*k,(Math.random()-0.5)*0.4,0.55+Math.random()*0.5,(0.45+Math.random()*0.4)*k,0.1*k,1,0.78,0.32,0.8,0,-0.7,0.6,[0.85,0.16,0.03]);}
+    F.sacc+=dt*4.5*k*F.smoke;while(F.sacc>1){F.sacc-=1;fxEmit('smoke',F.p.x+(Math.random()-0.5)*0.4*k,F.p.y+0.8*k,F.p.z+(Math.random()-0.5)*0.4*k,(Math.random()-0.5)*0.3+0.15,0.9+Math.random()*0.5,(Math.random()-0.5)*0.3,3.5+Math.random()*1.5,0.7*k,2.6*k,0.11,0.1,0.1,0.55,0,-0.05,0.15);}
+    F.eacc+=dt*6*k;while(F.eacc>1){F.eacc-=1;fxEmit('add',F.p.x+(Math.random()-0.5)*0.5*k,F.p.y+0.4*k,F.p.z+(Math.random()-0.5)*0.5*k,(Math.random()-0.5)*0.8,1.5+Math.random()*2,(Math.random()-0.5)*0.8,1.2+Math.random(),0.045,0.02,1,0.55,0.15,1,0,0.4,0.3);}}
+  // the crackle: one looping hiss, louder the closer the nearest fire is, and now and then a pop
+  if(!ac)return;if(!FIRESND.src&&FIRES.length){const s=ac.createBufferSource();s.buffer=noiseBuf(2);s.loop=true;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=900;f.Q.value=0.6;const g=ac.createGain();g.gain.value=0;s.connect(f).connect(g).connect(master);s.start();Object.assign(FIRESND,{src:s,g,f});}
+  if(FIRESND.g){const v=FIRES.some(F=>F.on)?0.22*Math.pow(Math.max(0,1-near/22),2):0;FIRESND.g.gain.setTargetAtTime(v,now(),0.2);FIRESND.pop-=dt;if(v>0.02&&FIRESND.pop<=0){FIRESND.pop=0.08+Math.random()*0.5;nz(now(),0.03,1500+Math.random()*2500,4,v*1.6);}}}
+function fireStopSnd(){if(FIRESND.src){try{FIRESND.src.stop();}catch(_){}FIRESND.src=null;FIRESND.g=null;}}
+const _frH=new V3();
+// a fireball: a burst of big glowing puffs and a flash of light
+function fireball(p,k){for(let i=0;i<34;i++){const a=Math.random()*6.28,e=Math.random()*1.3,s=(2+Math.random()*5)*k;
+    fxEmit('add',p.x,p.y,p.z,Math.cos(a)*Math.cos(e)*s,Math.sin(e)*s*0.8+1,Math.sin(a)*Math.cos(e)*s,0.6+Math.random()*0.7,(0.9+Math.random())*k,(2.2+Math.random())*k,1,0.85,0.4,0.9,0,-0.5,2.2,[0.8,0.12,0.02]);}
+  for(let i=0;i<14;i++)fxEmit('smoke',p.x+(Math.random()-0.5)*2*k,p.y+Math.random()*k,p.z+(Math.random()-0.5)*2*k,(Math.random()-0.5)*1.2,1+Math.random()*1.5,(Math.random()-0.5)*1.2,4+Math.random()*2,1.5*k,5*k,0.08,0.075,0.07,0.7,0,-0.1,0.25);
+  if(ac){const t=now();nz(t,1.6,160,0.6,0.7,'lowpass');nz(t,0.9,700,0.7,0.35);tone(t,48,1.2,0.35,'sine',30);}}
+// sparks: a spray of hot bits that fall and die quickly
+function sparkSpray(p,dir,n,sp,sz){const s0=sz||0.05;for(let i=0;i<n;i++){const v=sp*(0.5+Math.random());fxEmit('add',p.x,p.y,p.z,dir.x*v+(Math.random()-0.5)*sp*0.7,dir.y*v+Math.random()*sp*0.5,dir.z*v+(Math.random()-0.5)*sp*0.7,0.2+Math.random()*0.35,s0,s0*0.4,1,0.8,0.45,1,0.4,9.8,0.8,[1,0.4,0.1]);}}
+
+// ---------- trees: drawn in batches, solid (round trunks), and kept out of the monsters' paths ----------
+const TREES={on:false,list:[],grid:new Map(),cs:4};
+function treeCol(x,z,r){const T={x,z,r};TREES.list.push(T);const cs=TREES.cs;for(let i=Math.floor((x-r)/cs);i<=Math.floor((x+r)/cs);i++)for(let j=Math.floor((z-r)/cs);j<=Math.floor((z+r)/cs);j++){const k=(i+2048)*4096+(j+2048);let a=TREES.grid.get(k);if(!a)TREES.grid.set(k,a=[]);a.push(T);}return T;}
+function treeCollide(p,r){const cs=TREES.cs,i=Math.floor(p.x/cs),j=Math.floor(p.z/cs);
+  for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){const a=TREES.grid.get((i+di+2048)*4096+(j+dj+2048));if(!a)continue;
+    for(const T of a){const dx=p.x-T.x,dz=p.z-T.z,d2=dx*dx+dz*dz,R=T.r+r;if(d2<R*R&&d2>1e-8){const d=Math.sqrt(d2),k=(R-d)/d;p.x+=dx*k;p.z+=dz*k;}}}}
+function treeNear(x,z,r){const cs=TREES.cs,i=Math.floor(x/cs),j=Math.floor(z/cs);for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){const a=TREES.grid.get((i+di+2048)*4096+(j+dj+2048));if(!a)continue;for(const T of a){const R=T.r+r;if((x-T.x)*(x-T.x)+(z-T.z)*(z-T.z)<R*R)return T;}}return null;}
+function treesReset(){TREES.on=false;TREES.list.length=0;TREES.grid.clear();FOBB.length=0;}
+{const _c=collide;collide=function(p,r,h){_c(p,r,h);if(TREES.on)treeCollide(p,r);};}
+// turned boxes (the wrecked carriages) are solid the same way doors are
+const FOBB=[];
+{const _d=doorColliders;doorColliders=function(){const o=_d();for(const b of FOBB)o.push(b);return o;};}
+function obbAdd(cx,cz,a,hw,hd,y0,y1){const b={cx,cz,a,hw,hd,y0:y0||0,y1:y1||3};FOBB.push(b);return b;}
+// the monsters' map of where they can walk: built wall by wall (and tree by tree) instead of square by square, for big places
+{const _nf=navFor;navFor=function(y){const k=Math.round(y);if(NAV[k]||!TREES.on)return _nf(y);
+  const x0=NAVB.x0,z0=NAVB.z0,W=Math.ceil(NAVB.w/NC),H=Math.ceil(NAVB.h/NC),g=new Uint8Array(W*H),pad=0.26,ya=y+0.35,yb=y+1.7;
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const x=x0+(i+0.5)*NC,z=z0+(j+0.5)*NC,gh=groundAt(x,z,y+0.3);g[j*W+i]=gh>-50&&Math.abs(gh-y)<0.6?1:0;}
+  const rect=(xa,xb,za,zb,f)=>{const i0=Math.max(0,Math.floor((xa-x0)/NC-0.5)),i1=Math.min(W-1,Math.ceil((xb-x0)/NC-0.5)),j0=Math.max(0,Math.floor((za-z0)/NC-0.5)),j1=Math.min(H-1,Math.ceil((zb-z0)/NC-0.5));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=x0+(i+0.5)*NC,z=z0+(j+0.5)*NC;if(f(x,z))g[j*W+i]=0;}};
+  for(const w of WALLS){if(!(yb>w.y0+0.01&&ya<w.y1-0.01))continue;rect(w.x0-pad,w.x1+pad,w.z0-pad,w.z1+pad,(x,z)=>x+pad>w.x0&&x-pad<w.x1&&z+pad>w.z0&&z-pad<w.z1);}
+  for(const T of TREES.list){const R=T.r+pad;rect(T.x-R,T.x+R,T.z-R,T.z+R,(x,z)=>(x-T.x)*(x-T.x)+(z-T.z)*(z-T.z)<R*R);}
+  for(const b of FOBB){if(!(yb>b.y0&&ya<b.y1))continue;const c=Math.cos(b.a),s=Math.sin(b.a),ex=Math.abs(c)*b.hw+Math.abs(s)*b.hd+pad,ez=Math.abs(s)*b.hw+Math.abs(c)*b.hd+pad;
+    rect(b.cx-ex,b.cx+ex,b.cz-ez,b.cz+ez,(x,z)=>{const rx=x-b.cx,rz=z-b.cz;return Math.abs(rx*c-rz*s)<b.hw+pad&&Math.abs(rx*s+rz*c)<b.hd+pad;});}
+  return NAV[k]={x0,z0,W,H,g};};}
+// ...and a quicker way to find a path across a big map (a proper heap, and no new arrays every time)
+const NAVF={gen:0,cost:null,came:null,st:null,hk:null,hv:null},NDX=[1,-1,0,0,1,1,-1,-1],NDZ=[0,0,1,-1,1,-1,1,-1],NDW=[1,1,1,1,1.41,1.41,1.41,1.41];
+{const _np=navPath;navPath=function(N,from,to){const NN=N.W*N.H;if(NN<30000||!TREES.on)return _np(N,from,to);
+  const W=N.W,ci=p=>[clamp(Math.floor((p.x-N.x0)/NC),0,W-1),clamp(Math.floor((p.z-N.z0)/NC),0,N.H-1)],[si,sj]=ci(from),[ti,tj]=ci(to),S=sj*W+si,T=tj*W+ti;if(!N.g[T])return null;
+  if(!NAVF.cost||NAVF.cost.length<NN){NAVF.cost=new Float32Array(NN);NAVF.came=new Int32Array(NN);NAVF.st=new Uint32Array(NN);NAVF.hk=new Float32Array(131072);NAVF.hv=new Int32Array(131072);}
+  const gen=++NAVF.gen,cost=NAVF.cost,came=NAVF.came,st=NAVF.st,hk=NAVF.hk,hv=NAVF.hv;let hn=0;
+  const push=(k,v)=>{if(hn>=131072)return;let i=hn++;while(i>0){const pa=(i-1)>>1;if(hk[pa]<=k)break;hk[i]=hk[pa];hv[i]=hv[pa];i=pa;}hk[i]=k;hv[i]=v;};
+  const pop=()=>{const v=hv[0];hn--;if(hn>0){const lk=hk[hn],lv=hv[hn];let i=0;for(;;){let c=2*i+1;if(c>=hn)break;if(c+1<hn&&hk[c+1]<hk[c])c++;if(hk[c]>=lk)break;hk[i]=hk[c];hv[i]=hv[c];i=c;}hk[i]=lk;hv[i]=lv;}return v;};
+  st[S]=gen;cost[S]=0;came[S]=S;push(0,S);let n=0;
+  while(hn>0&&n++<9000){const c=pop();if(c===T)break;const cx=c%W,cz=(c/W)|0,cc=cost[c];
+    for(let d=0;d<8;d++){const nx=cx+NDX[d],nz=cz+NDZ[d];if(nx<0||nz<0||nx>=W||nz>=N.H)continue;const ni=nz*W+nx;if(!N.g[ni])continue;if(NDX[d]&&NDZ[d]&&(!N.g[cz*W+nx]||!N.g[nz*W+cx]))continue;
+      const nc=cc+NDW[d];if(st[ni]!==gen||nc<cost[ni]){st[ni]=gen;cost[ni]=nc;came[ni]=c;push(nc+Math.hypot(ti-nx,tj-nz),ni);}}}
+  if(st[T]!==gen)return null;const out=[];let c=T;while(c!==S){out.push(new V3(N.x0+((c%W)+0.5)*NC,from.y,N.z0+(((c/W)|0)+0.5)*NC));c=came[c];if(out.length>600)break;}return out.reverse();};}
+// a new place: no fires, no particles, no trees left over
+// (and things on your back or your belt come with you, like things in your hands, holster and bag)
+{const _cl=clearLevel;clearLevel=function(){const keep=PROPS.filter(p=>(p.back||p.belt)&&p.hand<0&&p.slot<0&&!p.holster&&!p.sling);for(const p of keep)p.holster=true;
+  try{_cl();}finally{for(const p of keep)p.holster=false;}FIRES.length=0;fireStopSnd();fxClear();treesReset();};}
+
+// ==================== FLARES ====================
+// Red road flares. Pull the trigger to strike one: it burns for about a minute and a quarter, throws red light round
+// you and spits sparks and smoke. Throw it and it keeps burning where it lands (and draws them to it). Hold one and
+// they see you more easily. Swing a burning one into something's face and it backs off. A dead one is just a stick.
+const FLARE_T=75;HOLD.flare={p:[0,-0.004,-0.035],r:[-0.3,0,0]};
+const FLR={live:new Map(),held:false,hiss:null,hg:null,tmp:new V3(),prev:[new V3(),new V3()],has:[false,false],cd:new Map(),out:[]};
+function flareMesh(){const g=new THREE.Group(),body=new THREE.Group();g.add(body);const red=colMat(0xa8221a,{roughness:0.55}),wh=colMat(0xe4ddcc,{roughness:0.7}),dk=colMat(0x202020,{roughness:0.6});
+  gcyl(body,0.0145,0.22,red,0,0,-0.07,10);gcyl(body,0.0149,0.035,wh,0,0,-0.03,10);gcyl(body,0.0149,0.008,wh,0,0,-0.125,10);gcyl(body,0.0152,0.012,dk,0,0,0.046,10);gdisc(body,0.0152,dk,0,0,0.0521,true);
+  const cap=new THREE.Group();g.add(cap);gcyl(cap,0.0158,0.034,dk,0,0,-0.197,10);gdisc(cap,0.0158,dk,0,0,-0.2141);   // the striker cap over the top
+  const core=new THREE.Mesh(new THREE.SphereGeometry(0.0155,10,8),new THREE.MeshBasicMaterial({color:0xffe0e8,fog:true}));core.scale.set(1,1,1.5);core.position.z=-0.19;core.visible=false;g.add(core);
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:FX_BLOB,color:0xff3a2a,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,fog:true}));glow.scale.setScalar(0.4);glow.position.z=-0.2;glow.visible=false;g.add(glow);
+  const ash=new THREE.Mesh(new THREE.CylinderGeometry(0.0125,0.0145,0.028,8),colMat(0x2a2624,{roughness:1}));ash.rotation.x=Math.PI/2;ash.position.z=-0.194;ash.visible=false;g.add(ash);
+  gmerge(body);g.userData.fl={cap,core,glow,ash};return g;}
+function flareLook(p){const f=p.fl,u=p.m.userData.fl;if(!u)return;u.cap.visible=!f.lit&&!f.spent;u.core.visible=f.lit;u.glow.visible=f.lit;u.ash.visible=f.spent;}
+function flareInit(p,lit,t){p.fl={lit:!!lit,t:t==null?FLARE_T:t,spent:false,sa:0,sm:0,nz:0,gone:0};flareLook(p);return p;}
+function flarePickup(x,y,z,lit,t){const p=pickup('flare',x,y,z,'flare');flareInit(p,lit,t);p.m.rotation.set(0,Math.random()*6.3,0);return p;}
+function flareStrike(p,i){const f=p.fl||flareInit(p);if(f.lit)return;if(f.spent){vrToast('Burnt out.',2);return;}
+  f.lit=true;if(f.t<=0)f.t=FLARE_T;flareLook(p);if(ac){const t=now();nz(t,0.12,3800,1.2,0.35);nz(t+0.1,0.7,1100,0.7,0.32);tone(t+0.1,180,0.4,0.05,'sawtooth',90);}
+  vrHaptic(i,0.8,80);noise(P.pos,5);if(!P.flags.fl_struck){P.flags.fl_struck=true;setTimeout(()=>say('flare'),900);}}
+function flareOut(p){const f=p.fl;f.lit=false;f.spent=true;f.t=0;flareLook(p);if(f.L){f.L.intensity=0;const k=LPOOL.src.indexOf(f.L);if(k>=0)LPOOL.src.splice(k,1);FLR.live.delete(f.L);}
+  if(ac&&p.m.getWorldPosition(FLR.tmp).distanceTo(P.pos)<8){nz(now(),0.5,2400,1,0.12);}}
+const _frH2=new V3();
+function flareFrame(dt){const t=performance.now()/1000,h=playerHead(_frH2);let held=false,nearD=99;
+  // lights whose flare is gone (used up, left behind) go out
+  for(const [L,p] of FLR.live)if(!PROPS.includes(p)||!p.fl||!p.fl.lit){L.intensity=0;const k=LPOOL.src.indexOf(L);if(k>=0)LPOOL.src.splice(k,1);FLR.live.delete(L);}
+  for(const p of PROPS){if(p.id!=='flare')continue;const f=p.fl||flareInit(p);
+    if(!f.lit){if(f.spent&&p.hand<0&&p.slot<0&&!p.back&&!p.belt){f.gone+=dt;if(f.gone>30)FLR.out.push(p);}continue;}
+    // not in the bag while it burns: it drops out
+    if(p.slot>=0){SLOTS[p.slot].prop=null;p.slot=-1;p.rest=false;p.vel.set(0,0,0);p.m.scale.setScalar(1);vrToast('Not in the bag while it\'s burning.',3);}
+    f.t-=dt;if(f.t<=0){flareOut(p);continue;}
+    p.m.updateWorldMatrix(true,false);const tip=p.m.localToWorld(FLR.tmp.set(0,0,-0.2));
+    if(!f.L){f.L=new THREE.PointLight(0xff3a26,0,11,2);f.L.userData.wp=new V3();}const L=f.L;FLR.live.set(L,p);if(!LPOOL.src.includes(L))LPOOL.src.push(L);
+    const fade=Math.min(1,f.t/5),fl=0.82+0.1*Math.sin(t*29+f.sa*3)+0.08*Math.sin(t*47.3)+0.06*Math.random();
+    L.position.copy(tip);L.intensity=2.5*fade*fl;L.distance=11;const u=p.m.userData.fl;if(u){u.glow.scale.setScalar((0.34+0.1*fl)*(0.5+0.5*fade));u.core.scale.set(fl,fl,1.5*fl);}
+    // sparks and smoke out of the burning end
+    f.sa+=dt*48*fade;while(f.sa>1){f.sa-=1;fxEmit('add',tip.x,tip.y,tip.z,(Math.random()-0.5)*1.1,0.3+Math.random()*1.5,(Math.random()-0.5)*1.1,0.22+Math.random()*0.32,0.034,0.012,1,0.6,0.55,1,0.3,6,0.5,[1,0.16,0.1]);}
+    f.sm+=dt*8*fade;while(f.sm>1){f.sm-=1;fxEmit('smoke',tip.x,tip.y+0.03,tip.z,(Math.random()-0.5)*0.15,0.4+Math.random()*0.3,(Math.random()-0.5)*0.15,2+Math.random(),0.07,0.65,0.42,0.2,0.22,0.3,0,-0.08,0.2);}
+    // burning on the ground, it draws them in
+    if(p.hand<0){f.nz-=dt;if(f.nz<=0){f.nz=1.8;noise(tip,11);}}else held=true;
+    nearD=Math.min(nearD,h.distanceTo(tip));
+    // swung into something: it burns, and it backs off
+    if(p.hand>=0&&state==='play'){const i=p.hand,pv=FLR.prev[i],v=FLR.has[i]?tip.distanceTo(pv)/Math.max(dt,1e-3):0;
+      if(v>2.2)for(const E of ENEMIES){if(E.dead||E.flee||Math.hypot(E.pos.x-tip.x,E.pos.z-tip.z)>2.2||(E.T.immune&&E.T.immune(E)))continue;if((FLR.cd.get(E)||0)>t)continue;const caps=bodyCaps(E);if(!caps)continue;
+        for(const c of caps){kSegSeg(pv,tip,c.A,c.B,_kA);if(_kA.d2>(c.r+0.05)*(c.r+0.05))continue;FLR.cd.set(E,t+0.6);hurtEnemy(E,7,{o:pv.clone(),d:tip.clone().sub(pv).normalize(),p:tip.clone(),f:0.6});
+          if(!E.dead){E.fleeT=Math.max(E.fleeT||0,1.6);E.atk=0;}sparkSpray(tip,new V3(0,1,0),14,2);if(ac){nz(now(),0.35,4200,1,0.3,'highpass');tone(now(),260,0.25,0.05,'sawtooth',120);}vrHaptic(i,0.7,60);break;}}
+      pv.copy(tip);FLR.has[i]=true;}}
+  for(let i=0;i<2;i++){const p=XR.held[i];if(!p||p.id!=='flare'||!p.fl||!p.fl.lit)FLR.has[i]=false;}
+  while(FLR.out.length){const p=FLR.out.pop();if(PROPS.includes(p))consumeProp(p);}
+  FLR.held=held;
+  // the hiss of the nearest one
+  if(ac){if(!FLR.hiss){const s=ac.createBufferSource();s.buffer=noiseBuf(2);s.loop=true;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=3200;f.Q.value=0.5;const g=ac.createGain();g.gain.value=0;s.connect(f).connect(g).connect(master);s.start();FLR.hiss=s;FLR.hg=g;}
+    FLR.hg.gain.setTargetAtTime(0.13*Math.pow(Math.max(0,1-nearD/9),2),now(),0.1);}}
+// holding a burning flare makes you a lot easier to spot (like a torch)
+{const _g=gunStep;gunStep=function(dt,trig){_g(dt,trig);if(FLR.held)P.gunLight=true;};}
+{const _u=useHeld;useHeld=function(i){const p=XR.held[i];if(p&&p.id==='flare'){flareStrike(p,i);return;}return _u(i);};}
+{const _s=propState;propState=function(p){const r=_s(p);if(p.id==='flare'&&p.fl)r.fl=[p.fl.lit?1:0,+p.fl.t.toFixed(1),p.fl.spent?1:0];return r;};}
+{const _l=propLoad;propLoad=function(p,w){_l(p,w);if(p.id==='flare'){flareInit(p,w.fl&&w.fl[0],w.fl?w.fl[1]:FLARE_T);if(w.fl&&w.fl[2]){p.fl.spent=true;p.fl.lit=false;flareLook(p);}}};}
+
+// ---------- every frame, whatever's going on (even in a cutscene): flares, fires, particles ----------
+{const _lp=lightPoolStep;lightPoolStep=function(){const t=performance.now()/1000,dt=FXP.t?Math.min(0.05,Math.max(0,t-FXP.t)):0;FXP.t=t;
+  if(dt>0){flareFrame(dt);fireFrame(dt);fxFrame(dt);}_lp();};}
+
+// ==================== PIPE, and the two guns the old man makes out of it ====================
+// (they're made of junk: rusty steel pipe and bent sheet metal. You see the outside of them and nothing else.)
+const PIPE_T=cvTex(128,64,(x,w,h)=>{const r=srnd(31);x.fillStyle='#8d9196';x.fillRect(0,0,w,h);
+  for(let i=0;i<500;i++){const v=110+r()*60;x.fillStyle=`rgba(${v},${v+4},${v+8},0.35)`;x.fillRect(r()*w,r()*h,2+r()*6,1);}
+  for(let i=0;i<14;i++){const px=r()*w,py=r()*h,rr=3+r()*12,g=x.createRadialGradient(px,py,0,px,py,rr);g.addColorStop(0,'rgba(120,52,18,0.85)');g.addColorStop(0.6,'rgba(150,70,25,0.5)');g.addColorStop(1,'rgba(150,70,25,0)');x.fillStyle=g;x.fillRect(px-rr,py-rr,rr*2,rr*2);}
+  for(let i=0;i<10;i++){x.fillStyle=`rgba(${200+r()*40},${160+r()*30},30,0.8)`;x.fillRect(r()*w,r()*h,1+r()*4,1+r()*3);}});   // flecks of old yellow paint
+const PIPE_M=new THREE.MeshStandardMaterial({map:PIPE_T,metalness:0.45,roughness:0.62}),RUST_M=colMat(0x5a2a12,{roughness:0.95,metalness:0.2}),PIPE_IN=colMat(0x0c0a09,{roughness:1});
+HOLD.pipe={p:[0,-0.01,-0.08],r:[-0.3,0,0]};
+MELEE.pipe={a:new V3(0,0,-0.36),b:new V3(0,0,-0.48),r:0.04,v0:2.0,base:8,k:9,max:38,head:1.5,cd:0.4,snd:'hit'};
+function pipeMesh(){const g=new THREE.Group();const L=0.56;gcyl(g,0.0172,L,PIPE_M,0,0,-L/2+0.06,12,true);gcyl(g,0.0135,L-0.002,PIPE_IN,0,0,-L/2+0.06,10,true).material=new THREE.MeshStandardMaterial({color:0x0c0a09,roughness:1,side:THREE.BackSide});
+  for(const z of [0.06,-0.5]){const r=new THREE.Mesh(new THREE.RingGeometry(0.0135,0.0172,12),PIPE_IN);r.position.z=z;g.add(r);}
+  for(let k=0;k<4;k++)gcyl(g,0.0178,0.003,RUST_M,0,0,0.045-k*0.007,12);return g;}   // threads at one end
+// the pipe SMG: a long square receiver bent out of sheet steel, a dark lower frame, a thin barrel out of the front,
+// a raked grip full of holes, a long stick magazine full of holes, a ring on top for a sling
+GUN.pipesmg={kind:'r',magId:'smag',noLight:true,cap:24,dmg:15,rate:0.075,auto:true,travel:0.055,kick:0.07,yaw:0.03,climb:0.05,tilt:-0.38,gc:new V3(0,-0.046,0.106),hu:0.012,
+  muzzle:new V3(0,0.088,-0.552),well:new V3(0,0.012,-0.15),rack:[new V3(0,0.13,0.0),new V3(0,0.13,0.045)],fore:[new V3(0,0.083,-0.2),new V3(0,0.083,-0.29)],
+  light:new V3(0,0.088,-0.45),port:new V3(0.026,0.095,-0.075),name:'pipe SMG'};
+MAGOF.smag='r';MAGCAP.smag=24;MAGNAME.smag='pipe SMG magazine';HOLD.smag={p:[0,0,-0.05],r:[-0.4,0,0]};HOLD.pipesmg={p:[0,0,0],r:[0,0,0]};
+const SMG_ST=colMat(0x8c9094,{metalness:0.55,roughness:0.42}),SMG_DK=colMat(0x1d1e20,{metalness:0.35,roughness:0.62}),SMG_BR=colMat(0x55585c,{metalness:0.7,roughness:0.35}),SMG_H=colMat(0x050505,{roughness:1});
+function smagBody(par,y0){gbox(par,0.032,0.2,0.04,SMG_DK,0,y0-0.1,0);gbox(par,0.036,0.012,0.044,SMG_DK,0,y0-0.204,0);
+  for(let k=0;k<7;k++)for(const s of [-1,1]){const d=new THREE.Mesh(new THREE.CircleGeometry(0.0042,8),SMG_H);d.position.set(s*0.01605,y0-0.025-k*0.024,0.004);d.rotation.y=s*Math.PI/2;par.add(d);}}
+function smagMesh(){const g=new THREE.Group(),b=new THREE.Group();g.add(b);smagBody(b,0.055);gbox(b,0.026,0.006,0.03,GM.brass,0,0.058,0);gmerge(b);return g;}
+function pipeSmgMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(body);const ST=SMG_ST,DK=SMG_DK,BR=SMG_BR,H=SMG_H;
+  gbox(body,0.05,0.064,0.44,ST,0,0.088,-0.085);gbox(body,0.054,0.068,0.012,ST,0,0.088,0.141);gbox(body,0.054,0.068,0.012,ST,0,0.088,-0.311);   // the receiver, its end caps
+  gbox(body,0.051,0.004,0.36,ST,0,0.1215,-0.06);for(const z of [0.11,-0.27])for(const s of [-1,1]){const d=new THREE.Mesh(new THREE.CircleGeometry(0.003,8),BR);d.position.set(s*0.0252,0.088,z);d.rotation.y=s*Math.PI/2;body.add(d);}
+  gcyl(body,0.017,0.035,BR,0,0.088,-0.334,14);gcyl(body,0.0095,0.2,BR,0,0.088,-0.45,12);gdisc(body,0.006,H,0,0.088,-0.5505);   // the collar, the barrel
+  // the lower frame: a dark plate under the receiver with the trigger guard cut out of it
+  gbox(body,0.044,0.018,0.21,DK,0,0.047,0.025);gbox(body,0.044,0.05,0.024,DK,0,0.013,-0.068);gbox(body,0.044,0.056,0.07,DK,0,0.01,0.095);gbox(body,0.044,0.008,0.14,DK,0,-0.008,-0.01);
+  for(const [y,z] of [[0.03,-0.068],[0.012,-0.068],[0.03,0.085],[0.03,0.11]])for(const s of [-1,1]){const d=new THREE.Mesh(new THREE.CircleGeometry(0.004,8),H);d.position.set(s*0.0222,y,z);d.rotation.y=s*Math.PI/2;body.add(d);}
+  const gr=new THREE.Group();gr.position.set(0,-0.03,0.1);gr.rotation.x=-0.38;body.add(gr);gbox(gr,0.03,0.135,0.05,DK,0,-0.022,0.0);
+  for(let r=0;r<3;r++)for(let c=0;c<2;c++)for(const s of [-1,1]){const d=new THREE.Mesh(new THREE.CircleGeometry(0.0064,10),H);d.position.set(s*0.0152,0.012-r*0.033,-0.011+c*0.022);d.rotation.y=s*Math.PI/2;gr.add(d);}
+  const trg=new THREE.Group();trg.position.set(0,0.034,0.004);body.add(trg);gbox(trg,0.006,0.028,0.006,BR,0,-0.014,0,0.25);
+  gbox(body,0.042,0.05,0.052,DK,0,0.034,-0.15);gbox(body,0.004,0.016,0.012,BR,-0.023,0.022,-0.125);   // the magwell, the release lever
+  gbox(body,0.002,0.024,0.06,H,0.0256,0.095,-0.075);gbox(body,0.003,0.016,0.03,BR,0.0262,0.093,-0.07);   // the ejection port and the bolt in it
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.014,0.0035,6,14),ST);ring.position.set(0,0.137,-0.045);ring.rotation.y=Math.PI/2;body.add(ring);gbox(body,0.012,0.006,0.02,ST,0,0.124,-0.045);
+  gbox(body,0.006,0.002,0.075,H,0,0.1235,0.04);   // the cocking slot
+  const slide=new THREE.Group();body.add(slide);const kn=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.009,0.022,10),BR);kn.position.set(0,0.133,0.02);slide.add(kn);
+  const lt=new THREE.Group();lt.position.set(0,0.088,-0.45);body.add(lt);const lens=new THREE.Mesh(new THREE.CircleGeometry(0.001,4),GM.lens.clone());lens.visible=false;lt.add(lens);
+  const mag=new THREE.Group();mag.position.set(0,0.0,-0.15);body.add(mag);const mb=new THREE.Group();mag.add(mb);smagBody(mb,0.004);gmerge(mb);mag.userData.top=gbox(mag,0.026,0.006,0.03,GM.brass,0,0.006,0);
+  for(const o of [slide,lt,mag,trg])o.userData.keep=true;gmerge(body);
+  m.userData={body,slide,mag,lens,trg,muzzleFX:muzzleFX(m,GUN.pipesmg.muzzle)};return m;}
+// the pipe shotgun: a long pipe for a barrel coming out of a fatter sleeve with a rusty cap on the back, two short
+// pipes welded on underneath for handles. Two shells (one in it, one more ready). The front handle works like a pump.
+GUN.pipegun={kind:'s',cap:1,dmg:15,pellets:9,spread:0.065,rate:0.45,auto:false,travel:0.09,kick:1.15,yaw:0.11,climb:0,tilt:0,gc:new V3(0,-0.002,0.02),hu:0,
+  muzzle:new V3(0,0.07,-0.625),port:new V3(0.022,0.07,-0.11),well:new V3(0,0.07,0.1),loadPt:new V3(0,0.07,0.17),rack:[new V3(0,0.035,-0.17),new V3(0,-0.07,-0.17)],light:new V3(0,0.07,-0.5),
+  offH:(s,sl)=>handInGun(s,new V3(0.031*s,-0.01,-0.15+sl),new V3(s,0,0),new V3(0,0,-1)),name:'pipe shotgun'};
+HOLD.pipegun={p:[0,0,0],r:[0,0,0]};
+function pipeGunMesh(){const m=new THREE.Group(),body=new THREE.Group();m.add(body);const R=PIPE_M,RS=RUST_M,H=PIPE_IN;
+  gcyl(body,0.019,0.25,R,0,0.07,0.0,14);gcyl(body,0.0205,0.022,RS,0,0.07,0.131,14);gdisc(body,0.0205,RS,0,0.07,0.1421,true);gcyl(body,0.0208,0.014,RS,0,0.07,-0.124,14);   // sleeve, cap, joint
+  gcyl(body,0.0158,0.5,R,0,0.07,-0.37,14);const bore=new THREE.Mesh(new THREE.RingGeometry(0.0118,0.0158,14),R);bore.position.set(0,0.07,-0.6201);bore.rotation.y=Math.PI;body.add(bore);gdisc(body,0.0118,H,0,0.07,-0.615);
+  const hg=new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.016,0.13,12),R);hg.position.set(0,-0.002,0.02);body.add(hg);const he=new THREE.Mesh(new THREE.CircleGeometry(0.016,12),RS);he.rotation.x=Math.PI/2;he.position.set(0,-0.0675,0.02);body.add(he);
+  const wb=(par,x,y,z,rr)=>{const t=new THREE.Mesh(new THREE.TorusGeometry(rr,0.0055,5,12),RS);t.rotation.x=Math.PI/2;t.position.set(x,y,z);t.scale.set(1,1,0.7);par.add(t);};wb(body,0,0.05,0.02,0.017);   // lumpy weld
+  for(let k=0;k<5;k++){const b=new THREE.Mesh(new THREE.SphereGeometry(0.006+Math.random()*0.004,6,5),RS);const a=Math.random()*6.3;b.position.set(Math.cos(a)*0.019,0.07+Math.sin(a)*0.019,-0.122+(Math.random()-0.5)*0.01);body.add(b);}
+  const slide=new THREE.Group();body.add(slide);gcyl(slide,0.0188,0.05,R,0,0.07,-0.17,14);const fh=new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.016,0.13,12),R);fh.position.set(0,-0.01,-0.17);slide.add(fh);
+  const fe=new THREE.Mesh(new THREE.CircleGeometry(0.016,12),RS);fe.rotation.x=Math.PI/2;fe.position.set(0,-0.0755,-0.17);slide.add(fe);wb(slide,0,0.046,-0.17,0.017);
+  const trg=new THREE.Group();trg.position.set(0,-0.002,0.0);body.add(trg);
+  const lt=new THREE.Group();lt.position.set(0,0.07,-0.5);body.add(lt);const lens=new THREE.Mesh(new THREE.CircleGeometry(0.001,4),GM.lens.clone());lens.visible=false;lt.add(lens);
+  const mag=new THREE.Group();body.add(mag);mag.userData.top=gcyl(mag,0.0172,0.005,GM.brass,0,0.07,-0.134,14);
+  for(const o of [slide,lt,mag,trg])o.userData.keep=true;gmerge(body);gmerge(slide);
+  m.userData={body,slide,mag,lens,trg,muzzleFX:muzzleFX(m,GUN.pipegun.muzzle)};return m;}
+{const _pm=propMesh;propMesh=function(id,o){if(id==='flare')return flareMesh();if(id==='pipe')return pipeMesh();if(id==='pipesmg')return pipeSmgMesh();if(id==='pipegun')return pipeGunMesh();if(id==='smag')return smagMesh();return _pm(id,o);};}
+// tips the first time you pick each one up; where they go when you let go of them
+{const _t=gunTip;gunTip=function(p){if(p.id==='pipesmg'||p.id==='pipegun'||p.id==='smag'){if(GTIPS[p.id])return;GTIPS[p.id]=true;
+    if(p.id==='pipesmg')vrToast('PIPE SMG. Hold the trigger: full auto. A/X drops the magazine; push one into the well in front of the trigger. Pull the knob on top back with your other hand to load it. Grab the front of it to steady it. No light on this one.',15);
+    else if(p.id==='pipegun')vrToast('PIPE SHOTGUN. Two shots, then load it. Trigger fires. Pull the front handle back and push it forward to load the next shell. Hold a box of shells to the back of it to feed it. Hold the front handle: it kicks like a mule.',15);
+    else vrToast('Pipe SMG magazine: '+(p.ammo==null?MAGCAP.smag:p.ammo)+' rounds.',5);return;}return _t(p);};}
+{const _h=holdProp;holdProp=function(p,i){_h(p,i);if(p.id==='pipesmg'||p.id==='pipegun')P.flags['got_'+p.id]=true;
+  if(p.id==='flare'&&!GTIPS.flare){GTIPS.flare=true;vrToast('FLARE. Pull the trigger to strike it. It burns for about a minute. Throw it to light up what\'s ahead, or to give them something else to look at. Don\'t wave it about if you don\'t want to be seen.',11);}
+  if(p.id==='pipe'&&!GTIPS.pipe){GTIPS.pipe=true;say('pipe');vrToast('PIPE. Swing it if you have to. Let go and it goes on your back.',6);}};}
+// two long guns: the SMG on your back, the shotgun on your belt if your back's taken
+{const _r=releaseProp;releaseProp=function(i){const p=XR.held[i];
+  if(p&&p.id==='pipegun'&&BODY.on&&PROPS.some(q=>q!==p&&q.sling)){const wp=p.m.getWorldPosition(new V3()),intoBag=(BAGUI.hand<0&&wp.distanceTo(BAG.open)<0.24&&SLOTS.some(q=>!q.prop))||bagCellAt(wp)>=0;
+    if(!intoBag){XR.held[i]=null;p.hand=-1;scene.add(p.m);p.m.scale.setScalar(1);p.rest=true;p.vel.set(0,0,0);p.belt=true;clearHand(i);tone(now(),400,0.05,0.1,'triangle');vrHaptic(i,0.4,30);return;}}
+  _r(i);};}
+// the chest rig hands you the magazine that fits the gun in your other hand
+{const _g=magRigGrab;magRigGrab=function(i,h){const o=XR.held[1-i];if(o&&o.gun&&o.gun.def.magId){const id=o.gun.def.magId;if(MAGRIG.pts.rmag.distanceTo(h)<0.2||MAGRIG.pts.pmag.distanceTo(h)<0.2){
+      const p=pickup(id,h.x,h.y,h.z,MAGNAME[id]);magAmmo(p,MAGCAP[id]);p.taken=true;holdProp(p,i);MAGRIG.loose.push(p);tone(now(),900,0.03,0.08,'square');nz(now(),0.08,2000,2,0.1);vrHaptic(i,0.5,40);return true;}}
+  return _g(i,h);};}
+
+// ==================== THE DERAIL (the end of The Line) ====================
+// The knife goes in. The train doesn't stop at Ashgrove Hill: it goes faster, the carriage starts to lurch and roll,
+// sparks pour past the windows... and then it's dark, and loud, and then it's quiet.
+const DER={on:false,t:0,stage:0,q:new THREE.Quaternion(),q0:new THREE.Quaternion(),p0:new V3(),hd:new V3(),spk:0,hap:0},_X1=new V3(1,0,0);
+function derailStart(){if(DER.on||CH.n!==10)return;Object.assign(DER,{on:true,t:0,stage:0,spk:0,hap:0,glass:false});
+  const st=CH.step;CH.step=dt=>{if(st)st(dt);if(DER.on&&state==='play')derailStep(dt);};
+  setTimeout(()=>{if(DER.on&&CH.n===10)sms('UNKNOWN','the hard way.');},1800);}
+function derailCrashSnd(){if(!ac)return;const t=now();
+  nz(t,1.4,140,0.7,0.95,'lowpass');tone(t,52,1.1,0.5,'square',26);nz(t,0.7,2200,0.9,0.5);nz(t+0.03,0.6,6500,0.7,0.35,'highpass');
+  nz(t+0.55,1.0,260,0.8,0.6,'lowpass');tone(t+0.55,70,0.8,0.25,'sawtooth',35);nz(t+0.6,1.6,1400,3,0.18);tone(t+0.6,820,1.6,0.05,'sawtooth',260);
+  nz(t+1.25,0.8,200,0.8,0.5,'lowpass');nz(t+1.3,0.4,5200,0.8,0.25,'highpass');nz(t+1.9,2.2,900,2,0.12);nz(t+2.0,0.5,300,0.9,0.3,'lowpass');
+  tone(t+3.0,4100,3.4,0.02,'sine');}
+function derailStep(dt){const D=DER;D.t+=dt;const t=D.t;
+  if(D.stage<2){C10.v=Math.min(36,C10.v+dt*8);
+    if(state==='cut'){C10.off+=C10.v*dt;for(const x of C10.tex)x.t.offset.x=x.s*C10.off/10;if(C10.snd)C10.snd.set(Math.min(2.2,C10.v/16));C10.clack-=dt*C10.v/16;if(C10.clack<=0){C10.clack+=1.12;c10Clack(Math.min(1.8,C10.v/16));}}
+    if(C10.emer)C10.emer.intensity=0.4+0.35*Math.sin(t*8);}
+  if(D.stage===0&&t>2.4){D.stage=1;state='cut';D.p0.copy(rig.position);D.q0.copy(rig.quaternion);playerHead(D.hd);
+    if(ac){const n=now();nz(n,2.4,2900,5,0.17);tone(n,1900,2.3,0.035,'sawtooth',2700);nz(n,2.3,240,0.7,0.2,'lowpass');}}
+  if(D.stage===1){const k=clamp((t-2.4)/2.2,0,1),roll=(0.03+0.09*k*k)*Math.sin(t*5.1)+0.08*k*k*k,sh=0.004+0.024*k*k;
+    D.q.setFromAxisAngle(_X1,roll);rig.quaternion.copy(D.q).multiply(D.q0);rig.position.copy(D.p0).sub(D.hd).applyQuaternion(D.q).add(D.hd);
+    rig.position.x+=(Math.random()-0.5)*sh;rig.position.y+=(Math.random()-0.5)*sh;rig.position.z+=(Math.random()-0.5)*sh;
+    // sparks stream past the windows on both sides, and light the carriage in flashes
+    D.spk+=dt*(90+220*k);while(D.spk>1){D.spk-=1;const side=Math.random()<0.5,z=side?-0.3-Math.random()*0.6:C10W+0.3+Math.random()*0.6;
+      fxEmit('add',P.pos.x+(Math.random()-0.5)*14,0.1+Math.random()*0.9,z,20+Math.random()*16,1+Math.random()*3,(side?-1:1)*Math.random()*1.5,0.2+Math.random()*0.3,0.11,0.04,1,0.8,0.4,1,0.4,9.8,0.2,[1,0.35,0.08]);}
+    if(C10.flash){C10.flash.position.set(P.pos.x+(Math.random()-0.5)*3,0.6,Math.random()<0.5?-0.7:C10W+0.7);C10.flash.color.setHex(0xffa040);C10.flash.intensity=Math.random()<0.55?0.5+Math.random()*1.3:0.05;}
+    D.hap-=dt;if(D.hap<=0){D.hap=0.09;for(let i=0;i<2;i++)vrHaptic(i,0.2+0.6*k,40);}
+    if(t>3.5&&!D.glass){D.glass=true;if(ac){nz(now(),0.6,6000,0.8,0.45,'highpass');nz(now(),0.25,2600,1,0.3);}const z=Math.random()<0.5?0.1:C10W-0.1;
+      for(let i=0;i<26;i++)fxEmit('add',P.pos.x+(Math.random()-0.5)*1.6,1.2+Math.random()*0.5,z,(Math.random()-0.5)*2,Math.random()*1.5,(z<1?1:-1)*(1.5+Math.random()*2.5),0.5+Math.random()*0.5,0.03,0.025,0.7,0.85,0.95,0.8,0.2,9.8,0.3);}}
+  if(D.stage===1&&t>4.6){D.stage=2;FADE.a=1;FADE.to=1;FADE.m.material.opacity=1;FADE.m.visible=true;C10.v=0;if(C10.snd){C10.snd.stop();C10.snd=null;}if(C10.flash)C10.flash.intensity=0;if(C10.emer)C10.emer.intensity=0;
+    derailCrashSnd();for(let i=0;i<2;i++)vrHaptic(i,1,350);}
+  if(D.stage===2&&t>4.75){D.stage=3;rig.quaternion.copy(D.q0);rig.position.copy(D.p0);rig.updateMatrixWorld(true);setTimeout(()=>{for(let i=0;i<2;i++)vrHaptic(i,0.8,250);},550);setTimeout(()=>{for(let i=0;i<2;i++)vrHaptic(i,0.6,200);},1250);}
+  if(D.stage===3&&t>7.8){D.stage=4;D.on=false;state='play';goChapter(11,true);}}
+
+// ==================== THE WOODS: textures and materials ====================
+const F11T={};
+function f11Mats(){if(F11T.ok)return F11T;const T=F11T;T.ok=true;const r=srnd(1101);
+  const nm=(t,s)=>{try{return normalFrom(t,s);}catch(e){return null;}},std=(t,o)=>{o=Object.assign({},o||{});const ns=o.nrm;delete o.nrm;const m=new THREE.MeshStandardMaterial(Object.assign({map:t,roughness:0.95},o));if(ns){const n=nm(t,ns);if(n){m.normalMap=n;m.normalScale.set(0.8,0.8);}}return m;};
+  // the forest floor: dead leaves, twigs, moss
+  T.floor=std(cvTex(256,256,(x,w,h)=>{x.fillStyle='#211b13';x.fillRect(0,0,w,h);
+    for(let i=0;i<260;i++){x.fillStyle=`rgba(${20+r()*20},${34+r()*26},${14+r()*10},${0.25+r()*0.3})`;x.beginPath();x.arc(r()*w,r()*h,3+r()*12,0,7);x.fill();}
+    for(let i=0;i<1700;i++){const c=r(),cl=c<0.4?[70+r()*40,42+r()*20,20]:c<0.7?[90+r()*50,60+r()*25,26]:c<0.85?[48,38,22]:[110,72,30];x.fillStyle=`rgba(${cl[0]|0},${cl[1]|0},${cl[2]|0},${0.45+r()*0.45})`;
+      x.save();x.translate(r()*w,r()*h);x.rotate(r()*6.3);x.beginPath();x.ellipse(0,0,1.5+r()*3.2,0.8+r()*1.5,0,0,7);x.fill();x.restore();}
+    x.strokeStyle='rgba(40,28,16,0.8)';x.lineWidth=1;for(let i=0;i<70;i++){const a=r()*6.3,l=6+r()*20,px=r()*w,py=r()*h;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(a)*l,py+Math.sin(a)*l);x.stroke();}
+    x.strokeStyle='rgba(60,80,34,0.5)';for(let i=0;i<120;i++){const px=r()*w,py=r()*h;x.beginPath();x.moveTo(px,py);x.lineTo(px+(r()-0.5)*3,py-3-r()*4);x.stroke();}},[1,1]),{nrm:3});
+  T.bark=std(cvTex(64,256,(x,w,h)=>{x.fillStyle='#2a231d';x.fillRect(0,0,w,h);for(let i=0;i<70;i++){const v=r();x.fillStyle=v<0.5?`rgba(14,11,9,${0.4+r()*0.4})`:`rgba(${70+r()*30},${60+r()*20},${50+r()*15},${0.2+r()*0.3})`;x.fillRect(r()*w,0,1+r()*3,h);}
+    for(let i=0;i<90;i++){x.fillStyle='rgba(10,8,6,0.6)';x.fillRect(r()*w,r()*h,3+r()*8,1);}for(let i=0;i<14;i++){x.fillStyle='rgba(50,70,40,0.35)';x.beginPath();x.arc(r()*w,r()*h,2+r()*6,0,7);x.fill();}},[2,4]),{nrm:4,roughness:1});
+  T.needle=std(cvTex(128,128,(x,w,h)=>{x.fillStyle='#121c14';x.fillRect(0,0,w,h);for(let i=0;i<2200;i++){const g=40+r()*55;x.strokeStyle=`rgba(${g*0.45|0},${g|0},${g*0.55|0},${0.5+r()*0.4})`;const px=r()*w,py=r()*h,a=r()*6.3;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(a)*4,py+Math.sin(a)*4);x.stroke();}},[3,3]),{roughness:1});
+  T.dead=std(cvTex(64,128,(x,w,h)=>{x.fillStyle='#3a3530';x.fillRect(0,0,w,h);for(let i=0;i<60;i++){x.fillStyle=`rgba(${r()<0.5?20:90},${r()<0.5?18:84},${r()<0.5?16:76},0.35)`;x.fillRect(r()*w,0,1+r()*2,h);}},[2,3]),{roughness:1});
+  T.rock=std(cvTex(256,256,(x,w,h)=>{x.fillStyle='#3b3833';x.fillRect(0,0,w,h);for(let i=0;i<2600;i++){const v=35+r()*50;x.fillStyle=`rgba(${v+6|0},${v+3|0},${v|0},0.5)`;x.fillRect(r()*w,r()*h,2+r()*3,2+r()*3);}
+    x.strokeStyle='rgba(12,11,10,0.7)';x.lineWidth=1.5;for(let i=0;i<22;i++){let px=r()*w,py=r()*h;x.beginPath();x.moveTo(px,py);for(let k=0;k<5;k++){px+=(r()-0.5)*40;py+=r()*30;x.lineTo(px,py);}x.stroke();}
+    for(let i=0;i<20;i++){x.fillStyle='rgba(40,60,30,0.3)';x.beginPath();x.arc(r()*w,r()*h,4+r()*14,0,7);x.fill();}},[1,1]),{nrm:5,roughness:0.95});
+  T.mud=std(cvTex(128,128,(x,w,h)=>{x.fillStyle='#1b1610';x.fillRect(0,0,w,h);for(let i=0;i<500;i++){const v=20+r()*40;x.fillStyle=`rgba(${v+8|0},${v+2|0},${v-4|0},0.6)`;x.beginPath();x.arc(r()*w,r()*h,1+r()*3.5,0,7);x.fill();}},[1,1]),{nrm:3,roughness:0.6});
+  T.grav=std(cvTex(128,128,(x,w,h)=>{x.fillStyle='#262421';x.fillRect(0,0,w,h);for(let i=0;i<900;i++){const v=34+r()*36;x.fillStyle=`rgba(${v|0},${v-3|0},${v-8|0},0.8)`;x.beginPath();x.arc(r()*w,r()*h,1+r()*2.6,0,7);x.fill();}},[1,1]),{nrm:3});
+  T.lawn=std(cvTex(128,128,(x,w,h)=>{x.fillStyle='#16200f';x.fillRect(0,0,w,h);for(let i=0;i<1400;i++){const g=30+r()*40;x.strokeStyle=`rgba(${g*0.6|0},${g|0},${g*0.4|0},0.7)`;const px=r()*w,py=r()*h;x.beginPath();x.moveTo(px,py);x.lineTo(px+(r()-0.5)*2,py-2-r()*3);x.stroke();}},[1,1]),{roughness:1});
+  // the cabin: whole logs laid one on another, chinked with mud
+  T.logs=std(cvTex(256,256,(x,w,h)=>{for(let j=0;j<8;j++){const y0=j*32,g=x.createLinearGradient(0,y0,0,y0+32);g.addColorStop(0,'#22180f');g.addColorStop(0.18,'#5a4028');g.addColorStop(0.5,'#6e5032');g.addColorStop(0.85,'#3c2a18');g.addColorStop(1,'#140e08');x.fillStyle=g;x.fillRect(0,y0,w,32);
+      x.strokeStyle='rgba(30,20,10,0.45)';for(let k=0;k<6;k++){x.beginPath();const yy=y0+5+r()*22;x.moveTo(0,yy);x.bezierCurveTo(w*0.3,yy+(r()-0.5)*5,w*0.7,yy+(r()-0.5)*5,w,yy);x.stroke();}
+      x.fillStyle='#4a4234';x.fillRect(0,y0+30,w,3);for(let k=0;k<3;k++){x.fillStyle='rgba(20,14,8,0.8)';x.beginPath();x.ellipse(r()*w,y0+16,3+r()*3,5,0,0,7);x.fill();}}},[1,1]),{nrm:4,roughness:0.9});
+  T.shingle=std(cvTex(128,128,(x,w,h)=>{x.fillStyle='#1f2420';x.fillRect(0,0,w,h);for(let j=0;j<8;j++)for(let i=-(j%2)*8;i<w;i+=16){const v=26+r()*22;x.fillStyle=`rgb(${v|0},${v+6|0},${v+2|0})`;x.fillRect(i+1,j*16+1,14,14);x.fillStyle='rgba(0,0,0,0.5)';x.fillRect(i,j*16+14,16,2);}
+    for(let i=0;i<30;i++){x.fillStyle='rgba(50,70,30,0.35)';x.beginPath();x.arc(r()*w,r()*h,3+r()*7,0,7);x.fill();}},[1,1]),{nrm:3});
+  T.stone=std(cvTex(128,128,(x,w,h)=>{x.fillStyle='#2a2826';x.fillRect(0,0,w,h);for(let j=0;j<11;j++){let i=-r()*10;const hh=10+r()*3;while(i<w){const ww=10+r()*14,v=48+r()*22;x.fillStyle=`rgb(${v|0},${v-3|0},${v-6|0})`;
+      x.beginPath();x.moveTo(i+1,j*12+1+r()*2);x.lineTo(i+ww-1,j*12+1+r()*2);x.lineTo(i+ww-1-r()*2,j*12+hh);x.lineTo(i+1+r()*2,j*12+hh);x.closePath();x.fill();i+=ww;}}grime(x,w,h,10,0.2);},[1,1]),{nrm:4});
+  T.canvas=std(cvTex(64,64,(x,w,h)=>{x.fillStyle='#3d4530';x.fillRect(0,0,w,h);for(let i=0;i<300;i++){x.fillStyle=`rgba(${r()<0.5?20:80},${r()<0.5?26:84},${r()<0.5?14:60},0.25)`;x.fillRect(r()*w,r()*h,2,2);}grime(x,w,h,6,0.3);},[1,1]),{roughness:1,side:THREE.DoubleSide});
+  T.corr=std(cvTex(128,64,(x,w,h)=>{for(let i=0;i<w;i+=8){const g=x.createLinearGradient(i,0,i+8,0);g.addColorStop(0,'#3b2a20');g.addColorStop(0.5,'#6a4a34');g.addColorStop(1,'#2a1c14');x.fillStyle=g;x.fillRect(i,0,8,h);}
+    for(let i=0;i<20;i++){x.fillStyle=`rgba(${110+r()*40},${50+r()*20},20,0.5)`;x.beginPath();x.arc(r()*w,r()*h,2+r()*8,0,7);x.fill();}},[1,1]),{metalness:0.4,roughness:0.75});
+  T.wood=colMat(0x4a3624,{roughness:0.85});T.dark=colMat(0x141210,{roughness:0.9});T.iron=colMat(0x1c1b1a,{metalness:0.6,roughness:0.5});
+  T.rust=colMat(0x4c2a18,{metalness:0.35,roughness:0.85});T.steel=colMat(0x5a5e62,{metalness:0.7,roughness:0.45});
+  // a trail: trodden dirt, soft at the edges (u runs across it, v along it)
+  T.trail=new THREE.MeshStandardMaterial({map:cvTex(64,128,(x,w,h)=>{const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,'rgba(58,44,30,0)');g.addColorStop(0.3,'rgba(58,44,30,0.85)');g.addColorStop(0.7,'rgba(58,44,30,0.85)');g.addColorStop(1,'rgba(58,44,30,0)');x.fillStyle=g;x.fillRect(0,0,w,h);
+    for(let i=0;i<40;i++){const px=w*0.2+r()*w*0.6;x.fillStyle=`rgba(40,30,20,${0.15+r()*0.2})`;x.fillRect(px,r()*h,1+r()*3,6+r()*18);}
+    for(let i=0;i<220;i++){const px=w*0.18+r()*w*0.64,v=55+r()*35;x.fillStyle=`rgba(${v|0},${v*0.8|0},${v*0.6|0},${0.35+r()*0.3})`;x.fillRect(px,r()*h,0.8+r()*1.2,0.8+r()*1.2);}}),transparent:true,depthWrite:false,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+  return T;}
+// a flat four-cornered piece of ground (for slopes): the corners in order, uv from x and z
+function quad(a,b,c,d,mat,us){const g=new THREE.BufferGeometry(),P=[a,b,c,d];g.setAttribute('position',new THREE.Float32BufferAttribute(P.flatMap(p=>[p.x,p.y,p.z]),3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(P.flatMap(p=>[p.x/(us||2),p.z/(us||2)]),2));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;LVL.add(m);return m;}
+function slopeX(z0,z1,xa,xb,ya,yb,mat){FLOORS.push({x0:Math.min(xa,xb),z0,x1:Math.max(xa,xb),z1,rampX:true,xa,xb,ya,yb});
+  const a=new V3(xa,ya,z0),b=new V3(xa,ya,z1),c=new V3(xb,yb,z1),d=new V3(xb,yb,z0);return xb>xa?quad(a,b,c,d,mat):quad(d,c,b,a,mat);}
+// a trail: strips of trodden dirt along a line of points
+function trail(pts,w){const M=F11T.trail;for(let i=0;i<pts.length-1;i++){const [x0,z0]=pts[i],[x1,z1]=pts[i+1],dx=x1-x0,dz=z1-z0,L=Math.hypot(dx,dz),nx=-dz/L*w/2,nz=dx/L*w/2,e=0.6/L;
+    const ax=x0-dx*e,az=z0-dz*e,bx=x1+dx*e,bz=z1+dz*e,g=new THREE.BufferGeometry(),y=0.012;
+    g.setAttribute('position',new THREE.Float32BufferAttribute([ax+nx,y,az+nz,ax-nx,y,az-nz,bx-nx,y,bz-nz,bx+nx,y,bz+nz],3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,(L+1.2)/2.5,0,(L+1.2)/2.5],2));
+    g.setAttribute('normal',new THREE.Float32BufferAttribute([0,1,0,0,1,0,0,1,0,0,1,0],3));g.setIndex(dx*nz-dz*nx>0?[0,2,1,0,3,2]:[0,1,2,0,2,3]);const m=new THREE.Mesh(g,M);m.receiveShadow=true;m.renderOrder=1;LVL.add(m);}}
+function segDist2(px,pz,ax,az,bx,bz){const dx=bx-ax,dz=bz-az,t=clamp(((px-ax)*dx+(pz-az)*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(px-ax-dx*t,pz-az-dz*t);}
+
+// ==================== the train from outside (the cutscene, then the wreck) ====================
+// Each unit: a carriage body (sides with windows painted on, roof, underframe), two bogies, glowing windows that can
+// go out. The front unit has the cab and its headlights. The group's origin is the middle of the body.
+const F11_WIN=[[0.8,3.6],[6.0,8.8],[9.2,12.0],[14.4,17.2]],F11_DR=[[4.0,5.4],[12.6,14.0]];
+const BEAM_T=(()=>{const cv=document.createElement('canvas');cv.width=4;cv.height=64;const x=cv.getContext('2d'),g=x.createLinearGradient(0,0,0,64);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(0.55,'rgba(255,255,255,0.35)');g.addColorStop(1,'rgba(255,255,255,1)');x.fillStyle=g;x.fillRect(0,0,4,64);return new THREE.CanvasTexture(cv);})();
+function carSideTex(L,cab,broken,seed){const r=srnd(seed),pm=40,W=Math.round(L*pm),H=104,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),Y=y=>H*(1.3-y)/2.6;
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#a3a8ad');g.addColorStop(0.55,'#878c91');g.addColorStop(1,'#5d6166');x.fillStyle=g;x.fillRect(0,0,W,H);
+  for(let i=0;i<60;i++){x.fillStyle=`rgba(${30+r()*30|0},${26+r()*20|0},${20},${0.06+r()*0.12})`;x.fillRect(r()*W,r()*H*0.3,1+r()*3,H*(0.4+r()*0.6));}
+  x.fillStyle='#1f3a2c';x.fillRect(0,Y(-0.3),W,Y(-0.62)-Y(-0.3));x.fillStyle='#8a1c16';x.fillRect(0,Y(-0.66),W,2);   // the green band, a red pinstripe
+  const X0=0,car=cab?L-3:L;
+  for(const [a,b] of F11_WIN){const px=(X0+a)*pm,pw=(b-a)*pm;x.fillStyle='#2a2e32';x.fillRect(px-3,Y(0.62)-3,pw+6,Y(-0.27)-Y(0.62)+6);x.fillStyle='#0b1014';x.fillRect(px,Y(0.62),pw,Y(-0.27)-Y(0.62));
+    if(broken&&r()<0.6){x.strokeStyle='rgba(200,210,220,0.7)';x.lineWidth=1;const cx=px+r()*pw,cy=Y(0.2);for(let k=0;k<9;k++){x.beginPath();x.moveTo(cx,cy);const a2=r()*6.3,l=8+r()*30;x.lineTo(cx+Math.cos(a2)*l,cy+Math.sin(a2)*l*0.6);x.stroke();}}}
+  for(const [a,b] of F11_DR){const px=(X0+a)*pm,pw=(b-a)*pm;x.strokeStyle='#33373b';x.lineWidth=3;x.strokeRect(px,Y(1.05),pw,Y(-1.2)-Y(1.05));x.beginPath();x.moveTo(px+pw/2,Y(1.05));x.lineTo(px+pw/2,Y(-1.2));x.stroke();
+    x.fillStyle='#0b1014';for(const s of [0.12,0.56])x.fillRect(px+pw*s,Y(0.75),pw*0.32,Y(-0.1)-Y(0.75));x.fillStyle='#d8b020';x.fillRect(px+pw/2+5,Y(-0.2),4,4);}
+  x.fillStyle='#e8e8e0';x.font='bold 12px monospace';x.fillText('LINE 4',(X0+0.3)*pm,Y(-0.85));x.fillText(String(4010+seed%90),(X0+car-1.6)*pm,Y(-0.85));
+  if(cab){const c0=car*pm;x.fillStyle='#d8b020';x.fillRect(c0,0,3*pm,H);x.fillStyle='#202020';for(let k=0;k<9;k++)x.fillRect(c0+k*14,Y(-0.75),7,Y(-1.3)-Y(-0.75));   // the cab end: yellow, hazard stripes
+    x.fillStyle='#0b1014';x.fillRect(c0+0.6*pm,Y(0.62),1.6*pm,Y(-0.1)-Y(0.62));x.strokeStyle='#33373b';x.lineWidth=3;x.strokeRect(c0+0.4*pm,Y(1.05),2*pm,Y(-1.2)-Y(1.05));}
+  const t=new THREE.CanvasTexture(cv);t.anisotropy=MAXANISO;return t;}
+function trainUnit(L,cab,seed,broken){const g=new THREE.Group(),H=L/2,T=F11T,sideM=new THREE.MeshStandardMaterial({map:carSideTex(L,cab,broken,seed),metalness:0.35,roughness:0.55});
+  for(const s of [1,-1]){const geo=new THREE.PlaneGeometry(L,2.6);if(s<0){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));}const m=new THREE.Mesh(geo,sideM);m.position.z=1.5*s;if(s<0)m.rotation.y=Math.PI;g.add(m);}
+  const grey=colMat(0x6e7378,{metalness:0.4,roughness:0.6}),dk=colMat(0x17181a,{metalness:0.3,roughness:0.8});
+  gbox(g,L-0.06,0.24,2.94,grey,0,1.42,0);for(const x of [-H*0.45,H*0.45])gbox(g,2.2,0.35,1.5,grey,x,1.7,0);   // roof, two boxes on it
+  gbox(g,L-0.7,0.4,2.7,dk,0,-1.48,0);for(const x of [-H*0.3,0.6,H*0.35])gbox(g,1.6,0.35,1.8,dk,x,-1.8,0);   // underframe, boxes under it
+  for(const s of [-1,1]){const fr=gbox(g,0.08,2.6,3.0,grey,s*H,0,0);if(!(cab&&s>0)){gbox(g,0.36,2.15,1.7,dk,s*(H+0.17),-0.05,0);}}   // ends, the black bellows between cars
+  // two bogies: a frame and four wheels each
+  for(const bx of [-(H-2.7),H-2.7]){gbox(g,2.6,0.32,2.2,dk,bx,-1.78,0);for(const ax of [-0.95,0.95])for(const s of [-1,1]){const w=new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.38,0.12,14),T.steel);w.rotation.x=Math.PI/2;w.position.set(bx+ax,-1.75,s*1.07);g.add(w);}}
+  // the windows that glow (one mesh; it goes dark when the power goes)
+  const wg=[],car=cab?L-3:L;for(const s of [1,-1])for(const [a,b] of F11_WIN){const xc=-H+(a+b)/2;const pg=new THREE.PlaneGeometry(b-a,0.89);pg.translate(0,0.175,0);if(s<0)pg.rotateY(Math.PI);pg.translate(xc,0,s*1.512);wg.push(pg);}
+  if(cab)for(const s of [1,-1]){const pg=new THREE.PlaneGeometry(1.6,0.72);pg.translate(0,0.26,0);if(s<0)pg.rotateY(Math.PI);pg.translate(-H+car+1.4,0,s*1.512);wg.push(pg);}
+  const winM=new THREE.MeshBasicMaterial({color:0xffe6bc,fog:true}),win=new THREE.Mesh(mergeGeo(wg),winM);win.userData.keep=true;g.add(win);
+  let lamps=null,beam=null;
+  if(cab){const nose=new THREE.Group();nose.position.x=H;g.add(nose);gbox(nose,0.1,2.6,3.0,colMat(0xd8b020,{roughness:0.6}),0.02,0,0);
+    const ws=new THREE.Mesh(new THREE.PlaneGeometry(2.4,0.95),new THREE.MeshStandardMaterial({color:0x0c1216,metalness:0.6,roughness:0.15}));ws.rotation.y=Math.PI/2;ws.position.set(0.075,0.42,0);nose.add(ws);
+    const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.5,0.24),new THREE.MeshBasicMaterial({map:signTex(['4  ASHGROVE HILL'],'#ffa630','#100a04',256,40),fog:true}));sg.rotation.y=Math.PI/2;sg.position.set(0.076,1.06,0);nose.add(sg);
+    lamps=new THREE.MeshBasicMaterial({color:0xfff6e0,fog:true});for(const s of [-1,1]){const d=new THREE.Mesh(new THREE.CircleGeometry(0.13,14),lamps);d.rotation.y=Math.PI/2;d.position.set(0.08,-0.72,s*0.95);nose.add(d);}
+    beam=new THREE.Mesh(new THREE.ConeGeometry(2.6,16,18,1,true),new THREE.MeshBasicMaterial({map:BEAM_T,color:0xfff0d0,transparent:true,opacity:0.16,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:true}));
+    beam.rotation.z=Math.PI/2;beam.position.set(8.1,-0.72,0);beam.visible=false;nose.add(beam);for(const o of [nose])o.userData.keep=true;}
+  gmerge(g);return {g,L,cab,winM,lamps,beam};}
+function mergeGeo(list){for(const g of list){if(!g.index){const a=[];for(let i=0;i<g.attributes.position.count;i++)a.push(i);g.setIndex(a);}if(!g.attributes.uv)g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2),2));if(!g.attributes.normal)g.computeVertexNormals();}
+  let nv=0,ni=0;for(const g of list){nv+=g.attributes.position.count;ni+=g.index.count;}const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),uv=new Float32Array(nv*2),idx=new Uint32Array(ni);let v=0,k=0;
+  for(const g of list){pos.set(g.attributes.position.array,v*3);nor.set(g.attributes.normal.array,v*3);uv.set(g.attributes.uv.array,v*2);for(let i=0;i<g.index.count;i++)idx[k+i]=g.index.getX(i)+v;v+=g.attributes.position.count;k+=g.index.count;g.dispose();}
+  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));G.setAttribute('normal',new THREE.BufferAttribute(nor,3));G.setAttribute('uv',new THREE.BufferAttribute(uv,2));G.setIndex(new THREE.BufferAttribute(idx,1));G.computeBoundingSphere();return G;}
+// where each unit ends up (centre, which way it points, how far it's rolled over), and where it was on the line
+const F11_UNITS=[{L:21,cab:true,x:-14,y:1.95,z:-6,yaw:0.42,roll:0.3,pitch:-0.05,off:10.5,T:2.6},{L:18,x:-32.5,y:1.62,z:1.8,yaw:-0.32,roll:1.48,pitch:0,off:31,T:3.0,hd:1.9},
+  {L:18,x:-51.5,y:2.15,z:0.7,yaw:0.07,roll:0.13,pitch:0,off:50,T:3.3},{L:18,x:-69,y:2.33,z:0,yaw:0,roll:0,pitch:0,off:69,T:3.4}];
+function unitPose(U,d,t){// t: cutscene time; before the derail they're on the line, after it each slides to where it ends up
+  const TD=1.9,F=-66+30*(t-1.1);U.g.rotation.order='YXZ';
+  if(t<TD){U.g.position.set(F-d.off,2.33,0);U.g.rotation.set(0,0,0);return 30;}
+  const x0=-42-d.off,u=clamp((t-TD)/d.T,0,1),s=u*(2-u);
+  U.g.position.set(x0+(d.x-x0)*s,0,d.z*smooth01(0.08,0.9,u));
+  const roll=d.roll*smooth01(d.roll>1?0.3:0.2,d.roll>1?0.75:0.9,u);
+  U.g.rotation.set(roll,d.yaw*smooth01(0.12,0.85,u),d.pitch*smooth01(0.5,1,u));
+  U.g.position.y=2.33+(d.y-2.33)*smooth01(0.1,0.9,u)+(d.cab?0.55*Math.sin(Math.PI*smooth01(0.02,0.35,u)):0)+(d.roll>1?0.25*Math.sin(Math.PI*smooth01(0.3,0.75,u)):0);
+  return Math.abs(d.x-x0)*(2-2*u)/d.T;}   // how fast it's still going
+function unitFinal(U,d){U.g.rotation.order='YXZ';U.g.position.set(d.x,d.y,d.z);U.g.rotation.set(d.roll,d.yaw,d.pitch);}
+
+// ==================== THE WOODS: the place ====================
+// West: a rock face with the railway tunnel in it, the train strewn along the line in front of it, burning.
+// A meadow south of the wreck (where you wake up). North: the old man's log house in a clearing. A creek runs north to
+// south through the middle with a footbridge; a brick pump house on its far bank, south. A hunters' camp south-west.
+// A fallen water tower north-east. East: the hospital's wall, its gate, and the hospital itself beyond.
+const C11={},F11={cab:{x0:-9.5,x1:-2.5,z0:-29.75,z1:-24.25},camp:new V3(-42,0,26),pump:new V3(20.5,0,17.75),tower:new V3(32,0,-26),gate:new V3(52,0,0),
+  cam:new V3(-6,3.4,14),camLook:new V3(-23,1.4,-10.5),wake:new V3(-19,0,6.5),
+  trails:[[[-19,6.5],[-23.8,1.4],[-26,-2.2],[-24,-8],[-16,-15],[-6.5,-21],[-5.1,-23.6]],[[-5.1,-23.6],[1.5,-17],[7.2,-13]],[[16.8,-13],[25,-9.5],[37,-4],[50.5,0]],
+    [[16.8,-13],[19.5,-3],[20.8,8],[20.1,15.4]],[[25,-9.5],[29.5,-17],[31.5,-22]],[[-19,6.5],[-28,12],[-36,18.5],[-41,23.5]]]};
+function f11Wreck(intro){const T=F11T;C11.units=F11_UNITS.map((d,k)=>{const U=trainUnit(d.L,!!d.cab,11+k*7,!intro||k<3);LVL.add(U.g);unitFinal(U,d);
+    obbAdd(d.x,d.z,d.yaw,d.L/2+0.2,d.hd||1.6,0,3.8);
+    // the power's off: the windows are dark (one in the third car still flickers)
+    U.winM.color.setHex(0x0c1014);if(U.lamps)U.lamps.color.setHex(0x2a2a26);return U;});
+  // the front unit's cab is on fire; the one on its side smoulders
+  const d0=F11_UNITS[0],fx=d0.x+Math.cos(d0.yaw)*(d0.L/2+0.9),fz=d0.z-Math.sin(d0.yaw)*(d0.L/2+0.9);C11.fire1=fireAdd(fx,0.9,fz,2.0,{dist:20,w:0.75});C11.fire1.p.y=0.15;
+  const rx=d0.x+Math.cos(d0.yaw)*(d0.L/2-2.4),rz=d0.z-Math.sin(d0.yaw)*(d0.L/2-2.4);C11.fire3=fireAdd(rx,3.25,rz,0.9,{dist:8,base:0.8});
+  const d1=F11_UNITS[1];C11.fire2=fireAdd(d1.x-Math.cos(d1.yaw)*4,0.3,d1.z+Math.sin(d1.yaw)*4+0.6,0.7,{dist:9,smoke:1.6});
+  // the rails: the near one torn up where it came off; sleepers thrown about
+  const rails=new THREE.Group();LVL.add(rails);for(const [z,x1] of [[-0.75,4],[0.75,-43]])gbox(rails,x1+92,0.14,0.08,T.steel,(x1-92)/2,0.13,z);
+  {const bent=new THREE.Group();bent.position.set(-43,0.13,0.75);bent.rotation.y=-0.35;rails.add(bent);gbox(bent,9,0.14,0.08,T.steel,4.5,0,0);bent.children[0].rotation.z=0.06;}
+  const sl=new THREE.InstancedMesh(new THREE.BoxGeometry(2.5,0.12,0.24),T.wood,150),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),r=srnd(404);let n=0;
+  for(let x=-91;x<4&&n<150;x+=0.7){let rx=x,rz=0,ry=Math.PI/2,y=0.06;if(x>-43){if(r()<0.45)continue;rx+=(r()-0.5)*3;rz=(r()-0.5)*4+(x>-30?-2:0);ry=r()*6.3;y=0.05;}
+    q.setFromEuler(new THREE.Euler(0,ry,0));m4.compose(new V3(rx,y,rz),q,new V3(1,1,1));sl.setMatrixAt(n++,m4);}
+  sl.count=n;sl.userData.merged=1;sl.frustumCulled=false;LVL.add(sl);gmerge(rails);
+  // furrows where the carriages slid, glass, a seat cushion, a suitcase (open, empty)
+  for(const [x0,z0,x1,z1,w] of [[-42,0.5,-6,-9.5,2.6],[-44,1,-26,3.6,2.2],[-58,0.4,-44,1.2,2]]){const g=trailRaw([[x0,z0],[x1,z1]],w,new THREE.MeshStandardMaterial({map:F11T.mud.map,color:0x8a7a68,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));}
+  const su=new THREE.Group();su.position.set(-15.5,0,1.6);su.rotation.y=0.6;LVL.add(su);const lea=colMat(0x3a2418,{roughness:0.72});gbox(su,0.56,0.16,0.36,lea,0,0.08,0);gbox(su,0.56,0.045,0.36,lea,0,0.2,-0.3,1.2);
+  const sw=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.3),new THREE.MeshBasicMaterial({map:bloodTex(['BRING ME','MY KNIFE'],256,160),transparent:true,fog:true}));sw.position.set(0,0.23,-0.39);sw.rotation.x=-0.4+Math.PI;su.add(sw);
+  for(const [x,z,ry] of [[-21.5,3.2,0.4],[-9,-1.5,1.9],[-28,5.5,2.8]]){const c=new THREE.Group();c.position.set(x,0,z);c.rotation.y=ry;LVL.add(c);gbox(c,1.6,0.16,0.5,colMat(0x3a2a4a,{roughness:0.9}),0,0.08,0);}
+}
+// a strip of something laid flat on the ground along a line (a trail, a furrow)
+function trailRaw(pts,w,M){const out=[];for(let i=0;i<pts.length-1;i++){const [x0,z0]=pts[i],[x1,z1]=pts[i+1],dx=x1-x0,dz=z1-z0,L=Math.hypot(dx,dz),nx=-dz/L*w/2,nz=dx/L*w/2,y=0.01;
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([x0+nx,y,z0+nz,x0-nx,y,z0-nz,x1-nx,y,z1-nz,x1+nx,y,z1+nz],3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,w/2,0,w/2,L/2,0,L/2],2));
+    g.setAttribute('normal',new THREE.Float32BufferAttribute([0,1,0,0,1,0,0,1,0,0,1,0],3));g.setIndex([0,2,1,0,3,2]);const m=new THREE.Mesh(g,M);m.receiveShadow=true;LVL.add(m);out.push(m);}return out;}
+
+// ----- the log house -----
+function f11Cabin(){const T=F11T,{x0:X0,x1:X1,z0:Z0,z1:Z1}=F11.cab,H=2.5,LG=T.logs,PL=xmat('plank');
+  room(X0,Z0,X1,Z1,0.03,PL,H-0.03);
+  // walls of logs: the front (south) has the door and a window, the east side a window
+  block(X0-0.15,0,Z0-0.15,X1+0.15,H,Z0+0.15,LG);block(X0-0.15,0,Z0,X0+0.15,H,Z1,LG);
+  block(X0-0.15,0,Z1-0.15,-8.4,H,Z1+0.15,LG);block(-8.4,0,Z1-0.15,-7.2,1.0,Z1+0.15,LG);block(-8.4,1.8,Z1-0.15,-7.2,H,Z1+0.15,LG);block(-7.2,0,Z1-0.15,-5.6,H,Z1+0.15,LG);
+  block(-5.6,2.1,Z1-0.15,-4.6,H,Z1+0.15,LG);block(-4.6,0,Z1-0.15,X1+0.15,H,Z1+0.15,LG);
+  block(X1-0.15,0,Z0,X1+0.15,H,-28.2,LG);block(X1-0.15,0,-28.2,X1+0.15,1.0,-27.0,LG);block(X1-0.15,1.8,-28.2,X1+0.15,H,-27.0,LG);block(X1-0.15,0,-27.0,X1+0.15,H,Z1,LG);
+  makeDoor(-5.6,0,Z1,'x',1,{ajar:1.1});
+  // the windows glow warm from outside; frames and crossbars
+  const wm=new THREE.MeshBasicMaterial({color:0xffa850,fog:true});for(const [w,x,z,ry] of [[1.2,-7.8,Z1+0.16,0],[1.2,X1+0.16,-27.6,Math.PI/2]]){const m=mesh(new THREE.PlaneGeometry(w,0.8),wm,x,1.4,z);m.rotation.y=ry;m.receiveShadow=false;
+    const fr=new THREE.Group();fr.position.set(x,1.4,z);fr.rotation.y=ry;LVL.add(fr);gbox(fr,w,0.05,0.05,T.wood,0,0,0.01);gbox(fr,0.05,0.8,0.05,T.wood,0,0,0.01);gbox(fr,w+0.1,0.08,0.08,T.wood,0,-0.42,0.02);}
+  const hal=new THREE.Sprite(new THREE.SpriteMaterial({map:FX_BLOB,color:0xff9a40,transparent:true,opacity:0.35,blending:THREE.AdditiveBlending,depthWrite:false,fog:true}));hal.scale.set(3.2,2.2,1);hal.position.set(-7.8,1.4,Z1+0.4);LVL.add(hal);
+  // the log ends sticking out at the corners
+  const le=[];for(const [cx,cz] of [[X0,Z0],[X0,Z1],[X1,Z0],[X1,Z1]])for(let y=0.14,k=0;y<H;y+=0.27,k++){const g=new THREE.CylinderGeometry(0.14,0.14,0.62,8);if(k%2)g.rotateZ(Math.PI/2);else g.rotateX(Math.PI/2);g.translate(cx,y,cz);le.push(g);}
+  const lem=new THREE.Mesh(mergeGeo(le),colMat(0x5a4028,{roughness:0.9}));LVL.add(lem);
+  // the roof: two slopes of shingles, the gable ends in logs, a lean-to over the porch
+  const SH=T.shingle;SH.side=THREE.DoubleSide;const rz=(Z0+Z1)/2,RY=H+1.45,e=0.5;
+  quad(new V3(X0-0.5,H-0.05,Z0-e),new V3(X0-0.5,RY,rz),new V3(X1+0.5,RY,rz),new V3(X1+0.5,H-0.05,Z0-e),SH,1.5);quad(new V3(X1+0.5,H-0.05,Z1+e),new V3(X1+0.5,RY,rz),new V3(X0-0.5,RY,rz),new V3(X0-0.5,H-0.05,Z1+e),SH,1.5);
+  for(const x of [X0-0.16,X1+0.16]){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([x,H,Z0-0.15,x,H,Z1+0.15,x,RY,rz],3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,2.8,0,1.4,0.7],2));g.computeVertexNormals();
+    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:LG.map,roughness:0.9,side:THREE.DoubleSide}));LVL.add(m);}
+  quad(new V3(X1+0.3,H-0.08,Z1+0.4),new V3(X0-0.3,H-0.08,Z1+0.4),new V3(X0-0.3,H-0.5,Z1+2.1),new V3(X1+0.3,H-0.5,Z1+2.1),SH,1.5);
+  for(const x of [-8.9,-2.9]){block(x-0.08,0,Z1+1.92,x+0.08,H-0.48,Z1+2.08,T.wood);}
+  // the chimney (stone, up the west wall), smoking
+  block(-10.3,0,-28.2,-9.66,H+2.2,-27.2,T.stone);C11.chim=new V3(-9.98,H+2.25,-27.7);
+  // the porch: a bench, a rocking chair, a stack of firewood, a lantern by the door
+  block(-4.2,0,Z1+0.25,-2.9,0.45,Z1+0.7,T.wood);
+  {const rc=new THREE.Group();rc.position.set(-7.3,0,Z1+1.1);rc.rotation.y=0.5;LVL.add(rc);gbox(rc,0.5,0.05,0.5,T.wood,0,0.42,0);gbox(rc,0.5,0.6,0.05,T.wood,0,0.72,-0.24,-0.15);for(const s of [-1,1]){const k=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.02,4,10,1.6),T.wood);k.rotation.set(0,Math.PI/2,-0.8);k.position.set(s*0.24,0.42,0);rc.add(k);}gmerge(rc);WALLS.push({x0:-7.65,y0:0,z0:Z1+0.75,x1:-6.95,y1:1,z1:Z1+1.45});}
+  {const fw=[];for(let j=0;j<4;j++)for(let i=0;i<6-j;i++){const g=new THREE.CylinderGeometry(0.11,0.11,0.9,7);g.rotateX(Math.PI/2);g.translate(-9.0+i*0.23+j*0.115,0.11+j*0.2,Z1+1.0);fw.push(g);}
+    LVL.add(new THREE.Mesh(mergeGeo(fw),colMat(0x5a3e24,{roughness:0.95})));WALLS.push({x0:-9.15,y0:0,z0:Z1+0.5,x1:-7.6,y1:0.9,z1:Z1+1.5});}
+  {const lt=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,0.22,8),new THREE.MeshBasicMaterial({color:0xffb050,fog:true}));lt.position.set(-4.25,1.95,Z1+0.32);LVL.add(lt);pointLight(-4.25,1.9,Z1+0.55,0xffa040,0.9,7);}
+  // inside: the workbench along the back wall, tools and lengths of pipe on it; the stove; a bed; a table and a chair
+  block(-8.3,0,-29.55,-4.0,0.88,-28.85,T.wood);gbox(LVL,4.3,0.06,0.7,colMat(0x3a2a1a,{roughness:0.8}),-6.15,0.91,-29.2);
+  {const tl=new THREE.Group();LVL.add(tl);const st=T.steel,dk=T.iron;gbox(tl,0.2,0.14,0.12,dk,-4.35,1.0,-29.3);gbox(tl,0.04,0.1,0.18,dk,-4.35,1.12,-29.3);   // a vice
+    for(let k=0;k<4;k++)gcyl(tl,0.016,0.4+k*0.05,PIPE_M,-7.9+k*0.06,0.96,-29.1+k*0.03,10);gcyl(tl,0.022,0.3,PIPE_M,-7.1,0.96,-29.35,10).rotation.y=0.6;
+    gbox(tl,0.3,0.02,0.04,st,-5.4,0.95,-28.95,0,0.4);gbox(tl,0.05,0.05,0.12,colMat(0x5a3418),-5.2,0.96,-29.05);gbox(tl,0.025,0.025,0.3,colMat(0x6a4a2a),-5.0,0.95,-29.0,0,-0.3);
+    gbox(tl,0.22,0.12,0.16,colMat(0x3a5a3a,{metalness:0.4,roughness:0.5}),-7.4,0.98,-29.35);   // a grinder
+    gbox(tl,3.6,1.0,0.03,colMat(0x6a5032,{roughness:0.9}),-6.15,1.6,-29.57);for(let k=0;k<9;k++)gbox(tl,0.03+Math.random()*0.04,0.18+Math.random()*0.3,0.02,dk,-7.6+k*0.36,1.6+(Math.random()-0.5)*0.2,-29.54,0,0);   // tools hanging on a board
+    gmerge(tl);}
+  {const lt=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.07,0.2,8),new THREE.MeshBasicMaterial({color:0xffc070,fog:true}));lt.position.set(-6.5,1.04,-29.35);LVL.add(lt);gbox(LVL,0.16,0.03,0.16,T.iron,-6.5,0.93,-29.35);pointLight(-6.5,1.35,-29.0,0xffb060,1.25,7.5);}
+  block(-9.3,0,-29.55,-8.5,0.8,-28.85,T.iron);{const sw=mesh(new THREE.PlaneGeometry(0.3,0.18),new THREE.MeshBasicMaterial({color:0xff6a20,fog:true}),-8.9,0.42,-28.84);sw.receiveShadow=false;}
+  gcyl(LVL,0.07,1.7,T.iron,-8.9,1.65,-29.2,10).rotation.x=0;C11.stove=fireAdd(-8.9,0.35,-28.6,0.25,{fx:false,dist:4.5,base:0.6,col:0xff6420});
+  block(-3.35,0,-29.55,-2.65,0.42,-27.4,colMat(0x4a3f34,{roughness:1}));gbox(LVL,0.5,0.1,0.35,colMat(0x9a9080,{roughness:1}),-3.0,0.47,-29.2);gbox(LVL,0.72,0.04,1.4,colMat(0x5a3a2a,{roughness:1}),-3.0,0.44,-28.2);
+  block(-4.6,0,-26.95,-3.3,0.74,-25.95,T.wood);block(-4.4,0,-25.75,-3.95,0.45,-25.3,T.wood,false);gbox(LVL,0.45,0.5,0.05,T.wood,-4.175,0.7,-25.28);
+  makeRecorder(-3.7,0.79,-26.75);pickup('tape',-4.0,0.76,-26.2,'cassette tape');
+  // shelves on the west wall: jars, tins; a calendar; an old photograph of the hospital's staff
+  for(const y of [1.1,1.55])gbox(LVL,0.25,0.03,1.6,T.wood,-9.2,y,-26.6);for(let k=0;k<10;k++)gcyl(LVL,0.035+Math.random()*0.02,0.08+Math.random()*0.08,colMat([0x6a5a40,0x3a4a3a,0x7a3a2a,0x8a8a7a][k%4],{roughness:0.5}),-9.2,(k<5?1.18:1.63),-27.2+(k%5)*0.3,8).rotation.x=0;
+  {const s=sign(['MARCH','1994','X X X X X X X','X X X X X X X','X X X X X X X','X X 12 13 14'],0.4,0.5,-9.32,1.5,-25.2,Math.PI/2,'#2a2018','#e8dcc0');}
+  {const s=sign(['ASHGROVE HOSPITAL','STAFF 1962','( o o o o o o o )'],0.6,0.42,-6.2,2.05,-29.53,0,'#2a2620','#bfb6a0');}
+  {const rg=mesh(new THREE.PlaneGeometry(2.2,1.4),new THREE.MeshStandardMaterial({color:0x4a2a22,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),-5.8,0.006,-26.8);rg.rotation.x=-Math.PI/2;}
+  // his flares (on the shelf), and somewhere to save
+  flarePickup(-9.2,1.13,-25.95);flarePickup(-9.2,1.13,-26.2);}
+
+// ----- the pump house (brick, by the creek) -----
+function f11Pump(){const T=F11T,B=xmat('brick'),X0=18.5,X1=22.5,Z0=16,Z1=19.5;room(X0,Z0,X1,Z1,0.03,MAT.conc,2.37);
+  wallX(Z0,X0,X1,0,[[19.6,20.6]],2.4,B);wallX(Z1,X0,X1,0,[],2.4,B);wallZ(X0,Z0,Z1,0,[],2.4,B);wallZ(X1,Z0,Z1,0,[],2.4,B);
+  block(X0-0.35,2.4,Z0-0.35,X1+0.35,2.55,Z1+0.35,T.corr,false);
+  {const d=new THREE.Mesh(box(1,2.05,0.06),MAT.door);d.position.set(19.0,0.08,Z0-0.9);d.rotation.set(-Math.PI/2,0,0.3);LVL.add(d);}   // the door's off, lying in the mud
+  sign(['WATER BOARD','PUMP No. 3'],1.1,0.45,20.1,2.0,Z0-0.16,Math.PI,'#d8d0b8','#2a3a30');
+  block(21.0,0,18.0,22.3,0.25,19.3,MAT.conc);{const pm=new THREE.Group();LVL.add(pm);gcyl(pm,0.45,1.0,T.rust,21.65,0.85,18.65,14).rotation.x=0;gcyl(pm,0.22,0.6,T.iron,21.65,0.6,17.9,10);gbox(pm,0.5,0.5,0.6,T.iron,21.65,0.5,19.0);
+    const wh=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.025,6,16),colMat(0x7a1a14,{metalness:0.5}));wh.position.set(21.65,1.5,18.65);wh.rotation.x=Math.PI/2;pm.add(wh);gmerge(pm);}
+  WALLS.push({x0:21.0,y0:0,z0:17.6,x1:22.3,y1:1.6,z1:19.3});
+  for(const [z,y] of [[19.3,1.9],[19.3,0.4]])gcyl(LVL,0.06,3.6,T.rust,20.6,y,z,10).rotation.set(0,0,Math.PI/2);
+  {const p=gcyl(LVL,0.12,5.2,T.rust,16.0,-0.1,17.4,10);p.rotation.set(0,0,Math.PI/2+0.1);}   // the pipe out to the creek
+  pickup('pipe',19.3,0.03,18.6,'pipe');pointLight(20.5,2.0,17.6,0x6a8aa0,0,4);flarePickup(19.0,0.06,16.7);}
+
+// ----- the hunters' camp -----
+function f11Camp(){const T=F11T,c=F11.camp;
+  {const x0=-46,x1=-42.8,zc=25,hw=1.3,Y=1.45;quad(new V3(x0,0.02,zc-hw),new V3(x0,Y,zc),new V3(x1,Y,zc),new V3(x1,0.02,zc-hw),T.canvas,2);quad(new V3(x1,0.02,zc+hw),new V3(x1,Y,zc),new V3(x0,Y,zc),new V3(x0,0.02,zc+hw),T.canvas,2);
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([x0,0,zc-hw,x0,0,zc+hw,x0,Y,zc],3));g.computeVertexNormals();LVL.add(new THREE.Mesh(g,T.canvas));
+    const fl=new THREE.BufferGeometry();fl.setAttribute('position',new THREE.Float32BufferAttribute([x1,0,zc-hw,x1,Y,zc,x1+0.6,0.05,zc-0.5],3));fl.computeVertexNormals();LVL.add(new THREE.Mesh(fl,T.canvas));
+    WALLS.push({x0:x0,y0:0,z0:zc-hw,x1:x1,y1:1.2,z1:zc+hw});gbox(LVL,1.8,0.06,0.7,colMat(0x2a3a5a,{roughness:1}),-44.4,0.05,25.2);}
+  {const st=[];for(let k=0;k<9;k++){const a=k/9*6.28,g=new THREE.DodecahedronGeometry(0.16,0);g.scale(1,0.6,1);g.translate(-40.5+Math.cos(a)*0.55,0.07,27.5+Math.sin(a)*0.55);st.push(g);}LVL.add(new THREE.Mesh(mergeGeo(st),F11T.rock));}
+  for(const [a,l] of [[0.3,0.7],[1.9,0.6],[3.6,0.65]]){const lg=gcyl(LVL,0.05,l,colMat(0x1a1410,{roughness:1}),-40.5,0.07,27.5,7);lg.rotation.set(0,a,Math.PI/2);}
+  {const ash=mesh(new THREE.CircleGeometry(0.45,14),colMat(0x2a2826,{roughness:1}),-40.5,0.015,27.5);ash.rotation.x=-Math.PI/2;}
+  // a hunting stand on stilts with a ladder
+  {const s=new THREE.Group();s.position.set(-36,0,22.5);LVL.add(s);for(const [x,z] of [[-0.7,-0.7],[0.7,-0.7],[-0.7,0.7],[0.7,0.7]]){gbox(s,0.12,2.7,0.12,T.wood,x,1.35,z);WALLS.push({x0:-36+x-0.08,y0:0,z0:22.5+z-0.08,x1:-36+x+0.08,y1:2.7,z1:22.5+z+0.08});}
+    gbox(s,1.7,0.08,1.7,T.wood,0,2.6,0);for(const [x,z,w,d] of [[0,-0.82,1.7,0.05],[0,0.82,1.7,0.05],[-0.82,0,0.05,1.7]])gbox(s,w,0.7,d,T.wood,x,2.95,z);
+    for(const z of [-0.25,0.25])gbox(s,0.05,2.6,0.05,T.wood,0.95,1.3,z,0,0);for(let y=0.3;y<2.6;y+=0.35)gbox(s,0.05,0.04,0.55,T.wood,0.95,y,0);gmerge(s);}
+  block(-39.2,0,29.4,-38.3,0.6,30.2,T.wood);block(-38.9,0.6,29.5,-38.4,0.95,30.0,T.wood);gbox(LVL,0.6,0.02,0.4,colMat(0x6a1a14),-38.8,0.61,29.8);
+  {const ch=new THREE.Group();ch.position.set(-41.6,0,29);ch.rotation.y=2.2;LVL.add(ch);gbox(ch,0.5,0.04,0.45,colMat(0x2a4a2a),0,0.42,0);gbox(ch,0.5,0.5,0.04,colMat(0x2a4a2a),0,0.68,-0.22,-0.2);for(const [x,z] of [[-0.22,-0.2],[0.22,-0.2],[-0.22,0.2],[0.22,0.2]])gbox(ch,0.03,0.42,0.03,T.steel,x,0.21,z);gmerge(ch);}
+  pickup('pipe',-40.3,0.03,24.4,'pipe');flarePickup(-38.95,0.63,29.65);flarePickup(-38.7,0.63,29.95);}
+
+// ----- the fallen water tower, rusty barrels, an old car -----
+function f11Tower(){const T=F11T;
+  {const tk=new THREE.Group();tk.position.set(33.5,1.9,-27.5);tk.rotation.set(0,0.5,Math.PI/2,'YXZ');LVL.add(tk);const st=new THREE.MeshStandardMaterial({map:xmat('plank').map,color:0x8a7a68,roughness:0.95,side:THREE.DoubleSide});
+    const cy=new THREE.Mesh(new THREE.CylinderGeometry(1.9,1.9,2.8,18,1,true),st);tk.add(cy);const cap=new THREE.Mesh(new THREE.CircleGeometry(1.9,18),st);cap.rotation.x=-Math.PI/2;cap.position.y=-1.4;tk.add(cap);
+    for(const y of [-1.1,0,1.1]){const h=new THREE.Mesh(new THREE.TorusGeometry(1.93,0.035,5,24),T.rust);h.rotation.x=Math.PI/2;h.position.y=y;tk.add(h);}
+    obbAdd(33.5,-27.5,0.5,1.45,1.95,0,3.8);}
+  for(const [x,z,h,lean] of [[29.6,-23.4,5.5,0.12],[29.3,-29.0,4.2,-0.3]]){const l=new THREE.Group();l.position.set(x,0,z);l.rotation.z=lean;LVL.add(l);gbox(l,0.22,h,0.22,T.rust,0,h/2,0);gbox(l,0.08,2.4,0.08,T.rust,0,1.5,-1.0,0.8);gmerge(l);WALLS.push({x0:x-0.15,y0:0,z0:z-0.15,x1:x+0.15,y1:h,z1:z+0.15});}
+  for(const [x,z,ry] of [[27.5,-27,0.4],[35.5,-31.5,1.2]]){const l=gbox(LVL,5.5,0.22,0.22,T.rust,x,0.11,z);l.rotation.y=ry;}
+  for(const [x,z,tip] of [[28.6,-21.4,0],[29.3,-20.9,0],[28.9,-20.3,1],[35,-24.2,0]]){const b=gcyl(LVL,0.3,0.88,T.rust,x,tip?0.3:0.44,z,12);b.rotation.set(tip?0:0,0,tip?Math.PI/2:0);if(!tip)b.rotation.x=0;WALLS.push({x0:x-0.32,y0:0,z0:z-0.32,x1:x+0.32,y1:tip?0.6:0.88,z1:z+0.32});}
+  // the old car
+  {const c=new THREE.Group();c.position.set(36.6,0,-21.4);c.rotation.y=0.3;LVL.add(c);const pnt=colMat(0x4a3228,{metalness:0.25,roughness:0.8}),rs=T.rust;
+    gbox(c,4.3,0.62,1.75,pnt,0,0.55,0);gbox(c,2.2,0.55,1.6,pnt,-0.2,1.13,0);gbox(c,2.1,0.45,1.62,colMat(0x0c1014,{metalness:0.5,roughness:0.2}),-0.2,1.14,0);
+    for(const [x,z] of [[-1.35,-0.88],[1.35,-0.88],[-1.35,0.88],[1.35,0.88]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(0.33,0.33,0.2,12),colMat(0x141414));w.rotation.x=Math.PI/2;w.position.set(x,0.3,z);c.add(w);}
+    for(let k=0;k<6;k++){const p=new THREE.Mesh(new THREE.CircleGeometry(0.12+Math.random()*0.2,8),rs);p.position.set(-1.8+Math.random()*3.6,0.4+Math.random()*0.3,0.876);c.add(p);}gmerge(c);obbAdd(36.6,-21.4,0.3,2.2,0.95,0,1.5);}
+  pickup('pipe',31.2,0.03,-22.6,'pipe');flarePickup(36.3,0.88,-21.3);}
+
+// ----- the hospital: its wall, the gate, the building -----
+function f11Hospital(){const T=F11T,B=xmat('brick'),ST=T.stone;
+  block(51.7,0,-42,52.3,2.6,-3.4,B);block(51.7,0,3.4,52.3,2.6,42,B);block(51.6,2.6,-42,52.4,2.75,-3.4,MAT.conc,false);block(51.6,2.6,3.4,52.4,2.75,42,MAT.conc,false);
+  {const bars=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014,0.014,0.9,5),T.iron,260),m4=new THREE.Matrix4();let n=0;for(let z=-34;z<34&&n<260;z+=0.26){if(Math.abs(z)<3.5)continue;m4.makeTranslation(52,3.2,z);bars.setMatrixAt(n++,m4);}bars.count=n;bars.userData.merged=1;bars.frustumCulled=false;LVL.add(bars);
+    for(const s of [-1,1])gbox(LVL,0.04,0.04,30.6,T.iron,52,3.6,s*18.8);}
+  for(const s of [-1,1]){block(51.3,0,s>0?2.5:-3.4,52.7,3.7,s>0?3.4:-2.5,ST);const cap=new THREE.Mesh(new THREE.ConeGeometry(0.95,0.6,4),ST);cap.position.set(52,4.0,s*2.95);cap.rotation.y=Math.PI/4;LVL.add(cap);
+    const gl=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,10),new THREE.MeshBasicMaterial({color:0xfff0c0,fog:true}));gl.position.set(52,4.55,s*2.95);LVL.add(gl);pointLight(51.6,4.4,s*2.95,0xffe0a0,1.3,14);
+    const hl=new THREE.Sprite(new THREE.SpriteMaterial({map:FX_BLOB,color:0xffd890,transparent:true,opacity:0.5,blending:THREE.AdditiveBlending,depthWrite:false,fog:true}));hl.scale.setScalar(2.2);hl.position.copy(gl.position);LVL.add(hl);}
+  // the gate: two tall iron leaves, chained shut in the middle
+  C11.gate={L:[],open:P.flags.c11_gate?1:0,col:null};
+  for(const s of [-1,1]){const pv=new THREE.Group();pv.position.set(52,0,s*2.5);LVL.add(pv);const lf=new THREE.Group();pv.add(lf);
+    for(let k=0;k<=10;k++){const z=-s*(0.1+k*0.23);const b=new THREE.Mesh(new THREE.CylinderGeometry(0.017,0.017,3.0,6),T.iron);b.position.set(0,1.55,z);lf.add(b);const sp=new THREE.Mesh(new THREE.ConeGeometry(0.035,0.14,5),T.iron);sp.position.set(0,3.12,z);lf.add(sp);}
+    for(const y of [0.12,1.2,2.6,2.95])gbox(lf,0.05,0.06,2.45,T.iron,0,y,-s*1.25);for(const y of [1.6,2.2]){const sc=new THREE.Mesh(new THREE.TorusGeometry(0.15,0.015,5,12),T.iron);sc.rotation.y=Math.PI/2;sc.position.set(0,y+0.15,-s*1.25);lf.add(sc);}
+    gmerge(lf);C11.gate.L.push({pv,s});}
+  C11.gate.col={x0:51.85,y0:0,z0:-2.5,x1:52.15,y1:3.2,z1:2.5};if(!P.flags.c11_gate)WALLS.push(C11.gate.col);
+  {const ar=new THREE.Mesh(new THREE.TorusGeometry(2.95,0.05,5,24,Math.PI),T.iron);ar.rotation.y=Math.PI/2;ar.position.set(52,3.0,0);LVL.add(ar);
+    const tx=cvTex(512,64,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#16130f';x.font='bold 44px Georgia, serif';x.textAlign='center';x.fillText('ASHGROVE  HOSPITAL',w/2,48);});
+    for(const ry of [Math.PI/2,-Math.PI/2]){const sg=mesh(new THREE.PlaneGeometry(4.6,0.58),new THREE.MeshStandardMaterial({map:tx,transparent:true,roughness:0.6,metalness:0.4,side:THREE.FrontSide}),52+(ry>0?-0.03:0.03),4.55,0);sg.rotation.y=ry;}}
+  {const ch=new THREE.Group();ch.position.set(51.9,1.25,0);LVL.add(ch);for(let k=0;k<9;k++){const l=new THREE.Mesh(new THREE.TorusGeometry(0.035,0.009,5,10),T.steel);l.position.set(0,0.3-k*0.07,(k%2?0.03:-0.03)+(k-4)*0.01);l.rotation.y=k%2?Math.PI/2:0;l.rotation.x=0.6;ch.add(l);}
+    gbox(ch,0.07,0.1,0.08,colMat(0x8a7020,{metalness:0.8,roughness:0.35}),-0.05,-0.38,0);const sh=new THREE.Mesh(new THREE.TorusGeometry(0.028,0.008,5,10,Math.PI),T.steel);sh.position.set(-0.05,-0.32,0);sh.rotation.y=Math.PI/2;ch.add(sh);C11.chain=ch;ch.visible=!P.flags.c11_gate;}
+  // beyond: the drive, lamps, lawn, and Ashgrove itself (three floors, a tower with a stopped clock, wings)
+  ground(52.3,-42,100,42,0,T.lawn);{const dr=quad(new V3(52.3,0.011,-2.6),new V3(52.3,0.011,2.6),new V3(72,0.011,2.6),new V3(72,0.011,-2.6),T.grav,2);}
+  for(const z of [-3.4,3.4])for(const x of [58,66]){gcyl(LVL,0.06,3.2,T.iron,x,1.6,z,8).rotation.x=0;const g2=new THREE.Mesh(new THREE.SphereGeometry(0.16,10,8),new THREE.MeshBasicMaterial({color:x===58&&z<0?0x2a2a22:0xffe6a8,fog:true}));g2.position.set(x,3.3,z);LVL.add(g2);if(!(x===58&&z<0))pointLight(x,3.1,z,0xffe0a0,0.8,9);}
+  f11Asylum();}
+function f11Asylum(){const T=F11T;
+  const bay=cvTex(128,180,(x,w,h)=>{const r=srnd(9);x.fillStyle='#4a2c22';x.fillRect(0,0,w,h);for(let j=0;j<h;j+=6)for(let i=-(j/6%2)*8;i<w;i+=16){const v=60+r()*30;x.fillStyle=`rgb(${v+18|0},${v*0.55|0},${v*0.45|0})`;x.fillRect(i+1,j+1,14,4);}
+    x.fillStyle='#8a8276';x.fillRect(34,26,60,8);x.fillRect(34,146,60,8);x.fillStyle='#0a0c0e';x.fillRect(40,34,48,112);x.strokeStyle='#5a5650';x.lineWidth=3;x.strokeRect(40,34,48,112);
+    x.strokeStyle='#22201c';x.lineWidth=2;for(let i=46;i<88;i+=8){x.beginPath();x.moveTo(i,34);x.lineTo(i,146);x.stroke();}grime(x,w,h,14,0.25);});
+  const FM=new THREE.MeshStandardMaterial({map:bay,roughness:0.9}),SL=colMat(0x1c1f24,{roughness:0.7,metalness:0.2});
+  block(74,0,-30,88,11.2,30,FM);block(74.3,11.2,-29.7,87.7,13.4,29.7,SL,false);block(66,0,-36,76,11.2,-28,FM);block(66,0,28,76,11.2,36,FM);block(66.3,11.2,-35.7,75.7,13,-28.3,SL,false);block(66.3,11.2,28.3,75.7,13,35.7,SL,false);
+  block(71,0,-4.5,76,17.5,4.5,FM);{const rf=new THREE.Mesh(new THREE.ConeGeometry(4.6,5,4),SL);rf.position.set(73.5,20,0);rf.rotation.y=Math.PI/4;LVL.add(rf);}
+  {const ck=cvTex(128,128,(x,w,h)=>{x.fillStyle='#d8d0b8';x.beginPath();x.arc(64,64,60,0,7);x.fill();x.strokeStyle='#1a1612';x.lineWidth=4;x.stroke();for(let k=0;k<12;k++){const a=k/12*6.28;x.fillRect(64+Math.cos(a)*50-2,64+Math.sin(a)*50-2,4,4);}
+      x.lineWidth=5;x.beginPath();x.moveTo(64,64);x.lineTo(64+Math.cos(-Math.PI/2+(3.2/12)*6.28)*30,64+Math.sin(-Math.PI/2+(3.2/12)*6.28)*30);x.stroke();x.lineWidth=3;x.beginPath();x.moveTo(64,64);x.lineTo(64+Math.cos(-Math.PI/2+(12/60)*6.28)*46,64+Math.sin(-Math.PI/2+(12/60)*6.28)*46);x.stroke();});
+    const c=mesh(new THREE.CircleGeometry(1.5,24),new THREE.MeshBasicMaterial({map:ck,fog:true}),70.98,14.6,0);c.rotation.y=-Math.PI/2;}
+  // the front steps and doors; a portico
+  block(69.4,0,-2.4,71,0.2,2.4,MAT.conc,false);block(69.9,0.2,-2.2,71,0.4,2.2,MAT.conc,false);{const d=mesh(new THREE.PlaneGeometry(2.2,2.8),colMat(0x24160e,{roughness:0.8}),70.97,1.8,0);d.rotation.y=-Math.PI/2;}
+  for(const z of [-2.2,2.2])gcyl(LVL,0.22,4.2,MAT.conc,69.6,2.1,z,12).rotation.x=0;block(69.2,4.2,-2.7,71,4.6,2.7,MAT.conc,false);
+  sign(['ASHGROVE HOSPITAL'],4.2,0.5,70.97,5.0,0,-Math.PI/2,'#d8d0c0','#1a1814');
+  // a few lit windows (and someone standing in one of them)
+  const lit=new THREE.MeshBasicMaterial({color:0xf0e8a8,fog:true}),r=srnd(77);for(let k=0;k<14;k++){const z=-29+Math.floor(r()*29)*2+1,y=[1.4,4.2,7.0][Math.floor(r()*3)];const w=mesh(new THREE.PlaneGeometry(0.72,1.6),lit,73.97,y,z);w.rotation.y=-Math.PI/2;w.receiveShadow=false;}
+  {const w=mesh(new THREE.PlaneGeometry(0.72,1.6),new THREE.MeshBasicMaterial({color:0xd8c890,fog:true}),73.97,4.2,-7);w.rotation.y=-Math.PI/2;const sil=mesh(new THREE.PlaneGeometry(0.34,1.1),new THREE.MeshBasicMaterial({color:0x050505,fog:true}),73.95,4.05,-7);sil.rotation.y=-Math.PI/2;C11.sil=sil;}
+  for(const z of [-1.6,1.6])pointLight(68.8,2.8,z,0xffd890,1.0,9);pointLight(64,7,-14,0xb8c4d8,1.1,18);pointLight(64,7,14,0xb8c4d8,1.1,18);}
+
+// ----- the trees (and bushes and rocks), all in a few batches -----
+function f11Trees(){const T=F11T,r=srnd(2024),pine=[],dead=[],bush=[],rock=[];
+  const cam=F11.cam,inWedge=(x,z)=>{const a=Math.atan2(z-cam.z,x-cam.x)*180/Math.PI;return a>-174&&a<-78&&Math.hypot(x-cam.x,z-cam.z)<80;};
+  const ok=(x,z)=>{if(x<-66.6||x>50.6)return false;if(x>-70&&x<1.8&&z>-12.5&&z<16.5)return false;if(x>8.2&&x<15.8)return false;
+    if(Math.hypot(x+6,z+27)<9.5||Math.hypot(x-F11.camp.x,z-F11.camp.z)<8.5||Math.hypot(x-20.5,z-17.75)<6.8||Math.hypot(x-32.5,z+25.5)<8.8)return false;
+    if(x>43&&Math.abs(z)<8)return false;if(Math.abs(z+13)<2.8&&x>4&&x<20)return false;if(inWedge(x,z)&&z>-14)return false;
+    for(const tr of F11.trails)for(let i=0;i<tr.length-1;i++)if(segDist2(x,z,tr[i][0],tr[i][1],tr[i+1][0],tr[i+1][1])<1.9)return false;return true;};
+  const add=(x,z,solid,y)=>{const k=r(),h=10+r()*9,rad=0.17+r()*0.2;if(k<0.66)pine.push([x,y||0,z,h,rad,0.8+r()*0.5,r()*6.3]);else dead.push([x,y||0,z,(h*0.8)/10,r()*6.3]);if(solid)treeCol(x,z,(k<0.66?rad:rad*0.9)+0.05);};
+  for(let x=-66;x<51;x+=3.25)for(let z=-40;z<41;z+=3.25){const px=x+(r()-0.5)*2.6,pz=z+(r()-0.5)*2.6;if(r()<0.1||!ok(px,pz))continue;add(px,pz,true);}
+  for(let x=-70;x<52;x+=2.1)for(const [z0,z1] of [[-45,-39.2],[39.2,45]])for(let z=z0;z<z1;z+=2.3){const px=x+(r()-0.5)*1.6,pz=z+(r()-0.5)*1.6;add(px,pz,Math.abs(pz)<42);}
+  for(let x=-70;x<52;x+=3.6)for(const [z0,z1] of [[-56,-45],[45,56]])for(let z=z0;z<z1;z+=3.6)add(x+(r()-0.5)*2.6,z+(r()-0.5)*2.6,false);
+  for(let z=-48;z<48;z+=3.2)add(-71.5-r()*4,z+(r()-0.5)*2,false,16);   // along the top of the rock face
+  for(let i=0;i<300;i++){const x=-66+r()*116,z=-40+r()*80,meadow=x>-70&&x<1.8&&z>-12.5&&z<16.5;if(meadow){if(r()<0.6||inWedge(x,z)||Math.abs(z)<5)continue;}else if(!ok(x,z))continue;bush.push([x,z,0.35+r()*0.7,r()*6.3]);}
+  for(let i=0;i<90;i++){const x=-66+r()*116,z=-40+r()*80;if(!ok(x,z))continue;const s=0.25+r()*0.9;rock.push([x,z,s,r()*6.3]);if(s>0.55)treeCol(x,z,s*0.85);}
+  for(let z=-40;z<40;z+=1.6){const s=0.6+r()*1.4;rock.push([-67.6+r()*1.2,z,s,r()*6.3]);}   // boulders at the foot of the rock face
+  const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),C=new THREE.Color(),V=new V3(),S=new V3(),inst=(geo,mat,list,f)=>{const im=new THREE.InstancedMesh(geo,mat,list.length);
+    list.forEach((a,i)=>{f(a);M.compose(V,Q,S);im.setMatrixAt(i,M);im.setColorAt(i,C);});im.frustumCulled=false;im.userData.merged=1;im.receiveShadow=true;LVL.add(im);return im;};
+  const trunk=new THREE.CylinderGeometry(0.6,1,1,6,1,true);trunk.translate(0,0.5,0);
+  const can=[];[[0.2,0.36,0.36],[0.38,0.32,0.29],[0.54,0.28,0.21],[0.7,0.22,0.13],[0.84,0.16,0.06]].forEach(([y0,h,rr],k)=>{const g=new THREE.ConeGeometry(rr,h,7,1,k>0);g.translate(0,y0+h/2,0);can.push(g);});
+  const canopy=mergeGeo(can);
+  inst(trunk,T.bark,pine,a=>{V.set(a[0],a[1],a[2]);Q.setFromEuler(E.set(0,a[6],0));S.set(a[4],a[3]*0.9,a[4]);C.setRGB(1,1,1);});
+  inst(canopy,T.needle,pine,a=>{V.set(a[0],a[1],a[2]);Q.setFromEuler(E.set((r()-0.5)*0.05,a[6],(r()-0.5)*0.05));const w=a[3]*0.42*a[5];S.set(w,a[3],w);const g=0.75+r()*0.45;C.setRGB(g*0.9,g,g*0.85);});
+  // dead trees: a trunk and bare branches (one shape, sized as a whole)
+  {const parts=[],rr=srnd(5);const tr=new THREE.CylinderGeometry(0.1,0.3,10,6,1,true);tr.translate(0,5,0);parts.push(tr);
+    for(let k=0;k<8;k++){const y=3.5+rr()*5.5,l=1.4+rr()*2.4,a=rr()*6.3,el=0.5+rr()*0.5,b=new THREE.CylinderGeometry(0.015,0.06,l,3,1,true);b.translate(0,l/2,0);b.rotateZ(-el);b.rotateY(a);b.translate(0,y,0);parts.push(b);
+      if(rr()<0.6){const l2=0.8+rr(),c=new THREE.CylinderGeometry(0.01,0.03,l2,3,1,true);c.translate(0,l2/2,0);c.rotateZ(-el-0.5);c.rotateY(a+0.6);c.translate(Math.cos(-a)*Math.sin(el)*l*0.6,y+Math.cos(el)*l*0.6,Math.sin(-a)*Math.sin(el)*l*0.6);parts.push(c);}}
+    inst(mergeGeo(parts),T.dead,dead,a=>{V.set(a[0],a[1],a[2]);Q.setFromEuler(E.set(0,a[4],0));S.setScalar(a[3]);const g=0.8+r()*0.4;C.setRGB(g,g,g);});}
+  {const bg=new THREE.IcosahedronGeometry(1,0);inst(bg,colMat(0x1e2a18,{roughness:1}),bush,a=>{V.set(a[0],a[2]*0.28,a[1]);Q.setFromEuler(E.set(0,a[3],0));S.set(a[2],a[2]*0.62,a[2]*1.1);const g=0.7+r()*0.5;C.setRGB(g,g*(0.9+r()*0.2),g*0.8);});}
+  {const rg=new THREE.DodecahedronGeometry(1,0);inst(rg,T.rock,rock,a=>{V.set(a[0],a[2]*0.18,a[1]);Q.setFromEuler(E.set(r()*0.5,a[3],r()*0.5));S.set(a[2],a[2]*0.62,a[2]*0.9);C.setRGB(0.85,0.85,0.85);});}
+  C11.ntree=pine.length+dead.length;}
+// ----- the moon and a few stars (they hang where you are, so they look far away) -----
+function f11Sky(){const g=new THREE.Group();LVL.add(g);const mt=cvTex(64,64,(x,w,h)=>{const gr=x.createRadialGradient(28,28,4,32,32,30);gr.addColorStop(0,'#f4f2e8');gr.addColorStop(0.92,'#c8c6bc');gr.addColorStop(1,'rgba(200,198,188,0)');x.fillStyle=gr;x.beginPath();x.arc(32,32,30,0,7);x.fill();
+    for(const [cx,cy,rr] of [[22,24,6],[40,36,8],[30,44,4],[42,20,3]]){x.fillStyle='rgba(120,118,110,0.35)';x.beginPath();x.arc(cx,cy,rr,0,7);x.fill();}});
+  const md=new V3(0.42,0.58,-0.7).normalize(),moon=new THREE.Sprite(new THREE.SpriteMaterial({map:mt,fog:false,depthWrite:false}));moon.scale.setScalar(4.2);moon.position.copy(md).multiplyScalar(70);g.add(moon);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:FX_BLOB,color:0x8a96b0,fog:false,transparent:true,opacity:0.35,blending:THREE.AdditiveBlending,depthWrite:false}));halo.scale.setScalar(22);halo.position.copy(moon.position);g.add(halo);
+  const r=srnd(6),sp=[];for(let i=0;i<260;i++){const a=r()*6.28,e=0.25+r()*1.25;sp.push(Math.cos(a)*Math.cos(e)*72,Math.sin(e)*72,Math.sin(a)*Math.cos(e)*72);}
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));g.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0x8a94a8,size:1.6,sizeAttenuation:false,fog:false})));
+  for(const o of g.children)o.renderOrder=-2;g.userData.merged=1;C11.sky=g;}
+function f11SkyStep(){if(C11.sky){const h=playerHead(_frH);C11.sky.position.set(h.x,h.y,h.z);}}
+
+// ----- the old man: faceless, white hair, a flat cap, a flannel shirt, a leather apron; he stoops -----
+function f11OldMan(){const E={g:new THREE.Group(),t:0,sp:{}};buildYou(E,false,'oldman',{top:0x8a3a2c,legs:0x5a4a38,skin:0xb8987e,shoe:0x2a1d12,glove:0xb8987e,plain:true,hair:0xdedad2,cap:0x4a463e});
+  E.face.material.visible=false;const ap=colMat(0x6a4a2c,{roughness:0.7});const a1=new THREE.Mesh(box(0.34,0.5,0.02),ap);a1.position.set(0,0.25,0.125);E.torso.add(a1);const a2=new THREE.Mesh(box(0.34,0.42,0.02),ap);a2.position.set(0,-0.2,0.11);E.hips.add(a2);
+  const hm=new THREE.Group();hm.position.set(0,-0.08,0.03);hm.rotation.x=-Math.PI/2;E.arms[0].hand.add(hm);gbox(hm,0.022,0.022,0.3,colMat(0x5a3a1e),0,0,-0.1);gbox(hm,0.035,0.035,0.11,T_STEEL(),0,0,-0.24,0,Math.PI/2);E.hammer=hm;
+  LVL.add(E.g);return E;}
+function T_STEEL(){return F11T.steel||colMat(0x5a5e62,{metalness:0.7,roughness:0.45});}
+const OLD_AT=new V3(-6.2,0,-28.3);
+// hammering at the bench: the arm comes up and down, metal rings, sparks jump
+function oldIdle(E,dt){E.t+=dt;const t=E.t,c=(t*1.1)%1,up=c<0.72?smooth01(0,0.72,c):1-smooth01(0.72,0.8,c);
+  E.hips.position.y=0.95;E.torso.rotation.set(0.28,0,0);E.head.rotation.set(0.45,0,0);E.legs.forEach(L=>{L.hp.rotation.set(0,0,0);L.kn.rotation.set(0,0,0);});
+  const R=E.arms[0],Lf=E.arms[1];R.sh.rotation.set(-0.9-0.9*up,0,-0.1);R.el.rotation.set(-0.7-0.5*up,0,0);Lf.sh.rotation.set(-0.7,0,0.15);Lf.el.rotation.set(-1.1,0,0);if(E.hammer)E.hammer.visible=true;
+  if(c>0.76&&!E.hit){E.hit=true;const d=OLD_AT.distanceTo(P.pos);if(ac&&d<30){const v=Math.pow(Math.max(0,1-d/30),1.6);tone(now(),2100+Math.random()*300,0.18,0.09*v,'triangle',1900);nz(now(),0.05,5200,2,0.1*v);}
+    if(d<12)sparkSpray(new V3(-6.25,0.98,-29.05),new V3(0,1,0.4),6,1.2);}
+  if(c<0.5)E.hit=false;}
+function oldFace(E,p,dt,k){const ty=Math.atan2(p.x-E.g.position.x,p.z-E.g.position.z);let dy=ty-E.g.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.g.rotation.y+=dy*Math.min(1,dt*(k||4));}
+
+// ==================== CHAPTER 11 ====================
+CHAPTERS[11]={name:'The Woods',outdoor:true,cardLines:['The train came off the line somewhere in the trees. So did you.'],spawn:F11.wake.clone(),yaw:-0.72,nav:{x0:-70,z0:-41,w:123,h:82},
+  env:{bg:0x070a10,fog:0x101620,fogD:0.05,sky:0x46526e,ground:0x0d0b08,hemi:0.52,amb:0x141a26,ambI:1.2},
+  intro(){if(!P.flags.c11_intro)fcExtStart();else setTimeout(()=>{if(CH.n===11&&!P.flags.c11_talk1)vrToast('A light in the trees, north of the wreck. Someone\'s hammering.',5);},3000);},
+  build(){const f=P.flags,T=f11Mats();
+    // the crash took everything: your bag's empty, your hands are empty, your phone's gone
+    if(!f.c11_lost){f.c11_lost=true;for(const p of PROPS.slice())consumeProp(p);XR.held[0]=XR.held[1]=null;for(const s of SLOTS)s.prop=null;PHONE.held=false;P.light=false;PHONE.spot.intensity=0;P.gunLight=false;}
+    Object.assign(C11,{units:[],old:null,run:[],rt:{},talkCD:0,said:{},lockT:0,smk:0,ent:false,inCab:false,phoneT:-1});
+    TREES.on=true;CH.killY=-12;
+    // the ground: woods either side of a creek; the creek bed and its muddy banks; gravel under the railway
+    ground(-92,-42,8,42,0,T.floor);slopeX(-42,42,8,10,0,-0.5,T.mud);ground(10,-42,14,42,-0.5,T.mud);slopeX(-42,42,14,16,-0.5,0,T.mud);ground(16,-42,52.3,42,0,T.floor);
+    waterPlane(8.6,-42,15.4,42,-0.2,0x101c1e);ground(-92,-1.7,4,1.7,0.06,T.grav);
+    // the footbridge
+    {const BR=xmat('plank');block(7.2,-0.08,-14.5,16.8,0.08,-11.5,BR,false);FLOORS.push({x0:7.2,z0:-14.5,x1:16.8,z1:-11.5,y:0.08});
+      for(const z of [-14.45,-11.55]){for(let x=7.4;x<16.8;x+=1.55)block(x-0.06,0.08,z-0.06,x+0.06,1.05,z+0.06,T.wood);block(7.2,0.95,z-0.05,16.8,1.05,z+0.05,T.wood,false);WALLS.push({x0:7.2,y0:0,z0:z-0.06,x1:16.8,y1:1.05,z1:z+0.06});}
+      for(const x of [9.2,12,14.8])block(x-0.12,-0.6,-14.4,x+0.12,-0.08,-11.6,T.wood,false);}
+    // the rock face with the tunnel in it, and the edges of the woods you can't get past
+    block(-92,0,-46,-68,16,-2.6,T.rock);block(-92,0,2.6,-68,16,46,T.rock);block(-92,5.4,-2.6,-68,16,2.6,T.rock);block(-94,0,-3,-92,6,3,T.dark);
+    block(-68,0,-3.4,-67.4,6.2,-2.6,MAT.conc);block(-68,0,2.6,-67.4,6.2,3.4,MAT.conc);block(-68,5.4,-3.4,-67.4,6.2,3.4,MAT.conc);sign(['1898'],0.8,0.3,-67.38,5.8,0,Math.PI/2,'#3a3a36','#8a8a84');
+    fence(-67.6,0,-2.6,-67.2,5,2.6);fence(-70,0,-41,56,5,-40);fence(-70,0,40,56,5,41);
+    f11Wreck(!f.c11_intro);f11Cabin();f11Pump();f11Camp();f11Tower();f11Hospital();
+    for(const tr of F11.trails)trail(tr,2.0);
+    f11Trees();f11Sky();
+    // the old man, at his bench (or by the stove, once he's made your guns)
+    const E=f11OldMan();C11.old=E;if(f.c11_guns){E.g.position.set(-8.3,0,-27.3);E.g.rotation.y=Math.PI/2;E.sit=true;}else{E.g.position.copy(OLD_AT);E.g.rotation.y=Math.PI;}
+    // what's lying about: flares where you wake up (an emergency kit thrown out of the cab, one already burning), pipes
+    {const kit=new THREE.Group();kit.position.set(-20.7,0,7.6);kit.rotation.y=0.4;LVL.add(kit);const rd=colMat(0x9a1a14,{metalness:0.3,roughness:0.5});gbox(kit,0.5,0.14,0.3,rd,0,0.07,0);gbox(kit,0.5,0.03,0.3,rd,0,0.2,-0.22,1.1);
+      const sg=sign(['EMERGENCY','FUSEES'],0.3,0.1,0,0,0,0,'#ffffff','#9a1a14');LVL.remove(sg);sg.position.set(0,0.08,0.152);kit.add(sg);}
+    if(!f.c11_intro){flarePickup(-20.85,0.17,7.55);flarePickup(-20.65,0.17,7.65);flarePickup(-20.5,0.17,7.5);}
+    {const st=gcyl(LVL,0.32,0.42,F11T.bark,-12.6,0.21,-15.8,9);st.rotation.x=0;flarePickup(-12.6,0.44,-15.8);}
+    pickup('pipe',-50.4,0.03,3.7,'pipe');pickup('morphine',-9.2,1.12,-27.6,'morphine');pickup('morphine',-38.6,0.97,29.75,'morphine');
+    {const bg=new THREE.Group();bg.position.set(40.5,0,-1.5);LVL.add(bg);gbox(bg,0.6,0.35,0.4,colMat(0xb8b4a0,{roughness:1}),0,0.17,0);flarePickup(40.2,0.37,-1.5);flarePickup(40.8,0.37,-1.45);}   // a hospital laundry bag
+    // things in the trees
+    for(const [t,x,z,pts] of [['crawler',-48,4.6,[[-55,4.4],[-44,4.8]]],['twitcher',-28,-15,[[-28,-15],[-40,-20],[-22,-24]]],['twitcher',-40,13,[[-40,13],[-48,10],[-33,19]]],
+      ['crawler',-38,23.5,[[-38,23.5],[-45,30]]],['crawler',-46,29.5,[[-46,29.5],[-40,31.5]]],['twitcher',28,-22,[[28,-22],[34,-16],[26,-31]]],['twitcher',36,-32,[[36,-32],[29,-35]]],['crawler',34,-17,[[34,-17],[40,-13]]],
+      ['twitcher',40,-8,[[40,-8],[46,-15],[36,2]]],['twitcher',44,11,[[44,11],[38,17],[46,23]]],['crawler',29,6,[[29,6],[25,12]]]]){
+      const P2=pts.map(([a,b])=>{const v=new V3(a,0,b);for(let k=0;k<12&&treeNear(v.x,v.z,0.6);k++){v.x+=(Math.random()-0.5)*1.5;v.z+=(Math.random()-0.5)*1.5;}return v;});
+      if(t==='twitcher')makeTwitcher(P2[0].x,0,P2[0].z,P2);else makeEnemy(t,P2[0].x,0,P2[0].z,P2);}
+    makeEnemy('drowned',12,-0.5,-8.5,[]);makeEnemy('drowned',12.2,-0.5,21.5,[]);makeEnemy('weeper',16.8,0,12.2,[],{yaw:-1.6});makeEnemy('weeper',46,0,-22,[],{yaw:2.4});makeEnemy('hush',47,0,15,[]);
+    C11.base=ENEMIES.length;
+    // the gate (it only opens with his key), and through it, Ashgrove
+    trigger('c11_exit',54.4,0,-2.4,57.5,2.4,()=>{if(!P.flags.c11_gate)return;P.flags.c11_done=true;goChapter(3);});
+    CH.step=dt=>f11Step(dt);CH.restore=()=>f11Restore();}};
+LOOT[11]=null;
+function f11Restore(){const f=P.flags;if(f.c11_gate&&C11.gate){C11.gate.open=1;f11GateSet(1);const i=WALLS.indexOf(C11.gate.col);if(i>=0)WALLS.splice(i,1);if(C11.chain)C11.chain.visible=false;}
+  if(f.c11_guns&&C11.old){C11.old.g.position.set(-8.3,0,-27.3);C11.old.g.rotation.y=Math.PI/2;C11.old.sit=true;}}
+function f11GateSet(k){if(!C11.gate)return;for(const L of C11.gate.L)L.pv.rotation.y=-L.s*1.55*k;}
+
+// ==================== the woods, every frame ====================
+const _f11h=new V3();
+function f11Step(dt){const f=P.flags,E=C11.old,hd=playerHead(_f11h);f11SkyStep();f11Amb(dt);C11.talkCD-=dt;C11.lockT-=dt;
+  if(E&&!FC.on){if(E.sit)oldSit(E,dt);else oldIdle(E,dt);}
+  C11.smk+=dt*3;while(C11.smk>1){C11.smk-=1;fxEmit('smoke',C11.chim.x+(Math.random()-0.5)*0.2,C11.chim.y,C11.chim.z,0.18+Math.random()*0.1,0.55+Math.random()*0.3,(Math.random()-0.5)*0.12,5,0.35,2.4,0.13,0.13,0.14,0.4,0,-0.03,0.08);}
+  // nothing comes near the old man's house
+  for(const M of ENEMIES){if(M.dead||M.flee)continue;if(Math.hypot(M.pos.x+6,M.pos.z+27)<11)M.fleeT=Math.max(M.fleeT||0,0.6);}
+  // the warm light in the trees
+  if(!C11.said.cab&&!f.c11_talk1&&Math.hypot(P.pos.x+6,P.pos.z+26)<24){C11.said.cab=true;say('cabin11');}
+  // into his house: he talks to you
+  const c=F11.cab,inCab=P.pos.x>c.x0+0.3&&P.pos.x<c.x1-0.3&&P.pos.z>c.z0+0.3&&P.pos.z<c.z1-0.3;
+  if(inCab&&!C11.inCab&&state==='play'&&!FC.on){C11.inCab=true;
+    if(!f.c11_talk1)fcTalkStart(1);
+    else if(!f.c11_guns){const n=f11Pipes().length;if(n>=4)fcTalkStart(2);else if(C11.talkCD<=0){C11.talkCD=20;const ln=n===0?'Pipe. Four lengths of it. Go on.':n===1?'One. I said four.':n+' of four. Keep looking.';oldSay(ln);}}}
+  if(!inCab)C11.inCab=false;
+  // with four, he'll take them even if you only put them down in here
+  if(f.c11_talk1&&!f.c11_guns&&inCab&&!FC.on&&state==='play'&&f11Pipes().length>=4)fcTalkStart(2);
+  // your phone, back: someone's been waiting
+  if(f.c11_guns&&!f.c11_phtxt){const ph=PROPS.find(p=>p.id==='phone');if(ph&&(ph.hand>=0||ph.chest)){f.c11_phtxt=true;setTimeout(()=>{if(CH.n===11)sms('UNKNOWN','thought you\'d lost me in the trees? i\'m in your pocket, lukas. i\'m always in your pocket.');},1800);}}
+  runnerTriggers(dt);
+  // the gate: chained; his key opens it
+  const gd=Math.hypot(P.pos.x-51.4,P.pos.z);
+  if(!f.c11_gate&&gd<2.4&&state==='play'){if(carrying('key'))f11Unlock();else if(C11.lockT<=0){C11.lockT=9;vrToast(f.c11_talk1?'Chained shut, a big padlock on it. The old man said he had a key.':'Chained shut. A big padlock.',5);say('locked');}}
+  if(C11.gate&&C11.gate.opening){C11.gate.open=Math.min(1,C11.gate.open+dt/2.8);f11GateSet(easeIO(C11.gate.open));if(C11.gate.open>=1)C11.gate.opening=false;}
+  if(C11.chainV){const v=C11.chainV;v.y-=9.8*dt;C11.chain.position.addScaledVector(v,dt);if(C11.chain.position.y<0.05){C11.chain.position.y=0.05;C11.chainV=null;if(ac)nz(now(),0.25,2600,2,0.2);}}
+  if(!C11.said.gate&&gd<16){C11.said.gate=true;say('gate11');}
+  // the trees thin out near the hospital, and it comes out of the fog
+  FOGD=0.05-0.024*smooth01(28,50,P.pos.x);
+  if(C11.sil)C11.sil.visible=Math.sin(performance.now()/1000*0.37)>-0.6;
+  {const U=C11.units[2];if(U){C11.flk=(C11.flk||0)-dt;if(C11.flk<=0){const on=Math.random()<0.55;C11.flk=on?0.05+Math.random()*0.5:0.1+Math.random()*1.6;U.winM.color.setHex(on?0x4a4030:0x0c1014);}}}}
+function f11Pipes(){const c=F11.cab;return PROPS.filter(p=>p.id==='pipe'&&(p.hand>=0||p.slot>=0||p.back||p.belt||(p.m.position.x>c.x0&&p.m.position.x<c.x1&&p.m.position.z>c.z0&&p.m.position.z<c.z1)));}
+function f11Unlock(){const f=P.flags;useUp('key');f.c11_gate=true;const i=WALLS.indexOf(C11.gate.col);if(i>=0)WALLS.splice(i,1);C11.gate.opening=true;C11.chainV=new V3(0.3,0.5,0);
+  if(ac){const t=now();tone(t,900,0.06,0.15,'square');nz(t,0.08,3000,2,0.25);tone(t+0.5,180,2.2,0.06,'sawtooth',120);nz(t+0.5,2.4,700,3,0.08);}click();vrToast('The key turns. The chain drops.',4);writeSave();}
+// sitting by the stove, watching you
+function oldSit(E,dt){E.t+=dt;E.hips.position.y=0.5;E.hips.rotation.set(0,0,0);E.torso.rotation.set(0.12,0,0);E.legs.forEach((L,i)=>{L.hp.rotation.set(-1.45,0,(i?-1:1)*0.08);L.kn.rotation.set(1.4,0,0);});
+  E.arms.forEach((A,i)=>{A.sh.rotation.set(-0.55,0,(i?-1:1)*0.12);A.el.rotation.set(-0.8,0,0);});if(E.hammer)E.hammer.visible=false;
+  const dx=P.pos.x-E.g.position.x,dz=P.pos.z-E.g.position.z,near=Math.hypot(dx,dz)<6;let a=Math.atan2(dx,dz)-E.g.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));E.head.rotation.set(0.1,spr(E,'hy',near?clamp(a,-1.2,1.2):0,dt,20,7),0);}
+// his voice: old and slow (the words also show up)
+function oldSpeak(line){try{if(!window.speechSynthesis)return;if(!VOICE.v)voicePick();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(line);if(VOICE.v)u.voice=VOICE.v;u.rate=0.88;u.pitch=0.42;u.volume=0.95;speechSynthesis.speak(u);}catch(_){}}
+function oldSay(line){vrToast('OLD MAN: '+line,Math.max(3,line.length*0.07+1.2));oldSpeak(line);}
+
+// ==================== patients, running away from the hospital ====================
+// They don't come for you. They come crashing through the trees from the east, panting and whimpering, and run straight
+// past you into the dark. One of them is at the gate, trying to get OUT.
+PAT_POSE.run=[0.9,0.12,0.34,-0.05,-0.3,0.5,1.0,0.65,1.0];PAT_POSE.fall=[0.25,1.35,0.1,-0.4,-0.3,0.2,0,0.8,0.5];
+{const _p=ETYPE.hush.pre;ETYPE.hush.pre=function(E,dt,d,head,same){if(E.flee){runnerStep(E,dt);return true;}return _p.call(this,E,dt,d,head,same);};}
+function runner(pts,o){o=o||{};const p0=pts[0],E=makeEnemy('hush',p0.x,groundAt(p0.x,p0.z,1),p0.z,[]);E.flee={pts:pts.slice(1),i:0,sp:o.sp||5.2,stuck:0,dev:0,devT:0,trip:o.trip||null,bang:o.bang||0,pant:0,look:Math.random()*3,gone:0};E.ps='run';E.yaw=Math.atan2(pts[1].x-p0.x,pts[1].z-p0.z);
+  E.g.rotation.y=E.yaw;C11.run.push(E);return E;}
+function runnerGone(E){const i=ENEMIES.indexOf(E);if(i>=0)ENEMIES.splice(i,1);if(E.g.parent)E.g.parent.remove(E.g);E.g.traverse(o=>{if(o.geometry)o.geometry.dispose();});const k=C11.run.indexOf(E);if(k>=0)C11.run.splice(k,1);}
+const _rnV=new V3();
+function runnerStep(E,dt){const R=E.flee,T=E.T;E.t+=dt;const d=Math.hypot(P.pos.x-E.pos.x,P.pos.z-E.pos.z);let sp=R.sp;
+  // throwing himself at the gate, over and over, until he sees you
+  if(R.bang>0){E.ps='run';E.speed=0;const c=(E.t*0.9)%1;E.torso.rotation.x=0.3+0.5*smooth01(0.6,0.85,c);if(c>0.84&&!R.hit){R.hit=true;if(ac&&d<35){const v=Math.max(0,1-d/35);nz(now(),0.3,900,2,0.35*v);tone(now(),140,0.4,0.12*v,'square',90);}for(const L of C11.gate.L)L.pv.rotation.y=-L.s*0.02;}
+    if(c<0.5){R.hit=false;for(const L of C11.gate.L)if(!P.flags.c11_gate)L.pv.rotation.y=0;}
+    patPose(E,dt);E.torso.rotation.x=0.3+0.5*smooth01(0.6,0.85,c);E.g.position.set(E.pos.x,E.pos.y,E.pos.z);E.g.rotation.y=E.yaw;
+    if(d<14||E.t>R.bang){R.bang=0;if(ac)patScream(Math.max(0.2,1-d/30));}return;}
+  // tripping over a root: down, then scrambling up and on
+  if(R.trip&&R.i>=R.trip.at&&!R.trip.done){if(R.trip.t==null){R.trip.t=0;if(ac&&d<30){nz(now(),0.3,300,0.8,0.3*(1-d/30),'lowpass');moan(Math.max(0.2,1-d/25));}}
+    R.trip.t+=dt;const k=R.trip.t;E.ps=k<1.4?'fall':'run';E.speed=k<0.25?3:k<1.4?0:1.5;if(k<0.25){E.pos.x+=Math.sin(E.yaw)*3*dt;E.pos.z+=Math.cos(E.yaw)*3*dt;}if(k>1.9)R.trip.done=true;patPose(E,dt);E.g.position.set(E.pos.x,E.pos.y,E.pos.z);E.g.rotation.y=E.yaw;return;}
+  const tg=R.pts[R.i];if(!tg){runnerGone(E);return;}let dx=tg.x-E.pos.x,dz=tg.z-E.pos.z;if(Math.hypot(dx,dz)<1.3){R.i++;if(R.i>=R.pts.length){runnerGone(E);return;}return;}
+  R.devT-=dt;if(R.devT<=0)R.dev=0;let ty=Math.atan2(dx,dz)+R.dev,dy=ty-E.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.yaw+=dy*Math.min(1,dt*6);
+  const wade=inWater(new V3(E.pos.x,E.pos.y+0.05,E.pos.z));if(wade)sp*=0.55;
+  const ox=E.pos.x,oz=E.pos.z;_rnV.set(E.pos.x+Math.sin(E.yaw)*sp*dt,E.pos.y,E.pos.z+Math.cos(E.yaw)*sp*dt);collide(_rnV,0.28,1.8);E.pos.x=_rnV.x;E.pos.z=_rnV.z;
+  const mv=Math.hypot(E.pos.x-ox,E.pos.z-oz);if(mv<sp*dt*0.35){R.stuck+=dt;if(R.devT<=0){R.dev=(Math.random()<0.5?1:-1)*(0.7+Math.random()*0.6);R.devT=0.7;}if(R.stuck>3.5){runnerGone(E);return;}}else R.stuck=Math.max(0,R.stuck-dt);
+  const gh=groundAt(E.pos.x,E.pos.z,E.pos.y+0.4);if(gh>-50)E.pos.y=gh;
+  E.speed=mv/Math.max(dt,1e-3);E.wk=(E.wk||0)+dt*E.speed*2.3;E.ps='run';patPose(E,dt);
+  // looking back over his shoulder now and then
+  R.look-=dt;if(R.look<0){E.head.rotation.y=(R.look>-0.6?Math.sin((-R.look)/0.6*Math.PI)*1.3:0);if(R.look<-0.6)R.look=2+Math.random()*3;}
+  E.g.position.set(E.pos.x,E.pos.y,E.pos.z);E.g.rotation.y=E.yaw;
+  // panting, whimpering, feet; splashing through the creek
+  R.pant-=dt;if(R.pant<=0&&d<28){R.pant=0.3+Math.random()*0.08;const v=Math.pow(1-d/28,1.5);if(ac){nz(now(),0.12,1300+Math.random()*400,2.5,0.16*v);if(Math.random()<0.12)tone(now(),520+Math.random()*120,0.35,0.05*v,'triangle',380);nz(now()+0.15,0.05,wade?900:240,1,(wade?0.3:0.18)*v,wade?'bandpass':'lowpass');}if(wade&&Math.random()<0.6)drip(E.pos.clone().add(new V3(0,0.2,0)),2);}
+  if(d>48&&R.i>0)runnerGone(E);}
+// when (and where) they come
+function runnerTriggers(dt){const f=P.flags,rt=C11.rt,px=P.pos.x,pz=P.pos.z;rt.t=(rt.t||0)+dt;
+  // 1: north of the wreck, on the way to the old man's light
+  if(!rt.r1&&f.c11_intro&&(pz<-9||rt.t>70)&&px<4&&px>-40){rt.r1=true;const sx=px+24,sz=pz-2.5;runner([new V3(sx,0,sz),new V3(px+6,0,pz-2.8),new V3(px-4,0,pz-3.5),new V3(px-34,0,pz-8)]);setTimeout(()=>say('runner11'),2500);}
+  // 2: over the footbridge: two of them, one along the trail, one splashing through the creek
+  if(!rt.r2&&px>16.5&&pz>-17&&pz<-9){rt.r2=true;runner([new V3(37,0,-4),new V3(25,0,-9.5),new V3(18.5,0,-12.6),new V3(7.2,0,-12.6),new V3(2,0,-9),new V3(-2,0,4),new V3(-30,0,10)],{sp:5.4});
+    setTimeout(()=>{if(CH.n===11)runner([new V3(36,0,1),new V3(24,0,-5),new V3(14,0,-6),new V3(6,0,-6),new V3(-1,0,-2),new V3(-30,0,8)],{sp:5.0});},1300);}
+  // 3: near the pump house
+  if(!rt.r3&&Math.hypot(px-20.5,pz-17.75)<13){rt.r3=true;runner([new V3(36,0,24),new V3(26,0,13),new V3(16,0,9),new V3(6,0,7.5),new V3(-30,0,12)],{sp:5.6});}
+  // 4: with the guns, heading for the gate: three at once, and one of them goes down
+  if(!rt.r4&&f.c11_guns&&px>23){rt.r4=true;for(const [o,dl,tr] of [[-3,0,0],[0.5,0.45,1],[3.5,0.9,0]])setTimeout(()=>{if(CH.n!==11)return;const sz=pz+o;runner([new V3(px+25,0,sz),new V3(px+4,0,sz+o*0.3),new V3(px-6,0,sz+o*0.5),new V3(px-40,0,sz+o)],{sp:5.0+Math.random()*0.8,trip:tr?{at:1}:null});},dl*1000);}
+  // 5: one at the gate, trying to get out
+  if(!rt.r5&&!f.c11_gate&&px>24&&Math.abs(pz)<30){rt.r5=true;const E=runner([new V3(50.7,0,0.8),new V3(50.2,0,-10),new V3(49.2,0,-30),new V3(48.5,0,-39.6)],{sp:5.3,bang:14});E.yaw=Math.PI/2;E.g.rotation.y=E.yaw;}}
+
+// ==================== cutscenes in the woods ====================
+const FC={on:false,kind:null,t:0,stage:0,li:-1,lt:0,who:null,rig:null,me:null,snd:null};
+{const _cs=cutStep;cutStep=function(dt){if(DER.on&&CH.n===10){derailStep(dt);return;}if(FC.on){if(FC.kind==='ext')fcExtStep(dt);else fcTalkStep(dt);return;}_cs(dt);};}
+function fcHideMe(h){for(let i=0;i<2;i++)if(XR.grip[i])XR.grip[i].visible=!h;if(BODY&&BODY.g)BODY.g.visible=!h;for(const p of PROPS)if(p.hand>=0||p.holster||p.sling||p.back||p.belt||p.chest)p.m.visible=!h;}
+function fcView(cam,look){const f=lookDir(),hy=Math.atan2(-f.x,-f.z),want=Math.atan2(-(look.x-cam.x),-(look.z-cam.z));snapTurn(Math.atan2(Math.sin(want-hy),Math.cos(want-hy)));
+  const h=playerHead(new V3());rig.position.add(cam.clone().sub(h));rig.updateMatrixWorld(true);}
+function fcSpeak(who,line){if(who==='OLD')oldSpeak(line);else cutSpeak('ME',line);}
+
+// ----- the train comes out of the tunnel and off the line (you watch it from the meadow) -----
+function fcExtStart(){Object.assign(FC,{on:true,kind:'ext',t:0,stage:0,ev:{},spk:0});state='cut';FADE.a=1;FADE.to=1;CARD.t=0;try{speechSynthesis.cancel();}catch(_){}}
+function fcRumble(){if(!ac)return null;const s=ac.createBufferSource();s.buffer=noiseBuf(3);s.loop=true;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=170;const g=ac.createGain();g.gain.value=0.0001;s.connect(f).connect(g).connect(master);s.start();
+  const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=46;const f2=ac.createBiquadFilter();f2.type='lowpass';f2.frequency.value=180;const g2=ac.createGain();g2.gain.value=0.0001;o.connect(f2).connect(g2).connect(master);o.start();
+  return {set(v){g.gain.setTargetAtTime(0.0001+0.5*v,now(),0.15);g2.gain.setTargetAtTime(0.0001+0.05*v,now(),0.15);},stop(){try{s.stop();o.stop();}catch(_){}}};}
+function fcBoom(p,big){if(!ac)return;const d=p.distanceTo(F11.cam),v=Math.max(0.25,1-d/70)*(big?1:0.6),t=now();nz(t,1.1,150,0.7,0.85*v,'lowpass');tone(t,46,0.9,0.4*v,'square',24);nz(t,0.5,1700,2,0.35*v);nz(t+0.05,0.4,5000,0.8,0.2*v,'highpass');}
+function fcDust(p,k){for(let i=0;i<10*k;i++)fxEmit('smoke',p.x+(Math.random()-0.5)*3,p.y+Math.random(),p.z+(Math.random()-0.5)*3,(Math.random()-0.5)*2,0.5+Math.random(),(Math.random()-0.5)*2,2.5+Math.random()*2,1,3.5,0.16,0.13,0.1,0.55,0,-0.1,0.5);}
+const _fcA=new V3(),_fcB=new V3();
+function fcExtStep(dt){const C=FC;C.t+=dt;const t=C.t,ct=t-0.4,ev=C.ev;
+  if(C.stage===0&&t>0.35){C.stage=1;C.rig={p:rig.position.clone(),q:rig.quaternion.clone()};fcHideMe(true);fcView(F11.cam,F11.camLook);scene.fog.density=0.021;
+    C11.units.forEach((U,k)=>{unitPose(U,F11_UNITS[k],0);U.winM.color.setHex(0xffe6bc);if(U.lamps)U.lamps.color.setHex(0xfff6e0);if(U.beam)U.beam.visible=true;});
+    for(const F of [C11.fire1,C11.fire2,C11.fire3])F.on=false;C.snd=fcRumble();C.hemi=HEMI?HEMI.intensity:0;C.amb=AMBL?AMBL.intensity:0;if(HEMI)HEMI.intensity*=1.9;if(AMBL)AMBL.intensity*=1.6;cullStep();}
+  if(C.stage>=1&&C.stage<3){if(t>0.7)FADE.to=0;f11SkyStep();scene.fog.density=0.021;
+    let maxv=0;C11.units.forEach((U,k)=>{const d=F11_UNITS[k],v=unitPose(U,d,ct);maxv=Math.max(maxv,v);
+      // derailed and still moving: sparks off the steel, dust off the ground
+      if(ct>1.9&&v>2&&(k<3||ct<3.6)){U.g.updateMatrixWorld(true);const n=v*dt*3;for(const sx of [-0.4,0.4])for(const sz of [-1.2,1.2]){if(Math.random()>n)continue;_fcA.set(sx*d.L,-2.0,sz).applyMatrix4(U.g.matrixWorld);_fcA.y=Math.max(0.05,_fcA.y);
+          const back=_fcB.set(-Math.cos(U.g.rotation.y),0.6,Math.sin(U.g.rotation.y));sparkSpray(_fcA,back,5,4+v*0.15,0.14);if(Math.random()<0.3)fxEmit('smoke',_fcA.x,_fcA.y+0.3,_fcA.z,back.x*2,0.6,back.z*2,2.4,0.6,2.4,0.15,0.12,0.09,0.4,0,-0.1,0.6);}}});
+    const front=C11.units[0].g.position;if(C.snd)C.snd.set(Math.max(0,1-front.distanceTo(F11.cam)/80)*Math.min(1,maxv/12+0.15));
+    if(ct>0.9&&!ev.horn){ev.horn=true;if(ac){const t0=now();for(const [f,a] of [[311,0.09],[370,0.08]]){tone(t0,f,0.9,a,'sawtooth');tone(t0+1.05,f,1.3,a,'sawtooth');}}}
+    if(ct>1.9&&!ev.off){ev.off=true;if(ac){const t0=now();nz(t0,3.2,3000,6,0.3);tone(t0,2300,3.0,0.06,'sawtooth',1500);nz(t0,2.6,600,1,0.18);}fcBoom(C11.units[0].g.position,false);}
+    if(ct>2.25&&!ev.flick){ev.flick=true;}if(ev.flick&&!ev.dark){for(const U of C11.units.slice(0,3))U.winM.color.setHex(Math.random()<0.5?0xffe6bc:0x1a1a14);}
+    if(ct>2.6&&!ev.hit1){ev.hit1=true;fcBoom(C11.units[0].g.position,true);fcDust(C11.units[0].g.position,2);}
+    if(ct>3.1&&!ev.dark){ev.dark=true;C11.units.forEach((U,k)=>{U.winM.color.setHex(0x0c1014);if(U.lamps)U.lamps.color.setHex(0x2a2a26);if(U.beam)U.beam.visible=false;});}
+    if(ct>4.0&&!ev.roll){ev.roll=true;fcBoom(C11.units[1].g.position,true);fcDust(C11.units[1].g.position,2.5);}
+    if(ct>4.2&&!ev.fire){ev.fire=true;const F=C11.fire1;F.on=true;F.boost=1.2;fireball(F.p.clone().add(new V3(0,1,0)),1.5);}
+    if(ct>4.7&&!ev.hit3){ev.hit3=true;fcBoom(C11.units[2].g.position,false);}
+    if(ct>5.3&&!ev.fire2){ev.fire2=true;C11.fire2.on=true;C11.fire3.on=true;}
+    if((C.cull=(C.cull||0)-dt)<=0){C.cull=0.3;cullStep();}
+    if(ct>8.6&&C.stage===1){C.stage=2;FADE.to=1;}
+    if(C.stage===2&&ct>9.7){C.stage=3;C11.units.forEach((U,k)=>unitFinal(U,F11_UNITS[k]));if(C.snd){C.snd.stop();C.snd=null;}scene.fog.density=FOGD;if(HEMI)HEMI.intensity=C.hemi;if(AMBL)AMBL.intensity=C.amb;
+      for(const F of [C11.fire1,C11.fire2,C11.fire3])F.on=true;flarePickup(-18.3,0.03,5.3,true,50);
+      rig.position.copy(C.rig.p);rig.quaternion.copy(C.rig.q);fcHideMe(false);placeAt(F11.wake.clone(),-0.72);state='play';FADE.to=0;C.on=false;P.flags.c11_intro=true;
+      showCard('CHAPTER '+(CHNUM[11]||4),'The Woods',CHAPTERS[11].cardLines,7);
+      setTimeout(()=>{if(CH.n===11&&state==='play')say('wake11');},2500);setTimeout(()=>{if(CH.n===11)vrToast('Your bag\'s empty. Your phone\'s gone. Everything you had is gone. There are flares in the red box by your feet.',8);},5200);
+      writeSave();}}}
+
+// ----- talking to the old man (you watch from a corner of his house) -----
+const TALK_CAM=new V3(-3.05,1.72,-24.85),TALK_LOOK=new V3(-6.0,1.25,-27.6),ME_AT=new V3(-4.9,0,-25.7);
+const OLD_LINES={1:[['OLD','Shut the door. You\'re letting the dark in.'],['ME','The train came off the line. I don\'t know how I\'m still breathing.'],
+  ['OLD','Nobody walks out of these woods, son. They just keep walking.'],['ME','I need to get to Ashgrove. The hospital.'],
+  ['OLD','Everybody else is running the other way. All night, running out of that place.'],['ME','Running from what?'],
+  ['OLD','From what\'s in there. And you\'d walk in with a fistful of road flares.'],
+  ['OLD','Bring me pipe. Four lengths. The pump house down the creek, the hunters\' camp south-west, the old water tower north-east. Your train\'s full of it.'],
+  ['ME','And then what?'],['OLD','Then I make you something that bites back. Go on.']],
+  2:[['OLD','Four. Good boy. Sit down. Don\'t touch anything.'],'BREAK',['OLD','There. Ugly as sin, the pair of them. They\'ll work.'],['ME','You made guns. Out of pipe. In an hour.'],
+  ['OLD','I\'ve had a long time to practise. And this is yours. Found it in the creek, buzzing like a hornet.'],
+  ['OLD','The key opens the hospital gate. I used to work there. Before they stopped letting people out.'],['ME','Why are you helping me?'],
+  ['OLD','Because you\'re the first one in thirty years walking towards that place instead of away. Now get out of my house.']]};
+function fcTalkStart(n){if(FC.on)return;let L=OLD_LINES[n].slice();
+  if(n===2&&modeBlocks('pipesmg'))L=[L[0],'BREAK',['OLD','You don\'t want my guns. Suit yourself. Here\'s your things. Found them in the creek, buzzing like a hornet.'],L[5],L[6],L[7]];
+  Object.assign(FC,{on:true,kind:'talk',n,t:0,stage:0,li:-1,lt:0,who:null,lines:L});state='cut';FADE.to=1;try{speechSynthesis.cancel();}catch(_){}
+  if(n===2)for(const p of f11Pipes())consumeProp(p);}
+function fcTalkStep(dt){const C=FC,E=C11.old;C.t+=dt;
+  if(C.stage===0&&C.t>0.9){C.stage=1;C.t=0;C.rig={p:rig.position.clone(),q:rig.quaternion.clone()};fcHideMe(true);
+    const me={g:new THREE.Group(),t:0,sp:{}};buildYou(me,false,'me');me.g.position.copy(ME_AT);me.g.rotation.y=Math.atan2(OLD_AT.x-ME_AT.x,OLD_AT.z-ME_AT.z);LVL.add(me.g);C.me=me;
+    E.sit=false;E.g.position.copy(OLD_AT);if(E.hammer)E.hammer.visible=true;fcView(TALK_CAM,TALK_LOOK);FADE.to=0;C.lt=0.8;}
+  if(C.stage===1){oldFace(E,ME_AT,dt,3);const talkO=C.who==='OLD',talkM=C.who==='ME';cutPose(E,talkO,false,C.t);cutPose(C.me,talkM,false,C.t);E.torso.rotation.x=0.18;E.hips.position.y=0.95;
+    if(talkO){const R=E.arms[0];R.sh.rotation.x=-0.35-0.25*Math.max(0,Math.sin(C.t*2.2));R.el.rotation.x=-0.5;}
+    C.lt-=dt;if(C.lt<=0){C.li++;const ln=C.lines[C.li];
+      if(ln==='BREAK'){C.stage=3;C.t=0;FADE.to=1;C.who=null;}
+      else if(ln){const [who,line]=ln;C.who=who;const d=Math.max(2.4,line.length*(who==='OLD'?0.066:0.058)+1.0);vrToast((who==='OLD'?'OLD MAN':'ME')+': '+line,d);fcSpeak(who,line);C.lt=d;}
+      else{C.stage=2;C.t=0;C.who=null;FADE.to=1;}}}
+  // an hour later
+  if(C.stage===3){if(C.t>1&&!C.hr){C.hr=true;showCard('','An hour later.',[],4);f11Gifts();}
+    if(C.hr&&ac&&Math.random()<dt*4){const t0=now();if(Math.random()<0.6){tone(t0,1900+Math.random()*500,0.2,0.06,'triangle',1700);nz(t0,0.05,5000,2,0.07);}else nz(t0,0.5,2400,4,0.08);}
+    if(C.t>5.2){C.stage=1;C.hr=false;FADE.to=0;C.lt=0.6;}}
+  if(C.stage===2&&C.t>0.9){LVL.remove(C.me.g);C.me=null;rig.position.copy(C.rig.p);rig.quaternion.copy(C.rig.q);fcHideMe(false);const f=P.flags;
+    if(C.n===1){f.c11_talk1=true;E.g.position.copy(OLD_AT);E.g.rotation.y=Math.PI;}
+    else{f.c11_guns=true;E.g.position.set(-8.3,0,-27.3);E.g.rotation.y=Math.PI/2;E.sit=true;setTimeout(()=>{if(CH.n===11)vrToast('On his bench: two guns, magazines, a box of shells. Your phone. A key for the hospital gate.',8);},1500);}
+    placeAt(ME_AT.clone(),Math.atan2(-(OLD_AT.x-ME_AT.x),-(OLD_AT.z-ME_AT.z)));state='play';FADE.to=0;C.on=false;C11.inCab=true;C11.talkCD=30;writeSave();}}
+// what he leaves on the bench for you
+function f11Gifts(){const f=P.flags,lay=(p,ry)=>{p.m.rotation.set(0,ry||0,Math.PI/2);p.rest=true;p.taken=false;return p;};
+  const g1=pickup('pipesmg',-7.45,0.97,-29.15,'pipe SMG');if(PROPS.includes(g1)){gunSetMag(g1,24);g1.gun.ch=false;lay(g1,Math.PI/2);}
+  const g2=pickup('pipegun',-6.0,0.975,-29.12,'pipe shotgun');if(PROPS.includes(g2)){gunSetMag(g2,1);g2.gun.ch=true;lay(g2,Math.PI/2);}
+  for(const [x,z] of [[-5.15,-29.3],[-4.95,-29.3]]){const m=pickup('smag',x,0.95,z,'pipe SMG magazine');if(PROPS.includes(m)){magAmmo(m,24);lay(m,0);}}
+  {const s=pickup('shells',-4.7,0.96,-29.0,'box of shells');if(PROPS.includes(s))magAmmo(s,6);}
+  const ph=pickup('phone',-3.75,0.78,-26.25,'phone');ph.taken=true;PHONE.held=true;PHONE.g.rotation.set(-Math.PI/2,0,0.3);
+  pickup('key',-4.05,0.76,-26.45,'gate key',null,{tagCol:0xb02a18});
+  if(modeId())modeKit(modeId());}
+
+// ==================== odds and ends ====================
+// things you say in the woods
+Object.assign(VL,{ch11:['Trees. Fire. No phone. I hate camping.'],wake11:['Ow. Everything hurts. Where\'s my phone? Where\'s my... everything?'],
+  cabin11:['A light. Someone\'s home. Please be a nice someone. Please be a someone.'],runner11:['Hey! Where are you... okay. Running away from the hospital. Noted.'],
+  gate11:['Ashgrove. You again.'],flare:['Flares. Little sticks of angry sunshine.'],pipe:['Pipe. Lovely. My life is pipes now.']});
+// the challenges: the old man's guns count as guns
+MODE_GUNS.push('pipesmg','pipegun','smag');
+{const _m=modeBlocks;modeBlocks=function(id){if(modeId()==='harder'&&(id==='pipesmg'||id==='pipegun'||id==='smag'))return true;return _m(id);};}
+
+// ----- fewer things to draw: in the woods, things lost in the fog aren't drawn, and everything that never moves is
+// drawn in one go per material -----
+{const _c=cullShow;cullShow=function(y0,y1,cx,cz,rad){if(CH.n!==11)return _c(y0,y1,cx,cz,rad);const py=P.pos.y,gap=Math.max(y0-(py+2.8),py-y1);if(gap>1.2)return false;return Math.hypot(cx-P.pos.x,cz-P.pos.z)-rad<36;};}
+{const _m=mergeStatic;mergeStatic=function(){_m();if(CH.n===11)f11Merge();};}
+function f11Merge(){const skip=new Set();for(const E of ENEMIES)skip.add(E.g);for(const D of DOORS)skip.add(D.pivot);for(const U of C11.units||[])skip.add(U.g);
+  if(C11.gate)for(const L of C11.gate.L)skip.add(L.pv);for(const o of [C11.chain,C11.old&&C11.old.g,C11.sky,C11.sil,REC.l])if(o)skip.add(o);
+  const G=new THREE.Group();const list=[];
+  for(const c of LVL.children){if(skip.has(c)||c.isLight||c.isInstancedMesh||c.isSprite||c.isPoints)continue;c.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.visible&&!skip.has(o)&&!(o.material&&o.material.blending===THREE.AdditiveBlending))list.push(o);});}
+  LVL.add(G);for(const o of list)G.attach(o);gmerge(G);G.userData.merged=1;for(const o of G.children)o.receiveShadow=true;
+  // empty groups left behind
+  for(const c of LVL.children.slice())if(c.isGroup&&c!==G&&!skip.has(c)&&!c.children.length)LVL.remove(c);C11.merged=G.children.length;}
+
+// ----- the woods at night: wind in the tops of the trees, an owl, things snapping in the dark -----
+const F11A={w:null,g:null,f:null,t:0,ev:4};
+function f11Amb(dt){if(!ac)return;const A=F11A;if(!A.w){const s=ac.createBufferSource();s.buffer=noiseBuf(4);s.loop=true;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=420;f.Q.value=0.5;const g=ac.createGain();g.gain.value=0.0001;s.connect(f).connect(g).connect(master);s.start();
+    A.w=s;A.g=g;A.f=f;const prev=CH.onClear;CH.onClear=()=>{try{s.stop();}catch(_){}A.w=null;if(prev)prev();};}
+  A.t+=dt;const gust=0.5+0.5*Math.sin(A.t*0.23)*Math.sin(A.t*0.071+1);A.g.gain.setTargetAtTime(0.018+0.05*gust,now(),0.5);A.f.frequency.setTargetAtTime(300+380*gust,now(),0.6);
+  A.ev-=dt;if(A.ev<=0){A.ev=5+Math.random()*11;const t=now(),k=Math.random();
+    if(k<0.3){const v=0.035+Math.random()*0.03;tone(t,385,0.32,v,'sine',372);tone(t+0.45,350,0.5,v*0.9,'sine',330);tone(t+1.05,350,0.3,v*0.7,'sine',335);}   // an owl
+    else if(k<0.7){const v=0.08+Math.random()*0.12;nz(t,0.05,2800+Math.random()*2000,3,v,'highpass');if(Math.random()<0.5)nz(t+0.12,0.04,2400,3,v*0.7,'highpass');}   // a twig, somewhere
+    else if(k<0.85){tone(t,140+Math.random()*40,1.6,0.025,'triangle',110);nz(t,1.4,300,1,0.03,'lowpass');}   // a tree creaking
+    else{const f0=500+Math.random()*200;tone(t,f0,1.1,0.012,'sawtooth',f0*0.7);nz(t,0.9,1800,2,0.015);}}}   // far off, someone screaming
+// no phone, no texts (until the old man gives it back)
+{const _s=sms;sms=function(from,text,sys){if(CH.n===11&&!sys&&from&&!PHONE.held)return;return _s(from,text,sys);};}
 // ==== END CHAPTERS ====
 // ---------- start ----------
 function startGame(vr,load){if(!vr)return;audioInit();ac.resume();$('#title').style.display='none';$('#hud').style.display='block';$('#cross').style.display=COARSE?'none':'block';state='play';
