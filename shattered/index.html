@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 89 · GOING DOWN</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 90 · NO YOU DIED</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -3461,8 +3461,8 @@ function setupStory(){
   c1FloorsStory();figLund();
   spawnLoot(1);}
 function endChapter(){goChapter(2);}
-function die(){P.dead=true;state='dead';stinger();document.exitPointerLock&&document.exitPointerLock();$('#ctitle').textContent='YOU DIED';$('#ctext').textContent=save0()?'The tape rewinds.':'The page tears. It starts again.';$('#cbtn').textContent=save0()?'LOAD LAST TAPE':'TRY AGAIN';$('#card').style.display='flex';
-  vrToast('YOU DIED. Pull the trigger to try again.',60);}
+function die(){P.dead=true;state='dead';stinger();document.exitPointerLock&&document.exitPointerLock();$('#ctitle').textContent='';$('#ctext').textContent=save0()?'The tape rewinds.':'The page tears. It starts again.';$('#cbtn').textContent=save0()?'LOAD LAST TAPE':'TRY AGAIN';$('#card').style.display='flex';
+  vrToast((save0()?'The tape rewinds.':'The page tears. It starts again.')+' Pull the trigger to try again.',60);}
 $('#cbtn').onclick=()=>{if(state==='end'){location.reload();return;}restart();};
 // ---------- saving (cassette tapes) ----------
 let SKEY='shattered-static-save';
@@ -7929,7 +7929,7 @@ function dgPlay(v,E){if(!ac||!DGS.buf)return false;if(DGS.live>=3&&v<0.9)return 
 // your head: knocked away from whatever was closest to you, otherwise backwards. The world carries on around you in slow
 // motion. The moment your head hits the floor or a wall there's a crack, a flash of red, the world goes muffled, your ears
 // ring, your heartbeat slows, and over four seconds your eyes close: they flutter half open, then again, then it's black.
-// Then the usual: YOU DIED, the tape rewinds. (A headset gets three quarters of the head's turning, to go easier on you.)
+// Then the tape rewinds (no YOU DIED: U90 took it off; just 'The tape rewinds.' and how to try again). (A headset gets three quarters of the head's turning, to go easier on you.)
 const PD={on:false,done:false,hid:[]};
 const PD_EYE=new V3(0,0.13,0.11);   // where your eyes are in your head (at the front of it, so you don't see the inside of your own hood)
 const _pdV=new V3(),_pdV2=new V3(),_pdQ=new THREE.Quaternion(),_pdQ2=new THREE.Quaternion(),_pdQ3=new THREE.Quaternion(),_pdI=new THREE.Quaternion();
@@ -8005,7 +8005,7 @@ function pdBeat(v){if(!ac)return;const t=now(),one=(at,f,a)=>{const o=ac.createO
 function pdEnd(){PD.done=true;PDV.u.uDark.value=1;PDV.u.uOpen.value=0;FADE.a=FADE.to=1;FADE.m.material.opacity=1;FADE.m.visible=true;
   if(master&&PD.mg!=null&&ac){master.gain.cancelScheduledValues(now());master.gain.value=PD.mg;}
   PD.die();   // (it sets you dead, plays its sting, shows the card)
-  if(XR_ON()){VRT.m.visible=false;VRT.t=0;const s=save0();showCard('YOU DIED',s?'The tape rewinds.':'The page tears. It starts again.',['Pull the trigger to try again.'],100000);}}
+  if(XR_ON()){VRT.m.visible=false;VRT.t=0;const s=save0();showCard('',s?'The tape rewinds.':'The page tears. It starts again.',['Pull the trigger to try again.'],100000);}}
 // back to it: everything put back the way it was
 function pdClean(){if(!PD.on)return;PD.on=false;PD.done=false;const D=PD.D;PD.D=null;if(D){scene.remove(D.g);try{disposeTree(D.g);}catch(e){}}
   for(const o of PD.hid)o.visible=true;PD.hid=[];PDV.m.visible=false;PDV.u.uOpen.value=1;PDV.u.uDark.value=0;PDV.u.uRed.value=0;

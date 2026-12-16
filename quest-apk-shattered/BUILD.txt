@@ -1,1 +1,1 @@
-# Shattered Static Quest app (Bubblewrap). Build for Update 89: you die as a ragdoll, and when your head hits the floor or a wall your eyes close over four seconds.
+# Shattered Static Quest app (Bubblewrap). Build for Update 90: no more YOU DIED after you die.
