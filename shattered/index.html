@@ -37,7 +37,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 93 · IT DROPS ON YOU</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 94 · PLAY TOGETHER</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
@@ -358,7 +358,8 @@ function audioInit(){if(ac)return;ac=new (window.AudioContext||window.webkitAudi
   const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),d=b.getChannelData(0);let last=0;for(let i=0;i<d.length;i++){last=(last+0.02*(rnd()*2-1))/1.02;d[i]=last*3.5;}n.buffer=b;n.loop=true;
   const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=300;const g=ac.createGain();g.gain.value=0.25;n.connect(lp).connect(g).connect(master);n.start();
   const o=ac.createOscillator(),og=ac.createGain();o.frequency.value=43;o.type='sawtooth';const of=ac.createBiquadFilter();of.type='lowpass';of.frequency.value=90;og.gain.value=0.05;o.connect(of).connect(og).connect(master);o.start();amb={g,og};}
-function env(node,t,a,peak,dec){const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+dec);node.connect(g).connect(master);return g;}
+function env(node,t,a,peak,dec){const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(peak,0.0001),t+a);   // a sound turned all the way down (far off) can't ramp to 0
+  g.gain.exponentialRampToValueAtTime(0.0001,t+a+dec);node.connect(g).connect(master);return g;}
 function noiseBuf(len){const b=ac.createBuffer(1,ac.sampleRate*len,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=rnd()*2-1;return b;}
 function nz(t,len,f,q,peak,type){if(!ac)return;const s=ac.createBufferSource();s.buffer=noiseBuf(len);const bf=ac.createBiquadFilter();bf.type=type||'bandpass';bf.frequency.value=f;bf.Q.value=q;s.connect(bf);env(bf,t,0.005,peak,len);s.start(t);}
 function tone(t,f,len,peak,type,f2){if(!ac)return;const o=ac.createOscillator();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+len);env(o,t,0.01,peak,len);o.start(t);o.stop(t+len+0.1);}
@@ -6006,6 +6007,7 @@ function termDraw(x,P){vuiBack(P,'#04080a');const W=P.px,G='#8fe0b0',DIM='#5f8a7
     list.forEach((p,i)=>{const y=262+i*62;x.fillStyle=i%2?'rgba(20,34,26,.6)':'rgba(14,26,20,.6)';x.fillRect(40,y-40,W-80,54);
       vuiText(P,(p.host?'★ ':'  ')+p.name+(p.you?'  (you)':''),56,y,'bold 32px "Courier New",monospace',p.ok?'#e8f4ec':'#7a8a80');
       vuiText(P,p.ok?(p.talk>0.08?'TALKING':''):'connecting...',W-60,y,'24px "Courier New",monospace',p.talk>0.08?'#7cffb0':DIM,'right');});
+    termDrawModes(x,P);
     vuiBtn(P,'leavelobby',W-300,600,260,64,'LEAVE GAME',{font:'bold 26px "Courier New",monospace'});}
   vuiBtn(P,'mic',40,600,300,64,mic,{font:'bold 24px "Courier New",monospace',dis:NET.micState==='asking',sel:NET.micState==='on'&&NET.micOn});
   if(!NET.on||NET.stage==='idle')vuiBtn(P,'leave',W-300,600,260,64,'EXIT TO MENU',{font:'bold 26px "Courier New",monospace'});}
@@ -6029,6 +6031,9 @@ function termClick(id,P){
   if(id==='join'){NET.err='';HUB.scr='type';HUB.field='code';HUB.buf='';return;}
   if(id==='host'){NET.err='';netHost();HUB.scr='home';return;}
   if(id==='mic'){if(NET.micState==='on')netMicToggle();else{NET.micState='off';NET.wantMic=true;}return;}   // the trigger pull that pressed this starts it
+  if(id==='mrange'){netPick('range');return;}
+  if(id==='mstory'){netPick('story');return;}
+  if(id==='mfollow'){const h=netHostSpot();if(h.mode)netGoMode(h.mode,h.ch,true);return;}
   if(id==='leavelobby'){netClose();HUB.scr='home';return;}
   if(id==='leave'){onlineLeave();return;}}
 // typing on a real keyboard works too (desktop, tests)
@@ -6037,7 +6042,7 @@ window.addEventListener('keydown',e=>{if(HUB.scr!=='type'||CH.n!==20||!HUB.term)
 // the terminal ticks over: the cursor, who's talking, people arriving
 {const _ps=playStep;playStep=function(dt){_ps(dt);if(CH.n!==20||!HUB.term)return;HUB.blink+=dt*2.2;const T=HUB.term;
   if(HUB.scr==='type'&&((HUB.blink|0)!==(HUB.lb|0))){HUB.lb=HUB.blink;T.dirty=true;}
-  if(NET.on&&NET.stage==='lobby'&&HUB.scr!=='type'){HUB.scr='lobby';const sig=[NET.micLvl>0.08,...[...NET.peers.values()].map(R=>(R.talk>0.08)+'|'+R.open+'|'+R.name)].join(',');if(sig!==HUB.sig){HUB.sig=sig;T.dirty=true;}}
+  if(NET.on&&NET.stage==='lobby'&&HUB.scr!=='type'){HUB.scr='lobby';const hs=netHostSpot(),sig=[NET.micLvl>0.08,NET.host,hs.mode+hs.ch,...[...NET.peers.values()].map(R=>(R.talk>0.08)+'|'+R.open+'|'+R.name)].join(',');if(sig!==HUB.sig){HUB.sig=sig;T.dirty=true;}}
   if(HUB.scr==='lobby'&&(!NET.on||NET.stage!=='lobby')){HUB.scr='home';T.dirty=true;}};}
 // ---------- going online, and leaving ----------
 function onlineEnter(){if(state==='trans')return;state='trans';FADE.to=1;stinger();audioInit();netVoiceBus();NET.name=NET.name||netName();
@@ -6048,6 +6053,63 @@ function onlineLeave(){if(state==='trans')return;netClose();state='trans';FADE.t
   setTimeout(()=>{const s=XR_ON()?renderer.xr.getSession():null;try{if(s)s.end();}catch(_){}setTimeout(()=>location.reload(),700);},1100);}
 // nothing online writes over your story tape
 {const _ws=writeSave;writeSave=function(){if(CHAPTERS[CH.n]&&CHAPTERS[CH.n].online)return;return _ws();};}
+
+// ==================== ONLINE: PLAYING TOGETHER (the Range, and the story in co-op) ====================
+// In a lobby the host's terminal has two more buttons: THE RANGE (SANDBOX) and CO-OP STORY. Pressing one takes everyone in
+// the game there (and anyone who joins later gets a JOIN THEM button on the terminal). Each headset still runs its own
+// monsters, doors and items; what's shared is each other's bodies, voices and the place: in the story, when the host
+// goes on to the next chapter, everyone who's playing along goes too. The Range's EXIT and the host's way back bring you
+// back to the precinct, still in the game. The co-op story has its own tape: your own story tape is never touched.
+NET.mode='';   // where this player is: '' (the precinct), 'range' or 'story'
+// where the host is (as they last told us)
+function netHostSpot(){if(NET.host)return {mode:NET.mode,ch:CH.n};for(const R of NET.peers.values())if(R.host&&R.mode)return {mode:R.mode,ch:R.ch||(R.mode==='range'?21:1)};return {mode:'',ch:20};}
+const netModeName=(m,ch)=>m==='range'?'THE RANGE':m==='story'?'CO-OP STORY · '+(ch===5?'EPILOGUE':(CHAPTERS[ch]&&CHAPTERS[ch].inter?'SOMEWHERE ELSE':'CHAPTER '+(CHNUM[ch]||ch))):'';
+// the host's pick goes to everyone; `pick` pulls in everyone still in the precinct, otherwise only those already playing along follow
+function netTellSpot(pick){if(!NET.on||!NET.host)return;netBroadcast({t:'go',mode:NET.mode,ch:NET.mode?CH.n:20,pick:!!pick});}
+function netPick(mode){if(!NET.on||!NET.host||state==='trans')return;netGoMode(mode,mode==='range'?21:1,true);}
+// go to the Range, a story chapter, or back to the precinct ('' mode), staying in the game
+function netGoMode(mode,ch,fresh){if(!NET.on&&mode)return;
+  if(state==='trans'||state==='cut'||state==='dying'){const ep=NET.epoch;setTimeout(()=>{if(NET.epoch===ep)netGoMode(mode,ch,fresh);},600);return;}
+  if(!mode)return netBackToHub();
+  // already playing along in the story: just follow the host to their chapter
+  if(mode==='story'&&NET.mode==='story'&&!fresh){if(ch!==CH.n&&CHAPTERS[ch])goChapter(ch,true);return;}
+  if(mode===NET.mode&&!fresh)return;
+  NET.mode=mode;state='trans';FADE.to=1;stinger();audioInit();
+  setTimeout(()=>{try{P.hp=100;P.dead=false;
+      if(mode==='range'){P.flags={chapter:21,range:true};SKEY='shattered-static-range';loadChapter(21);}
+      else{P.flags={chapter:ch};SKEY='shattered-static-online';loadChapter(CHAPTERS[ch]?ch:1);}
+      P.hp=100;P.dead=false;}catch(e){showErr(e);}
+    if(NET.host)netTellSpot(true);
+    setTimeout(()=>{FADE.to=0;state='play';$('#hud').style.display='block';
+      if(mode==='range'){showCard('SANDBOX · ONLINE','The Range',CHAPTERS[21].cardLines,5);setTimeout(()=>{if(CH.n===21)vrToast('Everyone in the game is here. The board on the right: reset targets, restock, or EXIT back to the precinct.',10);},2500);}
+      else{const C=CHAPTERS[CH.n];showCard('CO-OP · '+(CH.n!==5?'CHAPTER '+(CHNUM[CH.n]||CH.n):'EPILOGUE'),C.name,C.cardLines||[],7);if(CH.n!==1&&C.intro)C.intro();
+        if(CH.n===1)setTimeout(()=>{if(state==='play'&&CH.n===1&&!P.flags.woke){P.flags.woke=true;sms('UNKNOWN','you\'re awake. shit. don\'t turn on the big light.');}},4000);
+        setTimeout(()=>{if(NET.mode==='story')vrToast(NET.host?'CO-OP: when you go on to the next chapter, everyone goes with you.':'CO-OP: the host leads. When they go on to the next chapter, you go too.',9);},6000);}},400);},1300);}
+function netBackToHub(){if(state==='trans')return;const was=NET.mode;NET.mode='';state='trans';FADE.to=1;stinger();
+  setTimeout(()=>{try{SKEY='shattered-static-online';P.flags={chapter:20};loadChapter(20);P.hp=100;P.dead=false;}catch(e){showErr(e);}
+    if(NET.host&&was)netTellSpot(false);
+    setTimeout(()=>{FADE.to=0;state='play';$('#hud').style.display='block';showCard('ONLINE','Wexler St. Precinct',CHAPTERS[20].cardLines,4);termDirty();},400);},1100);}
+// the host tells everyone where they've gone: a new chapter in the story, or back to the precinct
+{const _lc=loadChapter;loadChapter=function(n){_lc(n);try{if(NET.on&&NET.host&&NET.mode==='story'&&CHAPTERS[n]&&!CHAPTERS[n].online&&!CHAPTERS[n].sandbox)netTellSpot(false);}catch(e){showErr(e);}};}
+// messages about where the host is
+function netGameData(R,d){if(d.t!=='go')return;const mode=d.mode==='range'||d.mode==='story'?d.mode:'',ch=Number(d.ch)|0;
+  R.mode=mode;R.ch=ch;termDirty();if(!R.host)return;
+  if(mode&&mode===NET.mode)netGoMode(mode,ch,false);   // playing along: follow
+  else if(mode&&d.pick&&CH.n===20&&!NET.mode)netGoMode(mode,ch,true);   // still in the precinct: the host's pick takes you there
+  else if(!mode&&NET.mode&&NET.mode!=='story')netGoMode('',20,false);   // the host left the Range: back to the precinct together
+  else if(mode&&CH.n===20&&!NET.mode&&!R.toldSpot){R.toldSpot=true;vrToast('The host is playing '+netModeName(mode,ch).toLowerCase()+'. Press JOIN THEM on the terminal to go too.',7);}
+  if(!mode)R.toldSpot=false;}
+// someone new arrives: tell them where the host is (they get a JOIN THEM button)
+{const _nh=netHello;netHello=function(R){_nh(R);if(NET.host&&NET.mode)netSend(R,{t:'go',mode:NET.mode,ch:CH.n,pick:false});};}
+// the Range's EXIT goes back to the precinct while you're online
+{const _rl=rangeLeave;rangeLeave=function(){if(NET.on&&NET.mode==='range')return netBackToHub();return _rl();};}
+// the lobby screen: the host picks where everyone goes; the others follow the host
+function termDrawModes(x,P){const W=P.px,F='"Courier New",monospace',y=480;
+  if(NET.host){vuiBtn(P,'mrange',40,y,452,96,'THE RANGE (SANDBOX)',{font:'bold 32px '+F});vuiBtn(P,'mstory',532,y,452,96,'CO-OP STORY',{font:'bold 36px '+F});
+    vuiText(P,'Pick one and everyone in the game comes with you.',40,y+112,'20px '+F,'#9fb8a8');return;}
+  const h=netHostSpot();
+  if(h.mode)vuiBtn(P,'mfollow',40,y,W-80,96,'JOIN THEM: '+netModeName(h.mode,h.ch),{font:'bold 32px '+F});
+  else vuiWrap(P,'Waiting for the host to pick: THE RANGE (sandbox) or CO-OP STORY. You go with them.',40,y+36,W-80,32,'24px '+F,'#9fb8a8');}
 
 // ==================== THE MAIN MENU (in VR) ====================
 // A small dark room, a big old CRT on a cabinet, static on the glass. Point at the screen and pull the trigger:
