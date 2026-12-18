@@ -5803,7 +5803,7 @@ const _npQ=new THREE.Quaternion(),_npV=new V3();
 function netPose(){const a=new Float32Array(30);a[0]=1;a[1]=CH.n;camera.updateMatrixWorld();camera.getWorldPosition(_npV);camera.getWorldQuaternion(_npQ);
   a.set([_npV.x,_npV.y,_npV.z,_npQ.x,_npQ.y,_npQ.z,_npQ.w],2);let hands=0;
   if(XR_ON()){for(const [i,o] of [[XR.right,9],[XR.left,16]]){const g=XR.grip[i];if(i<0||!g)continue;g.getWorldPosition(_npV);g.getWorldQuaternion(_npQ);a.set([_npV.x,_npV.y,_npV.z,_npQ.x,_npQ.y,_npQ.z,_npQ.w],o);hands|=1;}}
-  a[23]=NET.micOn?NET.micLvl:0;a[24]=hands|(NET.micOn?0:2);
+  a[23]=NET.micOn?NET.micLvl:0;a[24]=hands|(NET.micOn?0:2)|(P.light||P.gunLight?4:0)|(P.dead||state!=='play'?8:0);a[29]=P.pos.y;   // 4: torch on, 8: down; 29: where your feet are
   if(XR_ON())for(const [i,o] of [[XR.right,25],[XR.left,27]]){const h=XR.hands[i],u=h&&h.userData;if(u){a[o]=u.grip||0;a[o+1]=u.trig||0;}}   // how closed each hand is
   return a.buffer;}
 function netStep(dt){if(!NET.on)return;NET.tx-=dt;
@@ -6110,6 +6110,112 @@ function termDrawModes(x,P){const W=P.px,F='"Courier New",monospace',y=480;
   const h=netHostSpot();
   if(h.mode)vuiBtn(P,'mfollow',40,y,W-80,96,'JOIN THEM: '+netModeName(h.mode,h.ch),{font:'bold 32px '+F});
   else vuiWrap(P,'Waiting for the host to pick: THE RANGE (sandbox) or CO-OP STORY. You go with them.',40,y+36,W-80,32,'24px '+F,'#9fb8a8');}
+// ---------- co-op story: everyone meets the same monsters ----------
+// The host's game runs every monster. Ten times a second it tells the others where each one is and what it's doing, and
+// the others draw those same monsters (their own copies stand still, out of sight). A hit from anyone goes to the host,
+// which takes the hp off; a death comes back to everyone. Each monster goes for whoever is closest, and when it hits
+// someone who isn't the host, the hit is sent to them. The bosses (Anxiety, the Echo) and the Double stay in each
+// player's own game; the Audience shows for everyone but only ever crowds the host.
+const NETMON={map:new Map(),rx:0,rc:-1,tx:0,tg:[],last:new Map()};
+const NETMON_OWN={sawman:1,echo:1,double:1},NETMON_HOSTONLY={audience:1};
+function netMonOwn(E){return !!NETMON_OWN[E.type];}
+function netMonHosting(){return NET.on&&NET.host&&NET.mode==='story'&&!(CHAPTERS[CH.n]&&(CHAPTERS[CH.n].online||CHAPTERS[CH.n].sandbox));}
+function netMonFollowing(){return NET.on&&!NET.host&&NET.mode==='story'&&NETMON.rc===CH.n&&performance.now()-NETMON.rx<1500;}
+const _nmR=v=>Math.round(v*100)/100;
+// who else is here to be chased: the others in this level, alive, heard from lately
+function netMonPeers(){const out=[],t=performance.now();for(const R of NET.peers.values()){const a=R.pose;
+    if(!a||!R.hi||t-R.poseT>2500||(a[1]|0)!==CH.n||((a[24]|0)&8))continue;
+    const f=R._mf||(R._mf=new V3());f.set(a[2],a[29]||a[3]-1.6,a[4]);out.push(R);}return out;}
+function netMonPick(E){if(E.dead||PIN.on||NETMON_HOSTONLY[E.type])return null;
+  const me=!P.dead&&state==='play',sc=(x,y,z)=>Math.hypot(x-E.pos.x,z-E.pos.z)+(Math.abs(y-E.pos.y)>1.5?25:0);
+  let best=null,bs=me?sc(P.pos.x,P.pos.y,P.pos.z)-(E._tg?0:1.5):1e9;
+  if(E._lkT>0)E._lkT-=1/60;
+  for(const R of NETMON.tg){let s=sc(R._mf.x,R._mf.y,R._mf.z);if(E._tg===R.id)s-=1.5;if(E._lk===R.id&&E._lkT>0)s-=50;if(s<bs){bs=s;best=R;}}
+  E._tg=best?best.id:'';return best;}
+// run one monster's turn as if the other player were you
+function netMonAs(R,E,dt,step){const a=R.pose,oPos=P.pos,oL=P.light,oG=P.gunLight,oD=P.dead,oHead=playerHead,oHurt=hurt,oPin=pinStart,oNoise=null;
+  P.pos=R._mf;P.light=!!((a[24]|0)&4);P.gunLight=false;P.dead=false;
+  playerHead=out=>out.set(a[2],a[3],a[4]);
+  hurt=n=>{if(n>0)netSend(R,{t:'mhurt',n:_nmR(n)});};
+  pinStart=X=>{netSend(R,{t:'mhurt',n:_nmR((X.T.dmg||12)*1.6)});X.stag=Math.max(X.stag||0,1.2);X.atk=0;};
+  try{step(E,dt);}finally{P.pos=oPos;P.light=oL;P.gunLight=oG;P.dead=oD;playerHead=oHead;hurt=oHurt;pinStart=oPin;}}
+// the host: tell the others where every monster is
+function netMonSend(){const list=[];
+  for(let i=0;i<ENEMIES.length;i++){const E=ENEMIES[i];if(netMonOwn(E))continue;
+    if(E.dead){list.push([i,E.type,'d']);continue;}
+    list.push([i,E.type,_nmR(E.pos.x),_nmR(E.pos.y),_nmR(E.pos.z),_nmR(E.yaw),_nmR(E.speed||0),_nmR(Math.max(0,E.atk||0)),_nmR(Math.max(0,E.stag||0)),E.state,_nmR(E.subY||0)]);}
+  const msg={t:'mon',c:CH.n,e:list};
+  for(const R of NET.peers.values())if(R.pose&&(R.pose[1]|0)===CH.n)netSend(R,msg);}
+{const _ns=netStep;netStep=function(dt){_ns(dt);if(!NET.on)return;NETMON.tg=netMonHosting()?netMonPeers():[];
+  if(netMonHosting()&&NETMON.tg.length&&state!=='menu'){NETMON.tx-=dt;if(NETMON.tx<=0){NETMON.tx=0.1;netMonSend();}}};}
+// a monster the host runs: which of your own copies stands in for it (or a new one)
+function netMonBody(hid,type,s){let E=NETMON.map.get(hid);
+  if(E&&(E.type!==type||E._ndrop||ENEMIES.indexOf(E)<0)){NETMON.map.delete(hid);E=null;}
+  if(!E){const used=new Set(NETMON.map.values()),ok=X=>X&&X.type===type&&!X.dead&&!X._ndrop&&!used.has(X)&&!netMonOwn(X);
+    E=ok(ENEMIES[hid])?ENEMIES[hid]:ENEMIES.find(ok);
+    if(!E&&s){if(!ETYPE[type])return null;E=makeEnemy(type,s[0],s[1],s[2],[],{yaw:s[3]});E._px=true;}
+    if(!E)return null;E._hid=hid;NETMON.map.set(hid,E);E._nset=false;}
+  return E;}
+function netMonApply(d){if(NET.host||NET.mode!=='story'||(d.c|0)!==CH.n||!Array.isArray(d.e))return;NETMON.rx=performance.now();NETMON.rc=CH.n;const t=NETMON.rx;
+  for(const r of d.e){if(!Array.isArray(r))continue;const hid=r[0]|0,type=String(r[1]);if(!ETYPE[type]||NETMON_OWN[type])continue;
+    const dead=r[2]==='d';let E=NETMON.map.get(hid);
+    if(dead){if(!E)E=netMonBody(hid,type,null);if(E&&!E.dead)netMonKill(E);if(E)E._nseen=t;continue;}
+    if(E&&E.dead){E.g.visible=false;E._ndrop=true;NETMON.map.delete(hid);E=null;}   // the host's came back (a reset): a fresh one
+    const s=[+r[2],+r[3],+r[4],+r[5]];if(!s.every(Number.isFinite))continue;
+    E=netMonBody(hid,type,s);if(!E)continue;
+    const N=E._net||(E._net={p:new V3(),yaw:0,speed:0});N.p.set(s[0],s[1],s[2]);N.yaw=s[3];N.speed=+r[6]||0;
+    const atk=+r[7]||0;if(atk>(E.atk||0)+0.05&&E.T.onAttack){try{E.T.onAttack(E);}catch(_){}}E.atk=atk;E.stag=+r[8]||0;
+    E.state=String(r[9]||'patrol');E.aware=E.state==='chase'?2:0;E.subY=+r[10]||0;
+    if(!E._nset){E._nset=true;E.pos.copy(N.p);E.yaw=N.yaw;}E._nseen=t;E._nh=false;E.g.visible=true;}}
+function netMonKill(E){const h=E._nhit&&performance.now()-E._nhit.t<2500?E._nhit:null;E.hp=0;E.dead=true;E.deadT=0;if(h)P.kills++;
+  try{if(E.T.onDie)E.T.onDie(E);else shriek(1.2);}catch(_){}try{goreKill(E,goreHitInfo(E,h?h.hit:{}));}catch(_){}}
+// your own game: the monsters you see are the host's
+{const _es=enemyStep;enemyStep=function(E,dt){
+  if(netMonOwn(E))return _es(E,dt);
+  if(netMonFollowing()){const hid=E._hid,mine=hid!=null&&NETMON.map.get(hid)===E;
+    if(!mine||performance.now()-(E._nseen||0)>1500){if(!E.dead){E.g.visible=false;E._nh=true;}return;}
+    if(E.dead)return _es(E,dt);   // falling and lying there are the same everywhere
+    const T=E.T,N=E._net;if(!N)return;E.t+=dt;if(E.wounds||E.fount)goreTick(E,dt);
+    if(E.pos.distanceTo(N.p)>3)E.pos.copy(N.p);else E.pos.lerp(N.p,1-Math.exp(-dt/0.1));
+    let dy=N.yaw-E.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));E.yaw+=dy*(1-Math.exp(-dt/0.08));
+    if(E.atk>0)E.atk-=dt;if(E.stag>0)E.stag-=dt;
+    E.speed+=(N.speed-E.speed)*(1-Math.exp(-dt/0.15));E.walk+=dt*E.speed*T.stride;
+    E.g.position.set(E.pos.x,E.pos.y+(E.subY||0),E.pos.z);E.g.rotation.y=E.yaw;
+    const h=playerHead(_hp),d=Math.hypot(h.x-E.pos.x,h.z-E.pos.z);
+    try{T.anim(E,dt,{d});if(T.sound)T.sound(E,dt,d);}catch(e){if(!E._nerr){E._nerr=true;console.warn('netmon anim',E.type,e);}}
+    return;}
+  if(E._nh){E._nh=false;E.g.visible=true;}   // the host is gone: your own monsters wake up
+  if(NETMON.tg.length&&netMonHosting()){const R=netMonPick(E);if(R)return netMonAs(R,E,dt,_es);}
+  return _es(E,dt);};}
+// a hit on one of the host's monsters: you see the blood, the host takes the hp off
+const NETMON_HITKEYS=['o','d','p','head','rifle','knife','f','gun','noGore','stab','held'];
+function netMonHitOut(hit){const o={};if(!hit)return o;for(const k of NETMON_HITKEYS){const v=hit[k];if(v==null)continue;
+    if(v.isVector3)o[k]=[_nmR(v.x),_nmR(v.y),_nmR(v.z)];else if(typeof v==='number'||typeof v==='boolean')o[k]=v;}
+  if(!o.p&&hit.mh&&hit.mh.first)o.p=[_nmR(hit.mh.first.point.x),_nmR(hit.mh.first.point.y),_nmR(hit.mh.first.point.z)];return o;}
+function netMonHitIn(o){const hit={};if(!o||typeof o!=='object')return hit;for(const k of NETMON_HITKEYS){const v=o[k];if(v==null)continue;
+    if(Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))hit[k]=new V3(v[0],v[1],v[2]);else if(typeof v==='number'&&Number.isFinite(v)||typeof v==='boolean')hit[k]=v;}return hit;}
+{const _he=hurtEnemy;hurtEnemy=function(E,dmg,hit){
+  if(!netMonOwn(E)&&netMonFollowing()){if(E.dead)return;const hid=E._hid;if(hid==null||NETMON.map.get(hid)!==E)return;
+    if(!(dmg>0))return;const host=[...NET.peers.values()].find(R=>R.host);if(!host)return;
+    netSend(host,{t:'mhit',i:hid,ty:E.type,dmg:_nmR(Math.min(dmg,99999)),hit:netMonHitOut(hit)});
+    hitSnd();try{const hi=goreHitInfo(E,hit);E._nhit={t:performance.now(),hit:hi};goreHit(E,hi,dmg,false);}catch(_){}
+    return;}
+  return _he(E,dmg,hit);};}
+// someone else's noise (a shot, a shout of footsteps in water) reaches the host's monsters too
+{const _no=noise;noise=function(p,r){_no(p,r);if(!netMonFollowing())return;const host=[...NET.peers.values()].find(R=>R.host);if(!host)return;
+  const t=performance.now();if(r<5&&t-(NETMON.nzT||0)<400)return;NETMON.nzT=t;netSend(host,{t:'mnoise',p:[_nmR(p.x),_nmR(p.y),_nmR(p.z)],r:_nmR(r)});};}
+// a new level: start matching again
+{const _lc=loadChapter;loadChapter=function(n){NETMON.map.clear();NETMON.rc=-1;return _lc.apply(this,arguments);};}
+// the messages
+{const _gd=netGameData;netGameData=function(R,d){
+  if(d.t==='mon'){if(R.host)netMonApply(d);return;}
+  if(d.t==='mhurt'){if(R.host&&NET.mode==='story'&&state==='play'){const n=+d.n;if(n>0&&n<1000)hurt(n);}return;}
+  if(d.t==='mhit'){if(!netMonHosting())return;const E=ENEMIES[d.i|0],dmg=+d.dmg;
+    if(!E||E.dead||E.type!==d.ty||netMonOwn(E)||!(dmg>0))return;
+    E._lk=R.id;E._lkT=4;hurtEnemy(E,Math.min(dmg,99999),netMonHitIn(d.hit));
+    return;}
+  if(d.t==='mnoise'){if(!netMonHosting()||!Array.isArray(d.p))return;const v=d.p.map(Number),r=+d.r;if(v.every(Number.isFinite)&&r>0&&r<40)noise(new V3(v[0],v[1],v[2]),r);return;}
+  return _gd(R,d);};}
 
 // ==================== THE MAIN MENU (in VR) ====================
 // A small dark room, a big old CRT on a cabinet, static on the glass. Point at the screen and pull the trigger:
