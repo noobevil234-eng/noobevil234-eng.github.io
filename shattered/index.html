@@ -35,13 +35,30 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #touch .tb{position:absolute;pointer-events:auto;width:64px;height:64px;border-radius:50%;border:1px solid #777;background:rgba(30,30,30,.55);color:#ddd;font:12px "Courier New",monospace;display:flex;align-items:center;justify-content:center}
 #stick{position:absolute;left:22px;bottom:22px;width:130px;height:130px;border-radius:50%;border:1px solid #666;background:rgba(20,20,20,.35);pointer-events:auto}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
+body.pc #title{overflow-y:auto;justify-content:safe center}
+#dpause{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.72);align-items:center;justify-content:center;color:#ddd;font:14px "Courier New",monospace;cursor:pointer}
+#dpause h2{letter-spacing:.3em;margin:0 0 6px;text-align:center}#dpause .dgo{text-align:center;color:#ffd25a;letter-spacing:.2em;margin:0 0 18px}
+#dpause td{padding:3px 12px;vertical-align:top}#dpause td:first-child{color:#ffd25a;white-space:nowrap;text-align:right}
+body.desk #cross{width:6px;height:6px;margin:-3px;background:rgba(255,255,255,.75);box-shadow:0 0 3px #000}
+body.desk .slot{width:70px;height:48px;position:relative;font-size:10px}body.desk .slot i{opacity:.35;font-style:normal}body.desk .slot b{color:#ffd25a}
+body.desk .slot .sk{position:absolute;left:3px;top:1px;font-size:9px;color:#9fd0ff}body.desk .sgap{width:10px}body.desk .slot.hand{border-color:#ffd25a}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 94 · PLAY TOGETHER</div>
-<button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">This game is VR only.<br>Open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset.</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 95 · PLAY ON PC</div>
+<button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bpc" style="display:none">PLAY ON PC (KEYBOARD + MOUSE)</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">No VR headset here. Play on this PC with keyboard and mouse, or open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset for VR.</div>
 <div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
 Left stick: move (click it to run) · Right stick: turn<br>Grip: grab / use / open doors · Left trigger: phone torch<br>Right trigger: use item · Swing your hand to stab · B: switch item · A: close notes</div></div>
+<div id="dpause" style="display:none"><div><h2>PAUSED</h2><p class="dgo">CLICK TO PLAY</p><table>
+<tr><td>Mouse</td><td>look</td></tr><tr><td>W A S D</td><td>walk (SHIFT: run, C: crouch)</td></tr>
+<tr><td>Left click</td><td>use what you hold: fire, swing, stab, torch · open a door you point at · punch</td></tr>
+<tr><td>Right click (hold)</td><td>aim a gun down its sights · reach out to press buttons</td></tr>
+<tr><td>E</td><td>pick up / use what you look at · put away what you hold</td></tr>
+<tr><td>G</td><td>throw what you hold</td></tr><tr><td>R</td><td>reload</td></tr>
+<tr><td>1 - 6</td><td>take that thing from your bag (7 8 9: weapons you carry)</td></tr>
+<tr><td>Q</td><td>phone to your left hand / clip it on your chest</td></tr><tr><td>F</td><td>phone torch</td></tr>
+<tr><td>T / B</td><td>gun light / fire mode</td></tr><tr><td>V</td><td>last message (online: talk)</td></tr>
+<tr><td>[ and ]</td><td>mouse speed</td></tr><tr><td>ESC</td><td>pause</td></tr></table></div></div>
 <div id="hud"></div><div id="cross"></div><div id="prompt"></div><div id="sms"></div><div id="stat"></div><div id="inv"></div>
 <div id="reader"><div id="rtext"></div></div>
 <div id="card"><h2 id="ctitle"></h2><div id="ctext" style="opacity:.75;max-width:520px;line-height:1.6"></div><button class="btn" id="cbtn" style="margin-top:26px"></button></div>
@@ -1054,7 +1071,7 @@ function pinStep(dt){if(!PIN.on)return;const E=PIN.E,H=E&&E.T.pin;if(!E||P.dead|
   if(!S){PIN.gap-=dt;if(PIN.gap<=0&&PIN.n<PIN_SPOTS)pinSpot();}
   else{S.t+=dt;const k=S.t/S.T;S.ring.scale.setScalar((0.09+0.17*Math.max(0,1-k))*(S.sc||1));S.dot.material.opacity=k>0.75?0.55+0.45*Math.sin(S.t*40):1;
     const wp=S.g.getWorldPosition(new V3());let hit=false;
-    if(XR_ON()){for(let i=0;i<2;i++){const g=XR.grip&&XR.grip[i];if(!g)continue;const hw=g.localToWorld(_pk.set(0,-0.01,-0.06));if(hw.distanceTo(wp)<0.13&&PIN.hs[i]>0.45){hit=true;vrHaptic(i,1,90);break;}}}   // your knuckles, a little in front of the grip
+    if(XR_ON()&&!DESK_ON){for(let i=0;i<2;i++){const g=XR.grip&&XR.grip[i];if(!g)continue;const hw=g.localToWorld(_pk.set(0,-0.01,-0.06));if(hw.distanceTo(wp)<0.13&&PIN.hs[i]>0.45){hit=true;vrHaptic(i,1,90);break;}}}   // your knuckles, a little in front of the grip
     else if(PIN.click){if(COARSE)hit=true;else{const h=playerHead(new V3()),to=wp.clone().sub(h).normalize();if(to.dot(lookDir())>0.955)hit=true;}}
     PIN.click=false;
     if(hit){pinDrop(S);PIN.hits++;E.rec=1;PIN.gap=0.22;if(ac){const t=now();nz(t,0.09,320,0.8,0.55);tone(t,95,0.14,0.22,'sine',50);}if(H&&H.hit)H.hit(E);else moan(0.8);}
@@ -2696,18 +2713,18 @@ function axqUI(on){if(AXQ.ui){camera.remove(AXQ.ui);AXQ.ui.traverse(c=>{if(c.geo
   const rg=new THREE.Group(),rm=ov(new THREE.MeshBasicMaterial({color:0xffd030,side:THREE.DoubleSide})),dm=ov(new THREE.MeshBasicMaterial({color:0xffd030,opacity:0.55,side:THREE.DoubleSide}));
   const ring=new THREE.Mesh(new THREE.RingGeometry(0.075,0.092,28),rm);ring.renderOrder=1002;rg.add(ring);const dot=new THREE.Mesh(new THREE.CircleGeometry(0.05,24),dm);dot.renderOrder=1002;rg.add(dot);rg.visible=false;scene.add(rg);AXQ.ring=rg;AXQ.rr=ring;AXQ.rd=dot;
   // the axe: in your hand (VR), or held up in front of you
-  const ax=axeMesh();if(XR_ON()&&XR.grip[AXQ.hand]){const H=HOLD.axe;ax.position.set(H.p[0],H.p[1],H.p[2]);ax.rotation.set(H.r[0],H.r[1],H.r[2]);XR.grip[AXQ.hand].add(ax);}
+  const ax=axeMesh();if(XR_ON()&&!DESK_ON&&XR.grip[AXQ.hand]){const H=HOLD.axe;ax.position.set(H.p[0],H.p[1],H.p[2]);ax.rotation.set(H.r[0],H.r[1],H.r[2]);XR.grip[AXQ.hand].add(ax);}
   else{const a=AXQ_AXE.rest;ax.position.set(a[0],a[1],a[2]);ax.rotation.set(a[3],a[4],a[5]);camera.add(ax);}AXQ.axe=ax;}
 function axqLabel(txt,col){const L=AXQ.lab;if(!L||L.txt===txt+col)return;L.txt=txt+col;const x=L.cv.getContext('2d');x.clearRect(0,0,512,140);x.fillStyle='rgba(0,0,0,0.6)';x.fillRect(0,0,512,140);
   x.fillStyle=col||'#ffd040';x.textAlign='center';x.textBaseline='middle';const ls=txt.split('\n'),Y=[[70],[46,104],[34,82,118]][Math.min(3,ls.length)-1];ls.slice(0,3).forEach((l,i)=>{x.font=i?(i>1?'22px monospace':'26px monospace'):'bold 40px monospace';x.fillText(l,256,Y[i],496);});L.tex.needsUpdate=true;}
 function axqInput(dt){const r={press:AXK.press,spot:AXK.spot,swing:false};AXK.press=0;AXK.spot=null;
-  if(XR_ON()){for(let i=0;i<2;i++){const g=XR.grip[i];if(g){const v=g.position.distanceTo(AXQ.hl[i])/Math.max(dt,1e-3);AXQ.hl[i].copy(g.position);if(v>1.9)r.swing=true;}}}
+  if(XR_ON()&&!DESK_ON){for(let i=0;i<2;i++){const g=XR.grip[i];if(g){const v=g.position.distanceTo(AXQ.hl[i])/Math.max(dt,1e-3);AXQ.hl[i].copy(g.position);if(v>1.9)r.swing=true;}}}
   else if(r.press)r.swing=true;return r;}
 // the spot in the world: from your eyes, toward him
 function axqSpot(s,out){const h=playerHead(_swV),f=AXQ.fw,o=AXQ_OFF[s];return out.copy(h).addScaledVector(f,o[2]).add(_swV2.set(-f.z*o[0],o[1],f.x*o[0]));}
 // how close the axe's haft is to a point
 function axqReach(pt){const ax=AXQ.axe;if(!ax)return 9;ax.updateWorldMatrix(true,false);const a=ax.localToWorld(_swV3.set(0,0,0.04)).clone(),b=ax.localToWorld(_swV3.set(0,0,-0.74)),ab=b.sub(a),k=clamp(pt.clone().sub(a).dot(ab)/ab.lengthSq(),0,1);return a.addScaledVector(ab,k).distanceTo(pt);}
-function axqStep(dt){if(!AXQ.on)return;const E=AXQ.E;if(!E||E.dead||P.dead||state!=='play'){axqEnd();return;}AXQ.t+=dt;AXQ.pt+=dt;const XRT=XR_ON();
+function axqStep(dt){if(!AXQ.on)return;const E=AXQ.E;if(!E||E.dead||P.dead||state!=='play'){axqEnd();return;}AXQ.t+=dt;AXQ.pt+=dt;const XRT=XR_ON()&&!DESK_ON;
   // you can't walk off; you're fighting for your life
   P.pos.copy(AXQ.pos);P.vel.set(0,0,0);if(XRT){rig.position.copy(AXQ.rig);rig.rotation.y=AXQ.rot;}else rig.position.copy(AXQ.pos);rig.updateMatrixWorld(true);
   for(const p of PROPS)if(p.gun&&p.hand>=0)p.gun.cool=Math.max(p.gun.cool,0.2);
@@ -2838,7 +2855,8 @@ if(false){const st=$('#stick');
 
 // ---------- VR ----------
 const XR={grip:[],ctrl:[],left:-1,right:-1,src:[],prev:{},snapCD:0,on:false,hands:[]};
-const XR_ON=()=>renderer.xr.isPresenting;
+let DESK_ON=false;   // playing on a PC with keyboard and mouse (see PLAYING ON A PC)
+const XR_ON=()=>renderer.xr.isPresenting||DESK_ON;
 function vrHaptic(i,v,ms){try{const s=XR.src[i];const h=s&&s.gamepad&&s.gamepad.hapticActuators&&s.gamepad.hapticActuators[0];if(h)h.pulse(v,ms);}catch(e){}}
 // Hands: palm + 3-bone fingers + thumb. Grip curls the middle/ring/pinky, the trigger curls index and thumb;
 // holding something closes the hand around it. s = +1 right hand, -1 left hand.
@@ -6258,7 +6276,7 @@ function menuDraw(x,P){vuiBack(P,'#050608');const W=P.px;
     B('new','NEW STORY');
     if(typeof CHAL!=='undefined')B('chal',beat?'CHALLENGES':'CHALLENGES (beat the story)',{dis:!beat,font:beat?'bold 34px "Courier New",monospace':'bold 24px "Courier New",monospace'});
     B('range','SHOOTING RANGE (SANDBOX)',{font:'bold 30px "Courier New",monospace'});B('online','ONLINE · VOICE CHAT');B('closet','CLOSET');
-    const e=menuEndings();vuiText(P,e.length?'ENDINGS FOUND: '+e.map(k=>k==='morning'?'MORNING':'STATIC').join(', ')+' (of 2)':'point at an option and pull the trigger',W/2,P.py-30,'22px "Courier New",monospace','#6e6e6e','center');}
+    const e=menuEndings();vuiText(P,e.length?'ENDINGS FOUND: '+e.map(k=>k==='morning'?'MORNING':'STATIC').join(', ')+' (of 2)':(DESK_ON?'point at an option and click':'point at an option and pull the trigger'),W/2,P.py-30,'22px "Courier New",monospace','#6e6e6e','center');}
   else if(MENU.scr==='closet'){x.fillStyle='#050608';x.fillRect(0,0,W,P.py);vuiBack(P,'#050608');closetDraw(x,P);}
   else if(MENU.scr!=='confirm'&&typeof menuDrawMore==='function')menuDrawMore(x,P);
   else if(MENU.scr==='confirm'){vuiWrap(P,'Start a new story? The tape you recorded ('+(menuSaveLine()||'')+') will be erased.',bx,280,bw,44,'bold 32px "Courier New",monospace','#e0c8c0');
@@ -8540,6 +8558,223 @@ $('#bvr').onclick=()=>startGame(true);
 let vrPending=false;
 async function enterVR(){if(vrPending||renderer.xr.isPresenting)return;vrPending=true;setTimeout(()=>vrPending=false,2400);try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);
   camera.position.set(0,0,0);XR.on=true;try{if(renderer.xr.setFoveation)renderer.xr.setFoveation(1);const bl=s.renderState&&s.renderState.baseLayer;if(bl&&'fixedFoveation' in bl)bl.fixedFoveation=1;}catch(e){}const wake=()=>{try{ac&&ac.resume();}catch(_){}};s.addEventListener('selectstart',wake);s.addEventListener('squeezestart',wake);s.addEventListener('end',()=>{XR.on=false;if(state==='play'||state==='dead'||state==='menu'){location.reload();}});setTimeout(attachWatch,500);}catch(e){showErr('VR could not start: '+e.message);}}
+
+// ==================== PLAYING ON A PC: keyboard and mouse, no headset ====================
+// The game is built for two hands, so on a PC the hands are still there: they float in front of you, the right one points
+// where the mouse aims, and the keys stand in for the controllers' buttons. Doors, guns, the bag, the keypads, the
+// monsters and the menus all run through the same code as in VR. On a headset none of this runs (DESK_ON stays false).
+//   mouse: look · W A S D: walk · SHIFT: run · C: crouch · LEFT CLICK: use / fire / swing / open a door you point at
+//   RIGHT CLICK (hold): aim a gun down its sights, or reach out with your hand (press keypad buttons, the light switch)
+//   E: pick up what you look at, or put away what you hold (guns and big weapons on your body, the rest in the bag)
+//   G: throw what you hold · R: reload · Q: phone to your left hand / clip it on your chest · F: torch
+//   1-6: take that thing out of your bag · 7 8 9: take a weapon you carry on your body · T: gun light · B: fire mode
+//   V: read your last message (online: talk) · X: use what's in your left hand · ESC: pause
+const DESK={keys:{},lmb:false,rmb:false,lmbT:0,pitch:0,dyaw:0,dpitch:0,crouch:false,eye:1.62,sens:0.0022,locked:false,
+  sw:[null,null],hp:[null,null],ads:null,aim:new V3(),aimT:30,q:[],hudT:0,hover:null,hoverT:0,started:false,noPause:false};
+try{const s=+localStorage.getItem('shattered_desk_sens');if(s>0.0003&&s<0.02)DESK.sens=s;}catch(_){}
+const DH={rest:[new V3(-0.21,-0.31,-0.33),new V3(0.2,-0.27,-0.36)],gun:new V3(0.14,-0.18,-0.42),ads:new V3(0.0,-0.1,-0.3),reach:new V3(0.02,-0.05,-0.5),
+  phone:new V3(-0.17,-0.21,-0.36),inj:new V3(-0.06,-0.25,-0.38),long:new V3(0.16,-0.24,-0.3)};
+const _dRay=new THREE.Raycaster(),_dQ=new THREE.Quaternion(),_dQ2=new THREE.Quaternion(),_dRQ=new THREE.Quaternion(),_dM=new THREE.Matrix4(),_dE=new THREE.Euler(),_dV=new V3(),_dV2=new V3(),_dUp=new V3();
+function deskPad(){return {buttons:Array.from({length:7},()=>({pressed:false,touched:false,value:0})),axes:[0,0,0,0],hapticActuators:[]};}
+function deskBtn(g,k,v){const b=g.buttons[k];b.pressed=!!v;b.touched=!!v;b.value=v?1:0;}
+const DESK_LONG={rifle:1,shotgun:1,pipegun:1,hammer:1,axe:1,spear:1,pipe:1};
+const deskStab=p=>p&&(p.id==='knife'||p.id==='spear'),deskMelee=p=>p&&!!MELEE[p.id];
+// ----- turning it on -----
+function deskStart(){if(DESK_ON)return;DESK_ON=true;XR.left=0;XR.right=1;
+  XR.src=[{handedness:'left',gamepad:deskPad()},{handedness:'right',gamepad:deskPad()}];
+  for(const L of [XR.grip,XR.ctrl])for(const g of L){g.matrixAutoUpdate=true;g.visible=true;}
+  camera.position.set(0,DESK.eye,0);camera.rotation.set(0,0,0,'YXZ');attachWatch();document.body.classList.add('desk');deskHelp(false);}
+function deskPlay(){deskStart();audioInit();try{ac.resume();}catch(_){}$('#title').style.display='none';menuOpen();deskLock();}
+function deskLock(){const c=$('#c');if(document.pointerLockElement===c)return;try{const r=c.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(_){}}
+function deskHelp(show){const d=$('#dpause');if(d)d.style.display=show?'flex':'none';}
+document.addEventListener('pointerlockchange',()=>{DESK.locked=document.pointerLockElement===$('#c');if(DESK_ON){deskHelp(!DESK.locked&&!DESK.noPause);if(!DESK.locked){DESK.lmb=DESK.rmb=false;for(const k in DESK.keys)DESK.keys[k]=false;}}});
+addEventListener('mousemove',e=>{if(!DESK_ON||!DESK.locked)return;DESK.dyaw+=e.movementX||0;DESK.dpitch+=e.movementY||0;});
+addEventListener('mousedown',e=>{if(!DESK_ON)return;if(!DESK.locked){if(!DESK.noPause){deskLock();return;}}
+  if(e.button===0){DESK.lmb=true;DESK.q.push('click');if(PIN.on)PIN.click=true;}if(e.button===2)DESK.rmb=true;});
+addEventListener('mouseup',e=>{if(!DESK_ON)return;if(e.button===0)DESK.lmb=false;if(e.button===2)DESK.rmb=false;});
+addEventListener('contextmenu',e=>{if(DESK_ON)e.preventDefault();});
+addEventListener('keydown',e=>{if(!DESK_ON)return;if(['Tab','Space','KeyB','KeyC'].includes(e.code)||(e.ctrlKey&&/^Key[WSD]$/.test(e.code)))e.preventDefault();
+  if(e.repeat){DESK.keys[e.code]=true;return;}DESK.keys[e.code]=true;
+  const a={KeyE:'grab',KeyG:'throw',KeyR:'reload',KeyQ:'phone'}[e.code];if(a)DESK.q.push(a);
+  if(e.code==='KeyC')DESK.crouch=!DESK.crouch;
+  if(/^Digit[1-9]$/.test(e.code))DESK.q.push('slot'+e.code.slice(5));
+  if(e.code==='BracketLeft'||e.code==='BracketRight'){DESK.sens=clamp(DESK.sens*(e.code==='BracketRight'?1.15:1/1.15),0.0004,0.015);try{localStorage.setItem('shattered_desk_sens',DESK.sens.toFixed(5));}catch(_){}sms('','Mouse speed '+Math.round(DESK.sens/0.0022*100)+'%',true);}});
+addEventListener('keyup',e=>{if(DESK_ON)DESK.keys[e.code]=false;});
+addEventListener('blur',()=>{if(!DESK_ON)return;DESK.lmb=DESK.rmb=false;for(const k in DESK.keys)DESK.keys[k]=false;});
+// the controllers' words in the game's own messages, put into keys
+function deskWords(s){if(!DESK_ON||typeof s!=='string')return s;
+  return s.replace(/\(A to close\)/g,'(click to close)').replace(/A to close/g,'click to close').replace(/Pull the trigger/g,'Click').replace(/pull the trigger/g,'click')
+    .replace(/[Hh]old the trigger/g,m=>m[0]==='H'?'Hold the left mouse button':'hold the left mouse button').replace(/the trigger/g,'left click');}
+{const _vt=vrToast;vrToast=function(text,secs){if(DESK_ON&&DESK.inSms)return;return _vt(deskWords(text),secs);};}   // (a text shows on the screen as it is: no second copy in front of you)
+{const _sc=showCard;showCard=function(t,s,lines,secs){return _sc(t,deskWords(s),Array.isArray(lines)?lines.map(deskWords):lines,secs);};}
+{const _sm=sms;sms=function(from,text,sys){DESK.inSms=true;try{return _sm(from,deskWords(text),sys);}finally{DESK.inSms=false;}};}
+// what each thing says the first time you hold it, on a PC
+const DESK_TIPS={pistol:'PISTOL. Left click fires, hold right click to aim down the sights. R reloads. T: its light. E puts it in your holster, G throws it.',
+  rifle:'RIFLE. Left click fires (B: single shots or 3-round bursts). Hold right click to aim through the sight. R reloads. T: its light. E slings it on your back.',
+  shotgun:'SHOTGUN. Left click fires. R works the pump (and loads shells if you carry a box). E slings it on your back.',
+  pipesmg:'PIPE SMG. Hold left click for full auto. R reloads. E puts it in your holster.',
+  axe:'FIRE AXE. Left click swings it. E puts it on your back. When he comes at you, block with W A S D or the arrow keys, then click to swing.',
+  hammer:'SLEDGEHAMMER. Left click swings it. E puts it on your back.',hatchet:'HATCHET. Left click swings it, G throws it. E hangs it on your belt.',
+  knife:'KNIFE. Left click stabs. G throws it. E puts it in your bag.',spear:'SPEAR. Left click thrusts. E puts it on your back.',
+  morphine:'MORPHINE. Click once to take the cap off, then hold left click to push it into your arm.',
+  phone:'PHONE. F (or a click while you hold it) is the torch. Q moves it to your left hand or clips it on your chest.',
+  battery:'BATTERY. Hold your phone in your left hand (Q), then click to charge it.',tape:'TAPE. Look at a tape recorder and press E to save.'};
+{const _h=holdProp;holdProp=function(p,i){const first=DESK_ON&&p&&DESK_TIPS[p.id]&&!GTIPS['d_'+p.id];if(first){GTIPS['d_'+p.id]=true;GTIPS[p.id]=true;}
+  _h(p,i);if(first)vrToast(DESK_TIPS[p.id],8);};}
+// ----- every frame: where you look, the two hands, the buttons -----
+function deskSetGrip(o,wp,q){o.position.copy(wp);rig.worldToLocal(o.position);rig.getWorldQuaternion(_dRQ);o.quaternion.copy(_dRQ.invert().multiply(q));o.updateMatrixWorld(true);}
+function deskLook(o,from,to,up){_dM.lookAt(from,to,up);return o.setFromRotationMatrix(_dM);}
+// a swing, a stab, a punch or a throw: where the hand is (camera space) and how it's turned, through time
+function deskSwingPose(sw,i,dt){sw.t+=dt;const t=sw.t,R=DH.rest[i],ease=k=>k*k*(3-2*k),L=(a,b,k)=>a.clone().lerp(b,ease(clamp(k,0,1))),LE=(a,b,k)=>a.map((v,j)=>v+(b[j]-v)*ease(clamp(k,0,1)));
+  if(sw.type==='melee'){const W=new V3(0.3,0.12,-0.2),S=new V3(-0.12,-0.28,-0.72),eR=[-0.25,0,0],eW=[1.35,-0.45,0.25],eS=[-0.95,0.55,-0.2];
+    if(t<0.26)return {p:L(R,W,t/0.26),e:LE(eR,eW,t/0.26),on:true};if(t<0.46)return {p:L(W,S,(t-0.26)/0.2),e:LE(eW,eS,(t-0.26)/0.2),on:true};
+    return {p:L(S,R,(t-0.46)/0.24),e:LE(eS,eR,(t-0.46)/0.24),on:t<0.7};}
+  if(sw.type==='stab'||sw.type==='punch'){const B=new V3(0.17,-0.2,-0.22),F=new V3(0.05,-0.09,sw.type==='punch'?-0.75:-0.9);
+    if(t<0.1)return {p:L(R,B,t/0.1),aim:true,on:true};if(t<0.2)return {p:L(B,F,(t-0.1)/0.1),aim:true,on:true};if(t<0.3)return {p:F.clone(),aim:true,on:true};return {p:L(F,R,(t-0.3)/0.18),aim:true,on:t<0.48};}
+  if(sw.type==='throw'){const B=new V3(0.26,0.06,-0.12),F=new V3(0.08,-0.02,-0.62);if(!sw.gone&&t>=0.21){sw.gone=true;sw.release=true;}if(t<0.16)return {p:L(R,B,t/0.16),aim:true,on:true};
+    if(t<0.24)return {p:L(B,F,(t-0.16)/0.08),aim:true,on:true};return {p:L(F,R,(t-0.24)/0.2),aim:true,on:t<0.44};}
+  return {p:R.clone(),on:false};}
+// turns a held thing so that one of its own directions points along a world direction
+function deskPointHeld(i,q,axisLocal,dirW){const p=XR.held[i];if(!p)return q;p.m.updateWorldMatrix(true,false);const wa=axisLocal.clone().transformDirection(p.m.matrixWorld),gq=XR.grip[i].getWorldQuaternion(new THREE.Quaternion()).invert();
+  const ax=wa.applyQuaternion(gq).applyQuaternion(q).normalize();return new THREE.Quaternion().setFromUnitVectors(ax,dirW.clone().normalize()).multiply(q);}
+function deskHands(dt){camera.updateMatrixWorld(true);const o=camera.getWorldPosition(new V3()),f=lookDir(),camQ=camera.getWorldQuaternion(new THREE.Quaternion());_dUp.set(0,1,0).applyQuaternion(camQ);
+  // what's under the crosshair, and how far
+  {let d=30;try{const w=rayWalls(o,f,30);if(w&&w.t>0)d=w.t;const e=rayEnemy(o,f,d);if(e)d=e.t;
+      const ms=[];for(const P of VUI.P)if(vuiShown(P))ms.push(P.m);for(const D of DOORS)ms.push(D.panel);_dRay.set(o,f);_dRay.far=d;const h=_dRay.intersectObjects(ms,false)[0];if(h)d=h.distance;}catch(_){}
+    DESK.aimD=clamp(d,0.45,30);}
+  DESK.aim.copy(o).addScaledVector(f,Math.max(DESK.aimD,1.25));   // (never nearer than arm's length: a hand that's past the point would turn round to aim back at it)
+  for(let i=0;i<2;i++){const g=XR.grip[i],c=XR.ctrl[i];if(!g)continue;const p=XR.held[i];let tp,eul=null,aimHand=i===1,hard=false;
+    const sw=DESK.sw[i];let swr=null;
+    if(sw){swr=deskSwingPose(sw,i,dt);tp=swr.p;eul=swr.e||null;aimHand=!!swr.aim;hard=true;if(!swr.on)DESK.sw[i]=null;}
+    else if(i===1){if(p&&p.gun){if(DESK.rmb){DESK.ads=DESK.ads||DH.ads.clone();tp=DESK.ads;}else tp=DH.gun;}
+      else if(p&&p.id==='battery'&&DESK.lmb&&DESK.hp[0]){tp=DESK.hp[0].clone().add(_dV.set(0.06,0.02,0));hard=true;}
+      else if(DESK.rmb)tp=DH.reach;else if(p&&DESK_LONG[p.id])tp=DH.long;else tp=DH.rest[1];}
+    else{const r=XR.held[1];tp=r&&r.id==='morphine'&&DESK.lmb&&!r.m.userData.capOn?DH.inj:p&&p.id==='phone'?DH.phone:DH.rest[0];aimHand=!!(p&&p.id==='phone');}
+    if(!DESK.hp[i])DESK.hp[i]=tp.clone();if(hard)DESK.hp[i].copy(tp);else DESK.hp[i].lerp(tp,1-Math.exp(-dt*14));
+    const wp=camera.localToWorld(DESK.hp[i].clone());let q;
+    if(eul)q=camQ.clone().multiply(_dQ.setFromEuler(_dE.set(eul[0],eul[1],eul[2],'YXZ')));
+    else if(aimHand)q=deskLook(new THREE.Quaternion(),wp,DESK.aim,_dUp);
+    else q=camQ.clone().multiply(_dQ.setFromEuler(_dE.set(i===0?-0.3:-0.2,i===0?0.25:-0.1,i===0?0.35:0,'YXZ')));
+    // a knife or a spear points its blade where you stab
+    if(swr&&(sw.type==='stab')&&deskStab(p)){const tip=p.id==='knife'&&typeof KTIP!=='undefined'?KTIP.clone().sub(KBASE):new V3(0,0,-1);q=deskPointHeld(i,q,tip,f.clone());}
+    deskSetGrip(g,wp,q);
+    // the pointing ray (menus, doors, guns, pulling things to you): from the hand to the crosshair
+    if(c){const cq=i===1||aimHand?deskLook(new THREE.Quaternion(),wp,DESK.aim,_dUp):deskLook(new THREE.Quaternion(),wp,wp.clone().addScaledVector(_dUp,-1).addScaledVector(f,0.2),f);deskSetGrip(c,wp,cq);}}   // (the left hand points at the floor, out of the way)
+  // aiming down the sights: the sight comes to your eye
+  const pr=XR.held[1];if(pr&&pr.gun&&DESK.rmb&&!DESK.sw[1]&&DESK.ads){pr.m.updateWorldMatrix(true,false);const D=pr.gun.def,sp=D.sight?D.sight.clone():new V3(0,D.muzzle.y+0.01,0.0);
+    const want=o.clone().addScaledVector(f,D.sight?0.2:0.36),cur=pr.m.localToWorld(sp);const dl=camera.worldToLocal(want.clone()).sub(camera.worldToLocal(cur.clone()));DESK.ads.addScaledVector(dl,0.35);DESK.ads.clampLength(0,0.6);}
+  else if(!DESK.rmb)DESK.ads=null;
+  // morphine: the needle goes to your left forearm while you hold the button
+  const pm=XR.held[1];if(pm&&pm.id==='morphine'&&DESK.lmb&&!pm.m.userData.capOn&&typeof foreG==='function'){const G=foreG(0);if(G){const fl=XR.hands[0].userData.foreLen||0.25,mid=G.localToWorld(new V3(0,0,fl*0.5)),n=o.clone().sub(mid).normalize();
+      for(let k=0;k<2;k++){pm.m.updateWorldMatrix(true,false);const tip=pm.m.localToWorld(new V3(0,0,SY_TIP)),want=mid.clone().addScaledVector(n,0.028);const g=XR.grip[1],w=g.getWorldPosition(new V3()).add(want.sub(tip));deskSetGrip(g,w,g.getWorldQuaternion(new THREE.Quaternion()));}
+      DESK.hp[1].copy(camera.worldToLocal(XR.grip[1].getWorldPosition(new V3())));}}}
+function deskPads(){const K=DESK.keys,Lg=XR.src[0].gamepad,Rg=XR.src[1].gamepad;
+  Lg.axes[2]=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0);Lg.axes[3]=(K.KeyS||K.ArrowDown?1:0)-(K.KeyW||K.ArrowUp?1:0);if(AXQ.on||PIN.on){Lg.axes[2]=Lg.axes[3]=0;}
+  const pr=XR.held[1],swinging=!!DESK.sw[1];
+  // the trigger: guns, the phone, morphine, the menus and doors; a melee weapon swings instead
+  deskBtn(Rg,0,DESK.lmb&&!(swinging&&!(pr&&pr.gun))&&!(deskMelee(pr)||deskStab(pr)));
+  deskBtn(Rg,5,K.KeyT);deskBtn(Lg,5,K.KeyV);deskBtn(Rg,3,K.KeyB);deskBtn(Lg,0,K.KeyX);
+  P.runT=!!(K.ShiftLeft||K.ShiftRight);}
+function deskPre(dt){if(DESK.dyaw){snapTurn(-DESK.dyaw*DESK.sens);DESK.dyaw=0;}DESK.pitch=clamp(DESK.pitch-DESK.dpitch*DESK.sens,-1.45,1.45);DESK.dpitch=0;
+  DESK.eye+=((DESK.crouch?1.0:1.62)-DESK.eye)*Math.min(1,dt*10);camera.position.set(0,DESK.eye,0);camera.rotation.set(DESK.pitch,0,0,'YXZ');rig.updateMatrixWorld(true);
+  deskPads();deskHands(dt);}
+// ----- what's under the crosshair that E would take or use -----
+function deskRayDist(p,o,f){const v=p.clone().sub(o),t=v.dot(f);if(t<0)return null;return {t,off:v.addScaledVector(f,-t).length()};}
+function deskPick(){const o=playerHead(new V3()),f=lookDir();let best=null,bs=9;const take=(kind,obj,pos,r,label)=>{const h=deskRayDist(pos,o,f);if(!h||h.t>2.3)return;const lim=Math.max(0.09,r)+h.t*0.035;if(h.off>lim)return;
+    const sc=h.off/lim+h.t*0.15;if(sc<bs&&los(o,pos.clone().addScaledVector(f,-0.12))){bs=sc;best={kind,obj,pos:pos.clone(),label};}};
+  for(const p of PROPS){if(p.hand>=0||p.slot>=0||p.chest||p.holster||p.sling||p.back||p.belt||p.flying||!p.m.visible)continue;if(p.m.parent!==scene&&p.m.parent!==LVL&&!p.stuckIn)continue;
+    take('prop',p,p.m.getWorldPosition(new V3()),0.12,p.label||p.id);}
+  for(const it of INTER){if(it.door)continue;take(it.poke?'poke':'inter',it,it.pos,Math.min(0.3,(it.r||0.2)*0.6),it.label||'use');}
+  for(const b of KP.btns)take('key',b,b.m.getWorldPosition(new V3()),0.025,'press '+b.k);
+  for(const E of ENEMIES){const R=E.rag;if(!E.dead||!R||R.gone)continue;R.P.forEach((q,k)=>take('body',{E,k},q.p,0.1,'drag the body'));}
+  return best;}
+function deskLabel(b){if(!b)return '';if(b.kind==='prop')return 'E: take '+String(b.label).toLowerCase();if(b.kind==='body')return 'E: drag the body';if(b.kind==='key')return 'E: '+b.label;return 'E: '+String(b.label||'use').toLowerCase();}
+// ----- the actions (run in the middle of the game's own input step, so they act like a real grab or let-go) -----
+function deskMoveGrip(i,wp){const g=XR.grip[i];deskSetGrip(g,wp,g.getWorldQuaternion(new THREE.Quaternion()));const c=XR.ctrl[i];if(c)deskSetGrip(c,wp,c.getWorldQuaternion(new THREE.Quaternion()));}
+function deskBringHeld(i,wp){const p=XR.held[i];if(!p)return deskMoveGrip(i,wp);p.m.updateWorldMatrix(true,false);const cur=p.m.getWorldPosition(new V3()),g=XR.grip[i].getWorldPosition(new V3());deskMoveGrip(i,g.add(wp.clone().sub(cur)));}
+function deskLHip(){const B=BODY;if(!B.on||!B.hips)return null;const k=B.k||1;return toWorld(B.hips.position.clone().addScaledVector(B.r,-0.2*k).addScaledVector(new V3(0,1,0),-0.05*k));}
+function deskWorn(){const at=p=>p.holster?0:p.belt?1:p.sling?2:3;return PROPS.filter(p=>p.hand<0&&p.slot<0&&(p.holster||p.sling||p.back||p.belt)).sort((a,b)=>at(a)-at(b)).slice(0,3);}
+function deskFreeSlot(){return SLOTS.findIndex(s=>!s.prop);}
+// put away what the hand holds: a gun or a big weapon onto your body (if its place is free), anything else into the bag
+function deskPutAway(i,slot){const p=XR.held[i];if(!p)return true;
+  if(p.id==='phone'&&i===1){deskPhone();return true;}
+  const weapon=(p.gun||MELEE[p.id]||p.id==='spear')&&p.id!=='knife';
+  if(weapon&&slot==null){const hipOne=p.id==='pistol'||p.id==='hatchet'||p.id==='pipesmg',hip=p.id==='hatchet'?deskLHip():HOLSTER.w;
+    const busy=PROPS.some(q=>q!==p&&(hipOne?(p.id==='hatchet'?q.belt:q.holster):(p.gun?q.sling:q.back)));
+    if(!busy&&BODY.on&&hip){holsterStep();deskMoveGrip(i,(hipOne?hip:HOLSTER.slingW).clone());const bo=BAG.open.clone();BAG.open.set(0,-1e6,0);try{handRelease(i);}finally{BAG.open.copy(bo);}   // (the bag hangs at your hip too: not into it)
+
+      if(p.holster||p.sling||p.back||p.belt)return true;
+      if(!XR.held[i]&&PROPS.includes(p)&&p.slot<0)holdProp(p,i);else if(XR.held[i]!==p)return true;}}
+  const k=slot!=null?slot:deskFreeSlot();if(k<0){vrToast('The bag is full. G throws it away, or swap with 1-6.',3);return false;}
+  const blocker=[];SLOTS.forEach((s,j)=>{if(j!==k&&!s.prop){s.prop={id:'_hold'};blocker.push(j);}});   // so it lands in this box
+  try{deskBringHeld(i,BAG.open.clone());handRelease(i);}finally{for(const j of blocker)if(SLOTS[j].prop&&SLOTS[j].prop.id==='_hold')SLOTS[j].prop=null;}
+  if(XR.held[i]===p){vrToast('That won\'t go in the bag.',2);return false;}return true;}
+function deskGrab(){const i=1;
+  if(XR.body&&XR.body[i]){handRelease(i);return;}if(DOORS.some(D=>D.grab===i)){handRelease(i);return;}
+  const held=XR.held[i];
+  // a tape in your hand and the recorder in front of you: in it goes
+  if(held&&held.id==='tape'&&REC.pos&&REC.pos.distanceTo(playerHead(new V3()))<2.4){deskBringHeld(i,REC.pos.clone());return;}
+  if(held){deskPutAway(i);return;}
+  const b=deskPick();if(!b){const D=doorFor(i);if(D)triggerDoor(D,i);return;}
+  if(b.kind==='poke'){b.obj.act();return;}if(b.kind==='key'){kpPress(b.obj.k);return;}
+  if(b.kind==='inter'){b.obj.act();if(b.obj.once){const k=INTER.indexOf(b.obj);if(k>=0)INTER.splice(k,1);}return;}
+  if(b.kind==='body'){deskMoveGrip(i,b.pos);handGrab(i);return;}
+  if(b.kind==='prop'){deskMoveGrip(i,b.pos);handGrab(i);if(XR.held[i]!==b.obj&&!XR.held[i]&&PROPS.includes(b.obj))holdProp(b.obj,i);}}
+function deskThrow(){const i=1;if(!XR.held[i]||DESK.sw[i])return;DESK.sw[i]={type:'throw',t:0};}
+function deskThrowGo(i){const p=XR.held[i];if(!p)return;const f=lookDir();XR.hv[i].copy(f).multiplyScalar(p.id==='knife'||p.id==='hatchet'?11:8).add(_dV.set(0,1.2,0));
+  // let go away from where things are carried on your body, so it flies
+  handRelease(i);}
+function deskPhone(){const ph=PROPS.find(q=>q.id==='phone'&&(q.hand>=0||q.chest));if(!ph){vrToast('You don\'t have a phone yet.',2);return;}
+  if(ph.hand===1){XR.held[1]=null;ph.hand=-1;if(XR.held[0])deskPutAway(0);holdProp(ph,0);return;}
+  if(ph.hand===0){XR.held[0]=null;ph.hand=-1;dockPhone(ph);return;}
+  if(ph.chest){if(XR.held[0])deskPutAway(0);holdProp(ph,0);}}
+function deskSlot(n){const i=1,cur=XR.held[i];let want=null,k=-1;
+  if(n<=6){k=n-1;want=SLOTS[k]&&SLOTS[k].prop;if(!want){if(cur)deskPutAway(i,k);return;}}else{want=deskWorn()[n-7];if(!want)return;}
+  if(cur===want)return;
+  if(cur){if(k>=0&&deskFreeSlot()<0&&!((cur.gun||MELEE[cur.id]||cur.id==='spear')&&cur.id!=='knife')){SLOTS[k].prop=null;want.slot=-1;if(!deskPutAway(i,k)){SLOTS[k].prop=want;want.slot=k;return;}}
+    else if(!deskPutAway(i)){return;}}
+  if(XR.held[i])return;holdProp(want,i);}
+function deskReload(){const i=1,p=XR.held[i];if(!p||!p.gun){vrToast('Nothing to reload.',1.5);return;}const G=p.gun,D=G.def;
+  if(D.kind==='s'){const box=[XR.held[0],...SLOTS.map(s=>s.prop)].find(q=>q&&q.id==='shells'&&(q.ammo==null?MAGCAP.shells:q.ammo)>0);
+    if(p.id!=='pipegun'&&box&&G.mag&&G.mag.ammo<D.cap){let left=box.ammo==null?MAGCAP.shells:box.ammo,add=Math.min(D.cap-G.mag.ammo,left);left-=add;gunSetMag(p,G.mag.ammo+add);magAmmo(box,left);if(left<=0){if(box.hand>=0)XR.held[box.hand]=null;consumeProp(box);}tone(now(),1500,0.03,0.1,'square');}
+    if(p.id==='pipegun'){vrToast('The pipe shotgun loads one shell at a time by hand: it can\'t be reloaded on a PC yet.',4);return;}
+    if(!G.racked){G.racked=true;pumpSnd(true);if(G.ch){G.ch=false;ejectCasing(p,true);}}setTimeout(()=>{if(p.gun&&p.gun.racked){rackRelease(p);pumpSnd(false);}},180);return;}
+  const id=D.magId||(D.kind==='p'?'pmag':'rmag');
+  if(G.mag&&G.mag.ammo>=D.cap&&G.ch){vrToast('It\'s full.',1.2);return;}
+  if(G.mag)dropMag(p,i);
+  // a magazine from your bag if you've got one that fits, or from the pouches on your chest (there's always another)
+  const bagMag=SLOTS.map(s=>s.prop).find(q=>q&&q.id===id&&(q.ammo==null?MAGCAP[id]:q.ammo)>0);let a=MAGCAP[id]||D.cap;
+  if(bagMag){a=bagMag.ammo==null?MAGCAP[id]:bagMag.ammo;consumeProp(bagMag);}
+  setTimeout(()=>{if(!PROPS.includes(p)||!p.gun||p.gun.mag)return;gunSetMag(p,a);magSnd(true,D.kind==='r');
+    if(!p.gun.ch){setTimeout(()=>{if(!p.gun||p.gun.ch)return;p.gun.racked=true;rackSnd(true,D.kind==='r');setTimeout(()=>{if(p.gun)rackRelease(p);},120);},220);}},350);}
+function deskClick(){const i=1,p=XR.held[i];if(DESK.sw[i]||AXQ.on||PIN.on)return;
+  if(deskMelee(p)){DESK.sw[i]={type:'melee',t:0};return;}if(deskStab(p)){DESK.sw[i]={type:'stab',t:0};return;}
+  if(!p&&state==='play'&&!doorFor(i)&&!readerOpen)DESK.sw[i]={type:'punch',t:0};}
+function deskAfter(dt){const q=DESK.q.splice(0);if(readerOpen){if(q.length)closeReader();return;}
+  for(const a of q){try{if(a==='grab')deskGrab();else if(a==='throw')deskThrow();else if(a==='reload')deskReload();else if(a==='phone')deskPhone();else if(a==='click')deskClick();else if(a.startsWith('slot'))deskSlot(+a.slice(4));}catch(e){showErr(e);}}
+  for(let i=0;i<2;i++){const sw=DESK.sw[i];if(sw&&sw.release){sw.release=false;deskThrowGo(i);}}}
+{const _uh=useHeld;useHeld=function(i){const p=XR.held[i];if(DESK_ON&&p&&p.id==='morphine'&&!p.m.userData.capOn)return;return _uh(i);};}   // (on a PC holding the button does the injecting)
+{const _xi=xrInput;xrInput=function(dt){const r=_xi(dt);if(DESK_ON)deskAfter(dt);return r;};}
+// ----- the bar along the bottom: what's in the bag, what you carry, what's in your hand -----
+const DESK_NM={pmag:'PISTOL MAG',rmag:'RIFLE MAG',smag:'SMG MAG',pipesmg:'PIPE SMG',pipegun:'PIPE GUN',pipebarrel:'FRONT PIPE',shell1:'SHELL',shells:'SHELLS'};
+function deskName(p){return p?(DESK_NM[p.id]||String(p.label||p.id)).toUpperCase().slice(0,12):'';}
+function deskAmmo(p){if(!p)return '';if(p.gun)return (p.gun.mag?p.gun.mag.ammo:0)+(p.gun.ch?'+1':'');if(p.ammo!=null)return p.ammo+'';return '';}
+function deskHud(){const el=$('#inv');if(!el)return;if(!DESK_ON||state!=='play'){if(el.dataset.d){el.innerHTML='';el.dataset.d='';}return;}
+  const cell=(k,p,sel)=>'<div class="slot'+(sel?' sel':'')+'"><span class="sk">'+k+'</span>'+(p?deskName(p)+(deskAmmo(p)?'<br><b>'+deskAmmo(p)+'</b>':''):'<i>empty</i>')+'</div>';
+  let h='';SLOTS.forEach((s,k)=>{h+=cell(k+1,s.prop,false);});const w=deskWorn();if(w.length){h+='<div class="sgap"></div>';w.forEach((p,j)=>{h+=cell(j+7,p,false);});}
+  const r=XR.held[1];h+='<div class="sgap"></div><div class="slot sel hand"><span class="sk">HAND</span>'+(r?deskName(r)+(deskAmmo(r)?'<br><b>'+deskAmmo(r)+'</b>':''):'<i>empty</i>')+'</div>';
+  if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;}el.dataset.d='1';}
+// ----- the frame: paused while the mouse is free, then the PC's own steps around the game's -----
+{const _fr=frame;frame=function(){if(!DESK_ON)return _fr();
+  if(!DESK.locked&&!DESK.noPause&&(state==='play'||state==='menu')){clock.getDelta();DESK.lastT=performance.now();renderer.render(scene,camera);return;}
+  const tn=performance.now(),dt=Math.min(0.05,Math.max(0,(tn-(DESK.lastT||tn))/1000));DESK.lastT=tn;deskPre(dt);_fr();if(state!=='play')DESK.q.length=0;
+  if((DESK.hudT-=dt)<=0){DESK.hudT=0.15;deskHud();if(state==='play'&&!readerOpen){const r=XR.held[1];let t='';
+      if(!r&&!(XR.body&&XR.body[1])){DESK.hover=deskPick();t=deskLabel(DESK.hover);if(!t&&doorFor(1))t='CLICK: open or close the door';}
+      else if(r&&r.id==='tape'&&REC.pos&&REC.pos.distanceTo(playerHead(new V3()))<2.4)t='E: put the tape in the recorder (save)';
+      $('#prompt').textContent=t;}else $('#prompt').textContent='';}};}
+// ----- the title screen: a button for it -----
+{const b=$('#bpc');if(b){b.onclick=deskPlay;if(!ON_QUEST){b.style.display='';document.body.classList.add('pc');}}}
+if(/[?&]pc=1\b/.test(location.search)&&!ON_QUEST)setTimeout(()=>{const t=$('#title');if(t&&t.style.display!=='none')$('#bpc').style.display='';},50);
 
 // ---------- film grain ----------
 
