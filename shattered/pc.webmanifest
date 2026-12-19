@@ -1,0 +1,17 @@
+{
+  "id": "/shattered/?app=pc",
+  "name": "Shattered Static",
+  "short_name": "Shattered Static",
+  "description": "A horror game. Play it with keyboard and mouse on a Chromebook or a computer.",
+  "start_url": "/shattered/?app=pc",
+  "scope": "/shattered/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

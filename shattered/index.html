@@ -1,5 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<script>// On a Chromebook or another computer (not the headset, not a phone), Chrome installs the PC version: its own app,
+// which opens straight into keyboard-and-mouse play. The headset and phones keep the VR app's manifest.
+(function(){try{var ua=navigator.userAgent;if(!/OculusBrowser|Quest|Horizon/i.test(ua)&&(/CrOS/.test(ua)||matchMedia('(any-pointer:fine)').matches)){var l=document.querySelector('link[rel=manifest]');if(l)l.href='pc.webmanifest';}}catch(_){}
+  window.SS_BIP=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.SS_BIP=e;try{dispatchEvent(new Event('ss-bip'));}catch(_){}});})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Shattered Static</title>
 <meta name="theme-color" content="#000000">
@@ -36,6 +40,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #stick{position:absolute;left:22px;bottom:22px;width:130px;height:130px;border-radius:50%;border:1px solid #666;background:rgba(20,20,20,.35);pointer-events:auto}
 #knob{position:absolute;left:43px;top:43px;width:44px;height:44px;border-radius:50%;background:rgba(200,200,200,.35)}
 body.pc #title{overflow-y:auto;justify-content:safe center}
+body.pcapp #vrhelp,body.pcapp #novr,body.pcapp #note .vrkeys,body.pcapp #bvr,body.pcapp #bcont,body.pcapp #bmic{display:none!important}
+#pchelp{display:none;max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px}body.pcapp #pchelp{display:block}
+#instmsg{max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8}
 #dpause{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.72);align-items:center;justify-content:center;color:#ddd;font:14px "Courier New",monospace;cursor:pointer}
 #dpause h2{letter-spacing:.3em;margin:0 0 6px;text-align:center}#dpause .dgo{text-align:center;color:#ffd25a;letter-spacing:.2em;margin:0 0 18px}
 #dpause td{padding:3px 12px;vertical-align:top}#dpause td:first-child{color:#ffd25a;white-space:nowrap;text-align:right}
@@ -44,21 +51,21 @@ body.desk .slot{width:70px;height:48px;position:relative;font-size:10px}body.des
 body.desk .slot .sk{position:absolute;left:3px;top:1px;font-size:9px;color:#9fd0ff}body.desk .sgap{width:10px}body.desk .slot.hand{border-color:#ffd25a}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 95 · PLAY ON PC</div>
-<button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bpc" style="display:none">PLAY ON PC (KEYBOARD + MOUSE)</button><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">No VR headset here. Play on this PC with keyboard and mouse, or open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset for VR.</div>
-<div style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
-<div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<br><br>
-Left stick: move (click it to run) · Right stick: turn<br>Grip: grab / use / open doors · Left trigger: phone torch<br>Right trigger: use item · Swing your hand to stab · B: switch item · A: close notes</div></div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 96 · CHROMEBOOK APP</div>
+<button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bpc" style="display:none">PLAY ON PC (KEYBOARD + MOUSE)</button><button class="btn" id="binst" style="display:none">INSTALL AS AN APP</button><div id="instmsg" style="display:none"></div><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">No VR headset here. Play on this PC with keyboard and mouse, or open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset for VR.</div>
+<div id="pchelp">Mouse: look · W A S D: walk · SHIFT: run · CLICK: use / fire / open doors · E: pick up · ESC: pause and all the keys</div><div id="vrhelp" style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
+<div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<span class="vrkeys"><br><br>
+Left stick: move (click it to run) · Right stick: turn<br>Grip: grab / use / open doors · Left trigger: phone torch<br>Right trigger: use item · Swing your hand to stab · B: switch item · A: close notes</span></div></div>
 <div id="dpause" style="display:none"><div><h2>PAUSED</h2><p class="dgo">CLICK TO PLAY</p><table>
 <tr><td>Mouse</td><td>look</td></tr><tr><td>W A S D</td><td>walk (SHIFT: run, C: crouch)</td></tr>
 <tr><td>Left click</td><td>use what you hold: fire, swing, stab, torch · open a door you point at · punch</td></tr>
-<tr><td>Right click (hold)</td><td>aim a gun down its sights · reach out to press buttons</td></tr>
+<tr><td>Right click (hold)</td><td>aim a gun down its sights · reach out to press buttons<br>(touchpad: click with two fingers, or hold ALT and click)</td></tr>
 <tr><td>E</td><td>pick up / use what you look at · put away what you hold</td></tr>
 <tr><td>G</td><td>throw what you hold</td></tr><tr><td>R</td><td>reload</td></tr>
 <tr><td>1 - 6</td><td>take that thing from your bag (7 8 9: weapons you carry)</td></tr>
 <tr><td>Q</td><td>phone to your left hand / clip it on your chest</td></tr><tr><td>F</td><td>phone torch</td></tr>
 <tr><td>T / B</td><td>gun light / fire mode</td></tr><tr><td>V</td><td>last message (online: talk)</td></tr>
-<tr><td>[ and ]</td><td>mouse speed</td></tr><tr><td>ESC</td><td>pause</td></tr></table></div></div>
+<tr><td>[ and ]</td><td>mouse speed</td></tr><tr><td>ESC</td><td>pause</td></tr><tr><td>Full screen</td><td>the full-screen key on a Chromebook (top row), or F11</td></tr></table></div></div>
 <div id="hud"></div><div id="cross"></div><div id="prompt"></div><div id="sms"></div><div id="stat"></div><div id="inv"></div>
 <div id="reader"><div id="rtext"></div></div>
 <div id="card"><h2 id="ctitle"></h2><div id="ctext" style="opacity:.75;max-width:520px;line-height:1.6"></div><button class="btn" id="cbtn" style="margin-top:26px"></button></div>
@@ -8583,7 +8590,7 @@ const deskStab=p=>p&&(p.id==='knife'||p.id==='spear'),deskMelee=p=>p&&!!MELEE[p.
 function deskStart(){if(DESK_ON)return;DESK_ON=true;XR.left=0;XR.right=1;
   XR.src=[{handedness:'left',gamepad:deskPad()},{handedness:'right',gamepad:deskPad()}];
   for(const L of [XR.grip,XR.ctrl])for(const g of L){g.matrixAutoUpdate=true;g.visible=true;}
-  camera.position.set(0,DESK.eye,0);camera.rotation.set(0,0,0,'YXZ');attachWatch();document.body.classList.add('desk');deskHelp(false);}
+  camera.position.set(0,DESK.eye,0);camera.rotation.set(0,0,0,'YXZ');attachWatch();document.body.classList.add('desk');deskHelp(false);deskQualityInit();}
 function deskPlay(){deskStart();audioInit();try{ac.resume();}catch(_){}$('#title').style.display='none';menuOpen();deskLock();}
 function deskLock(){const c=$('#c');if(document.pointerLockElement===c)return;try{const r=c.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(_){}}
 function deskHelp(show){const d=$('#dpause');if(d)d.style.display=show?'flex':'none';}
@@ -8767,7 +8774,7 @@ function deskHud(){const el=$('#inv');if(!el)return;if(!DESK_ON||state!=='play')
 // ----- the frame: paused while the mouse is free, then the PC's own steps around the game's -----
 {const _fr=frame;frame=function(){if(!DESK_ON)return _fr();
   if(!DESK.locked&&!DESK.noPause&&(state==='play'||state==='menu')){clock.getDelta();DESK.lastT=performance.now();renderer.render(scene,camera);return;}
-  const tn=performance.now(),dt=Math.min(0.05,Math.max(0,(tn-(DESK.lastT||tn))/1000));DESK.lastT=tn;deskPre(dt);_fr();if(state!=='play')DESK.q.length=0;
+  const tn=performance.now(),dt=Math.min(0.05,Math.max(0,(tn-(DESK.lastT||tn))/1000));deskPerf((tn-(DESK.lastT||tn))/1000);DESK.lastT=tn;deskPre(dt);_fr();if(state!=='play')DESK.q.length=0;
   if((DESK.hudT-=dt)<=0){DESK.hudT=0.15;deskHud();if(state==='play'&&!readerOpen){const r=XR.held[1];let t='';
       if(!r&&!(XR.body&&XR.body[1])){DESK.hover=deskPick();t=deskLabel(DESK.hover);if(!t&&doorFor(1))t='CLICK: open or close the door';}
       else if(r&&r.id==='tape'&&REC.pos&&REC.pos.distanceTo(playerHead(new V3()))<2.4)t='E: put the tape in the recorder (save)';
@@ -8775,6 +8782,28 @@ function deskHud(){const el=$('#inv');if(!el)return;if(!DESK_ON||state!=='play')
 // ----- the title screen: a button for it -----
 {const b=$('#bpc');if(b){b.onclick=deskPlay;if(!ON_QUEST){b.style.display='';document.body.classList.add('pc');}}}
 if(/[?&]pc=1\b/.test(location.search)&&!ON_QUEST)setTimeout(()=>{const t=$('#title');if(t&&t.style.display!=='none')$('#bpc').style.display='';},50);
+// ----- keeping it smooth on a slow computer (a Chromebook): the picture gets a little less sharp before the game gets jerky -----
+// Only on a PC (in VR the headset sets its own resolution). Every 2 s of play: slower than ~33 frames a second, one step down;
+// faster than ~70 for 10 s, one step back up (but never again up to a step that was too slow straight after going up).
+const DQ={steps:null,lv:0,acc:0,n:0,good:0,upT:-1e9,cap:0};
+function deskQualityInit(){if(DQ.steps)return;const top=Math.min(devicePixelRatio||1,2);
+  DQ.steps=[top,1.5,1.25,1,0.8,0.65].filter(v=>v<=top+0.001).filter((v,i,a)=>i===0||v<a[i-1]-0.01);
+  // a Chromebook starts at plain sharpness (1 pixel per screen pixel): most have a modest graphics chip
+  const lv=/CrOS/.test(navigator.userAgent)?Math.max(0,DQ.steps.findIndex(v=>v<=1.001)):0;deskQualitySet(lv);}
+function deskQualitySet(k){DQ.lv=k;renderer.setPixelRatio(DQ.steps[k]);renderer.setSize(innerWidth,innerHeight);}
+function deskPerf(sec){if(!DQ.steps||renderer.xr.isPresenting)return;if(state!=='play'||!DESK.locked||sec<=0||sec>0.5){DQ.acc=DQ.n=0;return;}
+  DQ.acc+=sec;DQ.n++;if(DQ.acc<2)return;const ms=DQ.acc/DQ.n*1000,tn=performance.now();DQ.acc=DQ.n=0;
+  if(ms>30&&DQ.lv<DQ.steps.length-1){if(tn-DQ.upT<12000)DQ.cap=DQ.lv+1;deskQualitySet(DQ.lv+1);DQ.good=0;}
+  else if(ms<14&&DQ.lv>DQ.cap){if(++DQ.good>=5){deskQualitySet(DQ.lv-1);DQ.good=0;DQ.upT=tn;}}else DQ.good=0;}
+// ----- the Chromebook app (installed from Chrome): it opens straight into keyboard-and-mouse play -----
+const PC_APP=!ON_QUEST&&(/[?&]app=pc\b/.test(location.search)||IN_APP);
+if(PC_APP){document.body.classList.add('pcapp');{const t=$('#title .sub');if(t)t.textContent=t.textContent.replace('A VR HORROR','A HORROR');}const b=$('#bpc');if(b){b.textContent='PLAY';b.style.display='';setTimeout(()=>{try{b.focus();}catch(_){}},100);}}
+// ----- in Chrome on a computer: a button that installs it as an app -----
+{const bi=$('#binst'),msg=t=>{const d=$('#instmsg');d.style.display=t?'':'none';d.textContent=t||'';};
+  const show=()=>{if(!ON_QUEST&&!PC_APP&&window.SS_BIP&&$('#title').style.display!=='none')bi.style.display='';};
+  if(bi){bi.onclick=async()=>{const e=window.SS_BIP;if(!e)return;window.SS_BIP=null;bi.style.display='none';try{await e.prompt();const c=await e.userChoice;if(c&&c.outcome==='accepted')msg('Installing. Shattered Static opens in its own window; next time, open it from your app launcher.');}catch(_){}};
+    addEventListener('ss-bip',show);show();
+    addEventListener('appinstalled',()=>{bi.style.display='none';window.SS_BIP=null;});}}
 
 // ---------- film grain ----------
 
