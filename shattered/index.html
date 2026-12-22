@@ -51,7 +51,7 @@ body.desk .slot{width:70px;height:48px;position:relative;font-size:10px}body.des
 body.desk .slot .sk{position:absolute;left:3px;top:1px;font-size:9px;color:#9fd0ff}body.desk .sgap{width:10px}body.desk .slot.hand{border-color:#ffd25a}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 98 · THE ANGEL</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 99 · THE ANGEL'S FACE</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bpc" style="display:none">PLAY ON PC (KEYBOARD + MOUSE)</button><button class="btn" id="binst" style="display:none">INSTALL AS AN APP</button><div id="instmsg" style="display:none"></div><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">No VR headset here. Play on this PC with keyboard and mouse, or open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset for VR.</div>
 <div id="pchelp">Mouse: look · W A S D: walk · SHIFT: run · CLICK: use / fire / open doors · E: pick up · ESC: pause and all the keys</div><div id="vrhelp" style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<span class="vrkeys"><br><br>
@@ -9037,36 +9037,44 @@ function hspBuildHall(){const W=xmat('asyl'),F=xmat('check'),X0=300,X1=420,D0=31
   const a=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);eg.add(o);return o;};a(box(0.2,2.8,2.5),W,0.1,1.4,0);a(box(0.05,2.1,1.0),em,-0.01,1.05,0.5);a(box(0.06,0.36,0.9),colMat(0x3a1010),-0.02,2.35,0);
   HSP.hallEnd=eg;HSP.hallX=324;}
 // ---------- the Angel ----------
-function angMats(){if(HTV.am)return HTV.am;const fc=hspCv(64,80),x=fc.x;   // its face: no eyes, just holes that run
-  x.fillStyle='#d6d0c2';x.fillRect(0,0,64,80);x.fillStyle='#b8b0a2';for(let i=0;i<60;i++)x.fillRect(rnd()*64,rnd()*80,2,2);
-  for(const ex of [20,44]){x.fillStyle='#050505';x.fillRect(ex-6,26,12,10);for(let k=0;k<4;k++)x.fillRect(ex-5+k*3,36,2,8+rnd()*26);}
-  x.fillStyle='#4a0a08';x.fillRect(14,58,36,2);x.fillStyle='#2a2220';for(let k=0;k<7;k++)x.fillRect(16+k*5,56,1,6);fc.t.needsUpdate=true;
-  HTV.am={skin:colMat(0xd8d2c4,{roughness:0.85}),robe:colMat(0xb9b3a6,{roughness:0.95}),dirt:colMat(0x6a6458,{roughness:0.95}),bone:colMat(0xcfc6b0,{roughness:0.7}),
-    feather:colMat(0xe8e4da,{roughness:0.9}),tip:colMat(0x3a3632,{roughness:0.9}),halo:new THREE.MeshBasicMaterial({color:0xffd36a}),face:new THREE.MeshBasicMaterial({map:fc.t}),
-    ghostR:new THREE.MeshBasicMaterial({color:0xff2020,transparent:true,opacity:0.35,depthWrite:false,blending:THREE.AdditiveBlending}),ghostC:new THREE.MeshBasicMaterial({color:0x20e0ff,transparent:true,opacity:0.3,depthWrite:false,blending:THREE.AdditiveBlending})};return HTV.am;}
-function angWing(E,s){const M=angMats(),root=new THREE.Group();root.position.set(s*0.16,0.42,-0.15);E.torso.add(root);const L=[1.0,1.1,0.9],segs=[];let par=root;
-  for(let k=0;k<3;k++){const g=new THREE.Group();if(k)g.position.x=s*L[k-1];par.add(g);const bone=new THREE.Mesh(box(L[k],0.09-k*0.015,0.09-k*0.015),M.bone);bone.position.x=s*L[k]/2;g.add(bone);
-    // feathers hang off it, longer toward the tip
-    const nf=k===0?4:k===1?6:6;for(let i=0;i<nf;i++){const u=(i+0.5)/nf,fl=0.45+0.35*k+u*0.3*(k+1),f=new THREE.Mesh(box(0.11,fl,0.02),M.feather);f.position.set(s*L[k]*u,-fl/2+0.02,0.01*i%2);f.rotation.z=s*(0.15+0.25*u*k/2)*(k?1:0.4);g.add(f);
-      const tp=new THREE.Mesh(box(0.112,0.12,0.024),M.tip);tp.position.set(0,-fl/2+0.06,0);f.add(tp);}
-    segs.push(g);par=g;}
+function angMats(){if(HTV.am)return HTV.am;const W=(c,e)=>new THREE.MeshStandardMaterial({color:c,roughness:0.92,emissive:e||0x2a2926});
+  HTV.am={robe:W(0xf2efe8,0x6e6c66),fold:W(0xd6d2c8,0x4e4c47),feather:W(0xfaf8f2,0x7a7872),fshade:W(0xe2ded4,0x5a5853),head:W(0xf4f2ec,0x9a9890),
+    finger:new THREE.MeshStandardMaterial({color:0xd8d0c4,roughness:0.8}),black:new THREE.MeshBasicMaterial({color:0x000000,side:THREE.DoubleSide}),
+    puff:new THREE.MeshStandardMaterial({color:0xfaf8f2,roughness:0.95,emissive:0x7a7872,flatShading:true})};return HTV.am;}
+const ANG_PUFF=new THREE.IcosahedronGeometry(0.17,0);
+function angGlowMat(){if(HTV.glow)return HTV.glow;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,4,32,32,32);g.addColorStop(0,'rgba(255,255,250,0.55)');g.addColorStop(0.45,'rgba(255,255,245,0.22)');g.addColorStop(1,'rgba(255,255,240,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
+  HTV.glow=new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false});return HTV.glow;}
+// a box whose bottom end is wider than its top (the gown's sleeves)
+function angBell(wt,wb,len,dt,db){const g=box(wt,len,dt),p=g.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)<0){p.setX(i,p.getX(i)*wb/wt);p.setZ(i,p.getZ(i)*db/dt);}g.translate(0,-len/2,0);g.computeVertexNormals();return g;}
+// a wing: three bones along its top edge, fluffy along the top, white feathers hanging and fanning out to the tip
+function angWing(E,s){const M=angMats(),root=new THREE.Group();root.position.set(s*0.17,0.5,-0.17);E.torso.add(root);const L=[0.85,0.95,0.75],segs=[];let par=root;
+  for(let k=0;k<3;k++){const g=new THREE.Group();if(k)g.position.x=s*L[k-1];par.add(g);const bone=new THREE.Mesh(box(L[k],0.11-k*0.015,0.09),M.feather);bone.position.x=s*L[k]/2;g.add(bone);
+    // fluffy: rows of soft clumps over the top of the wing, smaller further down
+    const rows=3;for(let r=0;r<rows;r++){const np=(k===2?3:4)-(r>1?1:0);for(let i=0;i<np;i++){const pf=new THREE.Mesh(ANG_PUFF,M.puff);pf.position.set(s*L[k]*(i+0.5+(r%2)*0.4)/np,0.05-r*0.17,0.02+r*0.015);const sc=1.1-r*0.15;pf.scale.set(1.45*sc,1.0*sc,0.55);pf.rotation.set(rnd(),rnd(),rnd()*3);g.add(pf);}}
+    // feathers: tapered, hanging and fanning out toward the tip, in two layers
+    const nf=k===0?6:8;for(let i=0;i<nf;i++){const u=(i+0.5)/nf,fl=0.34+0.24*k+u*0.22*(k+1),rz=s*(0.08+0.34*u*k/2)*(k?1:0.4);
+      const f=new THREE.Mesh(angBell(0.18,0.1,fl,0.025,0.02),i%3===1?M.fshade:M.feather);f.position.set(s*L[k]*u,0.02,i%2?0.02:-0.01);f.rotation.z=rz;g.add(f);
+      if(i%2===0){const c=new THREE.Mesh(angBell(0.24,0.16,fl*0.6,0.03,0.025),M.feather);c.position.set(s*L[k]*u,0.02,0.035);c.rotation.z=rz*0.6;g.add(c);}}
+    audMerge(g);segs.push(g);par=g;}
   return {s,root,segs,L,done:0,cut:false,flap:rnd()*6,hit:0};}
 ETYPE.angel={hp:6000,eye:3.4,cy:1.9,height:3.8,hitR:0.55,headAt:0.88,sight:60,sightK:1,hear:5,feel:9,forget:999,walk:1.3,run:1.3,reach:2.4,dmg:0,atkT:1,hitAt:0.5,alert:0,stride:1,stagT:0.1,rad:0.5,front:0,bloodC:0x1a1a1a,
   build(E){const M=angMats(),g=E.g;const body=new THREE.Group();g.add(body);E.body=body;
-    // the robe: tattered strips from the waist to just over the floor
-    E.robe=[];for(let i=0;i<12;i++){const a=i/12*6.283,st=new THREE.Group();st.position.set(Math.sin(a)*0.24,1.42,Math.cos(a)*0.2);st.rotation.y=a;body.add(st);const len=1.15+rnd()*0.2,m=new THREE.Mesh(box(0.15,len,0.03),i%3?M.robe:M.dirt);m.position.set(0,-len/2,0.04);st.add(m);st.rotation.x=0.18;E.robe.push(st);}
+    // the gown: one long white robe from the shoulders to just over the floor, in hanging folds (it floats; nothing shows underneath)
+    E.robe=[];const NR=16;for(let i=0;i<NR;i++){const a=i/NR*6.283,st=new THREE.Group();st.position.set(Math.sin(a)*0.2,2.02,Math.cos(a)*0.15);st.rotation.y=a;body.add(st);
+      const len=1.86+(i%3)*0.03,m=new THREE.Mesh(box(0.17,len,0.03),i%3===1?M.fold:M.robe);m.position.set(0,-len/2,0.03);st.add(m);st.rotation.x=0.13;E.robe.push(st);}
     const torso=new THREE.Group();torso.position.y=1.45;body.add(torso);E.torso=torso;
-    const tb=new THREE.Mesh(box(0.5,0.72,0.3),M.skin);tb.position.y=0.36;torso.add(tb);for(let k=0;k<4;k++){const r=new THREE.Mesh(box(0.42,0.025,0.02),M.dirt);r.position.set(0,0.2+k*0.1,0.152);torso.add(r);}
-    const sh=new THREE.Mesh(box(0.7,0.13,0.3),M.robe);sh.position.y=0.7;torso.add(sh);
-    const neck=new THREE.Group();neck.position.y=0.76;torso.add(neck);E.neck=neck;const nb=new THREE.Mesh(box(0.09,0.3,0.09),M.skin);nb.position.y=0.15;neck.add(nb);
-    const head=new THREE.Group();head.position.y=0.3;neck.add(head);E.head=head;const hb=new THREE.Mesh(box(0.26,0.34,0.28),M.skin);hb.position.y=0.17;head.add(hb);
-    const fc=new THREE.Mesh(new THREE.PlaneGeometry(0.255,0.33),M.face);fc.position.set(0,0.17,0.142);head.add(fc);
-    E.ghosts=[M.ghostR,M.ghostC].map(m=>{const gh=new THREE.Mesh(box(0.27,0.35,0.29),m);gh.position.y=0.17;gh.renderOrder=5;head.add(gh);return gh;});
-    const halo=new THREE.Mesh(new THREE.TorusGeometry(0.22,0.022,6,24),M.halo);halo.position.set(0,0.48,-0.04);halo.rotation.x=1.25;head.add(halo);E.halo=halo;
-    // arms: far too long, hands of long bones
-    E.arms=[-1,1].map(s=>{const shg=new THREE.Group();shg.position.set(s*0.36,0.66,0);torso.add(shg);const up=new THREE.Mesh(box(0.09,0.75,0.09),M.skin);up.position.y=-0.375;shg.add(up);
-      const el=new THREE.Group();el.position.y=-0.75;shg.add(el);const fo=new THREE.Mesh(box(0.08,0.85,0.08),M.skin);fo.position.y=-0.425;el.add(fo);const hand=new THREE.Group();hand.position.y=-0.85;el.add(hand);
-      hand.add(new THREE.Mesh(box(0.1,0.14,0.04),M.skin));for(let k=0;k<4;k++){const f=new THREE.Mesh(box(0.018,0.24,0.018),M.bone);f.position.set(-0.04+k*0.027,-0.18,0);f.rotation.x=0.15;hand.add(f);}return {s,sh:shg,el,hand};});
+    const tb=new THREE.Mesh(box(0.48,0.74,0.32),M.robe);tb.position.y=0.36;torso.add(tb);const sh=new THREE.Mesh(box(0.66,0.14,0.34),M.robe);sh.position.y=0.68;torso.add(sh);
+    const neck=new THREE.Group();neck.position.y=0.74;torso.add(neck);E.neck=neck;const nb=new THREE.Mesh(box(0.12,0.12,0.12),M.head);nb.position.y=0.06;neck.add(nb);
+    const head=new THREE.Group();head.position.y=0.02;neck.add(head);E.head=head;const hb=new THREE.Mesh(new THREE.IcosahedronGeometry(0.21,1),M.head);hb.scale.set(1,1.15,1);hb.position.y=0.2;head.add(hb);
+    const hg=new THREE.Sprite(angGlowMat());hg.scale.set(1.25,1.25,1);hg.position.y=0.2;hg.renderOrder=4;head.add(hg);E.hglow=hg;
+    // its face: a black box over it, like a photo someone censored. It always turns to you.
+    const cb=new THREE.Mesh(new THREE.PlaneGeometry(0.31,0.21),M.black);cb.renderOrder=6;head.add(cb);E.cbox=cb;const cb2=new THREE.Mesh(new THREE.PlaneGeometry(0.24,0.16),M.black);cb2.visible=false;head.add(cb2);E.cbox2=cb2;
+    // arms in wide bell sleeves; long pale fingers just past the cuffs
+    E.arms=[-1,1].map(s=>{const shg=new THREE.Group();shg.position.set(s*0.34,0.62,0);torso.add(shg);const sl=new THREE.Mesh(angBell(0.17,0.34,0.95,0.19,0.32),M.robe);shg.add(sl);
+      const cuff=new THREE.Mesh(angBell(0.34,0.36,0.06,0.32,0.34),M.fold);cuff.position.y=-0.92;shg.add(cuff);
+      const el=new THREE.Group();el.position.y=-0.5;shg.add(el);const hand=new THREE.Group();hand.position.y=-0.48;el.add(hand);
+      const fing=new THREE.Group();hand.add(fing);for(let k=0;k<4;k++){const f=new THREE.Mesh(box(0.02,0.3,0.02),M.finger);f.position.set(-0.045+k*0.03,-0.15,0.02);f.rotation.x=0.1;fing.add(f);}fing.scale.y=0.4;
+      return {s,sh:shg,el,hand,fing};});
     E.wings=[angWing(E,-1),angWing(E,1)];E.ph=1;E.mode='hover';E.mt=0;E.cd=2.5;E.q=null;E.swT=0;E.gl=0;E.fall=0;},
   immune(E){return E.ph<2||E.mode==='dying'||E.mode==='land';},
   onHurt(E){E.hitF=1;if(ac){const t=now();tone(t,180,0.25,0.06,'sawtooth',90);}},
@@ -9087,22 +9095,25 @@ function angWingPose(E,W,dt){const s=W.s,t=E.t+W.flap;W.hit=Math.max(0,W.hit-dt*
     const q2=new THREE.Quaternion().setFromUnitVectors(new V3(s,0,0),dir);rq.slerp(q2,k);a1*=1-k;a1+=s*0.12*k;a2=a2*(1-k)+s*(-0.05)*k;a3=a3*(1-k)+s*(-0.12)*k;}
   W.root.quaternion.copy(rq);const tw=W.hit*0.25*Math.sin(t*40);W.segs[0].rotation.set(0,0,a1+tw);W.segs[1].rotation.set(0,0,a2-tw);W.segs[2].rotation.set(0,0,a3+tw);}
 function angPoints(W){return [W.segs[1].localToWorld(new V3(W.s*0.55,0,0)),W.segs[2].localToWorld(new V3(0,0,0)),W.segs[2].localToWorld(new V3(W.s*0.5,0,0))];}
+// the black box over its face: always square on to you, a little bigger than the head; it jumps and doubles when it glitches
+function angCensor(E,dt){const cb=E.cbox;if(!cb)return;E.head.updateWorldMatrix(true,false);const cw=camera.getWorldPosition(_hV),cl=E.head.worldToLocal(_hV2.copy(cw)).sub(_hV3.set(0,0.18,0));const l=cl.length()||1;
+  cb.position.set(0,0.18,0).addScaledVector(cl,0.25/l);cb.lookAt(cw);const gl=E.gl>0||rnd()<dt*1.5;if(gl){cb.position.x+=(rnd()-0.5)*0.06;cb.position.y+=(rnd()-0.5)*0.04;cb.scale.set(1+rnd()*0.25,1+(rnd()-0.5)*0.2,1);}else cb.scale.set(1,1,1);
+  const c2=E.cbox2;c2.visible=gl&&rnd()<0.6;if(c2.visible){c2.position.copy(cb.position).add(_hV.set((rnd()-0.5)*0.22,(rnd()-0.5)*0.16,0.01));c2.quaternion.copy(cb.quaternion);}}
 function angAnim(E,dt,dead){const t=E.t;E.gl=Math.max(0,E.gl-dt);
   if(dead){E.fall=Math.min(1,E.fall+dt/1.3);const k=easeIO(E.fall);E.g.position.set(E.pos.x,E.pos.y*(1-k)+0.12*k,E.pos.z);E.g.rotation.set(-1.45*k,E.yaw,0.25*k);
-    for(const A of E.arms){A.sh.rotation.set(-0.3-1.0*k,0,A.s*(0.2+0.9*k));A.el.rotation.x=-0.3*k;}E.head.rotation.set(0.5*k,0,0.3*k);for(const gh of E.ghosts)gh.visible=false;return;}
+    for(const A of E.arms){A.sh.rotation.set(-0.3-1.0*k,0,A.s*(0.2+0.9*k));A.el.rotation.x=-0.3*k;}E.head.rotation.set(0.5*k,0,0.3*k);angCensor(E,0);if(E.hglow)E.hglow.visible=k<0.5;return;}
   E.g.position.copy(E.pos);E.g.rotation.set(0,E.yaw,0);
-  // the glitch: the head twitches, its ghosts slip off it red and blue; now and then the whole thing skips
+  // the glitch: the head twitches, the black box over its face jumps and doubles; now and then the whole thing skips
   if(rnd()<dt*7)E.head.userData.j=new V3((rnd()-0.5)*0.08,(rnd()-0.5)*0.05,(rnd()-0.5)*0.06);const j=E.head.userData.j||_hV.set(0,0,0);
   E.head.position.set(j.x,0.3+j.y,j.z);E.head.rotation.set(0.15+0.12*Math.sin(t*0.9)+(E.mode==='rear'||E.mode==='wind'?-0.4:0),0.2*Math.sin(t*0.37),0.35*Math.sin(t*0.53)+(rnd()<dt*4?(rnd()-0.5)*0.8:0));
-  E.ghosts[0].position.set(0.03+0.04*Math.sin(t*13),0.17,0);E.ghosts[1].position.set(-0.03-0.04*Math.sin(t*11),0.17+0.01,0);for(const gh of E.ghosts)gh.visible=rnd()>0.15;
-  E.halo.rotation.z+=dt*(1.2+E.gl*8);E.halo.position.x=(rnd()<dt*5)?(rnd()-0.5)*0.1:E.halo.position.x*0.9;
+  angCensor(E,dt);
   if(rnd()<dt*1.2)E.body.position.set((rnd()-0.5)*0.12,0,(rnd()-0.5)*0.12);else E.body.position.multiplyScalar(0.7);
   E.robe.forEach((st,i)=>{st.rotation.x=0.18+0.12*Math.sin(t*1.4+i)+(E.ph===1?0.1:0);st.rotation.z=0.06*Math.sin(t*1.1+i*1.7);});
   E.torso.rotation.set(E.mode==='sweep'?0.25:E.mode==='stag'?-0.3:0.06*Math.sin(t*0.7),0,0.05*Math.sin(t*0.45));
-  for(const A of E.arms){const s=A.s;let sx=0.15+0.12*Math.sin(t*1.1+s),sz=s*0.18,ex=-0.25+0.15*Math.sin(t*1.7+s);
+  for(const A of E.arms){const s=A.s;let sx=-0.12+0.08*Math.sin(t*1.1+s),sz=s*0.22,ex=-0.1+0.08*Math.sin(t*1.7+s);
     if(E.ph===2&&(E.mode==='wind'||E.mode==='sweep')&&s===E.side){if(E.mode==='wind'){sx=-2.6;sz=s*0.6;ex=-0.6;}else{const k=easeIO(Math.min(1,E.mt/0.3));sx=-2.6+3.4*k;sz=s*(0.6-1.4*k);ex=-0.2;}}
     if(E.mode==='stag'||E.mode==='hurt'){sx=-1.2;sz=s*0.9;ex=-1.0;}
-    A.sh.rotation.set(sx,0,sz);A.el.rotation.x=ex;}
+    A.sh.rotation.set(sx,0,sz);A.el.rotation.x=ex;A.fing.scale.y+=((E.ph===2&&(E.mode==='wind'||E.mode==='sweep')&&s===E.side?1.6:0.45)-A.fing.scale.y)*Math.min(1,dt*6);}
   for(const W of E.wings)angWingPose(E,W,dt);}
 // ---------- the fight ----------
 function angStep(E,dt){E.mt+=dt;E.cd-=dt;const h=playerHead(_hV3).clone(),dx=P.pos.x-E.pos.x,dz=P.pos.z-E.pos.z,d=Math.hypot(dx,dz),want=Math.atan2(dx,dz);
@@ -9210,7 +9221,7 @@ function hspClearArena(){hspBed(false);hspUI(false);angRing(null);for(const T of
   if(HSP.ang){const i=ENEMIES.indexOf(HSP.ang);if(i>=0)ENEMIES.splice(i,1);if(HSP.ang.g.parent)HSP.ang.g.parent.remove(HSP.ang.g);HSP.ang=null;}if(HSP.exitI){const i=INTER.indexOf(HSP.exitI);if(i>=0)INTER.splice(i,1);HSP.exitI=null;}
   if(HSP.spot)HSP.spot.intensity=0;if(HSP.aspot)HSP.aspot.intensity=0;if(HSP.dspot)HSP.dspot.intensity=0;}
 // the bar at the top of your view: wings left, then how much of it is left
-function hspUI(on){if(!on){if(HSP.ui)HSP.ui.visible=false;return;}if(!HSP.ui){const c=hspCv(512,64);const m=new THREE.Mesh(new THREE.PlaneGeometry(0.34,0.0425),new THREE.MeshBasicMaterial({map:c.t,transparent:true,depthTest:false,depthWrite:false,fog:false}));m.position.set(0,0.2,-0.62);m.renderOrder=1001;camera.add(m);HSP.ui=m;HSP.uiC=c;HSP.uiS='';}HSP.ui.visible=true;}
+function hspUI(on){if(!on){if(HSP.ui)HSP.ui.visible=false;return;}if(!HSP.ui){const c=hspCv(512,64);const m=new THREE.Mesh(new THREE.PlaneGeometry(0.34,0.0425),new THREE.MeshBasicMaterial({map:c.t,transparent:true,depthTest:false,depthWrite:false,fog:false}));m.position.set(0,-0.215,-0.62);m.renderOrder=1001;camera.add(m);HSP.ui=m;HSP.uiC=c;HSP.uiS='';}HSP.ui.visible=true;}
 function hspUIStep(){const E=HSP.ang;if(!HSP.ui||!HSP.ui.visible||!E)return;const s=E.ph===1?'W'+E.wings.map(W=>W.cut?0:3-W.done).join(','):'H'+Math.ceil(E.hp/E.T.hp*60);if(s===HSP.uiS)return;HSP.uiS=s;const x=HSP.uiC.x;x.clearRect(0,0,512,64);
   x.fillStyle='rgba(0,0,0,0.55)';x.fillRect(0,0,512,64);x.fillStyle='#f0e6c8';x.font='bold 22px monospace';x.textAlign='left';x.fillText('THE ANGEL',12,26);
   if(E.ph===1){x.font='16px monospace';x.fillText('WINGS',12,52);E.wings.forEach((W,i)=>{for(let k=0;k<3;k++){x.fillStyle=W.cut||k>=3-W.done?'#3a3030':'#e8e0d0';x.fillRect(96+i*130+k*36,38,30,16);}});}
