@@ -1,0 +1,29 @@
+{
+  "name": "Wobbers VR",
+  "short_name": "Wobbers VR",
+  "description": "A wobbly VR battle royale for Meta Quest, phones and computers.",
+  "start_url": "https://noobevil234-eng.github.io/wobbers/",
+  "scope": "https://noobevil234-eng.github.io/wobbers/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#7fb6df",
+  "theme_color": "#7fb6df",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

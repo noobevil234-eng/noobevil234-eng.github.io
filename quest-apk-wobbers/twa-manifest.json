@@ -1,0 +1,40 @@
+{
+  "packageId": "io.github.noobevil234_eng.wobbers",
+  "host": "noobevil234-eng.github.io",
+  "name": "Wobbers VR",
+  "launcherName": "Wobbers VR",
+  "display": "standalone",
+  "orientation": "landscape",
+  "themeColor": "#7FB6DF",
+  "themeColorDark": "#000000",
+  "navigationColor": "#000000",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#7FB6DF",
+  "enableNotifications": false,
+  "startUrl": "/wobbers/",
+  "iconUrl": "https://noobevil234-eng.github.io/wobbers/icon-512.png",
+  "maskableIconUrl": "https://noobevil234-eng.github.io/wobbers/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "1",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://noobevil234-eng.github.io/wobbers/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": true,
+  "horizonOSAppMode": "immersive",
+  "fullScopeUrl": "https://noobevil234-eng.github.io/wobbers/",
+  "minSdkVersion": 23
+}
