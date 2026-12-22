@@ -51,7 +51,7 @@ body.desk .slot{width:70px;height:48px;position:relative;font-size:10px}body.des
 body.desk .slot .sk{position:absolute;left:3px;top:1px;font-size:9px;color:#9fd0ff}body.desk .sgap{width:10px}body.desk .slot.hand{border-color:#ffd25a}
 </style></head><body>
 <canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div>
-<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 96 · CHROMEBOOK APP</div>
+<div id="err" style="display:none;position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#300;color:#fcc;font:12px monospace;padding:8px;white-space:pre-wrap"></div><div id="title"><h1>SHATTERED STATIC</h1><div class="sub">CHAPTER 1 · THE APARTMENT BLOCK</div><div id="ver" style="font-size:12px;letter-spacing:.12em;opacity:.5;margin:-4px 0 14px">UPDATE 97 · BOTH HANDS ON THE AXE</div>
 <button class="btn" id="bvr" style="display:none">ENTER VR</button><button class="btn" id="bpc" style="display:none">PLAY ON PC (KEYBOARD + MOUSE)</button><button class="btn" id="binst" style="display:none">INSTALL AS AN APP</button><div id="instmsg" style="display:none"></div><button class="btn" id="bcont" style="display:none">CONTINUE IN VR (LAST TAPE)</button><button class="btn" id="bmic" style="display:none">🎙 ALLOW MICROPHONE (VOICE CHAT)</button><div id="micst" style="display:none;max-width:460px;line-height:1.5;margin:8px auto;color:#cfe8d8"></div><div id="novr" style="display:none;max-width:460px;line-height:1.6;margin:10px 0">No VR headset here. Play on this PC with keyboard and mouse, or open this page in the <b>Meta Quest browser</b> (or the Shattered Static app) on your headset for VR.</div>
 <div id="pchelp">Mouse: look · W A S D: walk · SHIFT: run · CLICK: use / fire / open doors · E: pick up · ESC: pause and all the keys</div><div id="vrhelp" style="max-width:520px;font-size:13px;line-height:1.7;opacity:.75;margin-top:14px;text-align:left">GRIP: grab items · let go to drop or throw · point an open hand at something out of reach and grip to pull it to you · grab a dead body to drag it<br>BAG on your left hip: grab it to lift it and open it: a box for each thing inside; reach into a box with your other hand to take it, let go of something over an empty box (or over the bag at your hip) to store it<br>PHONE: let go of it over your chest to clip it on as a hands-free torch<br>DOORS: point at a door (or touch it) with an empty hand and pull the TRIGGER<br>TRIGGER on an item: phone torch, flick the syringe cap off, battery onto phone<br>Morphine: touch or jab the needle into your other forearm (a ring shows where), then hold the trigger to push the plunger<br>GUNS (found at random): TRIGGER fires · A/X drops the magazine · push a magazine into the magwell · pull the slide (or the rifle's charging handle) back with your other hand and let go to load · grip under the pistol with your other hand to hold it two-handed (less kick) · grab the rifle's front to aim with two hands · lift your finger off the trigger and it rests along the frame · B/Y on the gun hand: gun light · let go of a gun and it stays on you: the pistol in the holster on your right hip, the rifle on your back · spare magazines: grab from the pouches on your chest<br>Left stick: move (click to run) · right stick: turn · B: torch · Y: last text</div>
 <div id="note">This game contains horror, violence, blood and themes about mental health. If it brings up hard feelings, take a break and talk to someone you trust.<span class="vrkeys"><br><br>
@@ -2692,8 +2692,23 @@ const AXQ={on:false},AXK={press:0,spot:null};
 // four rounds of six blocks; between rounds he backs off for three seconds; every round he's faster. Then the swing.
 const AXQ_SPOTS=['high','left','right','low','center'],AXQ_PER=6,AXQ_ROUNDS=4,AXQ_N=AXQ_PER,AXQ_BREAK=3,AXQ_WIN=[1.15,0.95,0.8,0.7],AXQ_GAP=[0.45,0.38,0.32,0.26];
 const AXQ_OFF={high:[0,0.2,0.42],left:[-0.38,-0.1,0.42],right:[0.38,-0.1,0.42],low:[0.04,-0.55,0.46],center:[0,-0.28,0.4]};   // [right, up, ahead] from your eyes
-// off a headset, the axe goes to the spot you pick (camera space: the butt of the haft, and its turn)
-const AXQ_AXE={high:[0.4,0.2,-0.45,0,Math.PI/2,0],center:[0.4,-0.26,-0.42,0,Math.PI/2,0.1],low:[0.36,-0.53,-0.5,0,Math.PI/2,0.3],left:[-0.38,-0.5,-0.42,Math.PI/2,0,0],right:[0.38,-0.5,-0.42,Math.PI/2,0,0],rest:[0.4,-0.22,-0.42,0.1,Math.PI/2,0.2]};
+// off a headset, the axe goes to the spot you pick (camera space: the MIDDLE of the haft, and its turn), held in both hands
+const AXQ_AXE={high:[0,0.18,-0.42,0,Math.PI/2,0],center:[0,-0.26,-0.4,0,Math.PI/2,0.1],low:[0.04,-0.5,-0.46,0,Math.PI/2,0.3],left:[-0.36,-0.08,-0.42,Math.PI/2,0,0],right:[0.36,-0.08,-0.42,Math.PI/2,0,0],rest:[0.1,-0.26,-0.42,0.1,Math.PI/2,0.2]};
+const AXQ_MID=0.31;   // the middle of the haft (axe space: z = -0.31; the butt is at +0.06, the head at -0.69)
+const _axqM=new THREE.Matrix4(),_axqM2=new THREE.Matrix4(),_axqQ=new THREE.Quaternion(),_axqP=new V3(),_axqS=new V3();
+// where the axe's origin goes so the middle of its haft is at the spot
+function axqPose(a,pos,q){q.setFromEuler(_swE.set(a[3],a[4],a[5]));return pos.set(a[0],a[1],a[2]).sub(_axqP.set(0,0,-AXQ_MID).applyQuaternion(q));}
+// both hands on the haft (off a headset): the right hand just below the middle, the left just above it, wrapped round from the other side
+function axqHands(){const ax=AXQ.axe;if(!ax)return;ax.updateWorldMatrix(true,false);const H=HOLD.axe;
+  for(const [i,sv,flip] of [[1,AXQ_MID-0.13,false],[0,AXQ_MID+0.13,true]]){const g=XR.grip[i];if(!g)continue;
+    _axqM.makeRotationFromEuler(_swE.set(H.r[0],H.r[1],H.r[2]));_axqP.set(0,0,sv).applyMatrix4(_axqM).add(_axqS.set(H.p[0],H.p[1],H.p[2]));_axqM.setPosition(_axqP);   // the axe in the hand, held at sv
+    _axqM2.copy(ax.matrixWorld);if(flip)_axqM2.multiply(new THREE.Matrix4().makeRotationZ(Math.PI));_axqM2.multiply(_axqM.invert());
+    _axqM2.decompose(_axqP,_axqQ,_axqS);deskSetGrip(g,_axqP,_axqQ);if(XR.ctrl[i])deskSetGrip(XR.ctrl[i],_axqP,_axqQ);}}
+// is the axe where he's swinging? Right on the ring, or most of the haft over on that side
+function axqCovers(sp,pt){if(axqReach(pt)<0.2)return true;const ax=AXQ.axe;if(!ax)return false;ax.updateWorldMatrix(true,false);const h=playerHead(_swV),f=AXQ.fw;let n=0;const N=9;
+  for(let i=0;i<N;i++){const w=ax.localToWorld(_axqP.set(0,0,0.06-0.75*i/(N-1))).sub(h),ah=w.x*f.x+w.z*f.z,rt=-w.x*f.z+w.z*f.x,up=w.y;if(ah<0.05)continue;
+    if(sp==='left'?rt<-0.12&&up>-0.8&&up<0.45:sp==='right'?rt>0.12&&up>-0.8&&up<0.45:sp==='high'?up>0.02&&Math.abs(rt)<0.65:sp==='low'?up<-0.36&&Math.abs(rt)<0.65:(Math.abs(rt)<0.3&&up<0.02&&up>-0.52&&ah>0.12))n++;}
+  return n>=Math.ceil(N*0.55);}
 const AXQ_WIND={high:'high',left:'side',right:'sideL',low:'lowR',center:'cock'};
 const AXQ_KEY={ArrowUp:'high',KeyW:'high',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'low',KeyS:'low',Space:'center',KeyF:'center',KeyE:'center'};
 const AXQ_NAME={high:'HIGH ▲',left:'◀ LEFT',right:'RIGHT ▶',low:'LOW ▼',center:'● CENTRE'},AXQ_KN={high:'↑ or W',left:'← or A',right:'→ or D',low:'↓ or S',center:'SPACE'};
@@ -2705,6 +2720,7 @@ function axqStart(E){if(AXQ.on)return;const h=playerHead(new V3());let dx=E.pos.
   // turn you to face him
   const f=lookDir(),hy=Math.atan2(-f.x,-f.z),want=Math.atan2(-dx,-dz);if(XR_ON())snapTurn(Math.atan2(Math.sin(want-hy),Math.cos(want-hy)));else{P.yaw=want;P.pitch=-0.16;}
   let hand=-1;for(let i=0;i<2;i++)if(XR.held[i]&&XR.held[i].id==='axe')hand=i;if(hand<0)hand=XR.right>=0?XR.right:1;
+  {const p=XR.held[hand];if(p&&p.id==='axe'&&!p.twoH&&typeof axeHoldAt==='function')axeHoldAt(p,AXQ_MID);}
   Object.assign(AXQ,{on:true,E,t:0,ph:'block',pt:0,n:0,round:0,rv:0,cur:null,gap:0.5,last:null,pos:P.pos.clone(),rig:rig.position.clone(),rot:rig.rotation.y,trig:[false,false],hl:[new V3(),new V3()],hand,fw:new V3(dx,0,dz),pick:'rest'});
   for(let i=0;i<2;i++)if(XR.grip[i])AXQ.hl[i].copy(XR.grip[i].position);for(const p of PROPS)if(p.id==='axe'&&p.hand>=0)p.m.visible=false;
   axqUI(true);sawClang(null,1.3);sparks(h.clone().addScaledVector(AXQ.fw,0.45).add(_swV.set(0,-0.15,0)),24,AXQ.fw.clone().negate());vrHaptic(0,1,200);vrHaptic(1,1,200);AXK.press=0;AXK.spot=null;}   // the first one: you got the axe up just in time
@@ -2721,7 +2737,7 @@ function axqUI(on){if(AXQ.ui){camera.remove(AXQ.ui);AXQ.ui.traverse(c=>{if(c.geo
   const ring=new THREE.Mesh(new THREE.RingGeometry(0.075,0.092,28),rm);ring.renderOrder=1002;rg.add(ring);const dot=new THREE.Mesh(new THREE.CircleGeometry(0.05,24),dm);dot.renderOrder=1002;rg.add(dot);rg.visible=false;scene.add(rg);AXQ.ring=rg;AXQ.rr=ring;AXQ.rd=dot;
   // the axe: in your hand (VR), or held up in front of you
   const ax=axeMesh();if(XR_ON()&&!DESK_ON&&XR.grip[AXQ.hand]){const H=HOLD.axe;ax.position.set(H.p[0],H.p[1],H.p[2]);ax.rotation.set(H.r[0],H.r[1],H.r[2]);XR.grip[AXQ.hand].add(ax);}
-  else{const a=AXQ_AXE.rest;ax.position.set(a[0],a[1],a[2]);ax.rotation.set(a[3],a[4],a[5]);camera.add(ax);}AXQ.axe=ax;}
+  else{const a=AXQ_AXE.rest;axqPose(a,ax.position,ax.quaternion);camera.add(ax);}AXQ.axe=ax;}
 function axqLabel(txt,col){const L=AXQ.lab;if(!L||L.txt===txt+col)return;L.txt=txt+col;const x=L.cv.getContext('2d');x.clearRect(0,0,512,140);x.fillStyle='rgba(0,0,0,0.6)';x.fillRect(0,0,512,140);
   x.fillStyle=col||'#ffd040';x.textAlign='center';x.textBaseline='middle';const ls=txt.split('\n'),Y=[[70],[46,104],[34,82,118]][Math.min(3,ls.length)-1];ls.slice(0,3).forEach((l,i)=>{x.font=i?(i>1?'22px monospace':'26px monospace'):'bold 40px monospace';x.fillText(l,256,Y[i],496);});L.tex.needsUpdate=true;}
 function axqInput(dt){const r={press:AXK.press,spot:AXK.spot,swing:false};AXK.press=0;AXK.spot=null;
@@ -2737,13 +2753,14 @@ function axqStep(dt){if(!AXQ.on)return;const E=AXQ.E;if(!E||E.dead||P.dead||stat
   for(const p of PROPS)if(p.gun&&p.hand>=0)p.gun.cool=Math.max(p.gun.cool,0.2);
   const inp=axqInput(dt),ax=AXQ.axe,f=AXQ.fw;let fail=false;
   for(let i=0;i<AXQ.pips.length;i++)AXQ.pips[i].material.color.setHex(i<AXQ.n?0xffd030:0x553311);
-  if(!XRT&&ax){if(inp.spot)AXQ.pick=inp.spot;const a=AXQ_AXE[AXQ.pick]||AXQ_AXE.rest,k=Math.min(1,dt*22);ax.position.lerp(_swV.set(a[0],a[1],a[2]),k);ax.quaternion.slerp(_swQ.setFromEuler(_swE.set(a[3],a[4],a[5])),k);}   // the axe goes where you pick
+  if(!XRT&&ax){if(inp.spot)AXQ.pick=inp.spot;const a=AXQ_AXE[AXQ.pick]||AXQ_AXE.rest,k=Math.min(1,dt*22);ax.position.lerp(axqPose(a,_swV,_swQ),k);ax.quaternion.slerp(_swQ,k);if(DESK_ON)axqHands();}   // the axe goes where you pick, in both hands
+  if(XRT&&ax){const p=XR.held[AXQ.hand];if(p&&p.id==='axe'&&p.m.parent===ax.parent){ax.position.copy(p.m.position);ax.quaternion.copy(p.m.quaternion);}}   // just as you hold it (two hands if your other hand has the handle)
   if(AXQ.ph==='block'){
     if(!AXQ.cur){AXQ.gap-=dt;E.poseOv=null;E.pose='ready';E.poseK=14;AXQ.ring.visible=false;
-      if(AXQ.gap<=0){let s;do s=AXQ_SPOTS[Math.floor(rnd()*AXQ_SPOTS.length)];while(s===AXQ.last);AXQ.last=s;AXQ.cur={s,t:0,T:AXQ_WIN[AXQ.round]*(1-0.02*AXQ.n),pt:new V3()};if(!XRT)AXQ.pick='rest';sawOne(E,'revup',0.7,1.1+AXQ.round*0.1+AXQ.n*0.02);}}
+      if(AXQ.gap<=0){let s;do s=AXQ_SPOTS[Math.floor(rnd()*AXQ_SPOTS.length)];while(s===AXQ.last);AXQ.last=s;AXQ.cur={s,t:0,T:AXQ_WIN[AXQ.round]*(1-0.02*AXQ.n),pt:new V3()};sawOne(E,'revup',0.7,1.1+AXQ.round*0.1+AXQ.n*0.02);}}
     else{const C=AXQ.cur;C.t+=dt;axqSpot(C.s,C.pt);const k=C.t/C.T,R=AXQ.ring;R.visible=true;R.position.copy(C.pt);R.quaternion.copy(camera.getWorldQuaternion(_swQ2));R.scale.setScalar(1);AXQ.rr.scale.setScalar(1+1.6*Math.max(0,1-k));
-      const inPlace=XRT?axqReach(C.pt)<0.2:AXQ.pick===C.s;AXQ.rr.material.color.setHex(inPlace?0x40ff60:0xffd030);AXQ.rd.material.color.setHex(inPlace?0x40ff60:0xffd030);
-      axqLabel('BLOCK '+AXQ_NAME[C.s]+'  '+(AXQ.n+1)+'/'+AXQ_PER+'\nROUND '+(AXQ.round+1)+' OF '+AXQ_ROUNDS+(XRT?'\nput the axe on the ring':COARSE?'\ntap the ring':'\npress '+AXQ_KN[C.s]),inPlace?'#60ff80':'#ffd040');
+      const inPlace=XRT?axqCovers(C.s,C.pt):AXQ.pick===C.s;AXQ.rr.material.color.setHex(inPlace?0x40ff60:0xffd030);AXQ.rd.material.color.setHex(inPlace?0x40ff60:0xffd030);
+      axqLabel('BLOCK '+AXQ_NAME[C.s]+'  '+(AXQ.n+1)+'/'+AXQ_PER+'\nROUND '+(AXQ.round+1)+' OF '+AXQ_ROUNDS+(XRT?'\nget the axe over to that side':COARSE?'\ntap the ring':'\npress '+AXQ_KN[C.s]),inPlace?'#60ff80':'#ffd040');
       // him: wound up for that one, then the saw comes in at the spot
       if(k<0.85){E.poseOv=null;E.pose=AXQ_WIND[C.s];E.poseK=11+5*AXQ.round;E.thr=1;}
       else{if(!C.sw){C.sw=1;whoosh(1);}const ch=E.pos.clone().add(_swV.set(0,1.3,0)),zS=C.pt.clone().sub(ch);if(C.s==='high')zS.y-=0.5;zS.normalize();
@@ -3088,7 +3105,7 @@ function armCross(dt){const H=XR.hands;if(!H[0]||!H[1]||!H[0].userData.armG||!H[
         tq.premultiply(PQ[i].clone().invert()).multiply(PQ[i]);}}   // into the hand's own space
     u.bend.slerp(tq,k);u.armG.quaternion.copy(u.bend).multiply(u.armQ0);}}
 function handPose(i,dt){const h=XR.hands[i];if(!h)return;const u=h.userData,gp=XR.src[i]&&XR.src[i].gamepad;
-  let gv=gp&&gp.buttons[1]?gp.buttons[1].value:0,tv=gp&&gp.buttons[0]?gp.buttons[0].value:0;if(XR.held&&XR.held[i]||XR.body&&XR.body[i]||BAGUI.hand===i)gv=1;
+  let gv=gp&&gp.buttons[1]?gp.buttons[1].value:0,tv=gp&&gp.buttons[0]?gp.buttons[0].value:0;if(XR.held&&XR.held[i]||XR.body&&XR.body[i]||BAGUI.hand===i||(typeof AXQ!=='undefined'&&AXQ.on&&AXQ.axe&&DESK_ON))gv=1;
   const k=1-Math.exp(-dt*18);u.grip+=(gv-u.grip)*k;u.trig+=(tv-u.trig)*k;
   const tt=(gp&&gp.buttons[0]&&gp.buttons[0].touched)||tv>0.02?1:0;u.tt=(u.tt||0)+(tt-(u.tt||0))*Math.min(1,dt*14);
   // reach toward the keypad or a button with an empty hand and it makes a pointing finger
