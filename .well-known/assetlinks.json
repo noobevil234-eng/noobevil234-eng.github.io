@@ -22,5 +22,17 @@
         "38:D5:79:39:67:68:F7:7B:67:6B:CC:75:EB:B9:68:0F:9D:60:34:83:B8:C5:EE:1F:DB:D8:5B:E0:3E:29:8F:BF"
       ]
     }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.noobevil234_eng.wobbers",
+      "sha256_cert_fingerprints": [
+        "53:70:35:11:0A:26:8D:C1:DA:9E:5C:8B:05:44:79:B2:D6:68:4D:C4:5D:DB:50:F9:63:F3:28:4D:E8:64:31:71"
+      ]
+    }
   }
 ]
