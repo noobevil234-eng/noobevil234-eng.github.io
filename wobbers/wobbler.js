@@ -96,7 +96,7 @@ class Wobbler {
     if (this.target && this.target !== before) this.nextBurst = Math.max(this.nextBurst, now + mix(...BOTS.react, Math.random())); return best;
   }
   think(match, now) {
-    const best = this.seek(match, now), here = this.root, near = this.gun && this.gun.reach ? this.gun.reach * .5 : 14, G = match.giant; if (this.want && (this.want.gone || now > this.wantTill)) this.want = null;
+    const best = this.seek(match, now), smelly = now < (this.stink || 0); if (smelly) { this.target = null; if (Math.random() < .6) match.puff(add(this.root, [0, .8, 0]), [.6, .9, .3], .2, 1.2); } const here = this.root, near = this.gun && this.gun.reach ? this.gun.reach * .5 : 14, G = match.giant; if (this.want && (this.want.gone || now > this.wantTill)) this.want = null;
     const boss = match.bossOf(this), away = boss ? len(flat(sub(boss.root || boss.pos, here))) : 0; // squads stick together
     this.pace = away > 7 ? 5.2 : 3;
     if (this.after && this.short && !this.target) { // on the way to a pad, a cannon or a car
@@ -107,6 +107,7 @@ class Wobbler {
     const car = boss && boss.ride && boss.ride.car, gun = !this.gun && !scared ? this.closest(match.guns, 18, g => !g.holder && !g.gold) || (match.chests && this.closest(match.chests.list, 24, c => !c.opened)) || null : null, stone = this.curses.length && this.souls && !this.target && !match.demo ? match.souls.nearest(here, match.safe) : null; if (!this.want && !this.target && !match.demo && Math.random() < .5) { this.want = this.closest(match.loot, 13, l => (l.kind === 'blessing' || l.kind === 'heal' || l.kind === 'soul') && l.wanted(this)) || (match.chests && Math.random() < .3 ? this.closest(match.chests.list, 14, c => !c.opened) : null); this.wantTill = now + 5; }
     if (car && !car.gone && car.riders.includes(null) && Math.hypot(car.p[0] - here[0], car.p[2] - here[2]) < 26) { this.goal = [...car.p]; this.sign = this.after = null; this.pace = 5.6; if (match.cars.near([here[0], here[1] - .99, here[2]], 2.6) === car) { car.board(this); return; } } // room for one more?
     else if (gun) { this.goal = [...gun.pos]; this.sign = this.after = null; this.pace = 5.2; }
+    else if (smelly) { this.goal = add(here, mul(norm(flat(sub(here, this.stinkAt))), 14)); this.sign = this.after = null; this.pace = 5.6; } // that smell!
     else if (scared) { this.goal = add(here, mul(norm(flat(sub(here, G.where))), 14)); this.sign = this.after = null; this.pace = 5.2; } // run!
     else if (match.demo && len(flat(sub(here, RING))) > 5) this.goal = [...RING];          // stay in the picture on the title screen
     else if (len(flat(sub(here, match.safe.c))) > match.safe.r * .85) { this.goal = [...match.safe.c]; this.sign = ['ring', [...match.safe.c]]; this.after = null; this.pace = 5.2; } // get inside the next ring
@@ -218,8 +219,8 @@ class Wobbler {
     if (fresh && this.gun && now > (this.nextShown || 0)) {
       this.shots = (this.shots + 1) % 64; this.nextShown = now + .7 / this.gun.rate;
       const odd = this.shots & 1, g = odd && this.off ? this.off : this.gun, hand = odd && (this.off || g.pair) ? 0 : 1, from = g.muzzle(!hand && g.pair ? g.other : g), dir = this.human ? this.aim : this.target ? norm(sub(this.target.aimPoint(), from)) : qrot(g.rot, [0, 0, 1]);
-      if (g.legend) { if (g.legend === 'swing') match.legends.swing(g, from, dir, this, true); this.kickback(dir, hand, g); return; }
-      if (!g.melee) ANTICS.show(g, match, from, dir); g.flash(match, from, dir); for (let k = 0; k < g.pellets; k++) match.bullet(from, dir, g.spread + (this.human ? 0 : BOTS.aimError), g, this, true);
+      g.shotAt = now; g.shotN++; if (g.legend) { if (g.legend === 'swing') match.legends.swing(g, from, dir, this, true); this.kickback(dir, hand, g); return; }
+      if (!g.melee) ANTICS.show(g, match, from, dir); g.flash(match, from, dir); if (!g.melee && !g.wet) WORK.spent(g); for (let k = 0; k < g.pellets; k++) match.bullet(from, dir, g.spread + (this.human ? 0 : BOTS.aimError), g, this, true);
       this.kickback(dir, hand, g);
     }
   }
@@ -417,8 +418,8 @@ class Wobbler {
     const both = this.off || (this.gun && this.gun.pair ? this.gun : null); if (busy) return;
     if (both && (this.target || this.aim)) { // one in each hand
       const d = this.armTo(this.target ? norm(sub(this.target.aimPoint(), this.p[SHO_L])) : this.aim, both, this.swing2), hand = mad(G[SHO_L], d, (len(L.sel) + len(L.ehl)) * .97 * this.thrust(both, this.swing2)), b = bendLimb(G[SHO_L], hand, len(L.sel), len(L.ehl), qrot(top, [-.9, -1, -.2])); G[ELB_L] = b.mid; G[HAND_L] = hand;
-    } else if (this.gun && this.gun.front > 0 && !this.seat) { // the other hand goes to the front of a long gun
-      const at = add(this.gun.pos, qrot(this.gun.rot, [-.01, this.gun.low - .03, this.gun.front - .05])), b = bendLimb(G[SHO_L], at, len(L.sel), len(L.ehl), qrot(top, [-.7, -1, -.1])); G[ELB_L] = b.mid; G[HAND_L] = at;
+    } else if (this.gun && !this.seat && (this.gun.front > 0 || this.gun.ready) && !this.gun.melee) { // the other hand goes to the front of a long gun
+      const at = add(this.gun.pos, qrot(this.gun.rot, (h => h.busy ? h.p : add(h.p, [-.006, -.018, -.05]))(this.gun.busy(app.match ? app.match.now : 0)))), b = bendLimb(G[SHO_L], at, len(L.sel), len(L.ehl), qrot(top, [-.7, -1, -.1])); G[ELB_L] = b.mid; G[HAND_L] = at;
     }
   }
 

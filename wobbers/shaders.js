@@ -168,8 +168,10 @@ function shadersFor(key, lite) {
   const P = {
     solid: [wind + `uniform mat4 uVP, uM; in vec3 aP, aN, aC; out vec3 vW, vN, vC;
       void main(){ vec4 w = uM * vec4(aP, 1.); ${sway}vW = w.xyz; vN = mat3(uM) * aN; vC = aC; gl_Position = uVP * w; }`,
-      LIGHT + out + `in vec3 vW, vN, vC; uniform vec3 uTint; uniform float uFlash, uStill;
-      void main(){ float m; vec3 n = normalize(vN), c = shade(vC * uTint, n, vW, uStill, m); o = vec4(mix(c, vec3(1.), uFlash), max(m, uFlash * .6)); face(n, distance(vW, uEye)); }`],
+      LIGHT + out + `in vec3 vW, vN, vC; uniform vec3 uTint; uniform float uFlash, uStill, uMetal;
+      void main(){ float m; vec3 n = normalize(vN), c = shade(vC * uTint, n, vW, uStill, m);
+      if (uMetal > .5 && dot(vN, vN) < .5) { vec3 v = normalize(vW - uEye), r = reflect(v, n); float sky = smoothstep(-.25, .75, r.y), rim = pow(1. - max(-dot(v, n), 0.), 3.), sun = pow(max(dot(r, uSun), 0.), 36.); c = c * (.62 + .62 * sky) + vec3(.7, .82, 1.) * rim * (.12 + .3 * sky) + vec3(1., .9, .7) * sun * .55 * max(uSun.y + .2, 0.); }
+      o = vec4(mix(c, vec3(1.), uFlash), max(m, uFlash * .6)); face(n, distance(vW, uEye)); }`],
     skin: [skin + `uniform mat4 uVP; uniform vec3 uTeam; in vec3 aP, aN, aC; out vec3 vW, vN, vC;
       void main(){ mat4 b = bone(); vec4 w = b * vec4(aP, 1.); w /= w.w; vW = w.xyz; vN = mat3(b) * aN; vC = max(max(abs(aC.r - .5), abs(aC.g - .5)), abs(aC.b - .5)) < .012 ? uTeam : aC; gl_Position = uVP * w; }`,
       LIGHT + out + `in vec3 vW, vN, vC; uniform vec3 uTint, uEdge; uniform float uFlash, uRim;

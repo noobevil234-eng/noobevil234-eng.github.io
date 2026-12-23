@@ -2,7 +2,7 @@
 <style>body{margin:0;background:#141c3a;color:#fff;font:18px/1.6 system-ui,sans-serif}main{max-width:520px;margin:0 auto;padding:32px 20px}li{padding:6px 0}a{color:#ffd42e}</style><main><h1>Connection check</h1><p>This checks whether online play can work on this internet connection.</p><ul id="list"></ul><p id="end" role="status">Checking…</p><p><a href="./">Back to the game</a></p></main>
 <script>
 'use strict';
-const PROTO = 15;
+const PROTO = 16;
 /* Playing online, for the website and the Quest app. Somebody makes a room and gets a 6-digit code; friends type it in or open the link.
    Up to four people, all on the blue team, against the reds. Browsers find each other through two small message services (PeerJS's, and the
    game's own database), then talk directly to each other. If whoever runs the match leaves, match.js hands it to the next person. */

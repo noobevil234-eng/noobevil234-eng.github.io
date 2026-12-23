@@ -139,7 +139,7 @@ class Match {
     if (you && !vr.on && (you.third || you.trying) && you.double) bodies.push(you.double);
     const near = bodies.filter(f => !f.cheap), hazy = bodies.filter(f => f.cheap); while (this.slack >= 1 / 120) { this.slack -= 1 / 120; this.odd = !this.odd; for (const f of near) if (!f.far) f.step(1 / 120); else if (this.odd) f.step(1 / 60); }
     for (const f of hazy) f.drift(dt); for (const f of near) f.frames(dt); boxing(this, dt); ANTICS.gloves(this, dt); for (const f of hazy) if ((this.beat + f.idx) % 5 === 0) f.frames(dt * 5);
-    this.cars.update(dt); this.souls.update(dt); for (const g of this.guns) g.fall(dt); for (const l of this.loot) if (l.kind === 'soul' || l.free > 0) l.update(dt, this); if (this.chests) this.chests.update();
+    this.cars.update(dt); this.souls.update(dt); for (const g of this.guns) g.fall(dt); WORK.tidy(dt); for (const l of this.loot) if (l.kind === 'soul' || l.free > 0) l.update(dt, this); if (this.chests) this.chests.update();
     this.toys.update(dt); this.tricks.update(dt); this.show.update(dt); if (this.loot.some(l => l.gone)) this.loot = this.loot.filter(l => !l.gone);
     for (const l of this.lines) l.age += dt;
     this.lines = this.lines.filter(l => l.age < .07);
@@ -172,21 +172,21 @@ class Match {
       const w = castWorld(from, d, left), n = w && w.n; let best = w ? w.t : left, who = null, hit = null, plate = null;
       for (const f of this.fighters) { if (turned ? f === turned : !harms(this, shooter, f) || past.includes(f)) continue; if (f.gun && f.gun.guard || f.off && f.off.guard || f.backed > this.now) { const g = f.alive && guardHit(f, from, d, best); if (g) { best = g.t; plate = { ...g, f }; who = hit = null; } } const h = f.cast(from, d, best); if (h) { best = h.t; who = f; hit = h; plate = null; } } // without friendly fire, bullets fly past your own squad
       if (this.giant && this.giant.up) { const h = this.giant.cast(from, d, best); if (h) { best = h.t; who = this.giant; hit = h; plate = null; } }
-      const end = mad(from, d, best); if (!gun.wet && !(quiet && back < 1)) { this.lines.push({ a: from, b: end, age: 0, c: horn ? hueOf(this.now * 1.7 + left * .02) : gun.perfect ? [.5, 1.6, 2.4] : rage ? [1.6, 1.2, .3] : rubber ? [1, .6, .85] : [1, .86, .4], beam: true }); if (this.lines.length > 60) this.lines.shift(); }
+      const end = mad(from, d, best); if (!gun.wet && !(quiet && back < 1)) { this.lines.push({ a: from, b: end, age: 0, c: horn ? hueOf(this.now * 1.7 + left * .02) : gun.perfect ? [.5, 1.6, 2.4] : rage ? [1.6, 1.2, .3] : rubber ? [1, .6, .85] : gun.salty ? [1.3, 1.3, 1.35] : gun.cheesy ? [1.4, .95, .15] : [1, .86, .4], beam: true }); if (this.lines.length > 60) this.lines.shift(); }
       if (plate) { // clang! Straight back where it came from, more or less
         sound('clang', end, 1.1 + Math.random() * .5, .8); for (let k = 0; k < 7; k++) this.dots.push({ p: [...end], v: add(mul(plate.n, 2 + Math.random() * 4), [(Math.random() - .5) * 5, Math.random() * 4, (Math.random() - .5) * 5]), life: .3, age: 0, size: .06, c: [1, .85, .4], glow: 1, g: 9 }); if (plate.f.isPlayer) { buzz(30, .6); if (plate.f.double) plate.f.double.stumble(.25); } else if (!plate.f.puppet) plate.f.stumble(.2); if (gun.wet || ++back > 2) return;
         left -= best; if (left < 1) return; d = norm(add(mad(d, plate.n, -2 * dot(d, plate.n)), [(Math.random() - .5) * .16, (Math.random() - .5) * .16, (Math.random() - .5) * .16])); from = mad(end, plate.n, .05); turned = plate.f; continue;
       }
       if (who) {
-        if (!who.isPlayer) for (let k = 0; k < (gun.wet ? 2 : 5); k++) this.puff(end, gun.wet ? [.6, .85, 1] : who.team, .055, 2.6);
+        if (!who.isPlayer) for (let k = 0; k < (gun.wet ? 2 : 5); k++) this.puff(end, gun.smelly ? [.6, .9, .3] : gun.wet ? [.6, .85, 1] : gun.cheesy ? [1, .76, .16] : gun.salty ? [1, 1, 1] : who.team, .055, 2.6);
         if (!who.alive) who.shove && who.shove(hit.part, hit.along, mul(d, gun.push * 1.6));
         else if (!show) {
-          const amount = gun.perfect ? 150 : gun.damage * (gun.might || 1) * (this.demo ? .45 : shooter.human ? 1 : who.human ? this.mercy : who.squad === 0 ? BOTS.damageToFriends : 1) * (hit.part === 0 && !who.isPlayer ? 2 : 1), h = hits.get(who) || { amount: 0, push: [0, 0, 0] };
+          const amount = gun.perfect ? 150 : gun.damage * (gun.might || 1) * (this.demo ? .45 : shooter.human ? 1 : who.human ? this.mercy : who.squad === 0 ? BOTS.damageToFriends : 1) * (hit.part === 0 && !who.isPlayer ? 2 : 1) * (gun.salty && who.health < 60 ? 2 : 1), h = hits.get(who) || { amount: 0, push: [0, 0, 0] };
           hits.set(who, { amount: h.amount + amount, push: add(h.push, mul(d, gun.push)), part: h.part === 0 ? 0 : hit.part, along: hit.along, at: end });
         }
         if (horn && !who.big && past.length < 5 && left - best > 1) { past.push(who); left -= best; from = mad(end, d, .02); continue; } return; // a unicorn doesn't stop for anybody
       }
-      if (!w || w.t >= left) return; if (w.b && w.b.panel && !show && !gun.wet) this.toys.chip(w.b.panel, gun.damage, end, d); if (w.b && w.b.car && !gun.wet && w.b.car.mine) { w.b.car.hurt(gun.damage * (gun.might || 1) * .7, shooter); if (Math.random() < .5) sound('knock', end, 1.6, .5); } for (let k = 0; k < 3; k++) this.puff(mad(end, n, .04), gun.wet ? [.6, .85, 1] : [.8, .74, .62], .06, 1.4, n);
+      if (!w || w.t >= left) return; if (w.b && w.b.panel && !show && !gun.wet) this.toys.chip(w.b.panel, gun.damage, end, d); if (w.b && w.b.car && !gun.wet && w.b.car.mine) { w.b.car.hurt(gun.damage * (gun.might || 1) * .7, shooter); if (Math.random() < .5) sound('knock', end, 1.6, .5); } for (let k = 0; k < 3; k++) this.puff(mad(end, n, .04), gun.smelly ? [.6, .9, .3] : gun.wet ? [.6, .85, 1] : gun.cheesy ? [1, .76, .16] : gun.salty ? [1, 1, 1] : [.8, .74, .62], .06, 1.4, n);
       left -= best; if (bounce-- <= 0 || left < 1) return; d = norm(mad(d, n, -2 * dot(d, n))); from = mad(end, n, .03); sound('boing', from, 1.6 + Math.random() * .5, .4);
     }
   }
@@ -195,11 +195,12 @@ class Match {
     for (const [f, h] of hits) {
       if (f.big) { if (shooter.isPlayer) { screenHit(h.part === 0); if (!gun.wet) sound('pop', h.at, h.part === 0 ? .8 : .6, .7); } if (this.hosting) f.take(h.amount, h.push, h.part, h.along, shooter); else { f.flash = Math.min(.8, f.flash + .25); this.hits.push([++this.hitCount, 99, Math.round(h.amount), h.part, ...h.push.map(v => Math.round(v * 10))]); if (this.hits.length > 14) this.hits.shift(); } continue; }
       if (shooter.isPlayer) { screenHit(h.part === 0 || gun.perfect); if (!gun.wet) sound('pop', h.at, h.part === 0 ? 1.5 : 1.1, .5); if (gun.perfect) sound('bless', null, 1.4, .5); }
+      if (gun.smelly && f.alive && !f.isPlayer) { f.stink = this.now + 4; f.stinkAt = shooter.aimPoint(); }
       if (gun.trips && f.alive && Math.random() < gun.trips) f.flop(gun.trips > .9 ? 1 : .6, add(mul(norm(h.push), gun.trips > .9 ? 95 : 55), [0, gun.wet ? 30 : 22, 0]));
       const grab_ = f.alive && !f.big && (gun.takes ? Math.random() < gun.takes : (h.part >= 3 && h.part <= 6 && (h.amount > 16 || Math.random() < .2)) || h.amount > 58 && Math.random() < .5) ? 1 : 0; // hit them hard, or on the arm, and they let go
       if (this.hosting) { this.hurt(f, h.amount, h.at, h.push, h.part, shooter, h.along); if (grab_) disarm(f, this, h.push); if (gun.dances && f.alive) groove(f, this, gun.dances); if (gun.hurls) hurl(f, add(mul(norm(flat(h.push)), gun.hurls), [0, gun.hurls * .8, 0])); continue; }
       f.hit(h.amount * .6, h.part, h.along, h.push);
-      this.hits.push([++this.hitCount, f.idx, Math.round(h.amount), h.part, ...h.push.map(v => Math.round(v * 10)), grab_ | (gun.hurls || gun.wheels ? 2 : 0) | (gun.dances ? 4 : 0)]); if (this.hits.length > 14) this.hits.shift();
+      this.hits.push([++this.hitCount, f.idx, Math.round(h.amount), h.part, ...h.push.map(v => Math.round(v * 10)), grab_ | (gun.hurls || gun.wheels ? 2 : 0) | (gun.dances ? 4 : 0) | (gun.smelly ? 8 : 0)]); if (this.hits.length > 14) this.hits.shift();
     }
   }
   puff(p, c, size, speed, n = [0, .5, 0]) {
@@ -306,7 +307,7 @@ class Match {
           if (!Array.isArray(h) || !(h[0] > (f.lastHit || 0))) continue;
           f.lastHit = h[0]; const who = this.fighters[h[1]], push = [4, 5, 6].map(i => clamp((Number(h[i]) || 0) / 10, -60, 60)), flags = h[7] | 0; if (h[1] === 99) { if (this.giant) this.giant.take(clamp(Number(h[2]) || 0, 0, 160), push, clamp(h[3] | 0, 0, 10), .5, f); continue; }
           if (h[1] === 100) { heal(f, clamp(Number(h[2]) || 0, 0, 100)); continue; } // juice, or an altar
-          if (who && who !== f && who.alive && f.alive && (who.squad !== 0 || this.ff)) { if (flags & 4) groove(who, this, 1.6); if (flags & 2 || len(push) > 58) hurl(who, add(mul(norm(flat(push)), 12.5), [0, 9.5, 0])); else if (len(push) > 30) who.flop(.8, mul(norm(push), 85)); this.hurt(who, clamp(Number(h[2]) || 0, 0, 160), who.aimPoint(), push, clamp(h[3] | 0, 0, 10), f); if (flags & 1) disarm(who, this, push); }
+          if (who && who !== f && who.alive && f.alive && (who.squad !== 0 || this.ff)) { if (flags & 4) groove(who, this, 1.6); if (flags & 8 && !who.isPlayer) { who.stink = this.now + 4; who.stinkAt = f.aimPoint(); } if (flags & 2 || len(push) > 58) hurl(who, add(mul(norm(flat(push)), 12.5), [0, 9.5, 0])); else if (len(push) > 30) who.flop(.8, mul(norm(push), 85)); this.hurt(who, clamp(Number(h[2]) || 0, 0, 160), who.aimPoint(), push, clamp(h[3] | 0, 0, 10), f); if (flags & 1) disarm(who, this, push); }
         }
       }
       for (const p of net.peers) { const w = p.presence.w; if (w && w.i === this.id && w.e > this.epoch) this.hosting = false; }  // someone took over while this phone was asleep

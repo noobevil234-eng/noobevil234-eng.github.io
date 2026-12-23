@@ -266,7 +266,7 @@ function drawHud(dt) {
     pointer('name' + k, f.human && f.alive && f !== app.watch && !busy && you.how !== 6 ? add(f.p[CROWN], [0, .12, 0]) : null, f.name, true);
   }
   const g = you.gun, o = you.off, now = m.now, slow = g && g.ready ? g : o && o.ready ? o : null;
-  put('gunName', 'text', g ? '' : 'Fists'); const rest = x => x.bare ? '' : ` / ${x.spare}`; put('ammo', 'text', you.how === 5 ? 'Look, then shoot' : !g ? 'Swing!' : g.ready && (!o || o.ready) ? 'Reloading' : g.dry && !g.ammo && !(o && o.ammo) ? 'No ammo!' : o && !o.endless && !g.endless ? `${g.ammo} + ${o.ammo}${rest(g)}` : o && g.endless && !o.endless ? `${o.ammo}${rest(o)}` : `${g.ammo}${rest(g)}`); $('gun').classList.toggle('dry', !!g && g.dry && !g.ammo && you.how !== 5);
+  put('gunName', 'text', g ? '' : 'Fists'); const rest = x => x.bare || x.shakes ? '' : ` / ${x.spare}`; put('ammo', 'text', you.how === 5 ? 'Look, then shoot' : !g ? 'Swing!' : g.ready && (!o || o.ready) ? 'Reloading' : g.dry && !g.ammo && !(o && o.ammo) ? 'No ammo!' : o && !o.endless && !g.endless ? `${g.ammo} + ${o.ammo}${rest(g)}` : o && g.endless && !o.endless ? `${o.ammo}${rest(o)}` : `${g.ammo}${rest(g)}`); $('gun').classList.toggle('dry', !!g && g.dry && !g.ammo && you.how !== 5);
   put('load', 'transform', `scaleX(${g ? (slow ? 1 - (slow.ready - now) / slow.refill : g.ammo / g.mag).toFixed(3) : 0})`);
   const o_ = you.offer, inCar = you.ride && you.ride.car, ride = you.ride ? (you.ride.whale ? 'Jump off!' : you.ride.cannon ? 'Climb out' : inCar ? (inCar.speed > 6 ? 'Bail out!' : 'Get out') : 'Let go') : !you.near && o_ ? (o_.cannon ? 'Climb into the cannon' : o_.car ? (o_.car.driver ? 'Hop in' : `Drive the ${o_.car.C.name.toLowerCase()}`) : o_.chest ? 'Open the chest' : o_.stone ? (you.curses.length ? 'Offer a soul' : 'Offer a soul to heal') : o_.swap ? `${o_.swap.name} for ${(o_.swap.kind === 'blessing' ? BLESSINGS[o_.swap.asks(you)] : PARTS_LIST[o_.swap.asks(you)] || { name: '' }).name}` : 'Ride the cable') : ''; put('carBar', 'hidden', !inCar); if (app.low !== !!inCar) { app.low = !!inCar; $('grab').classList.toggle('low', app.low); } if (inCar) put('carBar', 'transform', `scaleX(${sat(inCar.health / inCar.C.health).toFixed(3)})`); put('grab', 'hidden', !((you.near || ride) && you.alive && !busy)); put('grabDo', 'text', ride ? '' : 'Grab '); put('grabName', 'text', ride || (you.near ? gunName(you.near) + (you.fits(you.near) ? ' too' : '') : ''));
   $('gun').classList.toggle('gold', !!(g && g.gold)); if (g && g.endless && !(o && !o.endless)) { put('ammo', 'text', g.legend === 'hook' ? (input.touch ? 'Hold to fly' : 'Hold click to fly') : g.melee.bash ? 'Shove away' : 'Swing away'); put('load', 'transform', 'scaleX(1)'); }
@@ -304,7 +304,7 @@ function drawHud(dt) {
 }
 
 /* ---------------- drawing one frame ---------------- */
-let render, meshes; 
+let render, meshes, meshes_; 
 const SUNNY = 2.7; // the side of the stage that the light falls on
 function loadMeshes() {
   render.cur = null;
@@ -315,17 +315,14 @@ function loadMeshes() {
   Object.assign(items, { packBody: model(PACK_ART), packFlap: model(PACK_FLAP), chestBox: model(CHEST_ART), chestLid: model(CHEST_LID), runeStone: model(RUNE_ART), juice: model(JUICE_ART), soulBody: model(SOUL_ART), soulFace: model(SOUL_FACE), towerUp: model(TOWER_ART), shell: model(SHELL_ART), pin: model(NADE_PIN), spike: model(COURSE_ART.spike), carHelm: model(HELM_ART), carBars: model(BARS_ART), blackBall: model([['ball', [0, 0, 0], [2, 2, 2], 'black']]), yoke: model(YOKE_ART), barrel: model(BARREL_ART), chair: model(CHAIR_ART), altarOrb: model(ALTAR_ART), ammoBox: model(AMMO_ART), slab: model(SLAB_ART), cageTrap: model(CAGE_ART), arrowShaft: model(ARROW_ART), pillar: model(PILLAR_ART), hoop: model(COURSE_ART.ring), bar: model(COURSE_ART.bar), runes: model(COURSE_ART.runes), gate: model(COURSE_ART.gate), periscopeL: model(PARTS_LIST.periscope.art(-1)), gloveFist: model(GLOVE_ART), fanBlades: model(BLADES_ART), gunPupil: model([['cyl', [0, 0, 0], [.034, .008, .034], 'pupil', [90, 0, 0]]]) });
   belts.forEach((b, k) => { const list = []; for (let z = -b.l / 2 + .8; z < b.l / 2 - .2; z += 1.5) for (const s of [-1, 1]) list.push(['box', [s * .42, 0, z], [1, .02, .2], 'mustard', [0, s * 32, 0]]); items['belt' + k] = model(list); });
   const rails = (name, v, n = 9) => { const G = GUNS[name], z0 = G.front ? .02 : -.02, z1 = z0 + .1; let top = -9, low = 9; for (let k = 0; k < v.length; k += n) if (Math.abs(v[k]) < .032) { const z = v[k + 2], y = v[k + 1]; if (z > z0 && z < z1) top = Math.max(top, y); if (z > (G.front || .1) - .05 && z < (G.front || .1) + .06) low = Math.min(low, y); } G.rail = [top > -9 ? top : G.barrel + .03, (z0 + z1) / 2]; G.under = [low < 9 ? low : G.barrel - .04, G.front ? G.front - .02 : .1]; };
-  for (const name in GUN_ART) { guns[name] = model(GUN_ART[name]); { const g = new Geo(); for (const [kind, p, s, col, e] of GUN_ART[name]) g.shape(kind, p, qeuler(...(e || [0, 0, 0])), s, PAINT[col]); rails(name, g.v); } if (!GUNS[name].tip) GUNS[name].tip = Math.max(...GUN_ART[name].map(([, p, z, , e]) => p[2] + (e && e[0] === 90 ? z[1] : z[2]) / 2)); }
+  for (const name in GUN_ART) { if (GUN_KIT[name]) continue; guns[name] = model(GUN_ART[name]); { const g = new Geo(); for (const [kind, p, s, col, e] of GUN_ART[name]) g.shape(kind, p, qeuler(...(e || [0, 0, 0])), s, PAINT[col]); rails(name, g.v); } if (!GUNS[name].tip) GUNS[name].tip = Math.max(...GUN_ART[name].map(([, p, z, , e]) => p[2] + (e && e[0] === 90 ? z[1] : z[2]) / 2)); }
   Object.assign(GUNS.Fingers, { rail: [.052, 0], under: [-.045, .01] });
-  for (const name of GUN_NAMES.filter(n => MODELS.guns[n])) {
-    const d = MODELS.guns[name], p = unpack(d.p, Int16Array), n = unpack(d.n, Int8Array), c = unpack(d.c, Uint8Array), i = unpack(d.i, Uint16Array), v = new Float32Array(p.length * 3);
-    let tip = 0;
-    for (let k = 0; k < p.length / 3; k++) {
-      for (let a = 0; a < 3; a++) { v[k * 9 + a] = p[k * 3 + a] * d.scale; v[k * 9 + 3 + a] = n[k * 3 + a] / 127; v[k * 9 + 6 + a] = c[k * 3 + a] / 255; }
-      tip = Math.max(tip, v[k * 9 + 2]);
-    }
-    GUNS[name].tip = tip; guns[name] = render.mesh(v, i); rails(name, v);
+  meshes_ = { kit: {}, bits: {} };
+  for (const name in GUN_KIT) { // the built ones: all in one piece for far away, and in pieces for up close
+    const K = GUN_KIT[name], body = new GunGeo(), all = new GunGeo(); K.body(body); K.body(all); const parts = {}; for (const p in K.parts) { const g = new GunGeo(); K.parts[p].make(g); K.parts[p].make(all); parts[p] = render.geo(g); }
+    let tip = 0; for (let k = 2; k < body.v.length; k += 9) tip = Math.max(tip, body.v[k]); if (!GUNS[name].melee) GUNS[name].tip = K.tip || tip; rails(name, all.v); guns[name] = Object.assign(render.geo(all), { triangles: all.i.length / 3 }); const low = new GunGeo(true); K.body(low); for (const p in K.parts) K.parts[p].make(low); meshes_.kit[name] = { body: render.geo(body), parts, rough: Object.assign(render.geo(low), { triangles: low.i.length / 3 }) };
   }
+  for (const b in GUN_BITS) { const g = new GunGeo(); GUN_BITS[b](g); meshes_.bits[b] = render.geo(g); }
   // The wobbler: smooth normals, worked out the way Unity's RecalculateNormals does it.
   const smooth = w => {
   const p = unpack(w.p, Float32Array), t = unpack(w.t, Uint16Array), col = unpack(w.c, Uint8Array), n = new Float32Array(p.length), at = k => [p[k * 3], p[k * 3 + 1], p[k * 3 + 2]], kind = new Uint8Array(p.length / 3).fill(2), index = [];
@@ -429,7 +426,7 @@ function dress(f, out) {
 const tintOf = g => { const p = g.holder && g.holder.look && itemOf('paint', g.holder.look.paint); return p ? p.tint : undefined; };
 /* A gun and whatever is clipped onto it. Finger guns are just your hands, so there's nothing to draw while you hold them. */
 function drawGun(g, out) {
-  if (g.packed) return; const parts = g.nose || g.belly || g.tops.length; if (g.bare && g.holder && !parts) return; const f = g.holder, now = app.match ? app.match.now : 0, rage = f && f.rage > now; if (!(g.bare && f)) out.solids.push({ mesh: meshes.guns[g.type], m: m4(g.pos, g.rot), tint: rage ? mul([1.9, 1.5, .55], .85 + .25 * Math.sin(app.time * 22)) : tintOf(g), flash: rage ? .25 : 0 }); if (!g.takes_ || !parts) return; gunParts(g, out, f, g.pos, g.rot); if (g.bare && f && g.other) gunParts(g, out, f, g.other.pos, g.other.rot);
+  if (g.packed) return; const parts = g.nose || g.belly || g.tops.length; if (g.bare && g.holder && !parts) return; const f = g.holder, now = app.match ? app.match.now : 0, rage = f && f.rage > now; if (!(g.bare && f)) { const how = { tint: rage ? mul([1.9, 1.5, .55], .85 + .25 * Math.sin(app.time * 22)) : tintOf(g), flash: rage ? .25 : 0 }; if (GUN_KIT[g.type]) WORK.draw(g, out, how); else out.solids.push({ mesh: meshes.guns[g.type], m: m4(g.pos, g.rot), ...how }); } if (!g.takes_ || !parts) return; gunParts(g, out, f, g.pos, g.rot); if (g.bare && f && g.other) gunParts(g, out, f, g.other.pos, g.other.rot);
 }
 function gunParts(g, out, f, pos, rot) {
   const at = v => add(pos, qrot(rot, v)), M = meshes.items, snap = 1 + g.flip * .5, put_ = (id, n = 0, mesh = M[id]) => out.solids.push({ mesh, m: m4(at(g.spotOf(id, n)), rot, snap), noShadow: true });
@@ -522,7 +519,7 @@ function sceneNow() {
   if (you && cursed(you, 'fog') && !watching) { out.solids = out.solids.filter(o => o.tint !== CLOUD_TINT); out.fog = { c: [.66, .68, .74], start: 1.5, range: 15, max: .985, sky: .985 }; }
   if (you && !watching && !vr.on && you.down <= 0 && !you.scoped) { const M = m4(add(cam.p, qrot(cam.q, tall ? [.21, .19, 1] : [0, .3, 1])), cam.q), S = tall ? .25 : .32; for (let k = 0; k < 3; k++) { M[k] *= S; M[4 + k] *= S; } scope(you, out, M); }
   for (const l of m.lines) { const k = 1 - l.age / .07; out.lines.push({ a: l.a, b: l.b, c: l.c, a0: .35 * k, a1: .95 * k }); }
-  out.dots = out.dots.concat(m.dots.map(s => ({ p: s.p, size: s.size, c: s.c, glow: s.glow || 0, a: Math.min(1, (s.life - s.age) / s.life * 2) })));
+  WORK.sweep(out); out.dots = out.dots.concat(m.dots.map(s => ({ p: s.p, size: s.size, c: s.c, glow: s.glow || 0, a: Math.min(1, (s.life - s.age) / s.life * 2) })));
   return out;
 }
 function drawScene() { const s = sceneNow(); render.draw(s, app.time); }

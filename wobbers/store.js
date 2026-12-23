@@ -102,6 +102,6 @@ function scenePicture(kind, id) {
   if (kind === 'hat') { body(); out.cam = { p: [0, 1.84, -1.12], at: [0, 1.7, 0], fov: 27 }; }
   else if (kind === 'outfit') { body(); out.cam = { p: [0, 1.2, id === 'knight' ? -3.3 : -2.3], at: [0, id === 'knight' ? .86 : 1.16, 0], fov: 32 }; }
   else if (kind === 'glider') { out.solids.push({ mesh: meshes.items[id || 'sheet'], m: m4([0, 0, 0], qeuler(0, 24, 0)), tint: id ? undefined : BLUE }); out.cam = { p: [0, 2.35, -4.2], at: [0, .98, 0], fov: 38 }; }
-  else { const item = itemOf('paint', id); out.solids.push({ mesh: meshes.guns.Pistol, m: m4([.075, 0, 0], qeuler(-14, -66, 0)), tint: item ? item.tint : undefined }); out.cam = { p: [0, .05, -.62], at: [0, .02, 0], fov: 32 }; }
+  else { const item = itemOf('paint', id); out.solids.push({ mesh: meshes.guns.Pistol, metal: true, m: m4([.075, 0, 0], qeuler(-14, -66, 0)), tint: item ? item.tint : undefined }); out.cam = { p: [0, .05, -.62], at: [0, .02, 0], fov: 32 }; }
   return out;
 }

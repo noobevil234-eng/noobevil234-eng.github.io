@@ -13,6 +13,15 @@ const GUNS = {
   Fingers:  { chance: 3, name: 'Finger guns', modes: ['single', 'burst'], auto: false, rate: 9, pellets: 1, spread: 1.3, damage: 19, push: 6, mag: 10, refill: .8, barrel: .012, front: 0, low: 0, tip: .115, small: true, bare: true, pair: true, voice: 'pew', kick: { up: 30, side: 7, back: .04, spring: 14, view: 1, climb: .12, body: .38, push: .12, buzz: .5 } },
   Revolver: { chance: 3, name: 'Giant revolver', modes: ['single', 'fan'], auto: false, rate: 1.5, pellets: 1, spread: .6, damage: 64, push: 34, mag: 6, refill: 2.4, barrel: .2, front: .24, low: .035, voice: 'boom', kick: { up: 40, side: 6, back: .21, spring: 6, view: 8, climb: 1, body: 2.3, push: 4.2, buzz: 1 }, trips: 1, topples: .3 },
   Water:    { chance: 3, name: 'Water gun', auto: true, rate: 17, pellets: 1, spread: 2.2, damage: 3, push: 11, mag: 100, refill: 1.4, reach: 24, barrel: .062, front: .2, low: .01, voice: 'spray', wet: true, kick: { up: .5, side: .7, back: .008, spring: 30, view: .06, climb: 0, body: .1, push: .12, buzz: .15 }, trips: .055 },
+  // Heavy metal. spins: has to get up to speed first. weighs: how fast you can still walk with it
+  Rattler:  { chance: 4, as: 'SMG', takes: 3, modes: ['auto', 'burst', 'single'], auto: true, rate: 14.5, pellets: 1, spread: 2.8, damage: 9.5, push: 4, mag: 36, refill: 1.4, barrel: .072, front: 0, low: 0, small: true, kick: { up: 2.1, side: 2.7, back: .017, spring: 33, view: .32, climb: .1, body: .27, push: .08, buzz: .38 } },
+  Minigun:  { chance: 2, tip_: 'Hold the trigger while it spins up', as: 'SMG', takes: 3, auto: true, rate: 24, pellets: 1, spread: 2.7, damage: 8, push: 5, mag: 160, spares: 320, refill: 3, barrel: .03, front: .3, low: -.045, spins: .7, weighs: .68, kick: { up: .9, side: 1.5, back: .012, spring: 38, view: .24, climb: .05, body: .3, push: .32, buzz: .6 } },
+  Sixpack:  { chance: 2, name: 'Six-pack launcher', tip_: 'Six bouncy bangs', legend: 'lob', bots: true, auto: false, rate: 2.2, pellets: 0, spread: 0, damage: 0, push: 0, mag: 6, spares: 12, refill: 2.8, barrel: .075, front: .38, low: -.01, kick: { up: 17, side: 3, back: .1, spring: 11, view: 2.8, climb: .25, body: 1.2, push: 1.4, buzz: .9 } },
+  // The joke shop. shakes: fills itself up again when you shake it. as: whose noises it borrows
+  Mac:      { chance: 3, name: 'Mac & Cheese', tip_: 'Extra cheesy. People slip on it', as: 'SMG', takes: 3, modes: ['auto', 'burst'], auto: true, rate: 17, pellets: 1, spread: 3.2, damage: 8, push: 4, mag: 32, refill: 1.3, barrel: .078, front: 0, low: 0, small: true, cheesy: true, trips: .03, kick: { up: 2.4, side: 3.4, back: .018, spring: 32, view: .32, climb: .1, body: .28, push: .09, buzz: .4 } },
+  Salt:     { chance: 3, name: 'A Salt Rifle', tip_: 'Stings twice as much if they\'re already hurt', as: 'Rifle', takes: 3, modes: ['auto', 'burst', 'single'], auto: true, rate: 7.5, pellets: 2, spread: 1.5, damage: 7.5, push: 5, mag: 28, refill: 1.7, barrel: .06, front: .27, low: .012, salty: true, kick: { up: 3.2, side: 1.3, back: .028, spring: 25, view: .5, climb: .18, body: .42, push: .2, buzz: .5 } },
+  Spray:    { chance: 3, name: 'Buzz Off Spray', tip_: 'Keeps people away. Shake it to fill it up', auto: true, rate: 14, pellets: 1, spread: 5, damage: 1, push: 8, mag: 60, refill: 1.1, reach: 8, barrel: .105, front: 0, low: 0, small: true, wet: true, smelly: true, shakes: true, voice: 'spray', kick: { up: .4, side: .5, back: .005, spring: 30, view: .04, climb: 0, body: .06, push: .05, buzz: .15 } },
+  Boom:     { chance: 2, name: 'Single-use power hammer', tip_: 'Hits like a bomb, because it is one. Works once', legend: 'swing', endless: true, auto: true, rate: 1.1, reach: 3, pellets: 0, spread: 0, damage: 0, push: 0, mag: 1, refill: .1, barrel: .5, front: 0, low: 0, tip: .1, kick: { up: 0, side: 0, back: 0, spring: 11, view: 1.4, climb: 0, body: .4, push: -1.8, buzz: .8 }, melee: { reach: 2.7, damage: 45, throws: 9, word: 'boom', noise: 'clang', head: .56, r: .4, takes: 1 }, rest: -58, once: true },
   // Things to swing. They never run out, and they stop bullets. guard: the part that does, as middle, half width and half height.
   Pan:      { chance: 3, name: 'Frying pan', legend: 'swing', endless: true, auto: true, small: true, rate: 2, reach: 3, pellets: 0, spread: 0, damage: 0, push: 0, mag: 1, refill: .1, barrel: .3, front: 0, low: 0, tip: .1, kick: { up: 0, side: 0, back: 0, spring: 14, view: .7, climb: 0, body: .15, push: -.8, buzz: .5 }, melee: { reach: 2.5, damage: 38, throws: 5, word: 'clang', noise: 'clang', head: .52, r: .3, takes: .6 }, guard: { at: [0, .52, 0], w: .25, h: .25 }, rest: 6 },
   Shield:   { chance: 2, name: 'Riot shield', legend: 'swing', endless: true, auto: true, small: true, rate: 1.4, reach: 2.6, pellets: 0, spread: 0, damage: 0, push: 0, mag: 1, refill: .1, barrel: .5, front: 0, low: 0, tip: .1, kick: { up: 0, side: 0, back: 0, spring: 14, view: .9, climb: 0, body: .2, push: -1.8, buzz: .5 }, melee: { reach: 2.1, damage: 20, throws: 8, word: 'bonk', noise: 'thud', head: .1, r: .55, takes: .45, bash: true }, guard: { at: [0, .06, .13], w: .36, h: .62 }, rest: 0 },
@@ -77,7 +86,7 @@ const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 
 
 class Gun {
   constructor(type, pos) {
-    Object.assign(this, GUNS[type], { type, ammo: GUNS[type].mag, spare: GUNS[type].spares || GUNS[type].mag * 2, lit: false, nose: '', tops: [], belly: '', mode: 0, left: 0, flip: 0, holder: null, pos: [...pos], vel: [0, 0, 0], rot: qeuler(0, Math.random() * 360, 0), still: false, next: 0, ready: 0, was: true, wasBy: [true, true], side: 1, turn: false, perfect: false });
+    Object.assign(this, GUNS[type], { type, ammo: GUNS[type].mag, spare: GUNS[type].spares || GUNS[type].mag * 2, lit: false, nose: '', tops: [], belly: '', mode: 0, left: 0, flip: 0, holder: null, pos: [...pos], vel: [0, 0, 0], rot: qeuler(0, Math.random() * 360, 0), still: false, next: 0, ready: 0, was: true, wasBy: [true, true], side: 1, turn: false, perfect: false, shotAt: -9, shotN: 0, out: false, outAt: -9, slack: false, wasOut: false, racks: false, takenAt: -9, heat: 0 });
   }
   /* Rails: real guns have them. */
   get takes_() { return !this.melee; }
@@ -95,18 +104,25 @@ class Gun {
   /* Where bullets come out. "at" is the other hand of a pair of finger guns. */
   muzzle(at = this) { return add(at.pos, qrot(at.rot, this.nose === 'periscope' ? [this.side * .58, this.barrel, this.tip + .21] : [0, this.barrel, this.tip + .01 + (this.nose && PARTS_LIST[this.nose].long || 0)])); }
   foregrip() { return add(this.pos, qrot(this.rot, [0, this.low, this.front])); }
+  /* Where the other hand should be right now: on the front, or busy with a reload */
+  busy(now) { return WORK.kit(this) ? WORK.hand(this, now) : { p: [-.004, this.low - .012, this.front], busy: false }; }
+  /* Everything shut and tidy, whatever you were in the middle of */
+  settle_() { this.out = this.slack = this.full = false; this.pulled = undefined; }
   /* You carry a couple of magazines and pick up more. Bots never run dry, and nor do your fingers. */
-  get dry() { return !!this.holder && this.holder.isPlayer && !this.bare && !this.endless && this.spare <= 0; }
-  reload(now) { if (this.ready || this.ammo >= this.mag || this.dry) return; this.ready = now + this.refill * (has(this.holder, 'mastery') ? .5 : 1); this.left = 0; sound((SOUNDS[this.type + 'Reload'] ? this.type : this.type === 'Revolver' ? 'Sniper' : 'Pistol') + 'Reload', this.pos, this.bare ? 1.6 : 1, .55); }
-  take(holder) { this.holder = holder; this.was = true; this.lit = false; this.left = 0; holder.gun = this; holder.unarmed = 0; }
-  drop(vel) { const h = this.holder; if (h) { if (h.slung === this) h.slung = null; if (h.gun === this) { h.gun = h.off || null; h.off = null; } else if (h.off === this) h.off = null; } this.holder = null; this.ready = 0; this.vel = vel; this.still = false; }
+  get dry() { return !!this.holder && this.holder.isPlayer && !this.bare && !this.shakes && !this.endless && this.spare <= 0; }
+  reload(now) { if (this.ready || this.ammo >= this.mag || this.dry) return; this.ready = now + this.refill * (has(this.holder, 'mastery') ? .5 : 1); this.left = 0; this.lasts = this.ready - now; this.racks = this.ammo <= 0; this.wasOut = this.out; this.adding = Math.min(this.mag - this.ammo, this.holder && this.holder.isPlayer ? this.spare : 99); this.settle_(); sound((SOUNDS[(this.as || this.type) + 'Reload'] ? this.as || this.type : this.type === 'Revolver' ? 'Sniper' : 'Pistol') + 'Reload', this.pos, this.bare ? 1.6 : 1, .55); }
+  take(holder) { this.settle_(); this.takenAt = app.time; this.holder = holder; this.was = true; this.lit = false; this.left = 0; holder.gun = this; holder.unarmed = 0; }
+  drop(vel) { this.settle_(); const h = this.holder; if (h) { if (h.slung === this) h.slung = null; if (h.gun === this) { h.gun = h.off || null; h.off = null; } else if (h.off === this) h.off = null; } this.holder = null; this.ready = 0; this.vel = vel; this.still = false; }
 
   /* Call every frame with the trigger state. True when a shot goes off. */
   trigger(held, from, dir, extra, holder, match, now) {
-    if (this.ready && now >= this.ready) { this.ready = 0; const more = holder.isPlayer && !this.bare ? Math.min(this.mag - this.ammo, this.spare) : this.mag - this.ammo; this.ammo += more; if (holder.isPlayer && !this.bare) this.spare -= more; }
+    if (this.ready && now >= this.ready) { this.ready = 0; const more = holder.isPlayer && !this.bare && !this.shakes ? Math.min(this.mag - this.ammo, this.spare) : this.mag - this.ammo; this.ammo += more; if (holder.isPlayer && !this.bare && !this.shakes) this.spare -= more; }
     const pressed = held && !this.was, way = this.legend ? (this.auto ? 'auto' : 'single') : this.way, rage = holder.rage > now, chain = way === 'burst' || way === 'fan'; this.was = held; if (chain && pressed && !this.left && !this.ready && now >= this.next && this.ammo > 0) this.left = 3;
+    if ((this.out || this.slack) && !this.ready) { this.left = 0; if (pressed) sound('Empty', this.pos, 1, .6); return false; }
+    if (this.spins) { const dt = Math.min(.1, now - (this.wound || now)); this.wound = now; this.wind = clamp((this.wind || 0) + (held && !this.ready && this.ammo > 0 ? dt / this.spins : -dt / .9), 0, 1); if (held && this.wind < 1 && this.ammo > 0 && !this.ready) { if (now > (this.whir || 0)) { this.whir = now + .1; sound('click', this.pos, .5 + this.wind * 1.1, .5); } return false; } }
     if (this.ready || now < this.next || (chain ? !this.left : !held || (way !== 'auto' && !pressed))) return false;
-    if (this.ammo <= 0) { this.left = 0; if (pressed) { sound('Empty', this.pos, 1, .6); this.reload(now); } return false; }
+    if (this.ammo <= 0) { this.left = 0; if (pressed) { sound('Empty', this.pos, 1, .6); if (!vr.manual(this)) this.reload(now); } return false; }
+    this.shotAt = now; this.shotN++; if (!this.melee && !this.wet && !this.legend) { this.heat = Math.min(1, this.heat + .5 / Math.max(3, this.rate)); WORK.spent(this); }
     const quick = (way === 'burst' ? 1.6 : way === 'fan' ? 4.6 : 1) * (rage ? 1.35 : 1); this.next = now + 1 / (this.rate * quick); if (chain && !--this.left) this.next = now + (way === 'fan' ? 1.1 : .3); if (this.tops.includes('eyes')) dir = ANTICS.look(this, match, from, dir, holder); if (!this.melee) { ANTICS.show(this, match, from, dir); ANTICS.act(this, match, from, dir, holder); } if (this.legend) { if (!this.endless && !rage) this.ammo--; if (this.legend !== 'swing') match.noise = { p: from, at: now }; if (this.legend === 'hook') { if (holder.isPlayer) holder.throwHook(match, this, from, dir); } else match.legends[this.legend](this, from, dir, holder); return true; }
     const both = way === 'both' && this.ammo > 1; if (!rage) this.ammo -= both ? 2 : 1; if (!this.wet && this.nose !== 'silencer') match.noise = { p: from, at: now };
     this.perfect = pressed && has(holder, 'beat') && beatPhase(now) < .11; this.flash(match, from, dir); const hits = new Map();
@@ -120,13 +136,14 @@ class Gun {
   loose(f) { return !!(f && f.off && this.front > 0); }
   flash(match, from, dir) {
     const holder = this.holder || {}, hush = this.nose === 'silencer', big = this.kick.body > 2 ? 2.4 : this.kick.body > 1 ? 1.6 : 1;
+    if (this.smelly) { for (let k = 0; k < 2; k++) match.dots.push({ p: mad(from, dir, .04), v: add(mul(dir, 7 + Math.random() * 4), [(Math.random() - .5) * 1.8, (Math.random() - .3) * 1.4, (Math.random() - .5) * 1.8]), life: .75, age: 0, size: .16 + Math.random() * .22, c: k ? [.62, .9, .35] : [.8, .95, .55], g: -.3 }); if (match.now > (this.hiss || 0)) { this.hiss = match.now + .13; sound('spray', from, 1.5 + Math.random() * .2, .55); } return; }
     if (this.wet) { for (let k = 0; k < 2; k++) match.dots.push({ p: mad(from, dir, .05), v: add(mul(dir, 15 + Math.random() * 6), [(Math.random() - .5) * 1.6, 1.4 + Math.random(), (Math.random() - .5) * 1.6]), life: .7, age: 0, size: .07 + Math.random() * .05, c: [.55, .85, 1], g: 9 }); if (match.now > (this.hiss || 0)) { this.hiss = match.now + .16; sound('spray', from, .9 + Math.random() * .2, .5); } return; }
     if (hush) { sound('pop', from, .55 + Math.random() * .1, .5); sound('spray', from, 1.5, .3); match.dots.push({ p: mad(from, dir, .06), v: mul(dir, 1.5), life: .3, age: 0, size: .16, c: [.8, .8, .82], g: -1 }); return; }
     match.show.lamps.flash(mad(from, dir, .3), mul([3, 1.9, .8], big), 5 + big * 2.5, .07);
     match.dots.push({ p: mad(from, dir, .06), v: holder.vel || [0, 0, 0], life: .055, age: 0, size: .34 * big, c: [1, .78, .3], glow: 1 }, { p: mad(from, dir, .1), v: [0, 0, 0], life: .045, age: 0, size: .13 * big, c: [1, .98, .85], glow: 1 });
     if (this.voice === 'pew') sound('pew', from, .85 + Math.random() * .4, .8);
     else if (this.voice === 'boom') { sound('Sniper1', from, .62, 1.3); sound('Shotgun1', from, .55, 1.1); }
-    else sound(this.type + (1 + Math.floor(Math.random() * this.takes)), from, .95 + Math.random() * .1, 1);
+    else sound((this.as || this.type) + (1 + Math.floor(Math.random() * this.takes)), from, .95 + Math.random() * .1, 1);
     if (this.after && holder.isPlayer) sound(this.after[0], from, 1, .5, this.after[1]);
   }
   /* A periscope looks out on whichever side is open. */
@@ -135,7 +152,7 @@ class Gun {
     if (open(-this.side) > open(this.side) + 1.5) this.side = -this.side;
   }
   fall(dt) {
-    this.flip = Math.max(0, this.flip - dt * 5); if (this.tops.includes('eyes')) (this.eyes = this.eyes || new Eyes()).step(this.pos, this.rot, dt); if (this.holder || this.still || this.held_) return;
+    if (this.holder && app.match) WORK.tend(this, app.match.now, dt); this.flip = Math.max(0, this.flip - dt * 5); if (this.tops.includes('eyes')) (this.eyes = this.eyes || new Eyes()).step(this.pos, this.rot, dt); if (this.holder || this.still || this.held_) return;
     const y = this.pos[1]; this.vel[1] -= 9.81 * dt; this.pos = mad(this.pos, this.vel, dt);
     pushOut(this.pos, .12, this.pos[1] - .02, this.pos[1] + .1);
     const f = qrot(this.rot, [0, 0, 1]), g = floorAt(this.pos[0], this.pos[2], y + .3) + (this.type === 'Revolver' ? .09 : this.type === 'Shield' ? .06 : .045);
@@ -175,7 +192,7 @@ const NADES = {
   push:  { name: 'Shove field', chance: 3, tip: 'throws everybody back', art: [['ball', [0, 0, 0], [.13, .13, .13], 'boxOrange'], ['cyl', [0, 0, 0], [.17, .025, .17], 'glowGold'], ['cyl', [0, 0, 0], [.17, .025, .17], 'glowGold', [90, 0, 0]], ['cyl', [0, 0, 0], [.17, .025, .17], 'glowGold', [0, 0, 90]]] },
   pull:  { name: 'Implosion', chance: 3, tip: 'sucks everybody in', art: [['ball', [0, 0, 0], [.12, .12, .12], 'black'], ['cyl', [0, 0, 0], [.2, .012, .2], 'glowPurple', [18, 0, 10]], ['cyl', [0, 0, 0], [.17, .012, .17], 'glowPurple', [-34, 0, 24]], ['ball', [0, 0, .05], [.05, .05, .03], 'neonPink']] },
   strike: { name: 'Airstrike', chance: 0, art: [] },
-  duck: { name: 'Exploding duck', chance: 0, art: DUCK_ART }, toast: { name: 'Toast', chance: 0, art: [['box', [0, 0, 0], [.12, .12, .022], 'toast'], ['box', [0, 0, 0], [.1, .1, .025], 'crop']] } // out of gun parts
+  duck: { name: 'Exploding duck', chance: 0, art: DUCK_ART }, pop: { name: 'Six-pack bang', chance: 0, art: [['cyl', [0, 0, 0], [.1, .1, .1], 'gunOrange'], ['ball', [0, .05, 0], [.1, .09, .1], 'gold'], ['cyl', [0, -.05, 0], [.108, .025, .108], 'ink']] }, toast: { name: 'Toast', chance: 0, art: [['box', [0, 0, 0], [.12, .12, .022], 'toast'], ['box', [0, 0, 0], [.1, .1, .025], 'crop']] } // out of gun parts
 };
 const NADE_PIN = [['cyl', [0, 0, 0], [.05, .008, .05], 'steel', [90, 0, 0]], ['cyl', [0, 0, 0], [.032, .01, .032], 'ink', [90, 0, 0]], ['cyl', [0, -.03, 0], [.008, .03, .008], 'steel']]; // pull it!
 const NADE_NAMES = Object.keys(NADES), NADE_LOTTERY = NADE_NAMES.flatMap(n => Array(NADES[n].chance).fill(n));
@@ -224,6 +241,7 @@ class Tricks {
   /* Everyone near a bang gets thrown about. */
   boom(n) { this.burst(n.pos, n.owner, 6.5, 92); }
   duck(n) { sound('quack', n.pos, 1.5, 1.2); this.burst(n.pos, n.owner, 4, 46); }
+  pop(n) { this.burst(n.pos, n.owner, 3.8, 48); }
   toast(n) { this.burst(n.pos, n.owner, 2.8, 26); }
   /* A bang: p, who did it, how far it reaches, and how much it hurts in the middle */
   burst(at, owner, R, damage) {
