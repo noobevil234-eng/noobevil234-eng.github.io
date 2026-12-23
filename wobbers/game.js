@@ -376,10 +376,12 @@ const looks = {
   saved() { try { const k = localStorage.getItem('wobbly-shaders'); if (LOOK_NAMES.includes(k)) this.key = k; } catch { /* private window */ } return this.key; },
   /* The pictures from above are only needed (and only made) for the fancy looks. */
   ready() { if (render.kind.n && !render.maps) render.maps = new Maps(render, meshes.world); this.label(); },
-  pick(key) { if (!LOOK_NAMES.includes(key)) return; this.key = key; try { localStorage.setItem('wobbly-shaders', key); } catch { /* private window */ } render.setLook(key); this.ready(); pace_.begin(); },
-  /* The next one round. Pixels need a flat screen. The first time takes the phone a moment, so say so before it starts. */
-  next() { if (this.busy) return; if (vr.on) return; const list = LOOK_NAMES, key = list[(list.indexOf(this.key) + 1) % list.length]; if (render.sets[key]) return this.pick(key); this.busy = true; this.label('one moment'); setTimeout(() => { this.busy = false; this.pick(key); }, 60); },
-  label(say = LOOKS[this.key].name) { for (const id of ['shader0', 'shader2']) $(id).textContent = 'Shaders: ' + say; $('shader').lastElementChild.textContent = say; },
+  pick(key) { if (!LOOK_NAMES.includes(key)) return; this.key = key; try { localStorage.setItem('wobbly-shaders', key); } catch { /* private window */ } render.setLook(key); this.ready(); if (!vr.on) pace_.begin(); },
+  /* In a headset nothing may stand still: the new look gets ready while you play, and swaps in when it is. */
+  tend() { if (!this.wants) return; if (!render.done(this.wants, 2) && performance.now() < this.till) return; this.key = this.wants; this.wants = null; this.busy = false; if (vr.on) render.vr = vr.step(); this.pick(this.key); vr.fit(); },
+  /* The next one round. The first time takes the phone a moment, so say so before it starts. */
+  next() { if (this.busy) return; if (vr.on) { const list = LOOK_NAMES, key = list[(list.indexOf(this.key) + 1) % list.length]; render.begin(key, 2); this.busy = true; this.wants = key; this.till = performance.now() + 5000; this.label('one moment'); return; } const list = LOOK_NAMES, key = list[(list.indexOf(this.key) + 1) % list.length]; if (render.sets[key]) return this.pick(key); this.busy = true; this.label('one moment'); setTimeout(() => { this.busy = false; this.pick(key); }, 60); },
+  label(say = render.look === 'off' ? LOOKS.off.name : LOOKS[this.key].name) { this.said = say === LOOKS[this.key].name ? '' : say === 'one moment' ? 'One moment...' : 'Shaders: ' + say; for (const id of ['shader0', 'shader2']) $(id).textContent = 'Shaders: ' + say; $('shader').lastElementChild.textContent = say; },
   bind() { for (const id of ['shader0', 'shader', 'shader2']) $(id).addEventListener('click', () => { startAudio(); sound('click', null, 1.2, .6); this.next(); }); }
 };
 

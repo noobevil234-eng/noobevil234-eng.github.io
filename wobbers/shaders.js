@@ -76,7 +76,7 @@ float sunlit(vec3 n, vec3 w){
   s = mix(s, t, k);
 #if LOOK == 2 || LOOK == 3
   return smoothstep(.35, .65, s);
-#elif LITE
+#elif LITE == 1
   return s;
 #else
   return s * (1. - .55 * smoothstep(.52, .7, texture(uNoise, w.xz * .0013 + uT * .0022).r) * (1. - uNight) * uIsle); // the shadows of clouds drifting by
@@ -117,7 +117,7 @@ vec3 shade(vec3 base, vec3 n, vec3 w, float still, out float m){
   if (still < .5) d = max(dot(n, uSun) * .8 + .2, 0.) * mix(1., d, .35);
   vec3 c = b * (uSunC * 1.12 * d * s + up * 1.2 + lamps(n, w));
   if (big > 1.3) { c = b * (.25 + uGlow * .9); m = uGlow; }
-#if !LITE
+#if LITE != 1
   if (snow && near > 0. && s > .1) { vec2 q = side_(n, w) * 22., i = floor(q); float r = hash(i), z = smoothstep(.5, .1, length(fract(q) - .5)) * step(.9, hash(i + 5.)) * pow(.5 + .5 * sin(r * 90. + dot(uEye.xz, vec2(3.1, 2.3)) + v.x * 40.), 12.); c += uSunC * z * near * s * 1.6; m = z * near * s * .7; } // glitter
 #endif
   if (pane(base)) { vec3 r = reflect(v, n); float k = .22 + .6 * pow(1. - max(-dot(v, n), 0.), 4.), sp = pow(max(dot(r, uSun), 0.), 160.) * s * (1. - uNight); c = mix(c, film(lin(skyAt(vec3(r.x, abs(r.y), r.z)))) * open, k); c += uSunC * sp * 4.; vec3 q = lit(n, w, uNight); c += q * .75; m = max(sp, step(.01, q.r) * uNight * .38); }
@@ -211,9 +211,9 @@ void main(){
   o = vec4(mix(c, vec3(1.), uFlash), max(max(m, uFlash * .6), min(hot * light_(F) * .5, .5) * uFine.y)); face(n, l);
 }`;
 
-/* The programs for one look: { name: [what happens to each corner, what happens to each dot] }. lite: with less work in them, for headsets and slow phones. */
+/* The programs for one look: { name: [what happens to each corner, what happens to each dot] }. lite: with less work in them. 1: for slow phones, 2: for headsets. */
 function shadersFor(key, lite) {
-  const L = LOOKS[key].n, edges = LOOKS[key].edges, def = `#define LOOK ${L}\n#define LITE ${lite ? 1 : 0}\n`, wind = L ? GLSL_WIND : '', LIGHT = def + wind + GLSL_LIGHT;
+  const L = LOOKS[key].n, edges = LOOKS[key].edges, def = `#define LOOK ${L}\n#define LITE ${+lite}\n`, wind = L ? GLSL_WIND : '', LIGHT = def + wind + GLSL_LIGHT;
   // Looks with ink lines also remember which way everything faces and how far off it is, to find the edges
   const out = edges ? 'layout(location=0) out vec4 o; layout(location=1) out vec4 oN; void face(vec3 n, float l){ oN = vec4(n * .5 + .5, 1. / (1. + l * .06)); }\n' : 'out vec4 o; void face(vec3 n, float l){}\n';
   const skin = `uniform mat4 uB[${BONES}]; in uvec4 aI; in vec4 aW;\nmat4 bone(){ return uB[aI.x]*aW.x + uB[aI.y]*aW.y + uB[aI.z]*aW.z + uB[aI.w]*aW.w; }\n`;
@@ -239,7 +239,7 @@ function shadersFor(key, lite) {
       def + GLSL_SKY + out + SKY_FS],
     sea: ['uniform mat4 uVP; in vec3 aP; out vec3 vW; void main(){ vW = aP; gl_Position = uVP * vec4(aP, 1.); }', LIGHT + out + (L ? SEA_FS : SEA_PLAIN)],
     /* The finishing touches: pick out what shines, blur it, and lay it over the picture. */
-    bright: [FLAT, 'uniform sampler2D uTex; uniform vec2 uOne; in vec2 v; out vec4 o; void main(){ vec3 c = vec3(0.); for (int k = 0; k < 4; k++) { vec4 t = texture(uTex, v + uOne * vec2(k & 1, k >> 1) - uOne * .5); c += t.rgb * t.a; } o = vec4(c * .25, 1.); }'],
+    bright: [FLAT, 'uniform sampler2D uTex; uniform vec2 uOne; in vec2 v; out vec4 o; void main(){ vec3 c = vec3(0.); for (int k = 0; k < 4; k++) { vec4 t = texture(uTex, v + uOne * vec2(k & 1, k >> 1) - uOne * .5); c += t.rgb * max(t.a - .008, 0.); } o = vec4(c * .25, 1.); }'],
     blur: [FLAT, 'uniform sampler2D uTex; uniform vec2 uOne; in vec2 v; out vec4 o; void main(){ vec3 c = texture(uTex, v).rgb * .227; c += (texture(uTex, v + uOne * 1.385).rgb + texture(uTex, v - uOne * 1.385).rgb) * .316; c += (texture(uTex, v + uOne * 3.231).rgb + texture(uTex, v - uOne * 3.231).rgb) * .0703; o = vec4(c, 1.); }'],
     finish: [FLAT, def + FINISH_FS],
     zone: ['uniform mat4 uVP; uniform vec4 uZone; uniform vec2 uTall; in vec3 aP, aN; out vec3 v; void main(){ v = vec3(aN.xy, uZone.w); gl_Position = uVP * vec4(aP.x * uZone.w + uZone.x, aN.y > .5 ? uTall.y : uTall.x, aP.z * uZone.w + uZone.z, 1.); }',
@@ -252,12 +252,12 @@ function shadersFor(key, lite) {
     panel: ['uniform mat4 uVP, uM; in vec3 aP, aN; out vec2 v; void main(){ v = aN.xy; gl_Position = uVP * uM * vec4(aP, 1.); }',
       'uniform sampler2D uTex; uniform float uA; in vec2 v; out vec4 o; void main(){ vec4 c = texture(uTex, v); float r = length(v - .5) * 2.; o = uA > 1.5 ? vec4(mix(c.rgb, vec3(.03, .03, .05), smoothstep(.86, .93, r)), 1. - smoothstep(.985, 1., r)) : vec4(c.rgb, c.a * uA); }']
   };
-  if (!L) return P;
+  if (!L) return P; if (+lite === 2) Object.assign(P, eyeShaders(def)); // the headset's finishing touches (eyes.js)
   P.mirror = [P.solid[0], LIGHT + `in vec3 vW, vN, vC; out vec4 o; uniform vec3 uTint; uniform float uFlash, uStill; void main(){ float m; o = vec4(mix(shade(vC * uTint, normalize(vN), vW, 0., m), vec3(1.), uFlash), 1.); }`]; // what the sea reflects
   P.mirrorSkin = [P.skin[0], LIGHT + `in vec3 vW, vN, vC; out vec4 o; void main(){ float m; o = vec4(shade(vC, normalize(vN), vW, 0., m), 1.); }`];
   P.survey = ['uniform mat4 uVP; in vec3 aP, aN, aC; out vec3 vC; out float vY, vL; void main(){ vC = aC; vY = aP.y; vL = dot(aN, aN); gl_Position = uVP * vec4(aP, 1.); }', // measures the island from above
     'in vec3 vC; in float vY, vL; out vec4 o; uniform float uSoil, uBare, uTall; void main(){ if (uBare > .5 && vL > 1.44) discard; if (uTall < .5) o = vec4(vC, uSoil); else { vec3 q = fract(clamp((vY + 8.) / 96., 0., .9999) * vec3(1., 255., 65025.)); o = vec4(q - q.yzz * vec3(1. / 255., 1. / 255., 0.), 1.); } }'];
-  if (L === 1 || L === 5) P.rays = [FLAT, 'uniform sampler2D uTex; uniform vec2 uTo; uniform float uStep, uFirst; in vec2 v; out vec4 o; void main(){ vec2 d = (uTo - v) * uStep; vec3 c = vec3(0.); float k = 0.; for (int i = 0; i < 12; i++) { vec2 q = v + d * float(i); vec4 t = texture(uTex, q); float z = 1. - float(i) / 13.; vec2 r = (q - uTo) * vec2(1.6, 1.); c += (uFirst > .5 ? pow(t.rgb, vec3(3.)) * smoothstep(.62, .05, length(r)) : t.rgb) * z * step(0., q.x) * step(q.x, 1.) * step(q.y, 1.); k += z; } o = vec4(c / k, 1.); }'];
+  if (L === 1 || L === 5) P.rays = [FLAT, 'uniform sampler2D uTex; uniform vec2 uTo; uniform float uStep, uFirst; in vec2 v; out vec4 o; void main(){ vec2 d = (uTo - v) * uStep; vec3 c = vec3(0.); float k = 0.; for (int i = 0; i < 12; i++) { vec2 q = v + d * float(i); vec4 t = texture(uTex, q); float z = 1. - float(i) / 13.; vec2 r = (q - uTo) * vec2(1.6, 1.); c += (uFirst > .5 ? pow(t.rgb, vec3(3.)) * smoothstep(.62, .05, length(r)) * step(.004, t.a) : t.rgb) * z * step(0., q.x) * step(q.x, 1.) * step(q.y, 1.); k += z; } o = vec4(c / k, 1.); }'];
   if (edges) { P.hull = [skin + 'uniform mat4 uVP; uniform vec3 uEye; in vec3 aP, aN; void main(){ mat4 b = bone(); vec4 w = b * vec4(aP, 1.); w.xyz += normalize(mat3(b) * aN) * (.006 + .0022 * distance(w.xyz, uEye)) * max(length(b[0].xyz), 1.); gl_Position = uVP * w; }', 'out vec4 o; void main(){ o = vec4(.05, .07, .16, 0.); }']; } // a black shell round each wobbler: ink lines for a headset
   P.grass = [GLSL_WIND + def + GRASS_VS, def + out + 'in vec4 vc; in vec3 vf; in vec2 vg; void main(){ o = vec4(pow(mix(vc.rgb, vf, vc.a), vec3(1. / 2.2)), vg.x); face(vec3(0., 1., 0.), vg.y); }'];
   P.motes = [GLSL_WIND + MOTES_VS, 'in vec4 vc; in float vg; out vec4 o; void main(){ float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; o = vec4(vc.rgb, vc.a * mix(smoothstep(1., .5, r), (1. - r) * (1. - r), vg)); }'];
@@ -302,7 +302,7 @@ void main(){ vec3 d = normalize(v), c = skyAt(d); float h = d.y, m = 0.; float s
       c = mix(c, mc, M * uNight); m = mix(m, .42 * uNight, M); }
     c += vec3(.4, .5, .8) * (pow(max(k, 0.), 60.) * .3 + pow(max(k, 0.), 500.) * .25) * uNight;
   }
-  o = vec4(mix(c, uHaze.rgb, uHaze.a), m * (1. - uHaze.a)); face(vec3(0.), 1e5); }`;
+  o = vec4(mix(c, uHaze.rgb, uHaze.a), max(m * (1. - uHaze.a), .008)); face(vec3(0.), 1e5); }`; // never quite 0, so the sun's rays can tell the sky from everything in front of it
 
 /* ---------------- the sea ---------------- */
 const SEA_PLAIN = `in vec3 vW; uniform sampler2D uShore; uniform float uT, uSpan;
@@ -316,7 +316,7 @@ const SEA_PLAIN = `in vec3 vW; uniform sampler2D uShore; uniform float uT, uSpan
     float lap = sin(uT * .9 + noise(p * .3) * 7.) * .16, foam = smoothstep(.34 + lap, .16 + lap, deep) + smoothstep(.09, .0, abs(deep - .82 - lap * 1.7)) * .5 * step(.42, noise(p * 1.7 + uT * .15)); foam = clamp(foam, 0., 1.) * step(-2., deep); c = mix(c, (uSunC * .55 * s + uUp * 1.5 + lamps(n, vW)) * .85, foam * .85);
     float m = clamp(glint * 1.2, 0., 1.) * .7, q = max(misty(vW, fc), smoothstep(420., 1000., l) * step(.5, uFog.z)); o = vec4(pow(mix(c, fc, q), vec3(1. / 2.2)), m * (1. - q)); face(vec3(0., 1., 0.), l); }`;
 /* Water you can see into. The floor under it comes from the picture of the island taken from above, bent by the ripples and crossed by moving lines of light. */
-const SEA_FS = `in vec3 vW; uniform sampler2D uPaint, uRipple, uMirror; uniform vec3 uGlass; // uGlass: one over the picture's size, and whether there is a mirror picture
+const SEA_FS = `in vec3 vW; uniform sampler2D uPaint, uRipple, uMirror; uniform vec3 uGlass; uniform mat4 uGlassM; // uGlass: one over the picture's size, and whether there is a mirror picture. uGlassM: where to look in it, for a headset
   vec2 swell(vec2 p){ return vec2(.8, .6) * cos(dot(p, vec2(.8, .6)) * .42 + uT * 1.3) * .055 + vec2(-.6, .8) * cos(dot(p, vec2(-.6, .8)) * .61 + uT * 1.7) * .045 + vec2(.2, -.98) * cos(dot(p, vec2(.2, -.98)) * 1.13 - uT * 2.1) * .04; }
   float net(vec2 p){ float a = texture(uRipple, p * .16 + vec2(.031, .017) * uT).b, b = texture(uRipple, p * .21 - vec2(.023, .036) * uT + .4).b; return min(a, b); }
   void main(){ vec3 v = vW - uEye; float l = length(v), roof; v /= l; vec2 p = vW.xz; float far = smoothstep(20., 260., l);
@@ -333,7 +333,11 @@ const SEA_FS = `in vec3 vW; uniform sampler2D uPaint, uRipple, uMirror; uniform 
     vec3 c = bed * (sun * (.62 + web) + sky + L) * dim + body * (1. - dim.g);
     // Up off the surface: the sky, and the island upside down
     vec3 r = reflect(v, n); r.y = abs(r.y) + .015; r = normalize(r); vec3 up = lin(skyAt(r)) + aurora(r, uT) * uNight * .5;
+#if LITE == 2
+    if (uGlass.z > .5) { vec4 g = uGlassM * vec4(vW, 1.), t = texture(uMirror, clamp(g.xy / g.w * .5 + .5 + n.xz * vec2(.16, .22) / (1. + l * .012), .003, .997)); up = mix(up, lin(t.rgb), t.a); }
+#else
     if (uGlass.z > .5) { vec4 t = texture(uMirror, gl_FragCoord.xy * uGlass.xy + n.xz * vec2(.16, .22) / (1. + l * .012)); up = mix(up, lin(t.rgb), t.a); }
+#endif
     float shine = .035 + .86 * pow(1. - max(dot(n, -v), 0.), 4.5); shine *= mix(1., .82, far); c = mix(c, up, shine);
     float glint = pow(max(dot(r, uSun), 0.), 260.) * s * smoothstep(0., .3, max(uSunC.r, uSunC.b)), star = pow(max(dot(r, uSun), 0.), 40.) * s * step(.72, texture(uRipple, p * .7 + uT * .05).a) * step(.6, texture(uRipple, p * .9 - uT * .04).a); c += uSunC * (glint * 2.6 + star * .7 * (1. - uNight)) + gleam(r, vW) * .5;
     // Foam where it meets the shore

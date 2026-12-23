@@ -197,9 +197,16 @@ class Renderer {
 
   /* ---------------- programs ---------------- */
   /* Makes every program for one look, all at once so the phone can work on them side by side. Kept, so changing back is instant. */
-  programs(key, lite) {
-    const id = key + (lite ? '-' : ''); if (this.sets[id]) return this.sets[id]; const gl = this.gl, src = shadersFor(key, lite), made = [], set = this.sets[id] = {};
+  id_(key, lite) { return key + (LOOKS[key].n ? ['', '-', '='][+lite] : ''); }
+  /* Gets a look's programs going without waiting for them, so changing to it later is quick. */
+  begin(key, lite) {
+    const id = this.id_(key, lite); this.soon = this.soon || {}; if (this.sets[id] || this.soon[id]) return; const gl = this.gl, src = shadersFor(key, lite), made = this.soon[id] = [];
     for (const name in src) { const p = gl.createProgram(), parts = [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map((type, k) => { const s = gl.createShader(type); gl.shaderSource(s, HEAD + src[name][k]); gl.compileShader(s); gl.attachShader(p, s); return s; }); ['aP', 'aN', 'aC', 'aI', 'aW'].forEach((a, k) => gl.bindAttribLocation(p, k, a)); gl.linkProgram(p); made.push([name, p, parts]); }
+  }
+  /* Are they done? (A browser that can't say gets the benefit of the doubt.) */
+  done(key, lite) { const id = this.id_(key, lite), made = this.soon && this.soon[id], x = this.along === undefined ? this.along = this.gl.getExtension('KHR_parallel_shader_compile') : this.along; return this.sets[id] ? true : !made ? false : !x || made.every(([, p]) => this.gl.getProgramParameter(p, x.COMPLETION_STATUS_KHR)); }
+  programs(key, lite) {
+    const id = this.id_(key, lite); if (this.sets[id]) return this.sets[id]; this.begin(key, lite); const gl = this.gl, made = this.soon[id], set = this.sets[id] = {}; delete this.soon[id];
     for (const [name, p, parts] of made) {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`${key} ${name}: ${parts.map(s => gl.getShaderInfoLog(s) || '').join('\n')} ${gl.getProgramInfoLog(p)}`);
       const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let k = 0; k < n; k++) { const nm = gl.getActiveUniform(p, k).name.replace('[0]', ''); u[nm] = gl.getUniformLocation(p, nm); }
@@ -207,7 +214,7 @@ class Renderer {
     }
     this.cur = null; return set;
   }
-  setLook(key = this.look) { this.look = LOOKS[key] ? key : 'epic'; this.kind = LOOKS[this.look]; this.progs = this.programs(this.look, this.kind.n > 0 && (this.level < 2 || !!this.vr)); this.cur = null; }
+  setLook(key = this.look) { this.look = LOOKS[key] ? key : 'epic'; this.kind = LOOKS[this.look]; this.progs = this.programs(this.look, this.vr ? 2 : this.level < 2 ? 1 : 0); this.cur = null; }
   /* How many extras: 3 is everything, 1 is the least. */
   setLevel(n) { const lite = this.level < 2; this.level = n; if (lite !== (n < 2)) this.setLook(); }
   /* Does something in the plain look, for the map and the pictures in the store. */
@@ -437,15 +444,15 @@ class Renderer {
   }
   /* What the sea reflects: the island again, upside down and smaller. Only when there was sea to see last time. */
   mirror(scene, time, eye, turn, proj, S) {
-    const gl = this.gl; S.shown = false; if (this.level < 3 || !scene.sea || !this.progs.mirror || this.kind.n === 4 || eye[1] < SEA + .15) return;
+    const gl = this.gl; S.shown = false; if ((!this.vr && this.level < 3) || !scene.sea || !this.progs.mirror || this.kind.n === 4 || eye[1] < SEA + .15) return;
     if (this.asked && gl.getQueryParameter(this.asked, gl.QUERY_RESULT_AVAILABLE)) { this.seaSeen = gl.getQueryParameter(this.asked, gl.QUERY_RESULT); this.asked = null; } if (this.seaSeen === 0 || this.seaSeen === false) return;
-    if (!S.glass) { S.glass = S.target(S.W / 2, S.H / 2, true); gl.activeTexture(gl.TEXTURE0); } const E = [eye[0], 2 * SEA - eye[1], eye[2]], X = qrot(turn, [1, 0, 0]), Y = qrot(turn, [0, 1, 0]), Z = qrot(turn, [0, 0, 1]);
+    if (!S.glass) { S.glass = S.pond ? S.target(S.pond, S.pond, true) : S.target(S.W / 2, S.H / 2, true); gl.activeTexture(gl.TEXTURE0); } const E = [eye[0], 2 * SEA - eye[1], eye[2]], X = qrot(turn, [1, 0, 0]), Y = qrot(turn, [0, 1, 0]), Z = qrot(turn, [0, 0, 1]);
     const vp = m4mul(m4mul(proj, viewMatrix(eye, X, Y, Z)), new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 2 * SEA, 0, 1])), seen = this.frustum(vp); // the world flipped over at the water line
     const a = .05; vp[2] = -vp[3]; vp[6] = a - vp[7]; vp[10] = -vp[11]; vp[14] = -a * (SEA - .04) - vp[15]; // and nothing that's under water
     gl.activeTexture(gl.TEXTURE0 + SLOT.uMirror); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, S.glass.fb); gl.viewport(0, 0, S.glass.w, S.glass.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); gl.frontFace(gl.CCW);
     const px = proj[5] * S.glass.h / 2, { common } = this.light(scene, time, E, vp); let u = this.use('mirror'); common(u);
-    for (const o of scene.solids) { if (o.mesh.top !== undefined && !o.m && o.mesh.top < SEA + .2 || (o.mesh.c && !seen(o.mesh, o.m))) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.mesh.fine ? mul(o.tint || [1, 1, 1], 3) : o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh, this.part(o.mesh, E, px)); }
-    u = this.use('mirrorSkin'); common(u); for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.bones); gl.uniform3fv(u.uTeam, o.team); this.go(o.mesh); }
+    const away = (x, z) => Math.hypot(x - E[0], z - E[2]); for (const o of scene.solids) { if (this.vr && o.m && (o.mesh.r < 1.4 || away(o.m[12], o.m[14]) > 70)) continue; if (o.mesh.top !== undefined && !o.m && o.mesh.top < SEA + .2 || (o.mesh.c && !seen(o.mesh, o.m))) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.mesh.fine ? mul(o.tint || [1, 1, 1], 3) : o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh, this.vr && o.mesh.parts ? o.mesh.parts[2] : this.part(o.mesh, E, px)); } // a headset mirrors the big shapes only: the waves hide the rest
+    u = this.use('mirrorSkin'); common(u); for (const o of scene.skins) { if (this.vr && away(o.bones[4] + o.bones[12], o.bones[6] + o.bones[14]) > 25) continue; gl.uniformMatrix4fv(u.uB, false, o.bones); gl.uniform3fv(u.uTeam, o.team); this.go(o.mesh); }
     gl.frontFace(gl.CW); gl.bindFramebuffer(gl.FRAMEBUFFER, null); S.shown = true;
   }
   /* One eye: where it is, how it's turned, and its lens. */
@@ -458,8 +465,8 @@ class Renderer {
     const made = []; for (const o of scene.solids) { if (o.mesh.fine) { made.push(o); continue; } if (o.mesh.c && !seen(o.mesh, o.m)) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); gl.uniform1f(u.uStill, o.m || !o.mesh.c ? 0 : 1); if (o.near && o.d < this.gardenD * (o.hard ? .75 : 1)) this.go(o.near); else this.go(o.mesh, scene.plain ? o.mesh.n : this.part(o.mesh, eye, px)); }
     if (made.length) this.crafted(made, common, seen, eye, px);
     if (scene.sea && full && this.maps && !scene.simple && this.level > 0) this.grass(scene, common, scene.head || eye, Z);
-    if (scene.sea) { u = this.use('sea'); common(u); gl.uniform1f(u.uSpan, this.shoreSpan || 1); const S = this.post, glass = !scene.simple && S && S.shown && W === S.W; gl.uniform3f(u.uGlass, 1 / W, 1 / H, glass ? 1 : 0); if (glass) { gl.activeTexture(gl.TEXTURE0 + SLOT.uMirror); gl.bindTexture(gl.TEXTURE_2D, S.glass.tex); }
-      if (!full) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.shoreTex || null); } gl.activeTexture(gl.TEXTURE0); const ask = full && !scene.simple && !this.asked && W === this.canvas.width; if (ask) { this.query = this.query || gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, this.query); } this.go(scene.sea); if (ask) { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); this.asked = this.query; } }
+    if (scene.sea) { u = this.use('sea'); common(u); gl.uniform1f(u.uSpan, this.shoreSpan || 1); const S = this.vr ? this.pair : this.post, glass = !scene.simple && S && S.shown && (this.vr || W === S.W); gl.uniform3f(u.uGlass, 1 / W, 1 / H, glass ? 1 : 0); if (glass) { if (u.uGlassM) gl.uniformMatrix4fv(u.uGlassM, false, S.glassM); gl.activeTexture(gl.TEXTURE0 + SLOT.uMirror); gl.bindTexture(gl.TEXTURE_2D, S.glass.tex); }
+      if (!full) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.shoreTex || null); } gl.activeTexture(gl.TEXTURE0); const ask = full && !scene.simple && !this.asked && (this.vr ? !this.eyeNo : W === this.canvas.width); if (ask) { this.query = this.query || gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, this.query); } this.go(scene.sea); if (ask) { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); this.asked = this.query; } }
     gl.depthMask(false); gl.disable(gl.CULL_FACE);
     if (!scene.plain) { u = this.use('sky'); gl.depthFunc(gl.LEQUAL);
     gl.uniformMatrix4fv(u.uP, false, proj); gl.uniform3fv(u.uX, X); gl.uniform3fv(u.uY, Y); gl.uniform3fv(u.uZ, Z); skyward(u); gl.uniform4f(u.uHaze, ...far_, haze.sky); gl.uniform3fv(u.uMoon, day.moon);
@@ -479,7 +486,7 @@ class Renderer {
       u = this.use('dots'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform1f(u.uPx, px);
       gl.bindVertexArray(this.dyn.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.dyn.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); if (dull) { plain(); gl.drawArrays(gl.POINTS, 0, dull); } if (n > dull) { shining(); gl.drawArrays(gl.POINTS, dull, n - dull); }
     }
-    if (scene.panels && scene.panels.length) { plain();
+    if (scene.panels && scene.panels.length && !this.crisp) { plain();
       u = this.use('panel'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform1i(u.uTex, 1); gl.activeTexture(gl.TEXTURE1);
       for (const o of scene.panels) { if (o.top) gl.disable(gl.DEPTH_TEST); gl.bindTexture(gl.TEXTURE_2D, o.tex); gl.uniformMatrix4fv(u.uM, false, o.m); gl.uniform1f(u.uA, o.a === undefined ? 1 : o.a); this.go(this.quad); if (o.top) gl.enable(gl.DEPTH_TEST); }
       gl.activeTexture(gl.TEXTURE0);
@@ -489,13 +496,13 @@ class Renderer {
   /* A patch of grass that goes where you go. The blades stay put: only which ones are drawn changes. */
   grass(scene, common, head, ahead) {
     const land = this.maps.land.find(({ at: [x, z, s, n] }) => head[0] > x && head[2] > z && head[0] < x + (n - 1) / s && head[2] < z + (n - 1) / s); if (!land || head[1] > 60) return;
-    const gl = this.gl, sides = this.vr ? (this.vr > 2 ? [66, 50] : this.vr > 1 ? [44, 34] : []) : this.level < 2 ? [64, 40] : this.small ? (this.level > 2 ? [104, 76] : [84, 56]) : [140, 110], f = norm(flat(ahead)), u = this.use('grass'); common(u); gl.uniform4fv(u.uGrid, land.at); const push = new Float32Array(32); (scene.push || []).slice(0, 8).forEach((q, k) => push.set([q.p[0], q.p[2], q.r, q.p[1]], k * 4)); gl.uniform4fv(u.uPush, push);
+    const gl = this.gl, sides = this.vr ? [[], [44, 34], [66, 50]][this.extras().grass] : this.level < 2 ? [64, 40] : this.small ? (this.level > 2 ? [104, 76] : [84, 56]) : [140, 110], f = norm(flat(ahead)), u = this.use('grass'); common(u); gl.uniform4fv(u.uGrid, land.at); const push = new Float32Array(32); (scene.push || []).slice(0, 8).forEach((q, k) => push.set([q.p[0], q.p[2], q.r, q.p[1]], k * 4)); gl.uniform4fv(u.uPush, push);
     gl.activeTexture(gl.TEXTURE0 + SLOT.uLand); gl.bindTexture(gl.TEXTURE_2D, land.tex); gl.activeTexture(gl.TEXTURE0); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.bare);
     sides.forEach((side, k) => { const gap = k ? .2 : .4, R = side * gap / 2; gl.uniform4f(u.uPlot, side, gap, head[0] + f[0] * R * .55, head[2] + f[2] * R * .55); gl.uniform1f(u.uSeed, k); gl.drawArrays(gl.TRIANGLES, 0, side * side * 12); }); gl.enable(gl.CULL_FACE); // thinner far away, and twice as thick round your feet
   }
   go(mesh, n = mesh.n) { if (!n) return; const gl = this.gl; gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, n, mesh.kind || gl.UNSIGNED_INT, 0); }
   /* How much of a block of the island is worth drawing from here: leaves out pieces that would be smaller than a few dots. px: how many dots a metre is, a metre away */
-  part(m, eye, px, dots = this.vr ? 9 : 4.5) { if (!m.parts) return m.n; const least = Math.max(0, Math.hypot(m.c[0] - eye[0], m.c[1] - eye[1], m.c[2] - eye[2]) - m.r) * dots / px; let n = m.n; for (let k = PART_SIZES.length - 1; k >= 0 && PART_SIZES[k] <= least; k--) n = m.parts[k]; return n; }
+  part(m, eye, px, dots = !this.vr ? 4.5 : this.crisp ? 1.6 : 9) { if (!m.parts) return m.n; const least = Math.max(0, Math.hypot(m.c[0] - eye[0], m.c[1] - eye[1], m.c[2] - eye[2]) - m.r) * dots / px; let n = m.n; for (let k = PART_SIZES.length - 1; k >= 0 && PART_SIZES[k] <= least; k--) n = m.parts[k]; return n; }
 
   /* Tracer lines: thin strips that turn to face you and never get thinner than a pixel and a half. A "tube" is a beam of light: as wide at the end, with soft edges. */
   ribbons(lines, eye, vp, px) {

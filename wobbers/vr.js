@@ -29,7 +29,7 @@ const vr = {
   pads: [-1, 1].map(s => ({ p: [s * .25, 1.1, .3], q: [0, 0, 0, 1], v: [0, 0, 0], trigger: 0, grip: 0, x: 0, y: 0, b: [], held: false, pull: false, seen: false })),
 
   async find() {
-    const ask = async () => { let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch { /* no headset here */ } $('vr').hidden = $('vr2').hidden = !ok; if (ok) setTimeout(() => { try { if (render.kind.n) render.programs(render.look, true); } catch { /* it will try again when you go in */ } }, 1500); }; // the headset's own shaders, ready in good time
+    const ask = async () => { let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch { /* no headset here */ } $('vr').hidden = $('vr2').hidden = !ok; if (ok) setTimeout(() => { try { for (const k of [looks.key, ...LOOK_NAMES]) render.begin(k, 2); } catch { /* it will try again when you go in */ } }, 1500); }; // the headset's own shaders, both looks, ready in good time
     await ask(); try { navigator.xr && navigator.xr.addEventListener('devicechange', ask); } catch { /* fine */ }
   },
   async enter() {
@@ -37,9 +37,8 @@ const vr = {
     try {
       const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }), gl = render.gl;
       if (gl.makeXRCompatible) await gl.makeXRCompatible();
-      s.updateRenderState({ baseLayer: new XRWebGLLayer(s, gl, { antialias: true, alpha: false, framebufferScaleFactor: .9 }), depthNear: .07, depthFar: 1100 });
       try { if (s.supportedFrameRates && [...s.supportedFrameRates].includes(72)) s.updateTargetFrameRate(72); } catch { /* the headset picks */ }
-      render.vr = 3; render.setLook(); this.space = await s.requestReferenceSpace('local-floor'); this.session = s; s.addEventListener('end', () => this.leave());
+      this.flat = render.level; render.level = 3; render.vr = this.step(); render.setLook(looks.key); this.session = s; this.fit(); this.space = await s.requestReferenceSpace('local-floor'); s.addEventListener('end', () => this.leave());
       Object.assign(this, { on: true, last: 0, was: null, lift: 0, stand: 1.5, warm: 0, me: new Player(), twin: new Body(), board: new Panel(1100, 800, 2), wrist: new Panel(320, 132, .17), shout: new Panel(1024, 256, 1.1), ammo: new Panel(160, 80, .07), ammo2: new Panel(160, 80, .07), blinkers: new Panel(512, 512, 2.6), nade: null, items: [null, null], mid: null, hurt: new Panel(256, 256, 1.1) });
       this.hurt.paint('x', g => { const r = g.createRadialGradient(128, 128, 30, 128, 128, 128); r.addColorStop(0, 'rgb(224 43 28 / 0)'); r.addColorStop(1, 'rgb(224 43 28 / .9)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
       this.blinkers.paint('x', g => { const r = g.createRadialGradient(256, 256, 92, 256, 256, 256); r.addColorStop(0, 'rgb(16 8 40 / 0)'); r.addColorStop(.55, 'rgb(16 8 40 / .96)'); r.addColorStop(1, 'rgb(16 8 40 / 1)'); g.fillStyle = r; g.fillRect(0, 0, 512, 512); }); // for the fast tunnel: less at the edges is easier on the stomach
@@ -47,7 +46,7 @@ const vr = {
     } catch (e) { console.warn('VR did not start', e); put('status', 'text', 'The headset didn\'t start. Try again.'); }
     this.busy = false;
   },
-  leave() { grips.reset(); render.vr = 0; render.setLook(); this.on = false; this.session = null; this.braced = false; delete document.body.dataset.vr; input.fire = false; last = performance.now(); if (app.match && app.match.player) app.match.player.body.reset(); },
+  leave() { grips.reset(); render.vr = 0; render.unpair(); render.level = this.flat === undefined ? 3 : this.flat; render.setLook(looks.key); looks.label(); this.on = false; this.session = null; this.braced = false; delete document.body.dataset.vr; input.fire = false; last = performance.now(); if (app.match && app.match.player) app.match.player.body.reset(); },
   buzz(ms, strong) { for (const k of this.braced ? [0, 1] : [this.gunHand]) this.pulse(k, ms, strong); },
   pulse(k, ms, strong) { try { const a = this.pads[k].gamepad; if (a.hapticActuators && a.hapticActuators[0]) a.hapticActuators[0].pulse(clamp(strong, 0, 1), ms); } catch { /* no rumble */ } },
 
@@ -287,17 +286,26 @@ const vr = {
     if (g.out && !g.ammo && g.spare > 0) return tips.hint('hBelt', 'Take one from your belt and push it in', dt);
     if (g.ammo <= 0 && g.spare > 0) return K.kind === 'mag' || K.kind === 'moon' ? tips.hint('hEmpty', 'Empty! Press B to drop it out', dt) : tips.hint('hBelt', K.kind === 'shell' ? (K.bit ? 'Take some from your belt and push them in the drum' : 'Take shells from your belt and push them in underneath') : K.kind === 'bottle' ? 'Take a bottle from your belt and pour it in the top' : 'Take one from your belt and push it in the front', dt); return '';
   },
-  /* A headset has to keep up, or it makes you queasy. If it can't: thinner grass, then none, then the plain look. */
+  /* A headset has to keep up, or it makes you queasy. If it can't, the extras go one step at a time (eyes.js), and the plain look is the last resort. */
   pace(dt) {
-    this.sum = (this.sum || 0) + Math.min(dt, .04); if (++this.seen_ < 90) return; const now = this.sum / this.seen_; this.sum = this.seen_ = 0; if (now < .0165 || !render.kind.n) { this.late = 0; return; }
-    if (++this.late < 2) return; this.late = 0; if (render.vr > 1) render.vr--; else { render.setLook('off'); looks.label(); }
+    this.sum = (this.sum || 0) + Math.min(dt, .04); if (++this.seen_ < 90) return; const now = this.sum / this.seen_; this.sum = this.seen_ = 0; if (now < .0165 || !render.kind.n) { this.late = 0; if (render.kind.n && ++this.good === 40) this.keep(); return; } this.good = 0; // a minute without trouble: worth remembering
+    if (now < .022 && ++this.late < 2) return; this.late = 0; this.ease(now < .022 ? 1 : 2); // miles behind: two steps at once
   },
-  seen_: 0, late: 0,
+  keep() { try { localStorage.setItem('wobbly-vr-' + looks.key, String(render.vr)); } catch { /* private window */ } },
+  ease(n) { if (render.vr > 1) { render.vr = Math.max(1, render.vr - n); this.keep(); } else { render.setLook('off'); looks.label(); } this.fit(); },
+  /* Which step to start on: a Quest 3 (or a computer) gets everything, older ones begin lower. Next time it tries one step more than it ended with. */
+  step() { const ua = navigator.userAgent, most = /OculusBrowser|Quest/.test(ua) && !/Quest 3/.test(ua) ? 4 : EYE_STEPS.length - 1; let last = 9; try { last = +(localStorage.getItem('wobbly-vr-' + looks.key) || 9); } catch { /* private window */ } return clamp(last + 1, 2, most); },
+  /* The headset's own picture. When the finishing touches fill it, its edges are smooth already. The dots want every bit of sharpness. */
+  fit() {
+    const s = this.session, full = render.finishing(), dots = full && render.kind.n === 5, id = full + ',' + dots; if (!s || (this.fits === id && s.renderState.baseLayer)) return; this.fits = id;
+    s.updateRenderState({ baseLayer: new XRWebGLLayer(s, render.gl, { antialias: !full, depth: !full, stencil: false, alpha: false, framebufferScaleFactor: dots ? 1 : .9 }), depthNear: .07, depthFar: 1100 });
+  },
+  seen_: 0, late: 0, good: 0,
 
   /* ---------------- every frame ---------------- */
   frame(t, f) {
     const s = f.session; s.requestAnimationFrame(this.loop); if (!this.on) return;
-    const dt = this.step_ = Math.min(.05, this.last ? (t - this.last) / 1000 : .014); this.last = t; this.pace(dt); const pose = this.track(f, dt); if (!pose) return;
+    const dt = this.step_ = Math.min(.05, this.last ? (t - this.last) / 1000 : .014); this.last = t; this.pace(dt); looks.tend(); const pose = this.track(f, dt); if (!pose) return; render.grey = moveTo(render.grey, app.match && app.match.player && app.mode === 'play' && !app.match.player.alive && !app.match.player.trying && !app.watch ? .2 : 1, dt / .7);
     const x = this.pads[0].b[4], pressed = x && !this.xWas; this.xWas = x; const m = app.match, out = m && m.player && !m.player.alive && !m.player.trying;
     if (pressed) { if (app.mode === 'lobby' || app.mode === 'store') this.act('ready'); else if (app.mode === 'over' || (app.mode === 'play' && out)) lobby.open(); else if (app.mode === 'play') input.shout = true; }
     if (app.paused && app.mode === 'play') pause(false);
@@ -314,12 +322,12 @@ const vr = {
 
   act(id) {
     const [what, a, b] = id.split(':'); sound('click', null, 1, .6);
-    if (what === 'ready') $('ready').click(); if (what === 'mode' && party.leading) document.querySelector(`#modes [data-mode=${a}]`).click(); if (what === 'fill') $('fill').click(); if (what === 'join') $('join').click(); if (what === 'nope') $('nope').click(); if (what === 'leave') $('leave').click(); if (what === 'exit') this.session.end(); if (what === 'meta') account.login();
+    if (what === 'ready') $('ready').click(); if (what === 'mode' && party.leading) document.querySelector(`#modes [data-mode=${a}]`).click(); if (what === 'fill') $('fill').click(); if (what === 'join') $('join').click(); if (what === 'nope') $('nope').click(); if (what === 'leave') $('leave').click(); if (what === 'exit') this.session.end(); if (what === 'meta') account.login(); if (what === 'shader') looks.next();
     if (what === 'shop') { store.open(); this.page = 'store'; } if (what === 'back') { if (app.mode === 'store') lobby.back(); this.page = 'squad'; } if (what === 'online') this.page = 'online'; if (what === 'room') rooms.press(a); if (what === 'tab') store.pick(a, store.wear[a]); if (what === 'item') store.pick(a, b || ''); if (what === 'buy') { const { kind, id } = store.picked; store.buyOrWear(kind, id); store.draw(); }
   },
   paintBoard() {
     const set = party.settings(), people = party.people(), size = MODES[set.mode].size, asker = party.asking(), late = $('status').textContent, inStore = app.mode === 'store' && store.picked;
-    const key = JSON.stringify([app.mode, set, people, asker && asker.peer, late, this.hot, store.coins, store.wear, store.own, store.picked, party.ready, looks.key, looks.busy, typeof account !== 'undefined' && account.label(), this.page, typeof rooms !== 'undefined' && rooms.key(), app.mode === 'count' ? Math.ceil(app.count) : 0]);
+    const key = JSON.stringify([app.mode, set, people, asker && asker.peer, late, this.hot, store.coins, store.wear, store.own, store.picked, party.ready, looks.key, looks.busy, looks.said, typeof account !== 'undefined' && account.label(), this.page, typeof rooms !== 'undefined' && rooms.key(), app.mode === 'count' ? Math.ceil(app.count) : 0]);
     this.board.paint(key, (g, b) => {
       b.plate(0, 0, 1100, 800, 56, '#141c3a'); b.plate(14, 14, 1072, 772, 46, '#1b2650');
       const purse = x => { b.plate(x, 40, 190, 72, 36, '#24305a'); g.beginPath(); g.arc(x + 42, 76, 20, 0, TAU); g.fillStyle = '#ffd42e'; g.fill(); b.text(String(store.coins), x + 76, 79, 38); };
@@ -336,7 +344,7 @@ const vr = {
       const online = typeof rooms !== 'undefined'; if (online) b.button('online', 556, 238, 504, 80, rooms.inside ? 'Room ' + rooms.pretty() : 'Play online', { size: 38, fill: '#1c9a5b' }); b.button('fill', 40, 238, online ? 504 : 1020, 80, `Bots: ${set.fill ? 'on' : 'off'}`, { size: 34, on: set.fill, off: !party.leading || size === 1 });
       for (let k = 0; k < size; k++) { const p = people[k], x = 40 + k * 258; b.plate(x, 334, 246, 92, 24, p ? '#1f5eea' : '#24305a'); b.text(p ? (p.you ? 'You' : p.name) : set.fill ? 'Bot' : 'Empty', x + 123, p ? 366 : 380, 34, '#fff', 'center', TEXT, 700, 220); if (p) b.text(p.ready ? 'Ready' : 'Not ready', x + 123, 402, 24, p.ready ? '#ffd42e' : '#c9d6f7', 'center'); }
       if (asker) { b.text(`${net.nameOf(asker)} wants you in their squad`, 44, 480, 34, '#ffd42e', 'left', TEXT, 700, 600); b.button('join', 728, 444, 160, 72, 'Join', { size: 34, on: true }); b.button('nope', 900, 444, 160, 72, 'Not now', { size: 30 }); }
-      else { b.text(party.ready && late.startsWith('Waiting') ? late : 'Point and pull the trigger. Grip picks up guns.', 44, 480, 32, '#c9d6f7', 'left', TEXT, 500, 1010); }
+      else { b.text(party.ready && late.startsWith('Waiting') ? late : 'Point and pull the trigger. Grip picks up guns.', 44, 480, 30, '#c9d6f7', 'left', TEXT, 500, 650); b.button('shader', 712, 444, 348, 72, looks.said || 'Shaders: ' + LOOKS[looks.key].name, { size: 32, off: looks.busy }); }
       const meta = typeof account !== 'undefined' && account.on; b.button('shop', 40, 534, meta ? 375 : 762, 100, 'Store', { size: 50, font: FAT, fill: '#6a35c9' }); if (meta) b.button('meta', 427, 534, 375, 100, account.label(), { size: 36, off: account.busy }); if (people.length > 1 || !party.leading) b.button('leave', 814, 534, 246, 100, 'Leave squad', { size: 34 }); else b.button('exit', 814, 534, 246, 100, 'Leave VR', { size: 34 });
       b.button('ready', 40, 650, 1020, 114, party.ready ? 'Not ready' : 'Ready', { size: 66, font: FAT, fill: party.ready ? '#fff' : '#ffd42e', ink: '#141c3a' });
     });
@@ -369,10 +377,9 @@ const vr = {
       const words = you.trying ? [$('say').textContent, you.trying.scene ? tips.hint('hSteer', 'Stretch out your arms and tip them to steer', dt) : ''] : app.mode === 'over' ? [$('result').textContent, $('pay').textContent + '   Press X for the lobby'] : [$('say').textContent, you.alive || m.over ? (this.loading(you, dt) || (you.ride ? (you.ride.whale ? tips.hint('hWhale', 'Press A to jump', dt) : you.ride.cannon ? tips.hint('hCannon', 'Look, then pull the trigger', dt) : you.ride.car ? (you.ride.seat === 0 && you.ride.car.speed < 1 ? tips.hint('hCar', 'Grip the wheel. Right trigger goes, left stops, A jumps out', dt) : '') : tips.hint('hCable', 'Let go to drop', dt)) : you.offer ? (you.offer.stone ? tips.hint('hSoul', 'Put a soul from your belt in the bowl', dt) : you.offer.chest ? tips.hint('hChest', 'Grip to open the chest', dt) : you.offer.car ? tips.hint('hHop', 'Grip to hop in', dt) : you.offer.cannon ? tips.hint('hLoad', 'Grip to climb in', dt) : tips.hint('hZip', 'Grip the cable', dt)) : you.near ? tips.hint('hGrab', 'Grip to pick it up', dt) : '')) : 'Press X for the lobby']; const goal = norm(add(flat(look), [0, .1, 0])); this.drift = this.drift ? norm(mix3(this.drift, goal, 1 - Math.exp(-3.5 * dt))) : goal;
       if ((words[0] || words[1]) && !app.chart) { this.shout.paint(words.join('|'), (c, b) => { c.lineJoin = 'round'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [t, y, s, f] of [[words[0], 92, 76, FAT], [words[1], 200, 40, TEXT]]) { c.font = `${f === FAT ? 400 : 700} ${s}px ${f}`; c.lineWidth = s * .22; c.strokeStyle = '#141c3a'; c.strokeText(t, 512, y, 990); c.fillStyle = f === FAT ? '#fff' : '#ffd42e'; c.fillText(t, 512, y, 990); } }); face(this.shout, mad(eye, this.drift, 1.9)); S.panels.push(this.shout.scene(1, true)); }
     }
-    const gl = render.gl, layer = this.session.renderState.baseLayer; render.shadows(S); if (S.lens) S.lens();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer); gl.viewport(0, 0, layer.framebufferWidth, layer.framebufferHeight); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
-    for (const v of pose.views) { const w = layer.getViewport(v); if (!w || !w.width) continue; const e = fromXR(v.transform), P = new Float32Array(v.projectionMatrix); for (let k = 8; k < 12; k++) P[k] = -P[k]; e.p[1] += this.lift; render.view(S, app.time, at(e.p), qmul(turn, e.q), P, w.x, w.y, w.width, w.height); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const layer = this.session.renderState.baseLayer; render.shadows(S); if (S.lens) S.lens();
+    const views = []; for (const v of pose.views) { const w = layer.getViewport(v); if (!w || !w.width) continue; const e = fromXR(v.transform), P = new Float32Array(v.projectionMatrix); for (let k = 8; k < 12; k++) P[k] = -P[k]; e.p[1] += this.lift; views.push({ eye: at(e.p), turn: qmul(turn, e.q), proj: P, x: w.x, y: w.y, w: w.width, h: w.height }); }
+    render.eyes(S, app.time, { fb: layer.framebuffer, w: layer.framebufferWidth, h: layer.framebufferHeight }, views); if (render.broken) this.fit();
   },
   /* What you carry on you: runes, souls, magazines, and whatever is in your hands. Plus what you see down a scope. */
   wearing(you, S, eye, match) {
