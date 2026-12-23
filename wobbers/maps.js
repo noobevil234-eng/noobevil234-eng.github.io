@@ -9,7 +9,7 @@ const roofs = {
    some noise, and the island seen from straight above: what colour the ground is, how high it is, and what's over your head. */
 class Maps {
   constructor(render, world) {
-    this.r = render; this.at = [0, -30, 1 / 440]; this.n = 1024; this.high = null; // the middle, and one over how many metres across
+    this.r = render; this.at = [0, -29, 1 / 486]; this.n = 1024; this.high = null; // the middle, and one over how many metres across
     this.survey(world); this.land = grounds.map(g => ({ g, tex: this.floats(g.h, g.n, g.n, 1), at: [g.x, g.z, 1 / g.cell, g.n] }));
   }
 

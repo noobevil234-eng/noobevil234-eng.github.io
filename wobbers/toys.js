@@ -14,8 +14,15 @@ function hillAt(p) { if (Math.abs(p[1] - height(p[0], p[2])) > .5) return null; 
 const padAt = p => { for (const q of pads) if (Math.abs(p[1] - q.p[1]) < .5 && Math.hypot(p[0] - q.p[0], p[2] - q.p[2]) < q.r + .15) return q; return null; };
 /* How fast to set off sideways so that a hop ends up where a bouncer means you to go (you slow down a little in the air) */
 const hopTo = q => { const t = liftFor(q.up) / 9.81 + .45; return mul(q.to, 1.5 / (1 - Math.exp(-1.5 * t))); };
-/* How fast the floor itself is moving, on a conveyor belt */
-const beltAt = p => { for (const b of belts) { if (Math.abs(p[1] - b.p[1]) > .35) continue; const dx = p[0] - b.p[0], dz = p[2] - b.p[2], s = Math.sin(b.yaw), c = Math.cos(b.yaw); if (Math.abs(dx * c - dz * s) < b.w / 2 && Math.abs(dx * s + dz * c) < b.l / 2) return [s * b.speed, 0, c * b.speed]; } return null; };
+/* The big wheel. It goes by the round's own clock, so friends see every seat in the same place. seats: the floors you stand on. */
+const wheelTurn = (w, t) => t * w.speed * DEG, seats = [];
+const seatPlace = (w, k, t) => { const a = k / w.n * TAU + wheelTurn(w, t), x = Math.sin(a) * w.R, c = Math.cos(w.yaw * DEG), s = Math.sin(w.yaw * DEG); return [w.p[0] + x * c, w.p[1] - Math.cos(a) * w.R - HANG, w.p[2] - x * s]; };
+function turnWheels(t, dt) {
+  if (!seats.length) for (const w of wheels) for (let k = 0; k < w.n; k++) seats.push({ w, k, v: [0, 0, 0], solid: { kind: 'box', p: seatPlace(w, k, t), h: [1.12, .08, .92], c: Math.cos(w.yaw * DEG), s: Math.sin(w.yaw * DEG), r: 1.46, seen: 0 } });
+  for (const q of seats) { const p = seatPlace(q.w, q.k, t), was = q.solid.p; q.v = dt > 0 && len(sub(p, was)) < 2 ? mul(sub(p, was), 1 / dt) : [0, 0, 0]; dropSolid(q.solid); q.solid.p = p; addSolid(q.solid); }
+}
+/* How fast the floor itself is moving: a seat on the big wheel, or a conveyor belt */
+const beltAt = p => { for (const q of seats) { const s = q.solid; if (Math.abs(p[1] - s.p[1] - s.h[1]) < .4) { const [x, z] = toLocal(s, p[0] - s.p[0], p[2] - s.p[2]); if (Math.abs(x) < s.h[0] && Math.abs(z) < s.h[2]) return [q.v[0], 0, q.v[2]]; } } for (const b of belts) { if (Math.abs(p[1] - b.p[1]) > .35) continue; const dx = p[0] - b.p[0], dz = p[2] - b.p[2], s = Math.sin(b.yaw), c = Math.cos(b.yaw); if (Math.abs(dx * c - dz * s) < b.w / 2 && Math.abs(dx * s + dz * c) < b.l / 2) return [s * b.speed, 0, c * b.speed]; } return null; };
 /* The nearest cable you could reach up and grab */
 function cableAt(p) {
   let best = null; const hand = [p[0], p[1] + 2.1, p[2]];
@@ -83,7 +90,7 @@ class Toys {
   bang(b, at, v) { b.puff = 1; b.rider = null; const d = norm(v); sound('cannon', at, .9 + Math.random() * .2, 1.6); this.m.shake(at, .8); this.m.show.word('boom', at, 1.4); this.m.show.lamps.flash(at, [5, 3, 1.4], 15, .35); this.m.noise = { p: at, at: this.m.now }; for (let k = 0; k < 40; k++) this.m.dots.push({ p: mad(at, d, Math.random()), v: add(mul(d, 3 + Math.random() * 12), [(Math.random() - .5) * 5, (Math.random() - .5) * 5, (Math.random() - .5) * 5]), life: .5 + Math.random() * .7, age: 0, size: .4 + Math.random() * .8, c: k % 3 ? [.8, .8, .82] : [1, .75, .3], glow: k % 3 ? 0 : 1, g: -.5 }); }
 
   update(dt) {
-    for (const s of this.soon) if ((s.t -= dt) <= 0) this.smash(s.l, add(s.l.p, [Math.random() - .5, 1, Math.random() - .5]), [0, -4, 0]); this.soon = this.soon.filter(s => s.t > 0);
+    if (!this.m.demo) turnWheels(this.m.now, dt); for (const s of this.soon) if ((s.t -= dt) <= 0) this.smash(s.l, add(s.l.p, [Math.random() - .5, 1, Math.random() - .5]), [0, -4, 0]); this.soon = this.soon.filter(s => s.t > 0);
     this.bits = this.bits.filter(b => {
       b.age += dt; if (!b.still) {
         b.v[1] -= 9.81 * dt; b.p = mad(b.p, b.v, dt); const l = len(b.w); if (l > .01) b.q = qnorm(qmul(qaxis(mul(b.w, 1 / l), l * dt), b.q)); const g = floorAt(b.p[0], b.p[2], b.p[1] + .4) + b.thick;
@@ -106,7 +113,9 @@ class Toys {
     cannons.forEach((c, k) => { if (!seen(c.p, 190)) return; const b = this.barrels[k], q = qaxis([0, 1, 0], b.yaw); put_(M.yoke, c.p, q); put_(M.barrel, add(c.p, qrot(q, [0, 2.2, 0])), qmul(q, qaxis([1, 0, 0], b.pitch)), { flash: b.puff * .3 }); });
     const you = this.m.player; if (you && you.how === 5 && you.ride) { const b = this.barrels[you.ride.k], c = Math.cos(b.pitch), v = [Math.sin(b.yaw) * c * FLY.cannon, -Math.sin(b.pitch) * FLY.cannon, Math.cos(b.yaw) * c * FLY.cannon], from = add(you.ride.cannon.p, [0, 2.2, 0]); for (let k = 1; k < 22; k++) { const s = k * .2 - (calm ? 0 : t % .2 * -1), far = (1 - Math.exp(-.3 * s)) / .3; if (v[1] - 9.81 * s < -7) break; out.dots.push({ p: [from[0] + v[0] * far, from[1] + v[1] * s - 4.905 * s * s, from[2] + v[2] * far], size: .3 + s * .1, c: [1, .92, .4], a: .95, glow: 0 }); } }
     if (!calm) zips.forEach((z, k) => { if (!z.chairs) return; const d = sub(z.b, z.a), l = len(d), n = Math.max(1, Math.round(l / 26)), q = qaxis([0, 1, 0], Math.atan2(d[0], d[2])); for (let i = 0; i < n; i++) { const u = ((i / n + t * 2.4 / l) % 1), p = mad(z.a, d, u); if (seen(p, 130)) put_(M.chair, p, q); } });
-    belts.forEach((b, k) => { if (seen(b.p, 80)) { const q = qaxis([0, 1, 0], b.yaw + (b.speed < 0 ? Math.PI : 0)), u = calm ? 0 : t * Math.abs(b.speed) % 1.5; put_(M['belt' + k], add(b.p, qrot(q, [0, .012, u - .75])), q, { noShadow: true }); } });
+    for (const w of wheels) if (seen(w.p, 330)) { const q = qeuler(0, w.yaw, 0), T = this.m.demo ? t : this.m.now; put_(M.bigWheel, w.p, qmul(q, qaxis([0, 0, 1], wheelTurn(w, T)))); for (let k = 0; k < w.n; k++) put_(M['seat' + k % 4], seatPlace(w, k, T), qmul(q, qaxis([0, 0, 1], calm ? 0 : Math.sin(t * 1.1 + k * 2) * .035))); }
+    { const n = render.day.night; if (n > .1) for (const b of beacons) for (const s of [0, Math.PI]) { const a = t * .55 + s, d = [Math.sin(a), -.035, Math.cos(a)]; out.lines.push({ a: mad(b.p, d, 1.2), b: mad(b.p, d, 95), c: [1, .88, .6], a0: .34 * n, a1: 0, w: 2.6, tube: true }); } } // the lighthouse sweeps the sky at night
+    belts.forEach((b, k) => { if (!b.slide && seen(b.p, 80)) { const q = qaxis([0, 1, 0], b.yaw + (b.speed < 0 ? Math.PI : 0)), u = calm ? 0 : t * Math.abs(b.speed) % 1.5; put_(M['belt' + k], add(b.p, qrot(q, [0, .012, u - .75])), q, { noShadow: true }); } });
     for (const a of this.altars) if (this.m.now >= a.ready && seen(a.p, 170)) { const p = add(a.p, [0, .95 + (calm ? 0 : Math.sin(t * 1.7 + a.at) * .12), 0]); put_(M.altarOrb, p, qeuler(0, t * 50, 0), { tint: a.top ? [2.6, 2, .7] : [2.6, 1, 2] }); this.beam(out, a.p, 'altar', a.top ? 26 : 13, .5, eye); }
   }
   /* A tall soft light over something worth having */

@@ -3,9 +3,9 @@
 const NAMES = ['Sprout', 'Mochi', 'Pogo', 'Nugget', 'Bubbles', 'Noodle', 'Biscuit', 'Wiggles', 'Pudding', 'Sir Flops', 'Jelly', 'Dumpling', 'Waffles', 'Tumble', 'Bonk', 'Custard', 'Pickle', 'Muffin', 'Gravy', 'Turnip',
   'Pancake', 'Squish', 'Bongo', 'Crumpet', 'Fidget', 'Giblet', 'Hiccup', 'Jiggles', 'Kipper', 'Lumpy', 'Meatball', 'Nacho', 'Oodles', 'Parsnip', 'Quackers', 'Radish', 'Scooter', 'Toffee', 'Udon', 'Vroom', 'Wobbles', 'Yoyo', 'Zigzag', 'Blobby', 'Cobbler', 'Doodle', 'Egghead', 'Flapjack', 'Goofball', 'Haggis', 'Inky', 'Jumbo', 'Klutz', 'Lollipop', 'Marmite', 'Nibbles', 'Onion', 'Popcorn', 'Ravioli', 'Spud', 'Tater', 'Umbrella', 'Wonky', 'Yam'];
 const CONFETTI = [[.13, .38, .95], [.45, .68, 1], [1, .84, .2], [1, 1, 1]];
-const BOTS = { sight: 34, aimError: 5.2, react: [.5, 1.2], damageToYou: 1, damageToFriends: 1.1, grenades: .35, twoGuns: .35, comeBack: .3, jumpy: .45, drives: .3 }; // the difficulty settings. jumpy and drives: how often they take a launch pad, a cannon or a car when they've far to go
-/* A new ring of pillars lands every 90 seconds. Sizes are how far each one reaches. */
-const ZONE = { every: 90, sizes: [185, 112, 68, 38, 20, 9], damage: 4 };
+const BOTS = { sight: 34, aimError: 5.2, react: [.5, 1.2], damageToYou: 1, damageToFriends: 1.1, among: .5, nosy: .3, grenades: .35, twoGuns: .35, comeBack: .3, jumpy: .45, drives: .3 }; // the difficulty settings. among: how hard bots hit each other, nosy: how often they go and look when they hear shots (lower: a round lasts longer). jumpy and drives: how often they take a launch pad, a cannon or a car when they've far to go
+/* A new ring of pillars lands every two minutes. Sizes are how far each one reaches. */
+const ZONE = { every: 120, sizes: [260, 134, 80, 44, 22, 9], damage: 4 };
 const AGAIN = { times: 2, rings: 3, wait: 1.5 }; // second chances: how many you get, and only until this many rings have landed
 /* size = people in a squad. A round has as many enemy squads as it takes to fill it up. */
 const MODES = { solo: { name: 'Solo', size: 1 }, duo: { name: 'Duo', size: 2 }, squad: { name: 'Squad', size: 4 } };
@@ -32,7 +32,7 @@ const tips = {
 class Match {
   /* { demo: true } for the title screen, or { id, seed, mode, crowd, fill, roster: [[peer, name], ...], me } from the lobby. */
   constructor(o) {
-    Object.assign(this, { demo: !!o.demo, id: o.id, now: 0, playing: true, peace: o.demo ? .4 : 52, mode: o.mode, hour: 0, party: null, giant: null, blasts: [], prize: 0, noise: null, place: null, placeEnd: 0, lines: [], slugs: [], dots: [], fighters: [], guns: [], loot: [], left: 0, over: null, slack: 0, message: '', messageEnd: 0, warned: false, squads: 0, ring: null, rising: null, oldRings: [], since: -1, routes: 1 });
+    Object.assign(this, { demo: !!o.demo, id: o.id, now: 0, playing: true, peace: o.demo ? .4 : 56, mode: o.mode, hour: 0, party: null, giant: null, blasts: [], prize: 0, noise: null, place: null, placeEnd: 0, lines: [], slugs: [], dots: [], fighters: [], guns: [], loot: [], left: 0, over: null, slack: 0, message: '', messageEnd: 0, warned: false, squads: 0, ring: null, rising: null, oldRings: [], since: -1, routes: 1 });
     this.tricks = new Tricks(this); this.toys = new Toys(this); this.show = new Show(this); this.legends = new Legends(this); this.cars = new Cars(this); this.souls = new Souls(this);
     const random = o.demo ? Math.random : seeded(o.seed), names = [...NAMES];
     for (let k = names.length - 1; k > 0; k--) { const j = Math.floor(random() * (k + 1)); [names[k], names[j]] = [names[j], names[k]]; }
@@ -40,12 +40,12 @@ class Match {
     this.path = [{ c: [0, 0, 0], r: ZONE.sizes[0] }];
     for (let k = 1; k < ZONE.sizes.length; k++) {
       const was = this.path[k - 1], r = ZONE.sizes[k]; let c; for (let go = 0; go < 40; go++) { // somewhere with solid ground in the middle
-        const a = random() * TAU, d = Math.sqrt(random()) * (was.r - r) * (k === 1 ? .62 : .8); c = add(was.c, [Math.cos(a) * d, 0, Math.sin(a) * d]); if (k < 2 || go > 30) break; const h = height(c[0], c[2]), flat_ = [0, 1, 2, 3, 4, 5].every(j => { const x = c[0] + Math.cos(j) * r * .6, z = c[2] + Math.sin(j) * r * .6; return height(x, z) > .6 && Math.abs(height(x, z) - h) < (k > 3 ? 5 : 12); }); if (h > .8 && h < 24 && flat_) break;
+        const a = random() * TAU, d = Math.sqrt(random()) * (k === 1 ? 54 : (was.r - r) * .8); c = add(was.c, [Math.cos(a) * d, 0, Math.sin(a) * d]); if (k < 2 || go > 30) break; const h = height(c[0], c[2]), flat_ = [0, 1, 2, 3, 4, 5].every(j => { const x = c[0] + Math.cos(j) * r * .6, z = c[2] + Math.sin(j) * r * .6; return height(x, z) > .6 && Math.abs(height(x, z) - h) < (k > 3 ? 5 : 12); }); if (h > .8 && h < 24 && flat_) break;
       }
       c[1] = 0; this.path.push({ c, r });
     }
     this.zone = this.safe = this.path[0]; this.step = 0; this.zoneText = '';
-    if (!o.demo) { this.whale = new Whale(o.seed); this.drops = new Drops(this, o.seed); this.chests = new Chests(this); const boxed = Chests.choose(loots, random); for (const l of loots) if (boxed.has(l)) this.chests.place(l, random); else this.fill(l, random); for (const p of SPOTS) signTo(p.name, [p.x, height(p.x, p.z), p.z]); signTo('ring', this.path[1].c); }
+    if (!o.demo) { this.whale = new Whale(o.seed); this.drops = new Drops(this, o.seed); this.chests = new Chests(this); const boxed = Chests.choose(loots, random); for (const l of loots) if (boxed.has(l)) this.chests.place(l, random); else this.fill(l, random); signTo('ring', this.path[1].c); for (const p of SPOTS) signTo(p.name, [p.x, height(p.x, p.z), p.z]); } // the way to the ring first: that one matters most
 
     const join = f => { f.idx = this.fighters.length; f.match = this; f.slot = this.fighters.filter(g => g.squad === f.squad).length; this.fighters.push(f); return f; };
     if (o.demo) {
@@ -111,9 +111,9 @@ class Match {
   }
 
   /* The day goes faster when people drop out, so the last fight is always under the stars. */
-  passTime(dt) { const all = this.squads || (this.squads = new Set(this.fighters.map(f => f.squad)).size), up = new Set(this.fighters.filter(f => f.alive || f.trying).map(f => f.squad)).size, out = sat((all - up) / Math.max(1, all - 1)), goal = Math.max(this.now, out ** 1.35 * 290); this.hour += clamp(goal - this.hour, dt * .5, dt * 3.2); }
+  passTime(dt) { const all = this.squads || (this.squads = new Set(this.fighters.map(f => f.squad)).size), up = new Set(this.fighters.filter(f => f.alive || f.trying).map(f => f.squad)).size, out = sat((all - up) / Math.max(1, all - 1)), goal = Math.max(this.now * 90 / ZONE.every, out ** 1.35 * 290); this.hour += clamp(goal - this.hour, dt * .5, dt * 3.2); }
   update(dt) {
-    this.now += dt; this.step_ = dt; this.fly(dt); if (this.playing && !this.demo) this.passTime(dt); const you = this.player; this.routes = 1; if (!this.demo) tendSigns(slowPhone ? 250 : 700);
+    this.now += dt; this.step_ = dt; this.fly(dt); if (this.playing && !this.demo) this.passTime(dt); const you = this.player; this.routes = 1; if (!this.demo) tendSigns(slowPhone ? 400 : 900);
     if (this.playing) {
       if (!this.demo) this.moveRing(dt);
       if (!this.demo && !this.warned && this.fighting) { this.warned = true; }
@@ -156,7 +156,7 @@ class Match {
     }
     this.since = lap ? t : -1; if (this.ring) this.ring.update(t, this, dt); if (lap < last && to < PILLAR.warn) { if (!this.rising) this.rising = new PillarRing(this.path[lap + 1].c, this.path[lap + 1].r); this.rising.update(-to, this, dt); }
     const shut = !lap || t > PILLAR.close, burning = shut && !this.shut; this.shut = shut; if (lap && burning && t < PILLAR.close + 1) sound('beep', null, .6, .8);
-    this.zone = this.path[shut ? lap : lap - 1]; this.next = !shut ? this.path[lap] : lap < last ? this.path[lap + 1] : null; this.safe = lap < last && to < 42 ? this.path[lap + 1] : this.path[lap];
+    this.zone = this.path[shut ? lap : lap - 1]; this.next = !shut ? this.path[lap] : lap < last ? this.path[lap + 1] : null; this.safe = lap < last && to < 66 ? this.path[lap + 1] : this.path[lap]; // when bots set off for the next ring: it can be a long walk
     this.coming = lap < last && to < PILLAR.warn ? to : 0; if (this.coming && this.marked !== lap) { this.marked = lap; this.say('Get in the gold ring!', 2.6); sound('beep', null, .8, .8); }
     if (shut) for (const r of this.oldRings) r.sink = (r.sink || 0) + dt * 6;
     this.oldRings = this.oldRings.filter(r => { if ((r.sink || 0) < PILLAR.h + 3) return true; r.remove(); return false; });
@@ -194,7 +194,7 @@ class Match {
         if (E.heals) for (let k = 0; k < 4; k++) this.dots.push({ p: [...end], v: [(Math.random() - .5) * 1.6, 1 + Math.random() * 1.6, (Math.random() - .5) * 1.6], life: .7, age: 0, size: .1, c: [.4, 1, .5], glow: 1, g: -1 }); else if (!who.isPlayer) for (let k = 0; k < (gun.wet ? 2 : 5); k++) this.puff(end, gun.smelly ? [.6, .9, .3] : gun.wet ? [.6, .85, 1] : gun.cheesy ? [1, .76, .16] : gun.salty ? [1, 1, 1] : who.team, .055, 2.6);
         if (!who.alive) who.shove && who.shove(hit.part, hit.along, mul(d, gun.push * 1.6));
         else if (!show) {
-          const amount = gun.perfect ? 150 : gun.damage * (gun.might || 1) * (this.demo ? .45 : shooter.human ? 1 : who.human ? this.mercy : who.squad === 0 ? BOTS.damageToFriends : 1) * (hit.part === 0 && !who.isPlayer ? 2 : 1) * (gun.salty && who.health < 60 ? 2 : 1), h = hits.get(who) || { amount: 0, push: [0, 0, 0] };
+          const amount = gun.perfect ? 150 : gun.damage * (gun.might || 1) * (this.demo ? .45 : shooter.human ? 1 : who.human ? this.mercy : who.squad === 0 ? BOTS.damageToFriends : BOTS.among) * (hit.part === 0 && !who.isPlayer ? 2 : 1) * (gun.salty && who.health < 60 ? 2 : 1), h = hits.get(who) || { amount: 0, push: [0, 0, 0] };
           hits.set(who, { amount: h.amount + amount, push: add(h.push, mul(d, gun.push)), part: h.part === 0 ? 0 : hit.part, along: hit.along, at: end, pull: b.pull });
         }
         if (horn && !who.big && b.past.length < 5 && b.left - best > 1) { b.past.push(who); b.left -= best; far -= best; b.p = mad(end, d, .02); if (far <= 0) return true; continue; } return false; // a unicorn doesn't stop for anybody
@@ -353,7 +353,7 @@ class Match {
   bots() {
     const p = new Pack(), list = this.fighters.filter(f => !f.human && f.alive); this.turn_ = ((this.turn_ || 0) + 1) % 4; for (const f of list) {
       const armed = list.length < 21 || f.idx % 4 === this.turn_, how = f.ride ? (f.ride.whale ? 6 : f.ride.car ? 8 : 5) : f.heave ? 7 : f.air ? (f.rise ? 2 : 1) : f.slide ? 3 : 0;
-      p.put(f.idx, 6).put((f.root[0] + 205) * 39, 14).put((f.root[1] + 10) * 20, 12).put((f.root[2] + 205) * 39, 14).put(((f.yaw / TAU % 1) + 1) % 1 * 64 % 64, 6).put(f.target ? (f.target.big ? 127 : f.target.idx + 1) : 0, 7).put(f.shots & 63, 6).put(how, 4).put((f.vel[0] + 16) * 4, 7).put((f.vel[2] + 16) * 4, 7).put(f.stagger >= 1 ? 1 : 0, 1).put(armed ? 1 : 0, 1);
+      p.put(f.idx, 6).put((f.root[0] + 255) * 32, 14).put((f.root[1] + 10) * 20, 12).put((f.root[2] + 255) * 32, 14).put(((f.yaw / TAU % 1) + 1) % 1 * 64 % 64, 6).put(f.target ? (f.target.big ? 127 : f.target.idx + 1) : 0, 7).put(f.shots & 63, 6).put(how, 4).put((f.vel[0] + 16) * 4, 7).put((f.vel[2] + 16) * 4, 7).put(f.stagger >= 1 ? 1 : 0, 1).put(armed ? 1 : 0, 1);
       if (how === 8) p.put(f.ride.car.idx << 2 | f.ride.seat, 7); if (armed) p.letters(gunCode(f));
     } return p.text;
   }
@@ -374,7 +374,7 @@ class Match {
       this.lastNews = best; this.epoch = Number(best.e) || 0;
       const late = (Number(best.t) || 0) / 100 - this.now; if (Math.abs(late) > 1) this.now += late; else this.now += late * .1;
       for (const u = new Unpack(typeof best.b === 'string' ? best.b : ''); u.left > 80;) {
-        const f = this.fighters[u.get(6)], p = [u.get(14) / 39 - 205, u.get(12) / 20 - 10, u.get(14) / 39 - 205], yaw = u.get(6) / 64 * TAU, target = u.get(7), shots = u.get(6), how = Math.min(8, u.get(4)), v = [u.get(7) / 4 - 16, 0, u.get(7) / 4 - 16], flop = u.get(1), armed = u.get(1), car = how === 8 ? u.get(7) : -1, gun = armed ? u.letters(9) : f && f.live ? f.live.gun : undefined; if (!f || f.isPlayer) continue;
+        const f = this.fighters[u.get(6)], p = [u.get(14) / 32 - 255, u.get(12) / 20 - 10, u.get(14) / 32 - 255], yaw = u.get(6) / 64 * TAU, target = u.get(7), shots = u.get(6), how = Math.min(8, u.get(4)), v = [u.get(7) / 4 - 16, 0, u.get(7) / 4 - 16], flop = u.get(1), armed = u.get(1), car = how === 8 ? u.get(7) : -1, gun = armed ? u.letters(9) : f && f.live ? f.live.gun : undefined; if (!f || f.isPlayer) continue;
         f.puppet = true; if (f.human) { f.human = false; f.aim = null; } f.live = { p, yaw, pitch: -.3, target: target === 127 ? 99 : target - 1, shots, how, v, gun, car, age: 0 }; if (flop && f.stagger < .6 && f.alive) f.flop(.6);
       }
       { const u = new Unpack(typeof best.s === 'string' ? best.s : ''); for (const f of this.fighters) {

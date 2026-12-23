@@ -1,12 +1,12 @@
 'use strict';
-/* Big Wobble. Two minutes in, a wobbler as tall as a block of flats wades out of the sea. Every step flattens whatever is underneath, and now and then it throws itself on its belly.
+/* Big Wobble. Just after the first ring has landed, a wobbler as tall as a block of flats wades out of the sea. Every step flattens whatever is underneath, and now and then it throws itself on its belly.
    It's an ordinary wobbler inside: the same springs, worked out at normal size and in slow motion, then drawn nine times bigger. Everybody can fight it, and whoever does the most gets the prize. */
-const BIG = { size: 9.2, time: .46, walk: 1.75, arrives: 112, bored: 338, health: { solo: 1000, duo: 1250, squad: 1550 }, crush: 3.7, near: 9, stomp: 40, dive: { every: 12, from: 7, to: 27, hits: 11, damage: 44 }, coins: 100 };
+const BIG = { size: 9.2, time: .46, walk: 1.75, arrives: 146, bored: 452, health: { solo: 1000, duo: 1250, squad: 1550 }, crush: 3.7, near: 9, stomp: 40, dive: { every: 12, from: 7, to: 27, hits: 11, damage: 44 }, coins: 100 };
 const PLUM = [.66, .2, .92]; EDGE.set(PLUM, [1, .5, 1.2]);
 
 class Giant extends Wobbler {
   constructor(match) {
-    const c = match.path[1].c, a = Math.hypot(c[0], c[2]) > 3 ? Math.atan2(c[0], c[2]) : match.path[1].r, S = BIG.size, x = Math.sin(a) * 180, z = Math.cos(a) * 180; super([x / S, height(x, z) / S, z / S], a + Math.PI, 'Big Wobble', -1);
+    const c = match.path[1].c, a = Math.hypot(c[0], c[2]) > 3 ? Math.atan2(c[0], c[2]) : match.path[1].r, S = BIG.size, x = Math.sin(a) * 214, z = Math.cos(a) * 214; super([x / S, height(x, z) / S, z / S], a + Math.PI, 'Big Wobble', -1);
     Object.assign(this, { big: true, match, idx: 99, team: PLUM, S, up: true, state: 'walk', most: BIG.health[match.mode] || 1000, trips: false, look: { hat: 'crown' }, pace: BIG.walk, slackBig: 0, since: 0, diveAt: match.now + 14, dives: 0, falls: 0, sore: 0, foot: 0, puppet: !match.hosting, drawn: new Float32Array(BONES * 16), aims: null, goalAt: 0, steps: 0, act: '' });
     this.health = this.most; this.walls = Giant.blocks(); this.goal = [c[0], 0, c[2]];
   }
@@ -38,7 +38,7 @@ class Giant extends Wobbler {
     if (this.state === 'dive') { if (this.since > 3) this.state = 'down'; return; }
     if (this.state === 'down') { if (this.stagger < .3) { this.state = 'walk'; this.goalAt = 0; } return; }
     const bored = now > BIG.bored || m.step >= 4;
-    if (bored) { if (!this.told) { this.told = true; } const d = norm(flat(here[0] || here[2] ? here : [1, 0, 0])); this.goal = mul(d, 240); if (Math.hypot(here[0], here[2]) > 186) { this.up = false; this.state = 'gone'; return; } }
+    if (bored) { if (!this.told) { this.told = true; } const d = norm(flat(here[0] || here[2] ? here : [1, 0, 0])); this.goal = mul(d, 280); if (Math.hypot(here[0], here[2]) > 220) { this.up = false; this.state = 'gone'; return; } }
     else if (now > this.goalAt) { // go for whoever's near, or stroll through some houses
       this.goalAt = now + 1.2; const ring = m.safe, open = m.fighters.filter(f => f.alive && f.landed && f.how !== 6 && Math.hypot((f.root || f.pos)[0] - ring.c[0], (f.root || f.pos)[2] - ring.c[2]) < ring.r + 4), rate = f => len(flat(sub(f.root || f.pos, here))) * (f === this.prey ? .7 : 1) + (f.isPlayer ? 12 : 0);
       const f = open.length ? open.reduce((a, b) => rate(a) < rate(b) ? a : b) : null; this.prey = f && rate(f) < 85 ? f : null;

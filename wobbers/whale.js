@@ -1,7 +1,7 @@
 'use strict';
 /* Everybody arrives on a whale. It flies across the island and you jump off whenever you like. After that it circles overhead for the rest of the round.
    Also here: golden crates, which come down on parachutes about once a minute with something ridiculous inside. */
-const WHALE = { speed: 17, deck: 5.75, from: 172, ends: 20.5, circle: 236, spots: [-2.5, 0, 2.5] };
+const WHALE = { speed: 18, deck: 5.75, from: 206, ends: 23, circle: 274, spots: [-2.5, 0, 2.5] };
 PAINT.whale = [.25, .47, .82]; PAINT.whaleDark = [.17, .34, .66]; PAINT.belly = [.93, .94, .97]; PAINT.bellyLine = [.76, .81, .91]; PAINT.saddle = [.86, .2, .24]; PAINT.eyeWhite = [1, 1, 1]; PAINT.pupil = [.05, .05, .07]; PAINT.cheek = [.98, .56, .66];
 
 /* A smooth tube through a list of rings: [z, y, how wide, how tall]. paint(angle, z) gives the colour of each patch; angle 0 is the top. */
@@ -70,7 +70,7 @@ class Whale {
 
 /* ---------------- golden crates ----------------
    When and where each one lands comes from the seed too. The whale sneezes them out and they float down. Walk into one to open it. */
-const DROPS = { first: 48, every: 58, many: 8, fall: 17, high: 105 };
+const DROPS = { first: 52, every: 66, many: 9, fall: 17, high: 105 };
 const CRATE_ART = [['box', [0, .8, 0], [1.6, 1.6, 1.6], 'gold'], ...[-1, 1].flatMap(s => [['box', [s * .72, .8, 0], [.24, 1.72, 1.72], 'mustard'], ['box', [0, .8, s * .72], [1.72, 1.72, .24], 'mustard']]), ['box', [0, 1.58, 0], [1.74, .16, 1.74], 'mustard'], ['box', [0, .06, 0], [1.74, .16, 1.74], 'mustard'],
   ...[0, 90, 180, 270].flatMap(a => { const f = (x, y) => [Math.sin(a * DEG) * .84 + Math.cos(a * DEG) * x, y, Math.cos(a * DEG) * .84 - Math.sin(a * DEG) * x]; return [['box', f(0, .98), [.5, .16, .06], 'glowGold', [0, a, 0]], ['box', f(.17, .84), [.16, .3, .06], 'glowGold', [0, a, 0]], ['box', f(0, .72), [.26, .16, .06], 'glowGold', [0, a, 0]], ['box', f(-.17, .96), [.16, .2, .06], 'glowGold', [0, a, 0]], ['box', f(0, .46), [.17, .17, .06], 'glowGold', [0, a, 0]]]; })]; // a question mark on every side
 const CHUTE_ART = [...Array(10).keys()].flatMap(k => { const a = k * 36, s = Math.sin(a * DEG), c = Math.cos(a * DEG), col = k % 2 ? 'boxRed' : 'white'; return [['box', [s * 1.95, 4.75, c * 1.95], [1.32, .1, 1.7], col, [28, a, 0]], ['box', [s * .72, 5.24, c * .72], [.62, .1, 1.3], col, [8, a, 0]], ['cyl', [s * 1.6, 3.05, c * 1.6], [.03, 3.3, .03], 'cream', [28, a, 0]]]; });

@@ -1,7 +1,7 @@
 'use strict';
-/* The pillar ring. Every 90 seconds a huge circle of stone pillars heaves itself out of the ground, hangs in the air, and slams down. The arena shrinks.
+/* The pillar ring. Every two minutes a huge circle of stone pillars heaves itself out of the ground, hangs in the air, and slams down. The arena shrinks.
    Stand underneath and you're squashed. Stand on top while one rises and you get a ride. You can squeeze between them for a few seconds; then the gaps light up, and it burns outside. */
-const PILLAR = { w: 4.6, h: 22, gap: 9.5, close: 12, warn: 20, hover: 15 };
+const PILLAR = { w: 4.6, h: 22, gap: 9.5, close: 12, warn: 26, hover: 15 };
 const PILLAR_ART = (() => {
   const w = PILLAR.w, h = PILLAR.h, list = [['box', [0, h / 2, 0], [w, h, w], 'pillar'], ['box', [0, .9, 0], [w + .8, 1.8, w + .8], 'pillarDark'], ['box', [0, h - .75, 0], [w + .6, 1.5, w + .6], 'pillarDark'], ['box', [0, h * .5, 0], [w + .3, .8, w + .3], 'pillarDark']];
   for (const a of [0, 90, 180, 270]) { // glowing marks on every side: arrows pointing down, under a diamond

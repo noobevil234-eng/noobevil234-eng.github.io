@@ -147,7 +147,7 @@ class Geo {
         for (let k = 0; k < sides; k++) if (e > 0) this.tri(mid, rim[k + 1], rim[k]); else this.tri(mid, rim[k], rim[k + 1]);
       }
     } else if (kind === 'ball') {
-      const cols = s[0] > .6 ? 11 : 14, rows = s[0] > .6 ? 7 : 9, id = [];
+      const z = this.rough ? s[0] > .9 ? this.rough > 1 ? 1 : 0 : s[0] > .5 ? 1 : s[0] > .25 ? 2 : 3 : s[0] > .6 ? 0 : 4, cols = [11, 9, 8, 6, 14][z], rows = [7, 6, 5, 4, 9][z], id = []; // rough: part of the island. 2: gets swapped for a careful one when you're close
       for (let r = 0; r <= rows; r++) for (let k = 0; k <= cols; k++) { const th = r / rows * Math.PI, ph = k / cols * TAU, u = [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)]; id.push(this.vert(P(...u), N(...u), c)); }
       const w = cols + 1;
       for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) { const a = r * w + k; if (r) this.tri(id[a], id[a + 1], id[a + w + 1]); if (r < rows - 1) this.tri(id[a], id[a + w + 1], id[a + w]); }
@@ -179,7 +179,7 @@ const EDGE = new Map();
 const CLEAR = { start: 110, range: 430, max: .88, sky: 0 }; // an ordinary day: how the haze builds up with distance
 /* Which of the graphics chip's sockets each picture is plugged into. From 9 up they're for the finishing touches. */
 const SLOT = { uShadow: 0, uTex: 1, uShore: 1, uHigh: 2, uFar: 3, uNoise: 4, uPaint: 5, uMirror: 6, uLand: 7, uRipple: 8, uVol: 15 };
-const ISLE = 190; // how much of the island the big shadow picture covers, from the middle out
+const ISLE = 230; // how much of the island the big shadow picture covers, from the middle out
 
 class Renderer {
   constructor(canvas, look = 'epic') {
@@ -233,7 +233,7 @@ class Renderer {
   geo(g) {
     const m = g.fine ? this.squeeze(g) : this.mesh(new Float32Array(g.v), g.i), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (let k = 0; k < g.v.length; k += 9) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], g.v[k + a]); hi[a] = Math.max(hi[a], g.v[k + a]); }
-    m.c = mix3(lo, hi, .5); m.r = len(sub(hi, lo)) / 2; m.top = hi[1]; if (g.fine) { m.fine = true; m.triangles = g.i.length / 3; } return m; // a ball around it, to skip what can't be seen
+    m.c = mix3(lo, hi, .5); m.r = len(sub(hi, lo)) / 2; m.top = hi[1]; if (g.parts) m.parts = g.parts; if (g.fine) { m.fine = true; m.triangles = g.i.length / 3; } return m; // a ball around it, to skip what can't be seen
   }
   /* Things from the workshop have a lot of corners, so each one is squeezed: 20 bytes instead of 36. Colours go up to 3, for things that glow. */
   squeeze(g) {
@@ -386,7 +386,7 @@ class Renderer {
       if (o.noShadow) continue;
       if (o.m && o.mesh.c) { const d = [o.m[12] - c[0], o.m[13] - c[1], o.m[14] - c[2]], far = R + (len(o.mesh.c) + o.mesh.r) * 2; if (Math.abs(dot(d, lx)) > far || Math.abs(dot(d, ly)) > far) continue; }
       if (!o.m && o.mesh.c) { const d = sub(o.mesh.c, c); if (Math.abs(dot(d, lx)) > R + o.mesh.r || Math.abs(dot(d, ly)) > R + o.mesh.r) continue; }
-      gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); this.go(o.near && !o.hard && o.d < 12 ? o.near : o.mesh.r > .8 && o.mesh.r < 2.2 && o.mesh.mid || o.mesh);
+      gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); if (o.mesh.parts && !(o.near && !o.hard && o.d < 12)) this.go(o.mesh, o.mesh.parts[this.vr ? 5 : 6]); else this.go(o.near && !o.hard && o.d < 12 ? o.near : o.mesh.r > .8 && o.mesh.r < 2.2 && o.mesh.mid || o.mesh); // the tiniest bits don't need a shadow
     }
     u = this.use('skinDepth'); gl.uniformMatrix4fv(u.uVP, false, svp);
     for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.shade || o.bones); this.go(o.mesh); }
@@ -397,7 +397,7 @@ class Renderer {
       if (!F.work && (!F.sun || dot(F.sun, day.sun) < .99999 || this.smashed)) { this.smashed = false; F.work = { ...this.fromSun(day.sun, [0, 5, -8], ISLE, 300), sun: [...day.sun], k: 0, fresh: true }; }
       const W = F.work; if (W) {
         const all = !F.sun || dot(F.sun, W.sun) < .995, list = scene.still; start(F.maps[1 - F.now].fb); if (W.fresh) { gl.clear(gl.DEPTH_BUFFER_BIT); W.fresh = false; }
-        u = this.use('solidDepth'); gl.uniformMatrix4fv(u.uVP, false, W.svp); gl.uniform1f(u.uT, time); gl.uniformMatrix4fv(u.uM, false, this.IDENT); let some = all ? 1e9 : 9; for (; W.k < list.length && some > 0; W.k++) if (!list[W.k].noShadow) { this.go(list[W.k].mesh); some--; }
+        u = this.use('solidDepth'); gl.uniformMatrix4fv(u.uVP, false, W.svp); gl.uniform1f(u.uT, time); gl.uniformMatrix4fv(u.uM, false, this.IDENT); let some = all ? 1e9 : 9; for (; W.k < list.length && some > 0; W.k++) if (!list[W.k].noShadow) { const w = list[W.k].mesh; this.go(w, w.parts ? w.parts[3] : w.n); some--; }
         if (W.k >= list.length) { F.now = 1 - F.now; F.sun = W.sun; F.sh = W.sh; F.work = null; }
       }
     }
@@ -443,8 +443,8 @@ class Renderer {
     const vp = m4mul(m4mul(proj, viewMatrix(eye, X, Y, Z)), new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 2 * SEA, 0, 1])), seen = this.frustum(vp); // the world flipped over at the water line
     const a = .05; vp[2] = -vp[3]; vp[6] = a - vp[7]; vp[10] = -vp[11]; vp[14] = -a * (SEA - .04) - vp[15]; // and nothing that's under water
     gl.activeTexture(gl.TEXTURE0 + SLOT.uMirror); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, S.glass.fb); gl.viewport(0, 0, S.glass.w, S.glass.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); gl.frontFace(gl.CCW);
-    const { common } = this.light(scene, time, E, vp); let u = this.use('mirror'); common(u);
-    for (const o of scene.solids) { if (o.mesh.top !== undefined && !o.m && o.mesh.top < SEA + .2 || (o.mesh.c && !seen(o.mesh, o.m))) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.mesh.fine ? mul(o.tint || [1, 1, 1], 3) : o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh); }
+    const px = proj[5] * S.glass.h / 2, { common } = this.light(scene, time, E, vp); let u = this.use('mirror'); common(u);
+    for (const o of scene.solids) { if (o.mesh.top !== undefined && !o.m && o.mesh.top < SEA + .2 || (o.mesh.c && !seen(o.mesh, o.m))) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.mesh.fine ? mul(o.tint || [1, 1, 1], 3) : o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh, this.part(o.mesh, E, px)); }
     u = this.use('mirrorSkin'); common(u); for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.bones); gl.uniform3fv(u.uTeam, o.team); this.go(o.mesh); }
     gl.frontFace(gl.CW); gl.bindFramebuffer(gl.FRAMEBUFFER, null); S.shown = true;
   }
@@ -455,7 +455,7 @@ class Renderer {
     for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.bones); gl.uniform3fv(u.uTeam, o.team); gl.uniform3fv(u.uEdge, o.edge || EDGE.get(o.team) || o.team); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh); }
     if (this.progs.hull && !this.inked && !scene.simple && this.kind.n !== 4) { u = this.use('hull'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uEye, eye); gl.cullFace(gl.FRONT); for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.bones); this.go(o.mesh); } gl.cullFace(gl.BACK); }
     u = this.use('solid'); common(u);
-    const made = []; for (const o of scene.solids) { if (o.mesh.fine) { made.push(o); continue; } if (o.mesh.c && !seen(o.mesh, o.m)) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); gl.uniform1f(u.uStill, o.m || !o.mesh.c ? 0 : 1); this.go(o.near && o.d < this.gardenD * (o.hard ? .75 : 1) ? o.near : o.mesh); }
+    const made = []; for (const o of scene.solids) { if (o.mesh.fine) { made.push(o); continue; } if (o.mesh.c && !seen(o.mesh, o.m)) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); gl.uniform1f(u.uStill, o.m || !o.mesh.c ? 0 : 1); if (o.near && o.d < this.gardenD * (o.hard ? .75 : 1)) this.go(o.near); else this.go(o.mesh, this.part(o.mesh, eye, px)); }
     if (made.length) this.crafted(made, common, seen, eye, px);
     if (scene.sea && full && this.maps && !scene.simple && this.level > 0) this.grass(scene, common, scene.head || eye, Z);
     if (scene.sea) { u = this.use('sea'); common(u); gl.uniform1f(u.uSpan, this.shoreSpan || 1); const S = this.post, glass = !scene.simple && S && S.shown && W === S.W; gl.uniform3f(u.uGlass, 1 / W, 1 / H, glass ? 1 : 0); if (glass) { gl.activeTexture(gl.TEXTURE0 + SLOT.uMirror); gl.bindTexture(gl.TEXTURE_2D, S.glass.tex); }
@@ -493,7 +493,9 @@ class Renderer {
     gl.activeTexture(gl.TEXTURE0 + SLOT.uLand); gl.bindTexture(gl.TEXTURE_2D, land.tex); gl.activeTexture(gl.TEXTURE0); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.bare);
     sides.forEach((side, k) => { const gap = k ? .2 : .4, R = side * gap / 2; gl.uniform4f(u.uPlot, side, gap, head[0] + f[0] * R * .55, head[2] + f[2] * R * .55); gl.uniform1f(u.uSeed, k); gl.drawArrays(gl.TRIANGLES, 0, side * side * 12); }); gl.enable(gl.CULL_FACE); // thinner far away, and twice as thick round your feet
   }
-  go(mesh) { const gl = this.gl; gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.n, mesh.kind || gl.UNSIGNED_INT, 0); }
+  go(mesh, n = mesh.n) { if (!n) return; const gl = this.gl; gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, n, mesh.kind || gl.UNSIGNED_INT, 0); }
+  /* How much of a block of the island is worth drawing from here: leaves out pieces that would be smaller than a few dots. px: how many dots a metre is, a metre away */
+  part(m, eye, px, dots = this.vr ? 9 : 7) { if (!m.parts) return m.n; const least = Math.max(0, Math.hypot(m.c[0] - eye[0], m.c[1] - eye[1], m.c[2] - eye[2]) - m.r) * dots / px; let n = m.n; for (let k = PART_SIZES.length - 1; k >= 0 && PART_SIZES[k] <= least; k--) n = m.parts[k]; return n; }
 
   /* Tracer lines: thin strips that turn to face you and never get thinner than a pixel and a half. A "tube" is a beam of light: as wide at the end, with soft edges. */
   ribbons(lines, eye, vp, px) {

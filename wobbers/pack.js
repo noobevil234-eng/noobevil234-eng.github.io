@@ -118,7 +118,7 @@ const bag = {
 
 /* ---------------- chests ----------------
    Glowing, humming and very pleased to see you. What's inside is settled when the round starts, so it's the same for all your friends. */
-const COFFER = { reach: 1.9, many: 34, apart: 15, hum: 15 };
+const COFFER = { reach: 1.9, many: 42, apart: 15, hum: 15 };
 PAINT.chestWood = [.45, .2, .58]; PAINT.chestDark = [.3, .12, .42]; PAINT.chestIn = [2.4, 1.8, .5];
 const CHEST_ART = [['box', [0, .26, 0], [.98, .52, .62], 'chestWood'], ...[-.36, .36].map(x => ['box', [x, .27, 0], [.12, .56, .67], 'gold']), ['box', [0, .04, 0], [1.04, .08, .68], 'gold'], ['box', [0, .5, 0], [1.02, .05, .66], 'gold'], ['box', [0, .51, 0], [.84, .05, .5], 'chestIn'],
   ...[-1, 1].flatMap(s => [['ball', [s * .125, .33, .32], [.21, .21, .1], 'white'], ['ball', [s * .125 + .015, .3, .362], [.09, .09, .05], 'ink']]), ...[-1, 1].map(s => ['ball', [s * .3, .07, .36], [.2, .13, .24], 'gold'])];

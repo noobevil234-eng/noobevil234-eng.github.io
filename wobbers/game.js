@@ -230,9 +230,11 @@ function pointer(id, target, text, roam) {
   const wide = 1 - (text.length * 9 + 38) / W; if (!edge && roam !== true) x = clamp(x, -wide, wide);
   if (edge && roam) return put(id, 'hidden', true);
   if (edge) { if (!s.front) y = -Math.abs(y); const k = Math.max(Math.abs(x) / Math.min(wide, 1 - 116 / W), Math.abs(y) / .46, .001); x /= k; y /= k; }
-  put(id, 'hidden', false); put(id, 'text', text);
-  $(id).style.transform = `translate(-50%,-50%) translate(${(x + 1) / 2 * W}px,${(1 - y) / 2 * H - (edge ? 0 : 26)}px)`;
+  put(id, 'hidden', false); put(id, 'text', text); const px = (x + 1) / 2 * W, half = text.length * 4.4 + 14; let py = (1 - y) / 2 * H - (edge ? 0 : 26);
+  if (roam === 'spot') { let n = 0; const was = lifted[id] || 0, clash = (n, gap) => tagged.some(q => Math.abs(q.x - px) < q.half + half + gap && Math.abs(q.y - (py - n * 32)) < 29 + gap); while (n < 5 && clash(n, n === was ? 0 : 8)) n++; lifted[id] = n; py -= n * 32; tagged.push({ x: px, y: py, half }); } // names never sit on top of each other: the further one moves up
+  $(id).style.transform = `translate(-50%,-50%) translate(${px}px,${py}px)`;
 }
+const tagged = [], lifted = {};
 /* When you're out: who to watch next. Real friends first. */
 function nextFriend(now) {
   const up = app.match.fighters.filter(f => f.alive && f.squad === 0 && !f.isPlayer).sort((a, b) => b.human - a.human || a.idx - b.idx);
@@ -255,7 +257,7 @@ function drawHud(dt) {
   put('zone', '--w', m.warn ? '#e02b1c' : '#6a35c9');
   // While you glide, the four nearest places have their names over them.
   const off_ = p => Math.hypot(p.x - you.pos[0], p.z - you.pos[2]), close = you.landed ? 0 : PLACES.map(off_).sort((a, b) => a - b)[3];
-  PLACES.forEach((p, k) => pointer('spot' + k, !you.landed && you.alive && !busy && !app.chart && off_(p) <= close ? [p.x, Math.max(6, height(p.x, p.z) + 9), p.z] : null, p.name, 'spot'));
+  tagged.length = 0; PLACES.map((p, k) => [p, k]).sort((a, b) => off_(a[0]) - off_(b[0])).forEach(([p, k]) => pointer('spot' + k, !you.landed && you.alive && !busy && !app.chart && off_(p) <= close ? [p.x, Math.max(6, height(p.x, p.z) + 9), p.z] : null, p.name, 'spot'));
   if (m.now - app.mapped > .12 || m.now < app.mapped) { app.mapped = m.now; if (app.chart && !vr.on) { bag.draw(); const c = $('chartMap'), S = Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1)) || 600; if (c.width !== S) c.width = c.height = S; chart.draw(c.getContext('2d'), S, m, true); } }
   $('hud').classList.toggle('out', out); $('hud').classList.toggle('trying', busy);
   // Your squad: a small health bar each, and a name over their heads
@@ -308,7 +310,7 @@ function drawHud(dt) {
 let render, meshes, meshes_; 
 const SUNNY = 2.7; // the side of the stage that the light falls on
 /* Which things are big, and how much bigger than something you'd hold */
-const GRAND = { paint_car: 5, bits_car: 5, tyre_car: 3, carHelm: 2, paint_truck: 6, bits_truck: 6, tyre_truck: 5, paint_bike: 4, bits_bike: 4, tyre_bike: 3, carBars: 3, cageTrap: 7, pillar: 9, barrel: 4, yoke: 4, chair: 5, goldCrate: 3, chute: 5, umbrella: 3, balloons: 2.5, plane: 3, sheet: 4, towerUp: 6, slab: 4, chestBox: 2, chestLid: 2, gate: 16, hoop: 10, spike: 10, mirrorBall: 2.5, altarOrb: 1.5, Sword: 2, Shield: 1.6, Hammer: 1.6, straw: 1.5, crown: 1.4, shell: 1.5 };
+const GRAND = { paint_car: 5, bits_car: 5, tyre_car: 3, carHelm: 2, paint_truck: 6, bits_truck: 6, tyre_truck: 5, paint_bike: 4, bits_bike: 4, tyre_bike: 3, carBars: 3, cageTrap: 7, pillar: 9, barrel: 4, yoke: 4, chair: 5, goldCrate: 3, chute: 5, umbrella: 3, balloons: 2.5, plane: 3, sheet: 4, towerUp: 6, slab: 4, chestBox: 2, chestLid: 2, bigWheel: 12, seat0: 4, seat1: 4, seat2: 4, seat3: 4, gate: 16, hoop: 10, spike: 10, mirrorBall: 2.5, altarOrb: 1.5, Sword: 2, Shield: 1.6, Hammer: 1.6, straw: 1.5, crown: 1.4, shell: 1.5 };
 function loadMeshes() {
   render.cur = null;
   const world = buildWorld().map(g => ({ mesh: render.geo(g), noShadow: g.soil, careful: g.careful, hard: g.hard })).concat(buildPanels().map(mesh => ({ mesh }))), guns = {}, items = {};
@@ -317,6 +319,7 @@ function loadMeshes() {
   for (const n of NADE_NAMES) if (NADES[n].art.length) items[n] = model(NADES[n].art, n); for (const n of BLESSING_NAMES) items['rune_' + n] = model(RUNE_SIGNS[n], 'rune_' + n); for (const n of PART_NAMES) items[n] = model([], n); for (const k of CAR_NAMES) { for (const [n, art] of [['paint_', CAR_ART[k].paint], ['bits_', CAR_ART[k].bits], ['tyre_', TYRES[k]]]) items[n + k] = model(art, n + k); }
   Object.assign(items, { packBody: model(PACK_ART, 'packBody'), packFlap: model(PACK_FLAP, 'packFlap'), chestBox: model(CHEST_ART, 'chestBox'), chestLid: model(CHEST_LID, 'chestLid'), runeStone: model(RUNE_ART, 'runeStone'), juice: model(JUICE_ART, 'juice'), soulBody: model(SOUL_ART, 'soulBody'), soulFace: model(SOUL_FACE, 'soulFace'), towerUp: model(TOWER_ART, 'towerUp'), shell: model(SHELL_ART, 'shell'), pin: model(NADE_PIN, 'pin'), spike: model(COURSE_ART.spike, 'spike'), carHelm: model(HELM_ART, 'carHelm'), carBars: model(BARS_ART, 'carBars'), blackBall: plain_([['ball', [0, 0, 0], [2, 2, 2], 'black']]), yoke: model(YOKE_ART, 'yoke'), barrel: model(BARREL_ART, 'barrel'), chair: model(CHAIR_ART, 'chair'), altarOrb: model(ALTAR_ART, 'altarOrb'), ammoBox: model(AMMO_ART, 'ammoBox'), slab: model(SLAB_ART, 'slab'), cageTrap: model(CAGE_ART, 'cageTrap'), arrowShaft: model(ARROW_ART, 'arrowShaft'), pillar: model(PILLAR_ART, 'pillar'), hoop: model(COURSE_ART.ring, 'hoop'), bar: plain_(COURSE_ART.bar), runes: plain_(COURSE_ART.runes), gate: model(COURSE_ART.gate, 'gate'), gloveFist: model(GLOVE_ART, 'gloveFist'), fanBlades: model(BLADES_ART, 'fanBlades'), gunPupil: model([], 'gunPupil') });
   items.pillar.size = 3.4; // there are dozens of them, so they get simpler sooner
+  { const rim = []; for (const z of [-1.3, 1.3]) { for (let k = 0; k < 16; k++) { const t = k / 16 * TAU; rim.push(['box', [Math.sin(t) * 9, -Math.cos(t) * 9, z], [3.6, .28, .28], 'white', [0, 0, k * 22.5]]); } for (let k = 0; k < 4; k++) rim.push(['box', [0, 0, z], [.2, 18, .2], k % 2 ? 'boxRed' : 'white', [0, 0, k * 45]]); } items.bigWheel = model(rim, 'bigWheel'); ['boxRed', 'boxBlue', 'boxGreen', 'purple'].forEach((c, k) => { items['seat' + k] = model([['box', [0, 0, 0], [2.24, .16, 1.84], 'plank'], ...[-1.1, 1.1].map(x => ['box', [x, .5, 0], [.08, .95, 1.7], c]), ['cone', [0, 2.75, 0], [2.7, .75, 2.4], c]], 'seat' + k); }); }
   belts.forEach((b, k) => { const list = []; for (let z = -b.l / 2 + .8; z < b.l / 2 - .2; z += 1.5) for (const s of [-1, 1]) list.push(['box', [s * .42, 0, z], [1, .02, .2], 'mustard', [0, s * 32, 0]]); items['belt' + k] = model(list); });
   const rails = (name, v, n = 9) => { const G = GUNS[name], z0 = G.front ? .02 : -.02, z1 = z0 + .1; let top = -9, low = 9; for (let k = 0; k < v.length; k += n) if (Math.abs(v[k]) < .032) { const z = v[k + 2], y = v[k + 1]; if (z > z0 && z < z1) top = Math.max(top, y); if (z > (G.front || .1) - .05 && z < (G.front || .1) + .06) low = Math.min(low, y); } G.rail = [top > -9 ? top : G.barrel + .03, (z0 + z1) / 2]; G.under = [low < 9 ? low : G.barrel - .04, G.front ? G.front - .02 : .1]; };
   for (const name in GUN_ART) { if (GUN_KIT[name]) continue; guns[name] = model(GUN_ART[name], name); { const g = new Geo(); for (const [kind, p, s, col, e] of GUN_ART[name]) g.shape(kind, p, qeuler(...(e || [0, 0, 0])), s, PAINT[col]); rails(name, g.v); } if (!GUNS[name].tip) GUNS[name].tip = Math.max(...GUN_ART[name].map(([, p, z, , e]) => p[2] + (e && e[0] === 90 ? z[1] : z[2]) / 2)); }
@@ -350,7 +353,7 @@ function loadMeshes() {
   const wobbler = smooth(MODELS.wobbler), wobblerFar = MODELS.wobbler.far ? smooth(MODELS.wobbler.far) : wobbler; // from far away you'd never see the difference
   CLOUD_ART.forEach((list, k) => { items['cloud' + k] = model(list); }); { const W_ = {}, W = q => W_[q] || (W_[q] = whaleArt(q)); for (const [k, n] of [['whaleBody', 'body'], ['whaleTail', 'tail'], ['whaleFinL', 'finL'], ['whaleFinR', 'finR'], ['whaleEye', 'eye']]) { items[k] = render.later(render.geo(W(2)[n]), q => W(q)[n]); } } Object.assign(items, { goldCrate: model(CRATE_ART, 'goldCrate'), chute: model(CHUTE_ART, 'chute'), mirrorBall: model(MIRROR_ART, 'mirrorBall') });
   { // how deep the sea is, as a little picture, so the shore can have foam
-    const n = 384, span = 520, gl = render.gl, d = new Uint8Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d[j * n + i] = clamp((height((i + .5) / n * span - span / 2, (j + .5) / n * span - span / 2) + 6) / 8, 0, 1) * 255;
+    const n = 420, span = 568, gl = render.gl, d = new Uint8Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d[j * n + i] = clamp((height((i + .5) / n * span - span / 2, (j + .5) / n * span - span / 2) + 6) / 8, 0, 1) * 255;
     const t = render.shoreTex = gl.createTexture(); render.shoreSpan = span; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, n, n, 0, gl.RED, gl.UNSIGNED_BYTE, d); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.activeTexture(gl.TEXTURE0);
   }
   const sea = new Geo(); { const S = 1500; sea.face([[-S, SEA, -S], [-S, SEA, S], [S, SEA, S], [S, SEA, -S]], PAINT.sea); }

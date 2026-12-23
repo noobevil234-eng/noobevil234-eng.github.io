@@ -130,7 +130,7 @@ class Wobbler {
   /* Which way to walk. To somewhere bots often go, follow the signs. To anywhere else that's not close by, work out a path. Otherwise straight there, round whatever's in the way. */
   route(match, now, here) {
     const to = flat(sub(this.goal, here)), far = len(to), feet = [here[0], here[1] - .99, here[2]]; if (far < .5) { this.path = null; return [0, 0, 0]; }
-    const pushing = len(this.wish) > .5 && Math.hypot(this.vel[0], this.vel[2]) < .7 && !this.slide; this.stuck = pushing ? this.stuck + 1 : Math.max(0, this.stuck - 1);
+    const was = this.been, took = was ? now - was[2] : 9; this.been = [here[0], here[2], now]; const nowhere = took < 1 && took > .1 && this.stagger < .5 && !this.air && !this.heave && Math.hypot(here[0] - was[0], here[2] - was[1]) < took * 1.1, pushing = len(this.wish) > .5 && !this.slide && (nowhere || Math.hypot(this.vel[0], this.vel[2]) < .7); this.stuck = pushing ? this.stuck + 1 : Math.max(0, this.stuck - 1);
     if (!match.demo && now > this.free && far > 5) {
       let next = null; const s = this.sign && far > 10 ? signTo(...this.sign) : null;
       if (s) { if (s.done) { next = followSign(s, feet); if (!next) this.free = now + 7; } }                        // no way on foot from here? Then just jump
@@ -168,7 +168,7 @@ class Wobbler {
     this.idle = 0; const reach = g => { const k = standAt(g, 4); return k < 0 ? g : [nav.x[k], nav.y[k], nav.z[k]]; }; // somewhere you can actually stand
     const { c, r } = match.safe, shots = match.noise, inside = (x, z) => Math.hypot(x - c[0], z - c[2]) < r * .82; this.nextGoal = now + 26 + Math.random() * 14; this.heard = now; this.after = null; this.path = null;
     const head = p => { const a = Math.random() * TAU, d = Math.random() * p.r * .7; this.goal = reach([p.x + Math.cos(a) * d, height(p.x, p.z), p.z + Math.sin(a) * d]); this.sign = [p.name, [p.x, height(p.x, p.z), p.z]]; };
-    if (shots && now - shots.at < 9 && len(flat(sub(shots.p, here))) < 95 && Math.random() < .6 && inside(shots.p[0], shots.p[2])) { const d = q => Math.hypot(q.x - shots.p[0], q.z - shots.p[2]), p = SPOTS.reduce((a, b) => d(a) < d(b) ? a : b); if (d(p) < 40 && Math.hypot(p.x - here[0], p.z - here[2]) > 14) head(p); this.goal = reach(add(shots.p, [(Math.random() - .5) * 8, 0, (Math.random() - .5) * 8])); if (d(p) >= 40) this.sign = null; return; }
+    if (shots && now - shots.at < 9 && len(flat(sub(shots.p, here))) < 80 && Math.random() < BOTS.nosy && inside(shots.p[0], shots.p[2])) { const d = q => Math.hypot(q.x - shots.p[0], q.z - shots.p[2]), p = SPOTS.reduce((a, b) => d(a) < d(b) ? a : b); if (d(p) < 40 && Math.hypot(p.x - here[0], p.z - here[2]) > 14) head(p); this.goal = reach(add(shots.p, [(Math.random() - .5) * 8, 0, (Math.random() - .5) * 8])); if (d(p) >= 40) this.sign = null; return; }
     const open = SPOTS.filter(p => inside(p.x, p.z) && Math.hypot(p.x - here[0], p.z - here[2]) > 14);
     if (open.length && Math.random() < .85) head([pick(open), pick(open)].sort((a, b) => Math.hypot(a.x - here[0], a.z - here[2]) - Math.hypot(b.x - here[0], b.z - here[2]))[0]);
     else { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r * .7; this.goal = reach(add(c, [Math.cos(a) * d, 0, Math.sin(a) * d])); this.sign = null; if (this.goal[1] < 0) this.goal = [...c]; }

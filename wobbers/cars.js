@@ -145,11 +145,11 @@ class Cars {
   /* What friends need to hear about the cars we look after, packed small. */
   news() {
     const p = new Pack(), now = this.m.now; for (const c of this.list) { if (!c.mine) continue; if (c.gone ? now > (c.told || 0) : c.awake > 0) c.told = c.gone ? c.gone : now + 1.6; else if (now > (c.told || 0)) continue; if (c.gone && c.gone - now < 1) continue;
-      p.put(c.idx, 5).put(c.gone ? 1 : 0, 1).put((c.p[0] + 205) * 39, 14).put((c.p[1] + 10) * 20, 12).put((c.p[2] + 205) * 39, 14).put(((c.yaw / TAU % 1) + 1) % 1 * 512 % 512, 9).put((c.pitch + 1) * 31, 6).put((c.roll + 1) * 31, 6).put((c.v[0] + 32) * 8, 9).put((c.v[1] + 25) * 5, 8).put((c.v[2] + 32) * 8, 9).put((c.turn + 1) * 7, 4).put(c.health / c.C.health * 31, 5).put(c.fire ? 1 : 0, 1); } return p.text;
+      p.put(c.idx, 5).put(c.gone ? 1 : 0, 1).put((c.p[0] + 255) * 32, 14).put((c.p[1] + 10) * 20, 12).put((c.p[2] + 255) * 32, 14).put(((c.yaw / TAU % 1) + 1) % 1 * 512 % 512, 9).put((c.pitch + 1) * 31, 6).put((c.roll + 1) * 31, 6).put((c.v[0] + 32) * 8, 9).put((c.v[1] + 25) * 5, 8).put((c.v[2] + 32) * 8, 9).put((c.turn + 1) * 7, 4).put(c.health / c.C.health * 31, 5).put(c.fire ? 1 : 0, 1); } return p.text;
   }
   hear(text) {
     if (typeof text !== 'string' || !text) return; for (const u = new Unpack(text); u.left >= 103;) {
-      const c = this.list[u.get(5)], gone = u.get(1), n = { p: [u.get(14) / 39 - 205, u.get(12) / 20 - 10, u.get(14) / 39 - 205], yaw: u.get(9) / 512 * TAU, pitch: u.get(6) / 31 - 1, roll: u.get(6) / 31 - 1, v: [u.get(9) / 8 - 32, u.get(8) / 5 - 25, u.get(9) / 8 - 32], turn: u.get(4) / 7 - 1, health: u.get(5) / 31, fire: u.get(1), age: 0 }; if (!c || c.mine) continue; n.health *= c.C.health; const key = text.length + n.p.join() + n.yaw; if (c.heardKey === key) continue; c.heardKey = key;
+      const c = this.list[u.get(5)], gone = u.get(1), n = { p: [u.get(14) / 32 - 255, u.get(12) / 20 - 10, u.get(14) / 32 - 255], yaw: u.get(9) / 512 * TAU, pitch: u.get(6) / 31 - 1, roll: u.get(6) / 31 - 1, v: [u.get(9) / 8 - 32, u.get(8) / 5 - 25, u.get(9) / 8 - 32], turn: u.get(4) / 7 - 1, health: u.get(5) / 31, fire: u.get(1), age: 0 }; if (!c || c.mine) continue; n.health *= c.C.health; const key = text.length + n.p.join() + n.yaw; if (c.heardKey === key) continue; c.heardKey = key;
       if (gone && !c.gone) { const m = this.m; for (const f of [...c.riders]) if (f) c.leave(f, true); if (n.p[1] < SEA + .4) { sound('splash', c.p, .7, 1.4); m.show.word('splash', add(c.p, [0, 1.5, 0]), 1.8); } else { m.tricks.burst(add(c.p, [0, .9, 0]), c.by || m.fighters[0], 7.5, 90); c.rubble(add(c.p, [0, .9, 0])); } c.remove(38); } else if (!gone) { if (c.gone) c.park(); c.news = n; c.awake = 1.2; c.fire = n.fire ? Math.max(c.fire, .5) : 0; }
     }
   }

@@ -20,6 +20,15 @@ const arrowOn = (g, x, z, y0, y1, r, flight, col = 'white') => { g.stick([x, y0,
 /* How far up the periscopes go, and how far apart the double barrel's two are */
 const PEEK = { up: .56, sight: .42, twin: .0205 };
 
+/* A seat of the big wheel: a floor to stand on, a side at each end and a striped roof. The pin it swings from is up at 2.42. */
+const HANG = 2.42;
+function swingSeat(g, c, d) {
+  g.block(-.92, -.08, .92, .08, 2.24, 'plank', { bev: .02 }); for (const z of [-.93, .93]) g.block(z - .03, -.12, z + .03, .1, 2.3, c, { bev: .015 }); if (g.rough < 2) for (let k = 0; k < 6; k++) g.block(-.8 + k * .32 - .008, .078, -.8 + k * .32 + .008, .083, 2.2, 'dark', { bev: 0 });
+  for (const s of [-1, 1]) { g.slab([[-.86, .06], [.86, .06], [.92, .42], [.84, .84], [.62, .98], [-.62, .98], [-.84, .84], [-.92, .42]], .07, c, { x: s * 1.1, bev: .02 }); g.slab([[-.6, .3], [.6, .3], [.66, .5], [.56, .74], [-.56, .74], [-.66, .5]], .085, d, { x: s * 1.1, bev: .01 }); }
+  for (const z of [-.72, .72]) g.pipe([[-1.1, .6, z], [-1.1, 1.75, z], [-.86, 2.22, z], [0, HANG, z], [.86, 2.22, z], [1.1, 1.75, z], [1.1, .6, z]], .038, 'gunSteel', { n: 3 }); g.pipe([[0, HANG, -1.05], [0, HANG, 1.05]], .06, 'gunSteel', { n: 1 });
+  const N = 12, top = [0, 3.12, 0]; for (let k = 0; k < N; k++) { const a = k / N * TAU, b = (k + 1) / N * TAU, m = (a + b) / 2, col = k % 2 ? c : d, P = (t, r, y) => [Math.sin(t) * r * 1.06, y, Math.cos(t) * r * .92], out = [Math.sin(m), 1.4, Math.cos(m)]; g.flat([top, P(a, 1.28, 2.62), P(b, 1.28, 2.62)], out, col); g.flat([P(a, 1.28, 2.62), P(a, 1.3, 2.46), P(m, 1.31, 2.36), P(b, 1.3, 2.46), P(b, 1.28, 2.62)], [out[0], .05, out[2]], col); g.flat([[0, 2.95, 0], P(a, 1.26, 2.6), P(b, 1.26, 2.6)], [0, -1, 0], 'cream'); g.flat([P(a, 1.27, 2.62), P(a, 1.29, 2.46), P(m, 1.3, 2.36), P(b, 1.29, 2.46), P(b, 1.27, 2.62)], [-out[0], 0, -out[2]], d); }
+  g.shape('ball', [0, 3.17, 0], [0, 0, 0, 1], [.2, .2, .2], 'gold');
+}
 const CRAFT = {
   /* ---------------- things to swing (and your own two fingers) ---------------- */
   Fingers(g) { // a white glove, making the sign for "bang"
@@ -398,6 +407,15 @@ Object.assign(CRAFT, {
     for (const s of [-1, 1]) { const a = [s * .085, -.02, .02], b = [s * .105, -.86, .42]; g.stick(a, b, .024, 'pipeChrome'); g.stick(mix3(a, b, .52), b, .036, 'gunDark'); if (!g.rough) for (let k = 0; k < 6; k++) { const p = mix3(a, b, .3 + k * .035), q = qfrom([0, 1, 0], norm(sub(b, a))); g.with(p, q, () => g.band(0, .024, .022, .016, 'polymer', { axis: 'y' })); } } for (const t of [.06, .27]) g.shape('box', [0, -.02 - t * .84, .02 + t * .4], qeuler(-25, 0, 0), [.23, .035, .07], 'gunSteel'); g.stick([-.13, -.87, .42], [.13, -.87, .42], .02, 'gunSteel');
     guardOver(g, -.135, .135, -.85, .42, .545, 34, 150, 'boxYellow', .026); g.turn([[.02, .08], [.06, .15], [.14, .19], [.22, .2], [.25, .195], [.245, .178], [.16, .17]], 'pipeChrome', { y: -.02, ends: false, hollow: .025 }); g.googly([0, -.02, .215], [0, .08, 1], .165, [.1, .08], { rim: 'pipeChrome' }); g.pipe([[-.12, .17, .24], [0, .21, .27], [.12, .17, .24]], .024, 'ink');
   },
+  bigWheel(g) { // both rims, the spokes, and a string of lights. The seats are separate, because they hang straight down.
+    const R_ = 9, L = ['neonPink', 'glowWarm', 'neonBlue', 'glowWarm'], at_ = (a, r, z) => [Math.sin(a) * r, -Math.cos(a) * r, z]; g.turn([[-1.7, .3], [-1.62, .52], [-1.2, .6], [1.2, .6], [1.62, .52], [1.7, .3]], 'gold');
+    for (const s of [-1, 1]) { const z = s * 1.3; g.loop([0, 0, z], 'z', R_, .14, 'white'); g.loop([0, 0, z], 'z', R_ - 1.5, .085, 'boxRed'); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; g.pipe([at_(a, .5, z * .86), at_(a, R_, z)], .1, k % 2 ? 'boxRed' : 'white', { n: 1 }); }
+      for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, b = (k + 1) / 16 * TAU; g.pipe(k % 2 ? [at_(a, R_, z), at_(b, R_ - 1.5, z)] : [at_(a, R_ - 1.5, z), at_(b, R_, z)], .05, 'white', { n: 1 }); }
+      g.turn([[z + s * .22, .85], [z + s * .34, .8], [z + s * .36, .001]].map(q => q), 'boxRed', { ends: false, flip: s < 0 }); if (g.rough < 2) for (let k = 0; k < 5; k++) { const a = k / 5 * TAU, A = i => [Math.sin(a + i * TAU / 10) * (i % 2 ? .26 : .62), Math.cos(a + i * TAU / 10) * (i % 2 ? .26 : .62), z + s * .375]; g.flat([[0, 0, z + s * .375], A(-1), A(0), A(1)], [0, 0, s], 'gold'); }
+      const n = g.rough > 1 ? 24 : 40; for (let k = 0; k < n; k++) { const a = (k + .5) / n * TAU; g.shape('box', at_(a, R_, z + s * .16), qeuler(0, 0, 45), [.17, .17, .12], L[k % 4]); if (k % 2 && g.rough < 2) g.shape('box', at_(a, R_ - 1.5, z + s * .11), qeuler(0, 0, 45), [.13, .13, .1], L[(k + 1) % 4]); }
+    } for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; g.pipe([at_(a, R_, -1.5), at_(a, R_, 1.5)], .075, 'gunSteel', { n: 1 }); }
+  },
+  seat0(g) { swingSeat(g, 'boxRed', 'cream'); }, seat1(g) { swingSeat(g, 'boxBlue', 'mustard'); }, seat2(g) { swingSeat(g, 'boxGreen', 'peach'); }, seat3(g) { swingSeat(g, 'purple', 'mint'); },
   pillar(g) { // one stone of the ring
     const w = PILLAR.w, h = PILLAR.h, R = seeded(6); g.shape('box', [0, h / 2, 0], [0, 0, 0, 1], [w * .93, h - .5, w * .93], 'pillarDark'); const rows = 7, H = (h - 3.4) / rows; for (let k = 0; k < rows; k++) g.shape('box', [0, 1.85 + (k + .5) * H, 0], qeuler(0, (R() - .5) * 1.6, 0), [w * (1 + (R() - .5) * .035), H * .965, w * (1 + (R() - .5) * .035)], 'pillar'); g.shape('box', [0, .9, 0], [0, 0, 0, 1], [w + .85, 1.8, w + .85], 'pillarDark'); g.shape('box', [0, 2, 0], [0, 0, 0, 1], [w + .4, .5, w + .4], 'pillar'); g.shape('box', [0, h - .7, 0], [0, 0, 0, 1], [w + .7, 1.4, w + .7], 'pillarDark'); g.shape('box', [0, h - 1.62, 0], [0, 0, 0, 1], [w + .34, .46, w + .34], 'pillar');
     for (const a of [0, 90, 180, 270]) g.with([0, 0, 0], [0, a, 0], () => { const z = w / 2 + .1, W = .24, F = pts => g.flat(pts.map(([x, y]) => [x, y, z]), [0, 0, 1], 'glowGold'); for (const y of [4.2, 6.4, 8.6]) for (const e of [-1, 1]) F([[0, y - .58 - W * .6], [e * 1.5, y + .58], [e * 1.36, y + .58 + W * 1.5], [0, y - .58 + W * 1.5]]); for (const [p, q] of [[[0, 1.5], [1.5, 0]], [[1.5, 0], [0, -1.5]], [[0, -1.5], [-1.5, 0]], [[-1.5, 0], [0, 1.5]]]) F([[p[0] * 1.12, 15.7 + p[1] * 1.12], [q[0] * 1.12, 15.7 + q[1] * 1.12], [q[0] * .84, 15.7 + q[1] * .84], [p[0] * .84, 15.7 + p[1] * .84]]); });
