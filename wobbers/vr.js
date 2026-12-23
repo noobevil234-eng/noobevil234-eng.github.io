@@ -1,10 +1,10 @@
 'use strict';
 /* Playing in a headset, straight from its browser. The headset tells us where your head and both controllers are;
    the body in body.js is hung between them, so your hands are the wobbler's hands.
-   Left stick walks, right stick turns, A jumps. Grip picks things up: guns, runes, gun parts, souls, a wheel, a cable, or any wall you'd like to climb.
-   Runes go on your chest and wrists, parts snap onto your gun, souls hang on your belt until you drop one on a stone altar.
+   Left stick walks, right stick turns, A jumps. Grip picks things up: guns, runes, gun parts, a wheel, a cable, or any wall you'd like to climb.
+   Runes go on your chest and wrists, parts snap onto your gun. Souls go straight into your backpack: squeeze your grip over a stone altar's bowl and one drops in.
    Trigger shoots. Your free hand's trigger takes out an orb: pull the pin with the other hand (or your teeth), then throw.
-   Reloading: B or Y drops the empty magazine (or pull it out yourself), take a full one from your belt, push it in, and pull the slide if the gun ran dry.
+   Reloading: take a full magazine from your belt and push it in, and the old one pops out by itself (B or Y drops it too, or pull it out by hand). Pull the slide if the gun ran dry.
    Shotguns take shells, revolvers a ring of six, rockets go in the front. Press B or Y again and the gun does the rest by itself. X uses a rune that's ready, and so does tapping it. Pressing the right stick flips the switch on your gun. */
 const fromXR = t => ({ p: [t.position.x, t.position.y, -t.position.z], q: [-t.orientation.x, -t.orientation.y, t.orientation.z, t.orientation.w] }); // WebXR's axes to ours
 const t_ = () => app.time, dt_ = () => clamp(vr.step_ || .014, .002, .04); // for things that happen a little every frame
@@ -89,8 +89,18 @@ const vr = {
     const z = sizeOf(you); if (!s) { const b = you.body, q = qaxis([0, 1, 0], b.yaw); return { p: add(b.chest || you.eye(), qrot(q, mul([0, .13, .17], z))), q: qmul(q, qaxis([1, 0, 0], -50 * DEG)), s: .17 * z }; }
     const h = you.hands[s - 1], e = s === 1 ? -1 : 1; return { p: add(h.p, qrot(h.q, mul([e * .028, .045, -.125], z))), q: qmul(h.q, qmul(qaxis([0, 1, 0], e * 25 * DEG), qaxis([1, 0, 0], -80 * DEG))), s: .14 * z };
   },
-  belt(you, k, n) { const z = sizeOf(you), a = you.body.yaw + (k - (n - 1) / 2) * .42; return add(you.body.hips, [Math.sin(a) * .25 * z, .07 * z, Math.cos(a) * .25 * z]); },
-  pouch(you, k) { const z = sizeOf(you), a = you.body.yaw + (k ? 1 : -1) * 1.45; return add(you.body.hips, [Math.sin(a) * .24 * z, .02, Math.cos(a) * .24 * z]); },
+  /* Magazines wait at the front of your hips, on both sides, in a spot big enough to find without looking. Your own hips, that is: the wobbler's body hangs a good bit behind your eyes, so that you can see past it.
+     How near a hand is: 0 is the middle, 1 the edge. */
+  pouch(you, k) { const z = sizeOf(you), y = you.body.yaw, s = (k ? .2 : -.2) * z, f = .3 * z; return add(you.body.hips, [Math.cos(y) * s + Math.sin(y) * f, -.01 * z, Math.cos(y) * f - Math.sin(y) * s]); },
+  atPouch(you, p) { const z = sizeOf(you); return Math.min(...[0, 1].map(k => { const c = this.pouch(you, k); return Math.hypot((p[0] - c[0]) / (.31 * z), (p[1] - c[1]) / (.38 * z), (p[2] - c[2]) / (.31 * z)); })); },
+  /* Is a hand at p after a magazine? 0: no. 1: yes, unless there's something else there to grab. 2: yes. 3: yes, before anything else, because the gun can't shoot without one.
+     bracing: this hand is holding the front of the gun right now. */
+  wantsMag(you, p, bracing) {
+    const g = you.gun || you.off, near = this.needs(g) ? this.atPouch(you, p) : 9; if (near > 1) return 0; const z = sizeOf(you), front = !bracing && you.gun && you.gun.front && !you.gun.bare ? len(sub(p, you.gun.foregrip())) : 9;
+    if (g.out || g.ammo <= 0) return front > .12 * z ? 3 : 0;
+    if (front < .32 * z) return Math.min(...[0, 1].map(k => len(sub(p, this.pouch(you, k))))) < front * (near < .55 ? 1 : .8) ? 2 : 0;
+    return near < .55 ? 2 : 1;
+  },
   /* Does this gun wait for your hands? Only when you have one free. */
   manual(g) { const y = app.match && app.match.player; return !!(g && this.on && y && g.holder === y && GUN_KIT[g.type] && !y.off && !(y.ride && y.ride.car)); },
   /* The reload button: drop the magazine, let the slide go, swing the cylinder. Pressed again with nothing in the gun, it loads itself. */
@@ -110,7 +120,7 @@ const vr = {
   /* A full magazine (or shell, or rocket) in your hand, near the gun it belongs to: how far it still has to go, and how far off to the side it is. */
   guide(you, o, p) {
     const g = you.gun; if (!g || g.type !== o.type || g.ready || !this.manual(g)) return null; const K = GUN_KIT[g.type], F = norm(K.from), hold = K.kind === 'mag' ? .075 : K.kind === 'bottle' ? .11 : K.kind === 'rocket' ? .16 : .05, d = sub(this.onGun(g, p), K.well), far = dot(d, F) - hold, side = len(mad(d, F, -dot(d, F)));
-    const ez = has(you, 'mastery') ? 1.7 : 1, reach = K.kind === 'rocket' || K.kind === 'ball' || K.kind === 'bottle' ? .16 : .1; return side < reach * ez && far < .2 * ez && far > -.14 ? { g, K, F, far: Math.max(0, far) } : null;
+    const ez = has(you, 'mastery') ? 1.7 : 1, reach = K.kind === 'rocket' || K.kind === 'ball' || K.kind === 'bottle' ? .19 : .15; return side < reach * ez && far < .25 * ez && far > -.17 ? { g, K, F, far: Math.max(0, far) } : null;
   },
   /* Behind your right shoulder: where a gun goes on your back. side -1: behind the left one, where you open your backpack. */
   behind(you, p, side = 1) { const b = you.body, z = sizeOf(you); if (!b.chest) return false; const v = mul(qrot(qaxis([0, 1, 0], -b.yaw), sub(p, b.chest)), 1 / z); return v[0] * side > -.04 && v[0] * side < .42 && v[1] > -.02 && v[1] < .66 && v[2] < -.03 && v[2] > -.5; },
@@ -137,43 +147,49 @@ const vr = {
       if (let_go && sack && mine && !mine.bare && you.pack.addGun(mine)) { this.braced = false; grips.drop(k); if (main && you.gun) this.gunHand = 1 - k; this.pulse(k, 70, .9); return; }
       if (let_go && pad.there && mine && !mine.bare && you.toBack(mine)) { this.braced = false; grips.drop(k); if (main && you.gun) this.gunHand = 1 - k; this.pulse(k, 70, .9); return; }
       if (let_go) { this.braced = false; if (mine && !mine.bare) { mine.drop(qrot(turn, pad.v)); grips.drop(k); if (main && you.gun) { this.gunHand = 1 - k; you.recoil = you.recoil2; you.recoil2 = new Recoil(); } } return; }
-      if (mine && !mine.bare) { if (on) grips.hook(you, match, k, mine); return; } if (!pressed) return;
+      if (mine && !mine.bare) { if (on) grips.hook(you, match, k, mine); return; }
+      const bracing = this.braced && !main, busy = this.nade && this.nade.k === k, want = busy ? 0 : this.wantsMag(you, p, bracing), mag = bracing && want < 3 ? 0 : want, inside = this.atPouch(you, p) < 1, came = inside && !pad.belt; pad.belt = inside;
+      if (mag > 1 && !(pad.mag > 1)) this.pulse(k, mag > 2 ? 28 : 14, mag > 2 ? .55 : .25); pad.mag = mag; if (!on) pad.more = false; // a tick when your hand is at the magazines
+      const load = () => { const g = you.gun || you.off; this.items[k] = { kind: 'mag', type: g.type, n: GUN_KIT[g.type] && GUN_KIT[g.type].kind === 'shell' ? Math.min(3, g.spare, g.mag - g.ammo) : 1 }; this.braced = false; this.pulse(k, 45, .8); sound('click', null, 1.3, .6); };
+      if (!pressed) { if (on && (mag > 2 ? came || !bracing : mag && pad.more && came)) load(); return; } // already squeezing when it gets there? That counts too
       const z = sizeOf(you), reach = v => len(sub(p, v)); if (this.nade && this.nade.k !== k && reach(at(this.pads[this.nade.k].p)) < .3 * z) return; const take = item => { this.items[k] = item; this.braced = false; this.pulse(k, 35, .6); sound('click', null, 1.3, .6); };
       for (const s of [0, 1, 2]) if (you.gifts[s] && s !== k + 1 && reach(this.slot(you, s).p) < (s ? .11 : .14) * z) { const id = you.gifts[s]; you.gifts[s] = ''; if (id === 'shield') you.over = 0; take({ kind: 'blessing', id }); return; }
+      if (mag > 2) { load(); return; }
       if (sack) { bag.toggle(you); this.braced = false; this.pulse(k, 60, .8); return; }
       if (you.slung && this.behind(you, p) && (!you.gun || you.gun.bare || you.fits(you.slung))) { const g = you.slung, second = you.gun && !you.gun.bare; you.slung = null; g.holder = null; you.carry(g); if (!second) this.gunHand = k; this.braced = false; pad.there = false; this.pulse(k, 70, .9); return; }
       const front = you.gun && !main && you.gun.front ? reach(you.gun.foregrip()) : 9;
       { const g = you.gun, K = g && GUN_KIT[g.type]; if (!main && this.manual(g) && !g.ready) { const at = v => reach(add(g.pos, qrot(g.rot, v)));
         if (g.slack && !g.out && K.rack && K.kind !== 'shell' && at(K.rack) < .13 * z) { this.items[k] = { kind: 'rack', type: g.type, from: this.onGun(g, p)[2], full: false }; this.braced = false; this.pulse(k, 30, .6); return; }
-        if (K.kind === 'mag' && !g.out && g.ammo < g.mag && g.spare > 0 && at(mad(K.well, K.from, .07)) < .085 * z && at(mad(K.well, K.from, .07)) < front) { this.eject(g, false); take({ kind: 'mag', type: g.type, old: true }); return; } } }
+        if (K.kind === 'mag' && !g.out && g.ammo < g.mag && g.spare > 0 && at(mad(K.well, K.from, .07)) < .13 * z && at(mad(K.well, K.from, .07)) < front) { this.eject(g, false); take({ kind: 'mag', type: g.type, old: true, used: true }); return; } } }
       const part = this.partAt(you, p); if (part && part.d < front * .8) { part.g.unsnap(part.id); take({ kind: 'part', id: part.id }); return; }
-      if (front < .32 * z) { this.braced = true; this.stretch = 0; this.pumped = false; this.pulse(k, 20, .4); return; }
-      for (let i = 0; i < you.souls; i++) if (reach(this.belt(you, i, you.souls)) < .15 * z) { you.souls--; take({ kind: 'soul', id: 'soul' }); return; }
-      { const g = you.gun || you.off; if (this.needs(g) && reach(this.pouch(you, k)) < .2 * z) { take({ kind: 'mag', type: g.type, n: GUN_KIT[g.type] && GUN_KIT[g.type].kind === 'shell' ? Math.min(3, g.spare, g.mag - g.ammo) : 1 }); return; } }
+      if (mag > 1) { load(); return; }
+      const altar = you.offer && you.offer.stone && this.bowl(match, p) ? you.offer.stone : null; if (front < (altar ? .14 : .32) * z) { this.braced = true; this.stretch = 0; this.pumped = false; this.pulse(k, 20, .4); return; }
+      if (altar) { match.souls.offer(you, altar, p); you.offer = null; you.pack.touch(); tips.learn('hSoul'); this.pulse(k, 60, .8); return; } // a soul, out of your backpack and into the bowl
       let best = 1, near = null; const d = qrot(q, [0, 0, 1]), score = v => { const to = sub(v, p), l = len(to); return l < .42 ? l * .2 : l < 3.4 && dot(to, d) / l > .95 ? .3 + l * .1 : 9; };
       for (const l of match.loot) if (!l.gone && l.free <= 0 && ['blessing', 'part', 'soul'].includes(l.kind)) { const r = score(add(l.pos, [0, l.kind === 'blessing' ? .7 : l.kind === 'soul' ? .55 : .28, 0])); if (r < best) { best = r; near = l; } }
       for (const g of match.guns) { if (g.holder || (you.gun && !you.gun.bare && !you.fits(g))) continue; const r = score(g.pos); if (r < best) { best = r; near = g; } }
       if (best > .09 && !you.offer && you.landed && grips.take(k, p, match)) return;
-      if (near instanceof Loot) { if (near.kind === 'soul' && you.souls >= SOUL.most) return; near.gone = true; if (near.kind === 'soul') { you.souls++; sound('soul', null, 1 + you.souls * .08, .8); match.souls.got(you); this.pulse(k, 40, .6); } else { take({ kind: near.kind, id: near.id }); const o = near.kind === 'part' ? PARTS_LIST[near.id] : BLESSINGS[near.id]; match.tip(near.id, `${o.name}: ${o.tip}. ${near.kind === 'part' ? 'Hold it to your gun' : 'Put it on your chest or a wrist'}`, 3.5); } return; }
+      if (near instanceof Loot) { if (near.kind === 'soul' && you.souls >= SOUL.most) return; if (near.kind === 'soul') { near.give(you, match); this.pulse(k, 40, .6); } else { near.gone = true; take({ kind: near.kind, id: near.id }); const o = near.kind === 'part' ? PARTS_LIST[near.id] : BLESSINGS[near.id]; match.tip(near.id, `${o.name}: ${o.tip}. ${near.kind === 'part' ? 'Hold it to your gun' : 'Put it on your chest or a wrist'}`, 3.5); } return; }
       if (near && !(you.offer && len(sub(near.pos, p)) > 1.2)) { const second = you.gun && !you.gun.bare; you.carry(near); if (!second) this.gunHand = k; this.braced = false; this.pulse(k, 40, .6); }
       else if (you.offer && !you.offer.stone && !you.offer.swap) { you.hopOn(you.offer, match); if (you.ride) you.ride.hand = k; this.braced = false; }
+      else if (mag) load();
     });
     this.tap(you, match);
   },
-  /* A little tick when what you're holding is near where it goes */
-  feel(you, match, k, p) {
+  /* A little tick when what you're holding is near where it goes. now_: you let go of it there, so in it goes. */
+  feel(you, match, k, p, now_) {
     const o = this.items[k], z = sizeOf(you); let there = '';
-    if (o.kind === 'blessing') { const s = this.nearSlot(you, k, p, .17 * z); there = s < 0 ? '' : 's' + s; } else if (o.kind === 'part') there = this.snapSpot(you, o.id, p, .24) ? 'gun' : ''; else if (o.kind === 'soul') there = this.bowl(match, p) ? 'bowl' : '';
+    if (o.kind === 'blessing') { const s = this.nearSlot(you, k, p, .17 * z); there = s < 0 ? '' : 's' + s; } else if (o.kind === 'part') there = this.snapSpot(you, o.id, p, .24) ? 'gun' : '';
     else if (o.kind === 'rack') { const g = you.gun; if (!g || g.type !== o.type || !g.slack) { this.items[k] = null; if (g) g.pulled = undefined; return; } const K = GUN_KIT[g.type], was = g.pulled || 0; g.pulled = sat((o.from - this.onGun(g, p)[2]) / K.pull); if (Math.floor(was * 6) !== Math.floor(g.pulled * 6)) this.pulse(k, 12, .3 + g.pulled * .4); if (g.pulled > .9 && !o.full) { o.full = true; this.pulse(k, 40, .9); sound('click', null, 1.1, .8); } else if (o.full && g.pulled < .2) { this.items[k] = null; this.shut(g, k); } return; }
     else if (o.kind === 'mag') {
-      if (!o.type || !GUN_KIT[o.type] || you.off) { const g = [you.gun, you.off].find(g => this.needs(g) && len(sub(g.pos, p)) < .24); if (g) { g.ready = 0; g.reload(match.now); g.ready = match.now + .01; g.flip = 1; this.items[k] = null; this.pulse(k, 60, .9); sound('click', null, .8, 1); } return; }
-      const t = o.guide = this.guide(you, o, p); if (!t) { o.there = ''; o.old = false; return; } const { g, K, far } = t, now = match.now; if (o.old) { if (t.far > .07) o.old = false; o.guide = null; return; } if (o.there !== 'in') { o.there = 'in'; this.pulse(k, 25, .5); }
+      if (!o.type || !GUN_KIT[o.type] || you.off) { const g = [you.gun, you.off].find(g => this.needs(g) && len(sub(g.pos, p)) < .32); if (g) { g.ready = 0; g.reload(match.now); g.ready = match.now + .01; g.flip = 1; this.items[k] = null; this.pulse(k, 60, .9); sound('click', null, .8, 1); } return; }
+      const t = o.guide = this.guide(you, o, p); if (!t) { o.there = ''; o.old = o.used = false; return; } const { g, K } = t, far = now_ ? 0 : t.far, now = match.now; if (o.old) { if (t.far > .1) o.old = false; o.guide = null; return; } if (o.there !== 'in') { o.there = 'in'; this.pulse(k, 25, .5); }
       const done = () => { this.items[k] = null; g.flip = .6; this.pulse(k, 70, 1); this.pulse(1 - k, 45, .7); sound('click', null, .85, 1.1); }, fill = n => { n = Math.min(n, g.mag - g.ammo, g.spare); g.ammo += n; g.spare -= n; return n; };
-      if (K.kind === 'mag') { if (!g.out && far < .06) { if (g.ammo >= g.mag) return; this.eject(g, true); } if (g.out && far < .02) { fill(g.mag); g.out = false; g.outAt = now; tips.learn('hBelt'); done(); } }
-      else if (K.kind === 'shell') { if (far < .035 && now > (o.next || 0)) { const dry = g.ammo <= 0; if (fill(1)) { o.n--; o.next = now + .17; if (dry && K.pull) g.slack = true; this.pulse(k, 35, .8); this.pulse(1 - k, 25, .5); sound('click', null, 1 + Math.random() * .15, 1); } if (o.n <= 0 || g.ammo >= g.mag || g.spare <= 0) { tips.learn('hBelt'); this.items[k] = null; } } }
-      else if (K.kind === 'moon') { if (!g.out && far < .07) { if (g.ammo >= g.mag) return; this.eject(g, true); } if (g.out && far < .025) { fill(g.mag); g.full = true; tips.learn('hBelt'); done(); } }
+      if (K.kind === 'mag') { if (!g.out && far < .08) { if (g.ammo >= g.mag) return; this.eject(g, true); } if (g.out && far < .05) { fill(g.mag); g.out = false; g.outAt = now; tips.learn('hBelt'); done(); } }
+      else if (K.kind === 'shell') { if (far < .055 && now > (o.next || 0)) { const dry = g.ammo <= 0; if (fill(1)) { o.n--; o.next = now + .17; if (dry && K.pull) g.slack = true; this.pulse(k, 35, .8); this.pulse(1 - k, 25, .5); sound('click', null, 1 + Math.random() * .15, 1); } if (o.n <= 0 || g.ammo >= g.mag || g.spare <= 0) { tips.learn('hBelt'); this.items[k] = null; this.pads[k].more = g.ammo < g.mag && g.spare > 0; } } }
+      else if (K.kind === 'moon') { if (!g.out && far < .09) { if (g.ammo >= g.mag) return; this.eject(g, true); } if (g.out && far < .055) { fill(g.mag); g.full = true; tips.learn('hBelt'); done(); } }
       else if (K.kind === 'bottle') { if (far < .1) { const n = Math.min(g.spare, g.mag - g.ammo, Math.ceil(dt_() * 95)); g.ammo += n; g.spare -= n; g.pouring = now + .1; if (now > (o.next || 0)) { o.next = now + .16; sound('spray', null, .6 + g.ammo / g.mag * .5, .5); this.pulse(k, 20, .3); } if (g.ammo >= g.mag || g.spare <= 0) done(); } }
-      else if (far < .03) { fill(1); done(); }
+      else if (far < .05) { fill(1); done(); }
       return;
     }
     if (there && there !== o.there) this.pulse(k, 25, .5); o.there = there;
@@ -182,17 +198,18 @@ const vr = {
   ammoAt(S, type, p, q, z, quiet, flash = 0, n = 1) {
     const K = GUN_KIT[type], put_ = (mesh, m) => S.solids.push({ mesh, m, noShadow: quiet, flash }); if (!K) { S.solids.push({ mesh: meshes.items.ammoBox, m: m4(p, q, .4 * z), noShadow: quiet }); return; }
     if (K.kind === 'mag' || K.kind === 'rocket' || K.kind === 'ball') { const part = K.kind === 'mag' ? 'mag' : K.kind === 'rocket' ? 'rocket' : 'disc', s = z * (quiet && K.kind !== 'mag' ? .45 : 1); if (quiet && K.kind === 'mag') q = qmul(q, qaxis([1, 0, 0], .15)); put_(meshes_.kit[type].parts[part], m4(sub(p, mul(qrot(q, K.parts[part].at), s)), q, s)); return; }
-    const bit = K.kind === 'shell' ? K.bit || 'shellCase' : K.kind === 'moon' ? 'moon' : 'bottle'; for (let k = 0; k < (K.kind === 'shell' ? (quiet ? 4 : n) : 1); k++) put_(meshes_.bits[bit], m4(add(p, qrot(q, K.kind === 'shell' ? [(k - 1) * (K.bit ? .05 : .027), quiet ? 0 : -.03, 0] : [0, 0, 0])), K.kind === 'shell' ? qmul(q, qaxis([1, 0, 0], quiet ? -Math.PI / 2 : 0)) : q, z * (quiet && bit === 'bottle' ? .8 : 1)));
+    const bit = K.kind === 'shell' ? K.bit || 'shellCase' : K.kind === 'moon' ? 'moon' : 'bottle', row = K.kind === 'shell', wide = (K.bit ? .05 : .027) * (quiet ? 1.35 : 1);
+    for (let k = 0; k < (row ? (quiet ? 4 : n) : 1); k++) put_(meshes_.bits[bit], m4(add(p, qrot(q, row ? [(k - (quiet ? 1.5 : 1)) * wide * (quiet ? z : 1), quiet ? 0 : -.03, 0] : [0, 0, 0])), row && quiet ? qmul(q, qaxis([1, 0, 0], -.7)) : q, z * (quiet ? row ? 1.35 : bit === 'bottle' ? .8 : 1 : 1)));
   },
   nearSlot(you, k, p, reach, empty) { let best = -1, near = reach; for (const s of [0, 1, 2]) { if (s === k + 1 || (empty && you.gifts[s])) continue; const d = len(sub(this.slot(you, s).p, p)); if (d < near) { near = d; best = s; } } return best; },
   bowl(match, p) { return match.souls.stones.find(s => Math.hypot(p[0] - s.p[0], p[2] - s.p[2]) < .85 && p[1] > s.p[1] - .4 && p[1] < s.p[1] + 1.3) || null; },
-  /* Opening your hand with a rune, a part, a soul or a magazine in it */
+  /* Opening your hand with a rune, a part or a magazine in it */
   letGo(you, match, k, p) {
+    if (this.items[k].kind === 'mag' && !this.items[k].used) { this.feel(you, match, k, p, true); if (!this.items[k]) return; }
     const o = this.items[k], z = sizeOf(you), lay = (kind, id) => { const l = new Loot(kind, id, [p[0], floorAt(p[0], p[2], p[1] + .1), p[2]]); l.free = .6; match.loot.push(l); }; this.items[k] = null; this.pulse(k, 25, .5);
     if (o.kind === 'blessing') { let s = this.nearSlot(you, k, p, .19 * z); if (s < 0) s = this.nearSlot(you, k, p, .6 * z, true); if (s < 0 && you.gifts[k + 1] === '' && len(sub(p, you.eye())) < .75 * z) s = k + 1; if (s < 0 || has(you, o.id)) { lay('blessing', o.id); return; } const old = bless(you, o.id, match, s); if (old) lay('blessing', old); return; }
     if (o.kind === 'part') { const t = this.snapSpot(you, o.id, p, .24); if (!t) { lay('part', o.id); return; } const old = clip(you, o.id, t.g); sound('RifleReload', null, 1.4, .6); this.pulse(k, 60, .9); if (old) lay('part', old); return; }
     if (o.kind === 'rack') { const g = you.gun; if (g) { if (o.full) this.shut(g, k); g.pulled = undefined; } return; } if (o.kind === 'mag' && GUN_KIT[o.type] && GUN_KIT[o.type].kind === 'mag') { const K = GUN_KIT[o.type]; WORK.toss({ mesh: meshes_.kit[o.type].parts.mag, mid: K.parts.mag.at, p, v: qrot(this.place(you).turn, this.pads[k].v), w: [2, 0, 3], q: you.hands[k].q }); return; }
-    if (o.kind === 'soul') { you.souls++; const s = this.bowl(match, p); if (s) match.souls.offer(you, s, p); }
   },
   /* Tap a rune that waits for you with your other hand, and it goes off. Squeeze it instead, and it comes off. */
   tap(you, match) {
@@ -284,7 +301,7 @@ const vr = {
     if (g.shakes) return g.ammo < 12 ? tips.hint('hShake', 'Shake the can to fill it up', dt) : '';
     if (g.slack && !g.out && g.ammo > 0) return tips.hint('hRack', K.kind === 'shell' ? 'Hold the front and pull it back to pump' : g.type === 'Pistol' ? 'Grip the top of the gun and pull it back' : 'Grip the bolt and pull it back', dt);
     if (g.out && !g.ammo && g.spare > 0) return tips.hint('hBelt', 'Take one from your belt and push it in', dt);
-    if (g.ammo <= 0 && g.spare > 0) return K.kind === 'mag' || K.kind === 'moon' ? tips.hint('hEmpty', 'Empty! Press B to drop it out', dt) : tips.hint('hBelt', K.kind === 'shell' ? (K.bit ? 'Take some from your belt and push them in the drum' : 'Take shells from your belt and push them in underneath') : K.kind === 'bottle' ? 'Take a bottle from your belt and pour it in the top' : 'Take one from your belt and push it in the front', dt); return '';
+    if (g.ammo <= 0 && g.spare > 0) return tips.hint('hBelt', K.kind === 'mag' ? 'Empty! Grab a mag from your belt and push it in' : K.kind === 'moon' ? 'Empty! Grab six more from your belt and push them in' : K.kind === 'shell' ? (K.bit ? 'Take some from your belt and push them in the drum' : 'Take shells from your belt and push them in underneath') : K.kind === 'bottle' ? 'Take a bottle from your belt and pour it in the top' : 'Take one from your belt and push it in the front', dt); return '';
   },
   /* A headset has to keep up, or it makes you queasy. If it can't, the extras go one step at a time (eyes.js), and the plain look is the last resort. */
   pace(dt) {
@@ -374,20 +391,22 @@ const vr = {
       { const s = Math.hypot(you.vel[0], you.fallSpeed, you.vel[2]), a = you.how >= 2 && you.how <= 4 ? sat((s - 6) / 12) * .75 : you.how === 8 ? sat((s - 9) / 14) * .45 : 0; this.dim = mix(this.dim || 0, a, 1 - Math.exp(-6 * dt)); if (this.dim > .03) { this.blinkers.put(mad(eye, look, 1), you.view()); S.panels.push(this.blinkers.scene(this.dim, true)); } } // flying, sliding or on a cable: darker edges are easier on the stomach
       if (hurtGlow > .02) { this.hurt.put(mad(eye, look, .42), you.view()); S.panels.push(this.hurt.scene(hurtGlow, true)); }
       // Messages drift along in front of you
-      const words = you.trying ? [$('say').textContent, you.trying.scene ? tips.hint('hSteer', 'Stretch out your arms and tip them to steer', dt) : ''] : app.mode === 'over' ? [$('result').textContent, $('pay').textContent + '   Press X for the lobby'] : [$('say').textContent, you.alive || m.over ? (this.loading(you, dt) || (you.ride ? (you.ride.whale ? tips.hint('hWhale', 'Press A to jump', dt) : you.ride.cannon ? tips.hint('hCannon', 'Look, then pull the trigger', dt) : you.ride.car ? (you.ride.seat === 0 && you.ride.car.speed < 1 ? tips.hint('hCar', 'Grip the wheel. Right trigger goes, left stops, A jumps out', dt) : '') : tips.hint('hCable', 'Let go to drop', dt)) : you.offer ? (you.offer.stone ? tips.hint('hSoul', 'Put a soul from your belt in the bowl', dt) : you.offer.chest ? tips.hint('hChest', 'Grip to open the chest', dt) : you.offer.car ? tips.hint('hHop', 'Grip to hop in', dt) : you.offer.cannon ? tips.hint('hLoad', 'Grip to climb in', dt) : tips.hint('hZip', 'Grip the cable', dt)) : you.near ? tips.hint('hGrab', 'Grip to pick it up', dt) : '')) : 'Press X for the lobby']; const goal = norm(add(flat(look), [0, .1, 0])); this.drift = this.drift ? norm(mix3(this.drift, goal, 1 - Math.exp(-3.5 * dt))) : goal;
+      const words = you.trying ? [$('say').textContent, you.trying.scene ? tips.hint('hSteer', 'Stretch out your arms and tip them to steer', dt) : ''] : app.mode === 'over' ? [$('result').textContent, $('pay').textContent + '   Press X for the lobby'] : [$('say').textContent, you.alive || m.over ? (this.loading(you, dt) || (you.ride ? (you.ride.whale ? tips.hint('hWhale', 'Press A to jump', dt) : you.ride.cannon ? tips.hint('hCannon', 'Look, then pull the trigger', dt) : you.ride.car ? (you.ride.seat === 0 && you.ride.car.speed < 1 ? tips.hint('hCar', 'Grip the wheel. Right trigger goes, left stops, A jumps out', dt) : '') : tips.hint('hCable', 'Let go to drop', dt)) : you.offer ? (you.offer.stone ? tips.hint('hSoul', 'Squeeze your grip over the bowl to drop a soul in', dt) : you.offer.chest ? tips.hint('hChest', 'Grip to open the chest', dt) : you.offer.car ? tips.hint('hHop', 'Grip to hop in', dt) : you.offer.cannon ? tips.hint('hLoad', 'Grip to climb in', dt) : tips.hint('hZip', 'Grip the cable', dt)) : you.near ? tips.hint('hGrab', 'Grip to pick it up', dt) : '')) : 'Press X for the lobby']; const goal = norm(add(flat(look), [0, .1, 0])); this.drift = this.drift ? norm(mix3(this.drift, goal, 1 - Math.exp(-3.5 * dt))) : goal;
       if ((words[0] || words[1]) && !app.chart) { this.shout.paint(words.join('|'), (c, b) => { c.lineJoin = 'round'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [t, y, s, f] of [[words[0], 92, 76, FAT], [words[1], 200, 40, TEXT]]) { c.font = `${f === FAT ? 400 : 700} ${s}px ${f}`; c.lineWidth = s * .22; c.strokeStyle = '#141c3a'; c.strokeText(t, 512, y, 990); c.fillStyle = f === FAT ? '#fff' : '#ffd42e'; c.fillText(t, 512, y, 990); } }); face(this.shout, mad(eye, this.drift, 1.9)); S.panels.push(this.shout.scene(1, true)); }
     }
     const layer = this.session.renderState.baseLayer; render.shadows(S); if (S.lens) S.lens();
     const views = []; for (const v of pose.views) { const w = layer.getViewport(v); if (!w || !w.width) continue; const e = fromXR(v.transform), P = new Float32Array(v.projectionMatrix); for (let k = 8; k < 12; k++) P[k] = -P[k]; e.p[1] += this.lift; views.push({ eye: at(e.p), turn: qmul(turn, e.q), proj: P, x: w.x, y: w.y, w: w.width, h: w.height }); }
     render.eyes(S, app.time, { fb: layer.framebuffer, w: layer.framebufferWidth, h: layer.framebufferHeight }, views); if (render.broken) this.fit();
   },
-  /* What you carry on you: runes, souls, magazines, and whatever is in your hands. Plus what you see down a scope. */
+  /* What you carry on you: runes, magazines, and whatever is in your hands. Plus what you see down a scope. */
   wearing(you, S, eye, match) {
     const t = app.time, z = sizeOf(you), M = meshes.items, now = match.now, carrying = this.items.some(o => o && o.kind === 'blessing');
     for (const s of [0, 1, 2]) { const id = you.gifts[s]; if (!id && !carrying) continue; const o = this.slot(you, s); if (id) { const wait = BLESSINGS[id].shout && now < (you.cool[id] || 0); runeScene(S, id, o.p, o.q, o.s, wait ? .15 : .8 + .25 * Math.sin(t * 4 + s)); } else S.solids.push({ mesh: M.runeStone, m: m4(o.p, o.q, o.s), noShadow: true, flash: .25 + .2 * Math.sin(t * 8) }); }
-    for (let k = 0; k < you.souls; k++) { const p = this.belt(you, k, you.souls); soulScene(S, add(p, [0, Math.sin(t * 3 + k) * .012, 0]), you.body.yaw, .3 * z, t + k, .9); }
-    for (const k of [0, 1]) { const g = this.gunIn(you, 1 - k) || you.gun; if (this.needs(g) && !this.items[k]) this.ammoAt(S, g.type, this.pouch(you, k), qmul(qaxis([0, 1, 0], you.body.yaw), qeuler(0, k ? 90 : -90, 0)), z, true); }
-    this.items.forEach((o, k) => { if (!o) return; const h = you.hands[k], p = add(h.p, qrot(h.q, mul([0, .02, .07], z))); if (o.kind === 'blessing') runeScene(S, o.id, p, h.q, .2 * z, 1.1); else if (o.kind === 'soul') soulScene(S, add(p, [0, .06, 0]), you.body.yaw + Math.PI, .42 * z, t, 1.1); else if (o.kind === 'rack') return; else if (o.kind === 'mag') { const t = o.guide; if (t && you.gun === t.g) { const K = t.K, w = mad(K.well, t.F, t.far); this.ammoAt(S, o.type, add(t.g.pos, qrot(t.g.rot, w)), K.kind === 'bottle' ? qmul(t.g.rot, qaxis([0, 0, 1], Math.PI)) : t.g.rot, 1, false, .35 + .25 * Math.sin(t_() * 14)); } else this.ammoAt(S, o.type, add(h.p, qrot(h.q, mul([0, .075, .02], z))), h.q, z, false, 0, o.n); } else { S.solids.push({ mesh: M[o.id], m: m4(p, h.q) }); const s = this.snapSpot(you, o.id, p, .4); if (s) S.solids.push({ mesh: M[o.id], m: m4(s.at, s.g.rot), flash: s.d < .24 ? .6 + .3 * Math.sin(t * 20) : .2, noShadow: true }); } });
+    for (const k of [0, 1]) { // full magazines, at both hips. They glow when the gun is empty, and the one under your hand jumps up a little.
+      const g = this.gunIn(you, 1 - k) || you.gun; if (!this.needs(g) || this.items.some(o => o && o.kind === 'mag')) continue; const empty = g.out || g.ammo <= 0, p = this.pouch(you, k), o = this.pouch(you, 1 - k), beat = .5 + .5 * Math.sin(t * 7), here = this.pads.some((q, j) => q.mag > 1 && you.hands[j] && len(sub(you.hands[j].p, p)) <= len(sub(you.hands[j].p, o)));
+      this.ammoAt(S, g.type, here ? add(p, [0, .03 * z, 0]) : p, qmul(qaxis([0, 1, 0], you.body.yaw), qeuler(0, (GUN_KIT[g.type] || {}).kind === 'shell' ? 0 : k ? 90 : -90, 0)), z * (here ? 1.45 : empty ? 1.25 : 1.1), true, here ? .16 : empty ? .1 * beat : 0); if (empty || here) S.dots.push({ p, size: (here ? .5 : .42) * z, c: [1, .8, .25], a: here ? .55 : .18 + .22 * beat, glow: 1 });
+    }
+    this.items.forEach((o, k) => { if (!o) return; const h = you.hands[k], p = add(h.p, qrot(h.q, mul([0, .02, .07], z))); if (o.kind === 'blessing') runeScene(S, o.id, p, h.q, .2 * z, 1.1); else if (o.kind === 'rack') return; else if (o.kind === 'mag') { const t = o.guide; if (t && you.gun === t.g) { const K = t.K, w = mad(K.well, t.F, t.far); this.ammoAt(S, o.type, add(t.g.pos, qrot(t.g.rot, w)), K.kind === 'bottle' ? qmul(t.g.rot, qaxis([0, 0, 1], Math.PI)) : t.g.rot, 1, false, .35 + .25 * Math.sin(t_() * 14)); } else this.ammoAt(S, o.type, add(h.p, qrot(h.q, mul([0, .075, .02], z))), h.q, z, false, 0, o.n); } else { S.solids.push({ mesh: M[o.id], m: m4(p, h.q) }); const s = this.snapSpot(you, o.id, p, .4); if (s) S.solids.push({ mesh: M[o.id], m: m4(s.at, s.g.rot), flash: s.d < .24 ? .6 + .3 * Math.sin(t * 20) : .2, noShadow: true }); } });
     if (this.nade) { const h = you.hands[this.nade.k], p = add(h.p, qrot(h.q, mul([0, 0, .075], z))); S.solids.push({ mesh: M[this.nade.type], m: m4(p, h.q, z) }); if (!this.nade.out) S.solids.push({ mesh: M.pin, m: m4(add(p, qrot(h.q, mul([0, .115, 0], z))), h.q, z), flash: .2 + .2 * Math.sin(t * 9) }); else S.dots.push({ p, size: .3, c: [1, .75, .3], a: .5 + .4 * Math.sin(t * 30), glow: 1 }); }
     for (const g of [you.gun, you.off]) { // down the scope: hold it up to your eye
       if (!g || !g.takes_ || !g.sights.length) continue; const n = g.tops.findLastIndex(o => PARTS_LIST[o].eye), id = g.tops[n], dot_ = n < 0, at_ = dot_ ? g.tops.indexOf('dot') : n, P = PARTS_LIST[g.tops[at_]], v = add(g.spotOf(g.tops[at_], at_), dot_ ? [0, .042, .01] : [0, P.eye[0], P.eye[1]]), p = add(g.pos, qrot(g.rot, v)), f = qrot(g.rot, [0, 0, 1]), to = sub(p, eye), l = len(to); if (l > .6 || dot(to, f) / l < .75) continue;

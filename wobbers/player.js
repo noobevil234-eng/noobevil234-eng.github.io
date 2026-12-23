@@ -190,10 +190,10 @@ class Player {
     return true;
   }
 
-  /* Orbs, gun parts, juice, runes and souls jump into your pockets when you walk over them. If you'd have to give something up, you're asked first. In a headset you pick runes, parts and souls up yourself. */
+  /* Orbs, gun parts, juice, runes and souls jump into your pockets when you walk over them. If you'd have to give something up, you're asked first. In a headset you pick runes and parts up yourself. */
   gather(match) {
     this.ask = null; if (!this.landed || this.ride) return; const slow = Math.hypot(this.vel[0], this.vel[2]) < 2.6;
-    for (const l of match.loot) if (!l.gone && Math.abs(l.pos[0] - this.pos[0]) < 1.2 && Math.abs(l.pos[2] - this.pos[2]) < 1.2 && Math.abs(l.pos[1] - this.pos[1]) < 1.6) { if (vr.on && (l.kind === 'blessing' || l.kind === 'part' || l.kind === 'soul')) continue; if (l.wanted(this)) l.give(this, match); else if (slow && !this.ask && l.asks(this)) this.ask = l; }
+    for (const l of match.loot) if (!l.gone && Math.abs(l.pos[0] - this.pos[0]) < 1.2 && Math.abs(l.pos[2] - this.pos[2]) < 1.2 && Math.abs(l.pos[1] - this.pos[1]) < 1.6) { if (vr.on && (l.kind === 'blessing' || l.kind === 'part')) continue; if (l.wanted(this)) l.give(this, match); else if (slow && !this.ask && l.asks(this)) this.ask = l; }
   }
   /* The three rune buttons. Standing over a rune with no room for it, they swap. Otherwise they shout. */
   pressRunes(match) {

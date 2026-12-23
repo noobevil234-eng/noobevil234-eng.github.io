@@ -1,6 +1,6 @@
 'use strict';
 /* Your backpack, and the chests that fill it.
-   The backpack holds the map, three spare guns and eight attachments. Open it to put attachments on your guns, take them off again, or swap what's in your hands.
+   The backpack holds the map, three spare guns, eight attachments and your souls. Open it to put attachments on your guns, take them off again, or swap what's in your hands.
    Tab, M or I on a keyboard, the button in the corner on a phone, and in a headset you reach over your left shoulder. */
 
 const PACK_ART = [ // in the body's own space, so it sits on the chest bone and leans with you
@@ -68,12 +68,13 @@ const bag = {
   },
   /* A small picture of a gun with everything on it, or of one attachment */
   picture(kind, x) {
-    const key = kind === 'gun' ? 'gun' + gunCode({ gun: x, off: null }) : 'part' + x; if (this.pictures[key]) return this.pictures[key]; const c = document.createElement('canvas'), out = { solids: [], skins: [], lines: [], dots: [], panels: [], lights: [], cam: null }; c.width = c.height = 176; this.pictures[key] = c; this.fresh = true;
+    const key = kind === 'gun' ? 'gun' + gunCode({ gun: x, off: null }) : kind + x; if (this.pictures[key]) return this.pictures[key]; const c = document.createElement('canvas'), out = { solids: [], skins: [], lines: [], dots: [], panels: [], lights: [], cam: null }; c.width = c.height = 176; this.pictures[key] = c; this.fresh = true;
     if (kind === 'gun') { const long = Math.max(.42, x.tip + .3), rot = qeuler(0, -90, 0), pos = [x.tip * .36, -.04, 0]; out.solids.push({ mesh: meshes.guns[x.type], m: m4(pos, rot), tint: tintOf(x) }); if (x.takes_) gunParts(Object.assign(Object.create(x), { flip: 0 }), out, null, pos, rot); out.cam = { p: [0, .08, -1.9 * long], at: [0, 0, 0], fov: 32 }; }
+    else if (kind === 'soul') { const m = m4([0, 0, 0], qeuler(0, 14, -6), 1); out.solids.push({ mesh: meshes.items.soulBody, m, tint: SOUL_TINT, flash: .2 }, { mesh: meshes.items.soulFace, m }); out.cam = { p: [0, .03, 1.02], at: [0, .01, 0], fov: 30 }; }
     else { out.solids.push({ mesh: meshes.items[x], m: m4([0, 0, 0], qeuler(12, -58, 0), 1) }); out.cam = { p: [0, .06, -.72], at: [0, 0, .0], fov: 32 }; }
     render.snapshot(c, { solids: out.solids, skins: [], cam: out.cam }); return c;
   },
-  state() { const P = this.pack; return P ? JSON.stringify([this.picked, P.parts, P.all.map(([k, g]) => [k, g.type, g.nose, g.belly, g.tops, g.ammo, g.spare])]) : ''; },
+  state() { const P = this.pack; return P ? JSON.stringify([this.picked, P.parts, P.you.souls, P.all.map(([k, g]) => [k, g.type, g.nose, g.belly, g.tops, g.ammo, g.spare])]) : ''; },
   partsOf: g => [g.nose, ...g.tops, g.belly].filter(Boolean),
 
   /* ---------------- on the page ---------------- */
@@ -86,6 +87,7 @@ const bag = {
     });
     $('bagGuns').replaceChildren(...(guns.length ? guns : [el('p', '', 'No guns yet. Look for a glowing chest.')]));
     $('bagParts').replaceChildren(...Array.from({ length: Backpack.parts }, (_, k) => { const p = P.parts[k], b = el('button', p ? 'bagPart' + (k === this.picked ? ' on' : '') : 'bagPart none'); if (p) { b.append(copy(this.picture('part', p)), el('span', '', PARTS_LIST[p].name)); b.dataset.act = 'part:' + k; } else b.disabled = true; return b; }));
+    { const n = P.you.souls, row = $('bagSouls'); row.replaceChildren(el('b', '', 'Souls'), ...Array.from({ length: SOUL.most }, (_, k) => k < n ? copy(this.picture('soul', '')) : el('i'))); row.setAttribute('aria-label', n ? `${n} of ${SOUL.most} souls` : 'No souls'); }
     put('bagSay', 'text', id ? guns.some(g => g.classList.contains('yes')) ? `Tap a gun to put the ${PARTS_LIST[id].name.toLowerCase()} on` : `The ${PARTS_LIST[id].name.toLowerCase()} doesn't fit any of your guns` : P.parts.length ? 'Tap an attachment to put it on a gun' : 'Attachments you find go in here');
     if (this.fresh) { this.fresh = false; drawScene(); } // the pictures were drawn on the game's own screen
   },
@@ -96,11 +98,12 @@ const bag = {
   toggle(you) { if (app.chart) { app.chart = false; this.at = null; return; } app.chart = true; this.picked = -1; const look = norm(flat(qrot(you.view(), [0, 0, 1]))), eye = you.eye(); this.at = sub(mad(add(eye, [0, -.16, 0]), look, .82), you.pos); this.look = look; this.from = [...you.pos]; sound('RifleReload', null, .9, .4); },
   paint(m) {
     const P = this.pack; if (!this.panel) { this.panel = new Panel(1240, 800, .98); this.map = document.createElement('canvas'); this.map.width = this.map.height = 540; } if (m.now - (this.mapped || -9) > .3 || m.now < this.mapped) { this.mapped = m.now; chart.draw(this.map.getContext('2d'), 540, m, true); }
-    const all = P.all, id = P.parts[this.picked]; for (const [, g] of all) this.picture('gun', g); for (const p of P.parts) this.picture('part', p); // (made before the panel is painted)
+    const all = P.all, id = P.parts[this.picked]; for (const [, g] of all) this.picture('gun', g); for (const p of P.parts) this.picture('part', p); if (P.you.souls) this.picture('soul', ''); // (made before the panel is painted)
     this.panel.paint(this.state() + vr.hot + this.mapped, (c, b) => {
       b.plate(0, 0, 1240, 800, 50, '#141c3a'); b.plate(12, 12, 1216, 776, 42, '#1b2650'); c.save(); c.beginPath(); c.roundRect(32, 32, 440, 440, 28); c.clip(); c.drawImage(this.map, 32, 32, 440, 440); c.restore(); const hot = s => vr.hot === s;
       b.text(id ? 'Now pick a gun' : 'Backpack', 500, 62, 46, id ? '#ffd42e' : '#fff', 'left', FAT); b.button('close', 1080, 32, 128, 62, 'Close', { size: 30 }); if (!all.length) b.text('No guns yet. Look for a glowing chest.', 500, 160, 30, '#c9d6f7');
       all.slice(0, 6).forEach(([k, g], i) => { const x = 500 + i % 2 * 360, y = 108 + Math.floor(i / 2) * 126, s = 'gun:' + k, ok = id && P.suits(id, g); b.plate(x, y, 348, 116, 22, hot(s) ? '#ffe98f' : id && !ok ? '#7d88a8' : '#dbe7fb', ok ? '#ffd42e' : null); c.drawImage(this.picture('gun', g), 0, 34, 176, 108, x + 5, y + 8, 114, 70); b.text(gunName(g), x + 122, y + 26, 27, '#141c3a', 'left', TEXT, 700, 214); b.text(k === 'b' ? 'Back' : k === 'h' || k === 'o' ? 'Hand' : 'Pack', x + 122, y + 54, 21, '#2a55b8', 'left', TEXT, 700, 100); b.spots.push({ id: s, x, y, w: 348, h: 68 }); this.partsOf(g).slice(0, 5).forEach((p, n) => { const px = x + 120 + n * 44, q = `off:${k}:${p}`; b.plate(px, y + 70, 40, 40, 10, hot(q) ? '#ff8a7d' : '#fff'); c.drawImage(this.picture('part', p), px, y + 70, 40, 40); b.spots.push({ id: q, x: px, y: y + 70, w: 40, h: 40 }); }); });
+      b.text('Souls', 938, 516, 34, '#fff', 'right', FAT); for (let k = 0; k < SOUL.most; k++) { const x = 956 + k * 53; b.plate(x, 490, 48, 48, 13, k < P.you.souls ? '#dbe7fb' : '#24305a'); if (k < P.you.souls) c.drawImage(this.picture('soul', ''), x + 3, 493, 42, 42); }
       b.text('Attachments', 32, 516, 34, '#fff', 'left', FAT); for (let k = 0; k < Backpack.parts; k++) { const p = P.parts[k], x = 32 + k * 148, s = 'part:' + k; b.plate(x, 546, 138, 176, 22, !p ? '#24305a' : hot(s) ? '#ffe98f' : '#dbe7fb', p && k === this.picked ? '#ffd42e' : null); if (p) { c.drawImage(this.picture('part', p), x + 9, 550, 120, 120); b.text(PARTS_LIST[p].name, x + 69, 694, 20, '#141c3a', 'center', TEXT, 700, 128); b.spots.push({ id: s, x, y: 546, w: 138, h: 176 }); } }
       b.text(id ? 'Point at a gun and pull the trigger' : 'Point and pull the trigger. Pick an attachment, then a gun. Tap a small one to take it off.', 32, 752, 26, '#c9d6f7', 'left', TEXT, 500, 1170);
     }); this.fresh = false;

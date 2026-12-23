@@ -1,5 +1,5 @@
 'use strict';
-/* Souls. Bonk somebody and theirs floats out of them. Grab it, and it tags along round your waist. Carry it to one of the stone altars and drop it in the bowl: that lifts one curse.
+/* Souls. Bonk somebody and theirs floats out of them. Touch it, and it swoops into your backpack. Take it to one of the stone altars and drop it in the bowl: that lifts one curse.
    Nothing to lift? Then it heals you. */
 const SOUL = { most: 5, life: 80, pull: 3.4, heals: 50, reach: 2.7 };
 Object.assign(PAINT, { soul: [1, 1, 1], soulEye: [.03, .05, .12] }); const SOUL_TINT = [.42, 1.05, 1.5];
@@ -15,14 +15,17 @@ class Souls {
   constructor(match) { this.m = match; this.flying = []; this.told = false; this.stones = soulStones.map(s => ({ ...s, flare: 0 })); }
   /* Somebody's been bonked: out it comes. */
   out(f) { const at = f.root || f.pos, l = new Loot('soul', 'soul', [at[0], at[1] + (f.root ? 0 : .9), at[2]]); l.v = [(Math.random() - .5) * 2, 4.2, (Math.random() - .5) * 2]; l.free = .8; this.m.loot.push(l); sound('soul', at, .8 + Math.random() * .3, .7); }
-  got(you) { const m = this.m; if (!this.told || you.curses.length) { this.told = true; m.tip('soul', you.curses.length ? 'A soul! Drop it on a stone altar to lift a curse' : 'A soul! Stone altars turn it into health', 3.2); } buzz(30, .5); }
+  got(you) { const m = this.m; if (!this.told || you.curses.length) { this.told = true; m.tip('soul', you.curses.length ? 'Soul in your backpack! Take it to a stone altar to lift a curse' : 'Soul in your backpack! A stone altar turns it into health', 3.2); } buzz(30, .5); }
+  /* Into the backpack with it: one quick swoop round somebody's side to their back, and it's gone */
+  stash(f, p) { if (this.m.demo) return; const from = add(p, [0, .55, 0]), to = sub(this.back(f), from), y = f.yaw || 0, right = to[0] * Math.cos(y) - to[2] * Math.sin(y) > 0 ? -1 : 1, l = Math.hypot(to[0], to[2]) || 1; this.flying.push({ p: [...from], from, pack: f, t: 0, side: [Math.cos(y) * right, 0, -Math.sin(y) * right], wide: Math.min(.62, .3 + l * .4) }); }
+  back(f) { if (!f.isPlayer) return f.p ? f.p[CHEST] : add(f.root, [0, .4, 0]); const z = sizeOf(f), b = vr.on && f.body.chest, y = b ? f.body.yaw : f.yaw; return add(b || add(f.pos, [0, 1.25 * z, 0]), [-Math.sin(y) * .24 * z, .02, -Math.cos(y) * .24 * z]); }
   /* The stone altar you're standing at, if there is one */
   at(p, reach = SOUL.reach) { return this.stones.find(s => Math.hypot(p[0] - s.p[0], p[2] - s.p[2]) < reach && Math.abs(p[1] - s.floor[1]) < 1.7) || null; }
   nearest(p, inside) { let best = null, near = 1e9; for (const s of this.stones) { if (inside && Math.hypot(s.p[0] - inside.c[0], s.p[2] - inside.c[2]) > inside.r) continue; const d = Math.hypot(p[0] - s.p[0], p[2] - s.p[2]); if (d < near) { near = d; best = s; } } return best; }
   /* Is it worth it? A curse to lift, or some health to get back. */
   useful(f) { return f.souls > 0 && (f.curses.length > 0 || f.health < maxHealth(f) - 5); }
-  /* Drop one in the bowl. from: where it starts, when you do it by hand. */
-  offer(f, stone, from) { if (f.souls < 1 || !stone) return false; f.souls--; this.flying.push({ p: from ? [...from] : add(f.root || add(f.pos, [0, 1, 0]), [0, .2, 0]), from: from ? [...from] : add(f.root || add(f.pos, [0, 1, 0]), [0, .2, 0]), stone, t: 0, who: f, quick: !!from }); sound('soul', f.isPlayer ? null : stone.p, 1.4, .8); return true; }
+  /* Drop one in the bowl. It comes out of the backpack, or out of your hand (from) when you do it yourself. */
+  offer(f, stone, from) { if (f.souls < 1 || !stone) return false; f.souls--; const a = from || this.back(f); this.flying.push({ p: [...a], from: [...a], stone, t: 0, who: f, quick: !!from }); sound('soul', f.isPlayer ? null : stone.p, 1.4, .8); return true; }
   land(s) {
     const { who: f, stone } = s, m = this.m; stone.flare = 1; sound('gong', f.isPlayer ? null : stone.p, 1.5, .6); m.show.lamps.flash(add(stone.p, [0, .8, 0]), [1.4, 4, 5.4], 15, .8);
     for (let k = 0; k < 46; k++) { const a = Math.random() * TAU, v = 1 + Math.random() * 3; m.dots.push({ p: [...stone.p], v: [Math.cos(a) * v, 2 + Math.random() * 7, Math.sin(a) * v], life: .7 + Math.random() * .8, age: 0, size: .18 + Math.random() * .3, c: k % 3 ? [.4, .85, 1] : [1, 1, 1], glow: 1, g: 3 }); }
@@ -30,7 +33,9 @@ class Souls {
   }
   update(dt) {
     const m = this.m; for (const s of this.stones) s.flare = Math.max(0, s.flare - dt * .7);
-    this.flying = this.flying.filter(s => { s.t += dt / (s.quick ? .28 : .6); const u = Math.min(1, s.t); s.p = add(mix3(s.from, add(s.stone.p, [0, .15, 0]), u * u * (3 - 2 * u)), [0, Math.sin(u * Math.PI) * (s.quick ? .12 : 1.1), 0]); if (s.t < 1) return true; this.land(s); return false; });
+    this.flying = this.flying.filter(s => {
+      if (s.pack) { s.t += dt / .55; const u = Math.min(1, s.t), to = this.back(s.pack), w = Math.sin(u * Math.PI); s.p = add(mad(mix3(s.from, to, u * u * (3 - 2 * u)), s.side, w * s.wide), [0, w * .12, 0]); if (s.t < 1) return true; for (let k = 0; k < 7; k++) m.dots.push({ p: [...to], v: [(Math.random() - .5) * 2, Math.random() * 1.6, (Math.random() - .5) * 2], life: .4, age: 0, size: .09, c: [.5, .9, 1], glow: 1, g: 2 }); return false; }
+      s.t += dt / (s.quick ? .28 : .6); const u = Math.min(1, s.t); s.p = add(mix3(s.from, add(s.stone.p, [0, .15, 0]), u * u * (3 - 2 * u)), [0, Math.sin(u * Math.PI) * (s.quick ? .12 : 1.1), 0]); if (s.t < 1) return true; this.land(s); return false; });
     if (m.demo) return; for (const f of m.fighters) if (!f.isPlayer && !f.puppet && f.alive && f.landed && f.souls && m.now > (f.prayed || 0) && this.useful(f)) { const s = this.at([f.root[0], f.root[1] - .99, f.root[2]]); if (s) { f.prayed = m.now + 1.2; this.offer(f, s); } } // bots know how it works too
   }
   scene(out, eye, ahead) {
@@ -40,11 +45,7 @@ class Souls {
       if (far < 90) for (let j = 0; j < 5; j++) { const u = (t * .9 + j * .2) % 1, w = 1 - u; out.dots.push({ p: add(s.p, [Math.sin(t * 5 + j * 2) * .06 * u, .05 + u * (.7 + s.flare * 1.6), Math.cos(t * 4 + j) * .06 * u]), size: (.42 + s.flare * .7) * w + .06, c: [.35, .8, 1], a: .75 * w * Math.min(1, k), glow: 1 }); } // a cold little fire
       if (far < 34) out.lights.push({ p: add(s.p, [0, .7, 0]), r: 7 + s.flare * 8, c: mul([.35, 1.1, 1.5], k * (.9 + .1 * Math.sin(t * 9))) }); if (need) m.toys.beam(out, s.p, 'soul', 20, .45, eye);
     }
-    for (const s of this.flying) soulScene(out, s.p, t * 4, .75, t, 1.2);
-    for (const f of m.fighters) { // the ones people carry
-      if (!f.souls || !f.alive || (f.isPlayer && vr.on)) continue; const w = f.isPlayer ? (f.third && f.double && f.boomed > .95 ? f.double : null) : f; if (!w) continue; const c = w.p[HIP], d = sub(c, eye); if (dot(d, d) > 3600) continue; const z = sizeOf(f);
-      for (let k = 0; k < f.souls; k++) { const a = t * 1.3 + k / f.souls * TAU; soulScene(out, add(c, [Math.cos(a) * .52 * z, (.12 + Math.sin(t * 2 + k) * .06) * z, Math.sin(a) * .52 * z]), Math.atan2(-Math.sin(a), Math.cos(a)), .5 * z, t + k, .9); }
-    }
+    for (const s of this.flying) soulScene(out, s.p, t * 4, s.pack ? .85 * (1 - .75 * Math.min(1, s.t) ** 2) : .75, t, 1.2); // (the ones people carry are in their backpacks, out of sight)
   }
 }
 /* One lying about, waiting for you */

@@ -151,15 +151,17 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #mates{position:absolute;top:calc(var(--t) + 54px);left:var(--l);display:grid;gap:6px;width:112px}
 .mate{font-size:13px;font-weight:700;line-height:1.2;text-shadow:0 1px 3px rgb(20 28 58/.8)}.mate span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mate i{display:block;height:7px;border-radius:4px;background:rgb(20 28 58/.6);overflow:hidden;margin-top:2px}.mate u{display:block;height:7px;background:#6fa2ff;transform-origin:0 50%}.mate.gone{opacity:.5;text-decoration:line-through}
-.perk{justify-self:start;padding:3px 9px;border-radius:9px;background:rgb(20 28 58/.62);color:var(--sun);font-weight:700;font-size:13px;line-height:1.25;white-space:nowrap}.perk.bad{background:var(--red);color:#fff}.perk.soul{background:#bdeeff;color:var(--ink)}
+.perk{justify-self:start;padding:3px 9px;border-radius:9px;background:rgb(20 28 58/.62);color:var(--sun);font-weight:700;font-size:13px;line-height:1.25;white-space:nowrap}.perk.bad{background:var(--red);color:#fff}
 #zoneRow{position:absolute;top:calc(var(--t) + 54px);right:var(--r)}
 #zoneRow{display:grid;justify-items:end;gap:8px}
-#mini{pointer-events:auto;position:relative;width:60px;height:60px;border-radius:18px;background:rgb(20 28 58/.62);display:grid;place-items:center}#mini kbd{position:absolute;right:-5px;bottom:-6px;padding:0 6px;font:700 13px/19px var(--text,inherit);border-radius:6px;background:#fff;color:var(--ink)}
+#mini{pointer-events:auto;position:relative;width:60px;height:60px;border-radius:18px;background:rgb(20 28 58/.62);display:grid;place-items:center}#miniSouls{position:absolute;left:-7px;bottom:-7px;width:24px;height:27px}#miniSouls svg{position:absolute;inset:0}#miniSouls b{position:absolute;inset:0;text-align:center;font-size:15px;line-height:24px;color:var(--ink)}#miniSouls.pop{animation:pop .35s ease-out}@keyframes pop{40%{transform:scale(1.5)}}@media (prefers-reduced-motion:reduce){#miniSouls.pop{animation:none}}
+#mini kbd{position:absolute;right:-5px;bottom:-6px;padding:0 6px;font:700 13px/19px var(--text,inherit);border-radius:6px;background:#fff;color:var(--ink)}
 #chart{position:fixed;inset:0;z-index:2;display:grid;place-items:center;background:rgb(20 28 58/.6);padding:var(--t) var(--r) var(--b) var(--l);pointer-events:auto}#chart[hidden]{display:none}
 #bagSheet{width:min(100%,560px);max-height:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:#fff;color:var(--ink);border-radius:26px;padding:14px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);box-shadow:0 20px 50px rgb(20 28 58/.4)}
 #bagTop{display:flex;align-items:center;justify-content:space-between;gap:10px}#bagTop h2{margin:0;font:400 28px/1 var(--fat)}#bagClose{min-height:44px;padding:0 16px;border-radius:13px;background:#e9eefa;color:var(--ink);font-weight:700}
 #chart canvas#chartMap{display:block;width:min(100%,37vh);aspect-ratio:1;border-radius:20px;margin:0 auto}#bagSay{margin:0;font-weight:700;font-size:15px;text-align:center}#bagSide{display:grid;gap:12px;align-content:start;min-width:0}
 #bagParts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bagPart{min-width:0;min-height:78px;border-radius:15px;background:#dbe7fb;color:var(--ink);padding:0 3px 6px;font-weight:700;font-size:12px;line-height:1.1;display:grid;justify-items:center;align-content:center;text-align:center;touch-action:pan-y}.bagPart.none{background:#eef2fb;box-shadow:inset 0 0 0 2px #dfe5f3}.bagPart canvas{width:50px;height:46px;object-fit:cover}.bagPart.on{background:var(--sun)}
+#bagSouls{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}#bagSouls b{margin-right:auto;padding-left:4px}#bagSouls canvas,#bagSouls i{display:block;width:42px;height:42px;border-radius:13px;background:#eef2fb;box-shadow:inset 0 0 0 2px #dfe5f3}#bagSouls canvas{padding:2px;background:#dbe7fb;box-shadow:none}
 #bagGuns{display:grid;gap:8px}#bagGuns>p{margin:6px 0;text-align:center}.bagGun{border-radius:17px;background:#dbe7fb;padding:3px 6px}.bagLine{display:flex;align-items:center}.bagGun.yes{box-shadow:0 0 0 3px var(--deep)}.bagGun.no{opacity:.45}
 .bagMain{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;min-height:54px;color:var(--ink);text-align:left;touch-action:pan-y}.bagMain canvas{width:78px;height:52px;object-fit:cover;flex:none}.bagMain b{display:block;font-size:16px;line-height:1.2}.bagMain small{font-size:13px;font-weight:500;color:#42507a}
 .bagOn{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 5px}.bagOn button{min-height:38px;padding:0 11px;border-radius:11px;background:#fff;color:var(--ink);font-weight:700;font-size:13px}.bagDrop{flex:none;min-height:44px;padding:0 12px;border-radius:11px;font-weight:700;font-size:14px;color:#a3271c}
@@ -234,8 +236,8 @@ body:not(.touch) #grab:not(.low){bottom:max(25vh,150px)}
     <button class="chip" id="pause" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="#fff" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.500"/><rect x="14" y="4" width="5" height="16" rx="1.500"/></svg></button>
   </div>
   <div id="mates"><div class="mate" id="mate0" hidden><span id="mateName0"></span><i><u id="mateBar0"></u></i></div><div class="mate" id="mate1" hidden><span id="mateName1"></span><i><u id="mateBar1"></u></i></div><div class="mate" id="mate2" hidden><span id="mateName2"></span><i><u id="mateBar2"></u></i></div>
-    <span class="perk soul" id="soulChip" hidden></span><span class="perk bad" id="curse0" hidden></span><span class="perk bad" id="curse1" hidden></span><span class="perk bad" id="curse2" hidden></span></div>
-  <div id="zoneRow"><span id="zone">Pillars 2:00</span><button id="mini" type="button" aria-label="Open your backpack"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 6V4.500A1.500 1.500 0 0 1 10 3h4a1.500 1.500 0 0 1 1.500 1.500V6M5 11a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v8.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 19.500zM5 12h14M8.500 12v4.500h7V12"/></svg><kbd class="k">Tab</kbd></button></div>
+    <span class="perk bad" id="curse0" hidden></span><span class="perk bad" id="curse1" hidden></span><span class="perk bad" id="curse2" hidden></span></div>
+  <div id="zoneRow"><span id="zone">Pillars 2:00</span><button id="mini" type="button" aria-label="Open your backpack"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 6V4.500A1.500 1.500 0 0 1 10 3h4a1.500 1.500 0 0 1 1.500 1.500V6M5 11a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v8.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 19.500zM5 12h14M8.500 12v4.500h7V12"/></svg><span id="miniSouls" hidden><svg viewBox="0 0 24 27" width="24" height="27" aria-hidden="true"><path d="M12 1a11 11 0 0 0-11 11v13.500l3.700-3 3.600 3 3.700-3 3.700 3 3.600-3 3.700 3V12A11 11 0 0 0 12 1z" fill="#bdeeff"/></svg><b id="miniCount">0</b></span><kbd class="k">Tab</kbd></button></div>
   <div id="boss" hidden><span>Big Wobble</span><div><i id="bossBar"></i></div></div>
   <p id="say" aria-live="polite"></p>
   <div id="lens" hidden><i></i><i></i><u></u><s></s><b id="lensX"></b></div>
@@ -258,7 +260,7 @@ body:not(.touch) #grab:not(.low){bottom:max(25vh,150px)}
       <button class="round" id="fire" type="button" aria-label="Shoot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 1.500v6M12 16.500v6M1.500 12h6M16.500 12h6"/></svg></button>
     </div>
   </div>
-  <div id="chart" class="panel" hidden><div id="bagSheet" role="dialog" aria-labelledby="bagTitle"><div id="bagTop"><h2 id="bagTitle">Backpack</h2><button id="bagClose" type="button">Close</button></div><canvas id="chartMap" role="img" aria-label="Map of the island"></canvas><div id="bagSide"><p id="bagSay" aria-live="polite"></p><div id="bagParts" aria-label="Attachments"></div><div id="bagGuns" aria-label="Guns"></div></div></div></div>
+  <div id="chart" class="panel" hidden><div id="bagSheet" role="dialog" aria-labelledby="bagTitle"><div id="bagTop"><h2 id="bagTitle">Backpack</h2><button id="bagClose" type="button">Close</button></div><canvas id="chartMap" role="img" aria-label="Map of the island"></canvas><div id="bagSide"><p id="bagSay" aria-live="polite"></p><div id="bagParts" aria-label="Attachments"></div><div id="bagSouls" role="img" aria-label="No souls"></div><div id="bagGuns" aria-label="Guns"></div></div></div></div>
   <button class="plain" id="home" type="button">Back to lobby</button>
 </div>
 
@@ -278,46 +280,46 @@ body:not(.touch) #grab:not(.low){bottom:max(25vh,150px)}
 <section class="screen" id="paused"><div class="box"><h2 id="pausedTitle">Paused</h2><p><span class="t">Hold Shoot and slide your thumb to aim while firing.</span><span class="k">WASD move, Shift run, Space jump and climb. Click shoots, right click aims, R reloads, B fire mode. E grab, T gun on your back, X fists, Q orb, 1 2 3 runes. V view, Tab backpack and map.</span></p><button class="big" id="resume" type="button">Keep playing</button><button class="plain" id="shader2" type="button">Shaders: Epic</button><button class="plain" id="look" type="button">Look through my eyes</button><div class="pair"><button class="plain" id="mute" type="button">Sound off</button><button class="plain" id="tune" type="button">Music off</button></div><button class="plain" id="quit" type="button">Leave match</button></div></section>
 <p id="broken" role="alert"></p>
 
-<script src="models.js?v=06332019"></script>
-<script src="clothes.js?v=06332019"></script>
-<script src="sounds.js?v=06332019"></script>
-<script src="shaders.js?v=06332019"></script>
-<script src="engine.js?v=06332019"></script>
-<script src="eyes.js?v=06332019"></script>
-<script src="maps.js?v=06332019"></script>
-<script src="world.js?v=06332019"></script>
-<script src="fine.js?v=06332019"></script>
-<script src="toys.js?v=06332019"></script>
-<script src="arsenal.js?v=06332019"></script>
-<script src="legend.js?v=06332019"></script>
-<script src="guns.js?v=06332019"></script>
-<script src="funny.js?v=06332019"></script>
-<script src="mood.js?v=06332019"></script>
-<script src="music.js?v=06332019"></script>
-<script src="perks.js?v=06332019"></script>
-<script src="pack.js?v=06332019"></script>
-<script src="souls.js?v=06332019"></script>
-<script src="voice.js?v=06332019"></script>
-<script src="ring.js?v=06332019"></script>
-<script src="course.js?v=06332019"></script>
-<script src="body.js?v=06332019"></script>
-<script src="nav.js?v=06332019"></script>
-<script src="wobbler.js?v=06332019"></script>
-<script src="giant.js?v=06332019"></script>
-<script src="climb.js?v=06332019"></script>
-<script src="cars.js?v=06332019"></script>
-<script src="whale.js?v=06332019"></script>
-<script src="craft.js?v=06332019"></script>
-<script src="scenery.js?v=06332019"></script>
-<script src="map.js?v=06332019"></script>
-<script src="store.js?v=06332019"></script>
-<script src="vr.js?v=06332019"></script>
-<script src="net.js?v=06332019"></script>
-<script src="lobby.js?v=06332019"></script>
-<script src="player.js?v=06332019"></script>
-<script src="match.js?v=06332019"></script>
-<script src="rooms.js?v=06332019"></script>
-<script src="game.js?v=06332019"></script>
-<script src="app.js?v=06332019"></script>
+<script src="models.js?v=c25998df"></script>
+<script src="clothes.js?v=c25998df"></script>
+<script src="sounds.js?v=c25998df"></script>
+<script src="shaders.js?v=c25998df"></script>
+<script src="engine.js?v=c25998df"></script>
+<script src="eyes.js?v=c25998df"></script>
+<script src="maps.js?v=c25998df"></script>
+<script src="world.js?v=c25998df"></script>
+<script src="fine.js?v=c25998df"></script>
+<script src="toys.js?v=c25998df"></script>
+<script src="arsenal.js?v=c25998df"></script>
+<script src="legend.js?v=c25998df"></script>
+<script src="guns.js?v=c25998df"></script>
+<script src="funny.js?v=c25998df"></script>
+<script src="mood.js?v=c25998df"></script>
+<script src="music.js?v=c25998df"></script>
+<script src="perks.js?v=c25998df"></script>
+<script src="pack.js?v=c25998df"></script>
+<script src="souls.js?v=c25998df"></script>
+<script src="voice.js?v=c25998df"></script>
+<script src="ring.js?v=c25998df"></script>
+<script src="course.js?v=c25998df"></script>
+<script src="body.js?v=c25998df"></script>
+<script src="nav.js?v=c25998df"></script>
+<script src="wobbler.js?v=c25998df"></script>
+<script src="giant.js?v=c25998df"></script>
+<script src="climb.js?v=c25998df"></script>
+<script src="cars.js?v=c25998df"></script>
+<script src="whale.js?v=c25998df"></script>
+<script src="craft.js?v=c25998df"></script>
+<script src="scenery.js?v=c25998df"></script>
+<script src="map.js?v=c25998df"></script>
+<script src="store.js?v=c25998df"></script>
+<script src="vr.js?v=c25998df"></script>
+<script src="net.js?v=c25998df"></script>
+<script src="lobby.js?v=c25998df"></script>
+<script src="player.js?v=c25998df"></script>
+<script src="match.js?v=c25998df"></script>
+<script src="rooms.js?v=c25998df"></script>
+<script src="game.js?v=c25998df"></script>
+<script src="app.js?v=c25998df"></script>
 </body>
 </html>

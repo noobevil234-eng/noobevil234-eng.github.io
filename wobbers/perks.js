@@ -142,7 +142,7 @@ class Loot {
     if (k === 'ammo') { let n = 0; for (const g of carried(you)) if (!g.endless) { const more = clamp(g.mag * 5 - g.spare, 0, g.mag * 2); g.spare += more; n += more; } sound('PistolReload', you.pos, 1.2, .6); }
     else if (k === 'nade') { you.nades.push(this.id); sound('PistolReload', you.pos, 1.7, .4); if (mine) { match.tip('nade' + this.id, vr.on ? `${this.name}! Hold your free trigger, pull the pin, throw` : `${this.name}: ${NADES[this.id].tip || 'throw it'}`, 3.5); } }
     else if (k === 'heal') { match.mend(you, JUICE); sound('slurp', mine ? null : you.root, 1, .9); }
-    else if (k === 'soul') { you.souls = Math.min(SOUL.most, you.souls + 1); sound('soul', mine ? null : you.root, 1 + you.souls * .08, .8); if (mine) match.souls.got(you); }
+    else if (k === 'soul') { you.souls = Math.min(SOUL.most, you.souls + 1); sound('soul', mine ? null : you.root, 1 + you.souls * .08, .8); match.souls.stash(you, this.pos); if (mine) { if (you.pack) you.pack.touch(); match.souls.got(you); } }
     else if (k === 'part') { const old = you.pack ? (you.pack.addPart(this.id), '') : clip(you, this.id); if (!mine) sound('RifleReload', you.pos, 1.4, .5); if (mine) { match.tip(this.id, `${this.name}: ${PARTS_LIST[this.id].tip[0].toLowerCase() + PARTS_LIST[this.id].tip.slice(1)}`, 3); buzz(30, .6); } if (old) this.leave(match, old); }
     else { const old = bless(you, this.id, match, slot); if (old) this.leave(match, old); }
   }
