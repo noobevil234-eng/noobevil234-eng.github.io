@@ -25,7 +25,7 @@ const net = {
   async start(changed) {
     this.changed = changed;
     try {
-      const room = window.claude && window.claude.use ? await window.claude.use('room') : null;
+      const room = window.ownRoom ? window.ownRoom : window.claude && window.claude.use ? await window.claude.use('room') : null;
       if (!room) return;
       this.room = room;
       room.onPeers(c => this.update(c.peers), () => { this.room = null; this.me = null; this.peers = []; this.changed(); });

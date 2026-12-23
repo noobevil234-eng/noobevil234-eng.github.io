@@ -254,16 +254,17 @@ const vr = {
 
   act(id) {
     const [what, a, b] = id.split(':'); sound('click', null, 1, .6);
-    if (what === 'ready') $('ready').click(); if (what === 'mode' && party.leading) document.querySelector(`#modes [data-mode=${a}]`).click(); if (what === 'fill') $('fill').click(); if (what === 'join') $('join').click(); if (what === 'nope') $('nope').click(); if (what === 'leave') $('leave').click(); if (what === 'exit') this.session.end();
-    if (what === 'shop') { store.open(); this.page = 'store'; } if (what === 'back') { lobby.back(); this.page = 'squad'; } if (what === 'tab') store.pick(a, store.wear[a]); if (what === 'item') store.pick(a, b || ''); if (what === 'buy') { const { kind, id } = store.picked; store.buyOrWear(kind, id); store.draw(); }
+    if (what === 'ready') $('ready').click(); if (what === 'mode' && party.leading) document.querySelector(`#modes [data-mode=${a}]`).click(); if (what === 'fill') $('fill').click(); if (what === 'join') $('join').click(); if (what === 'nope') $('nope').click(); if (what === 'leave') $('leave').click(); if (what === 'exit') this.session.end(); if (what === 'meta') account.login();
+    if (what === 'shop') { store.open(); this.page = 'store'; } if (what === 'back') { if (app.mode === 'store') lobby.back(); this.page = 'squad'; } if (what === 'online') this.page = 'online'; if (what === 'room') rooms.press(a); if (what === 'tab') store.pick(a, store.wear[a]); if (what === 'item') store.pick(a, b || ''); if (what === 'buy') { const { kind, id } = store.picked; store.buyOrWear(kind, id); store.draw(); }
   },
   paintBoard() {
     const set = party.settings(), people = party.people(), size = MODES[set.mode].size, asker = party.asking(), late = $('status').textContent, inStore = app.mode === 'store' && store.picked;
-    const key = JSON.stringify([app.mode, set, people, asker && asker.peer, late, this.hot, store.coins, store.wear, store.own, store.picked, party.ready, looks.key, looks.busy, app.mode === 'count' ? Math.ceil(app.count) : 0]);
+    const key = JSON.stringify([app.mode, set, people, asker && asker.peer, late, this.hot, store.coins, store.wear, store.own, store.picked, party.ready, looks.key, looks.busy, typeof account !== 'undefined' && account.label(), this.page, typeof rooms !== 'undefined' && rooms.key(), app.mode === 'count' ? Math.ceil(app.count) : 0]);
     this.board.paint(key, (g, b) => {
       b.plate(0, 0, 1100, 800, 56, '#141c3a'); b.plate(14, 14, 1072, 772, 46, '#1b2650');
       const purse = x => { b.plate(x, 40, 190, 72, 36, '#24305a'); g.beginPath(); g.arc(x + 42, 76, 20, 0, TAU); g.fillStyle = '#ffd42e'; g.fill(); b.text(String(store.coins), x + 76, 79, 38); };
       if (app.mode === 'count') { const n = Math.min(3, Math.ceil(app.count - .2)); b.text(n > 0 ? String(n) : 'Drop!', 550, 400, n > 0 ? 420 : 240, '#ffd42e', 'center', FAT); return; }
+      if (this.page === 'online' && app.mode === 'lobby') { rooms.board(b); return; }
       if (inStore) {
         const { kind, id } = store.picked, shelf = SHELF[kind]; b.button('back', 40, 40, 190, 72, 'Lobby', { size: 36 }); b.text('Store', 260, 79, 62, '#fff', 'left', FAT); purse(870);
         KINDS.forEach((k, i) => b.button('tab:' + k, 40 + i * 257, 134, 247, 74, SHELF[k].name, { size: 34, on: k === kind }));
@@ -272,11 +273,11 @@ const vr = {
       }
       b.text('Wobbers VR', 44, 80, 66, '#fff', 'left', FAT); purse(870);
       ['solo', 'duo', 'squad'].forEach((m, i) => b.button('mode:' + m, 40 + i * 344, 134, 332, 88, MODES[m].name, { on: set.mode === m, off: !party.leading && set.mode !== m }));
-      b.button('fill', 40, 238, 1020, 80, `Bots: ${set.fill ? 'on' : 'off'}`, { size: 34, on: set.fill, off: !party.leading || size === 1 });
+      const online = typeof rooms !== 'undefined'; if (online) b.button('online', 556, 238, 504, 80, rooms.inside ? 'Room ' + rooms.pretty() : 'Play online', { size: 38, fill: '#1c9a5b' }); b.button('fill', 40, 238, online ? 504 : 1020, 80, `Bots: ${set.fill ? 'on' : 'off'}`, { size: 34, on: set.fill, off: !party.leading || size === 1 });
       for (let k = 0; k < size; k++) { const p = people[k], x = 40 + k * 258; b.plate(x, 334, 246, 92, 24, p ? '#1f5eea' : '#24305a'); b.text(p ? (p.you ? 'You' : p.name) : set.fill ? 'Bot' : 'Empty', x + 123, p ? 366 : 380, 34, '#fff', 'center', TEXT, 700, 220); if (p) b.text(p.ready ? 'Ready' : 'Not ready', x + 123, 402, 24, p.ready ? '#ffd42e' : '#c9d6f7', 'center'); }
       if (asker) { b.text(`${net.nameOf(asker)} wants you in their squad`, 44, 480, 34, '#ffd42e', 'left', TEXT, 700, 600); b.button('join', 728, 444, 160, 72, 'Join', { size: 34, on: true }); b.button('nope', 900, 444, 160, 72, 'Not now', { size: 30 }); }
       else { b.text(party.ready && late.startsWith('Waiting') ? late : 'Point and pull the trigger. Grip picks up guns.', 44, 480, 32, '#c9d6f7', 'left', TEXT, 500, 1010); }
-      b.button('shop', 40, 534, 762, 100, 'Store', { size: 50, font: FAT, fill: '#6a35c9' }); if (people.length > 1 || !party.leading) b.button('leave', 814, 534, 246, 100, 'Leave squad', { size: 34 }); else b.button('exit', 814, 534, 246, 100, 'Leave VR', { size: 34 });
+      const meta = typeof account !== 'undefined' && account.on; b.button('shop', 40, 534, meta ? 375 : 762, 100, 'Store', { size: 50, font: FAT, fill: '#6a35c9' }); if (meta) b.button('meta', 427, 534, 375, 100, account.label(), { size: 36, off: account.busy }); if (people.length > 1 || !party.leading) b.button('leave', 814, 534, 246, 100, 'Leave squad', { size: 34 }); else b.button('exit', 814, 534, 246, 100, 'Leave VR', { size: 34 });
       b.button('ready', 40, 650, 1020, 114, party.ready ? 'Not ready' : 'Ready', { size: 66, font: FAT, fill: party.ready ? '#fff' : '#ffd42e', ink: '#141c3a' });
     });
   },

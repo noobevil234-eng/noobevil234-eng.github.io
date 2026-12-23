@@ -47,6 +47,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 .look{display:block;margin:20px auto 0;min-height:44px;padding:0 20px;border-radius:14px;background:rgb(20 28 58/.62);font-weight:700;font-size:17px}
 .start p{margin:16px 0 0;font-size:16px;text-shadow:0 1px 6px rgb(20 28 58/.7);text-wrap:balance}
 @media (max-height:480px){#title{align-items:flex-start}#title h1{text-align:left;font-size:min(23vh,12vw)}.start{width:300px}.start p{margin-top:10px;font-size:14px}.look{margin-top:14px}.big{min-height:54px;font-size:26px}}
+#roomMake{margin:0 0 18px}#roomForm label{font-weight:700}#roomForm div{display:flex;gap:10px;margin:6px 0 16px}#roomType{flex:1;min-width:0;min-height:52px;padding:0 14px;border:2px solid #b9c6e6;border-radius:14px;background:#fff;color:var(--ink);font:700 24px/1 inherit;font-size:24px;font-weight:700;letter-spacing:.08em}#roomGo{min-width:92px;font-size:18px}#roomCode{display:block;margin:0 0 12px;padding:14px;border-radius:18px;background:var(--sun);font:400 52px/1 var(--fat);text-align:center}#roomShare{display:block;width:100%;font-size:18px;min-height:52px}#roomWho{margin:16px 0;padding:0;list-style:none}#roomWho li{padding:8px 0;border-bottom:1px solid #dfe5f3;font-weight:700;overflow:hidden;text-overflow:ellipsis}#roomLeave{margin-bottom:10px}#roomNote{font-weight:700}#sheet [hidden]{display:none}
 </style>
 <section class="screen" id="title">
   <h1 aria-label="Wobbers VR"><span aria-hidden="true"><i style="--k:0">W</i><i style="--k:3">o</i><i style="--k:1">b</i><i style="--k:5">b</i><i style="--k:2">e</i><i style="--k:6">r</i><i style="--k:4">s</i></span><span aria-hidden="true"><i style="--k:4">V</i><i style="--k:1">R</i></span></h1>
@@ -130,13 +131,11 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 </section>
 <div id="ask" role="status" hidden><p id="askText"></p><button id="nope" type="button">Not now</button><button class="small" id="join" type="button">Join</button></div>
 <div id="team" class="panel" hidden><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="teamTitle">
-  <h2 id="teamTitle">Bring a friend</h2>
-  <div id="teamEmpty">
-    <ul id="online"></ul>
-    <ol><li>Share this page with your friend by name or email. They need a Claude account.</li><li>They open it and press Play.</li><li>They show up in this list. Tap Invite.</li></ol>
-    
-  </div>
-  <p id="teamOffline">Playing with friends isn't in this version yet. Bots fill your squad.</p>
+  <h2 id="teamTitle">Play online</h2>
+  <div id="roomOut"><p>Up to 4 friends, all on the blue team. It works between Quest, phones and computers.</p><button class="big" id="roomMake" type="button">Make a room</button>
+    <form id="roomForm"><label for="roomType">Or type a friend's code</label><div><input id="roomType" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="123 456"><button class="small" id="roomGo" type="submit">Join</button></div></form></div>
+  <div id="roomIn" hidden><p>Tell your friends this code, or send them the link.</p><b id="roomCode"></b><button class="small" id="roomShare" type="button">Send link</button><ul id="roomWho"></ul><button class="plain" id="roomLeave" type="button">Leave room</button></div>
+  <p id="roomNote" role="status" hidden></p>
   <button class="plain" id="closeTeam" type="button">Done</button>
 </div></div>
 
@@ -273,40 +272,41 @@ body:not(.touch) #grab:not(.low){bottom:max(25vh,150px)}
 <section class="screen" id="paused"><div class="box"><h2 id="pausedTitle">Paused</h2><p><span class="t">Hold Shoot and slide your thumb to aim while firing.</span><span class="k">WASD move, Shift run, Space jump and climb. Click shoots, right click aims, R reloads, B fire mode. E grab, T gun on your back, X fists, Q orb, 1 2 3 runes. V view, Tab backpack and map.</span></p><button class="big" id="resume" type="button">Keep playing</button><button class="plain" id="shader2" type="button">Shaders: Epic</button><button class="plain" id="look" type="button">Look through my eyes</button><div class="pair"><button class="plain" id="mute" type="button">Sound off</button><button class="plain" id="tune" type="button">Music off</button></div><button class="plain" id="quit" type="button">Leave match</button></div></section>
 <p id="broken" role="alert"></p>
 
-<script src="models.js?v=64d157d0"></script>
-<script src="clothes.js?v=64d157d0"></script>
-<script src="sounds.js?v=64d157d0"></script>
-<script src="shaders.js?v=64d157d0"></script>
-<script src="engine.js?v=64d157d0"></script>
-<script src="maps.js?v=64d157d0"></script>
-<script src="world.js?v=64d157d0"></script>
-<script src="toys.js?v=64d157d0"></script>
-<script src="arsenal.js?v=64d157d0"></script>
-<script src="legend.js?v=64d157d0"></script>
-<script src="funny.js?v=64d157d0"></script>
-<script src="mood.js?v=64d157d0"></script>
-<script src="music.js?v=64d157d0"></script>
-<script src="perks.js?v=64d157d0"></script>
-<script src="pack.js?v=64d157d0"></script>
-<script src="souls.js?v=64d157d0"></script>
-<script src="voice.js?v=64d157d0"></script>
-<script src="ring.js?v=64d157d0"></script>
-<script src="course.js?v=64d157d0"></script>
-<script src="body.js?v=64d157d0"></script>
-<script src="nav.js?v=64d157d0"></script>
-<script src="wobbler.js?v=64d157d0"></script>
-<script src="giant.js?v=64d157d0"></script>
-<script src="climb.js?v=64d157d0"></script>
-<script src="cars.js?v=64d157d0"></script>
-<script src="whale.js?v=64d157d0"></script>
-<script src="map.js?v=64d157d0"></script>
-<script src="store.js?v=64d157d0"></script>
-<script src="vr.js?v=64d157d0"></script>
-<script src="net.js?v=64d157d0"></script>
-<script src="lobby.js?v=64d157d0"></script>
-<script src="player.js?v=64d157d0"></script>
-<script src="match.js?v=64d157d0"></script>
-<script src="game.js?v=64d157d0"></script>
-<script src="app.js?v=64d157d0"></script>
+<script src="models.js?v=536b71c5"></script>
+<script src="clothes.js?v=536b71c5"></script>
+<script src="sounds.js?v=536b71c5"></script>
+<script src="shaders.js?v=536b71c5"></script>
+<script src="engine.js?v=536b71c5"></script>
+<script src="maps.js?v=536b71c5"></script>
+<script src="world.js?v=536b71c5"></script>
+<script src="toys.js?v=536b71c5"></script>
+<script src="arsenal.js?v=536b71c5"></script>
+<script src="legend.js?v=536b71c5"></script>
+<script src="funny.js?v=536b71c5"></script>
+<script src="mood.js?v=536b71c5"></script>
+<script src="music.js?v=536b71c5"></script>
+<script src="perks.js?v=536b71c5"></script>
+<script src="pack.js?v=536b71c5"></script>
+<script src="souls.js?v=536b71c5"></script>
+<script src="voice.js?v=536b71c5"></script>
+<script src="ring.js?v=536b71c5"></script>
+<script src="course.js?v=536b71c5"></script>
+<script src="body.js?v=536b71c5"></script>
+<script src="nav.js?v=536b71c5"></script>
+<script src="wobbler.js?v=536b71c5"></script>
+<script src="giant.js?v=536b71c5"></script>
+<script src="climb.js?v=536b71c5"></script>
+<script src="cars.js?v=536b71c5"></script>
+<script src="whale.js?v=536b71c5"></script>
+<script src="map.js?v=536b71c5"></script>
+<script src="store.js?v=536b71c5"></script>
+<script src="vr.js?v=536b71c5"></script>
+<script src="net.js?v=536b71c5"></script>
+<script src="lobby.js?v=536b71c5"></script>
+<script src="player.js?v=536b71c5"></script>
+<script src="match.js?v=536b71c5"></script>
+<script src="rooms.js?v=536b71c5"></script>
+<script src="game.js?v=536b71c5"></script>
+<script src="app.js?v=536b71c5"></script>
 </body>
 </html>
