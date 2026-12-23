@@ -37,7 +37,7 @@ class Giant extends Wobbler {
     if (this.state === 'windup') { this.wish = [0, 0, 0]; if (this.since > .95) this.leap(); return; }
     if (this.state === 'dive') { if (this.since > 3) this.state = 'down'; return; }
     if (this.state === 'down') { if (this.stagger < .3) { this.state = 'walk'; this.goalAt = 0; } return; }
-    const bored = now > BIG.bored || m.step >= 4;
+    const bored = !m.box && (now > BIG.bored || m.step >= 4);
     if (bored) { if (!this.told) { this.told = true; } const d = norm(flat(here[0] || here[2] ? here : [1, 0, 0])); this.goal = mul(d, 280); if (hyp(here[0], here[2]) > 220) { this.up = false; this.state = 'gone'; return; } }
     else if (now > this.goalAt) { // go for whoever's near, or stroll through some houses
       this.goalAt = now + 1.2; const ring = m.safe, open = m.fighters.filter(f => f.alive && f.landed && f.how !== 6 && hyp((f.root || f.pos)[0] - ring.c[0], (f.root || f.pos)[2] - ring.c[2]) < ring.r + 4), rate = f => len(flat(sub(f.root || f.pos, here))) * (f === this.prey ? .7 : 1) + (f.isPlayer ? 12 : 0);

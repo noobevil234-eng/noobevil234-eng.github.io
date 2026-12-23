@@ -39,7 +39,7 @@ const shop = {
   },
   /* ---------------- the game's side ---------------- */
   open() {
-    if (this.worker || this.shut) return; const files = [...document.scripts].map(s => s.src).filter(s => s && !/\/(clothes|sounds|nav|net|voice|radio|rooms|account|app|game|lobby|vr|shaders|eyes|map|maps|match|player|moves)\.js/.test(s)), me = files.find(s => /\/shop\.js/.test(s));
+    if (this.worker || this.shut) return; const files = [...document.scripts].map(s => s.src).filter(s => s && !/\/(clothes|sounds|nav|net|voice|radio|rooms|account|app|game|lobby|vr|shaders|eyes|map|maps|match|player|moves|sandbox)\.js/.test(s)), me = files.find(s => /\/shop\.js/.test(s));
     try { const w = this.worker = new Worker(me); w.onmessage = e => this.hear(e.data); w.onerror = e => { console.warn('The shop is shut: ' + (e.message || 'it didn\'t open')); if (e.preventDefault) e.preventDefault(); this.close(); }; w.postMessage({ files: files.filter(s => s !== me), belts, movers }); } catch { this.close(); }
   },
   /* It doesn't work here? Then whatever it still had to do is done by the game. */

@@ -153,7 +153,7 @@ class Gun {
     if (this.ammo <= 0) { this.left = 0; if (pressed) { sound('Empty', this.pos, 1, .6); if (!vr.manual(this)) this.reload(now); } return false; }
     this.shotAt = now; this.shotN++; if (!this.melee && !this.wet && !this.legend) { this.heat = Math.min(1, this.heat + .5 / Math.max(3, this.rate)); WORK.spent(this); }
     const E = this.end_, quick = (way === 'burst' ? 1.6 : way === 'fan' ? 4.6 : 1) * (rage ? 1.35 : 1) * (E.rate || 1); this.next = now + 1 / (this.rate * quick); if (chain && !--this.left) this.next = now + (way === 'fan' ? 1.1 : .3); if (this.tops.includes('eyes')) dir = ANTICS.look(this, match, from, dir, holder); if (!this.melee) { ANTICS.show(this, match, from, dir); ANTICS.act(this, match, from, dir, holder); } if (this.legend) { if (!this.endless && !rage) this.ammo--; if (this.legend !== 'swing') match.noise = { p: from, at: now }; if (this.legend === 'hook') { if (holder.isPlayer) holder.throwHook(match, this, from, dir); } else match.legends[this.legend](this, from, dir, holder); return true; }
-    const both = way === 'both' && this.ammo > 1, eats = both ? 2 : 1, twin = !!E.twin && (rage || this.ammo >= eats * 2); if (!rage) this.ammo -= twin ? eats * 2 : eats; // two barrels eat twice as much if (!this.wet && this.nose !== 'silencer') match.noise = { p: from, at: now };
+    const both = way === 'both' && this.ammo > 1, eats = both ? 2 : 1, twin = !!E.twin && (rage || this.ammo >= eats * 2); if (!rage) this.ammo -= twin ? eats * 2 : eats; // two barrels eat twice as much
     this.perfect = pressed && has(holder, 'beat') && beatPhase(now) < .11; this.flash(match, from, dir); const hits = new Map();
     const spray = has(holder, 'spray') ? 2 : 0, wide = this.cone(holder), side = this.nose === 'splitter' ? [-1, 0, 1] : [0];
     this.might = (way === 'single' && this.auto ? 1.3 : 1) * (E.hurt || 1) * (spray ? .58 : 1) * (side.length > 1 ? .5 : 1); const shot = Object.assign(Object.create(this), { might: this.might, perfect: this.perfect, nose: this.nose, belly: this.belly }); // how the gun was when it went off, because its bullets take a moment to land
@@ -177,7 +177,7 @@ class Gun {
   }
   fall(dt) {
     if (this.holder && app.match) WORK.tend(this, app.match.now, dt); this.flip = Math.max(0, this.flip - dt * 5); if (this.tops.includes('eyes')) (this.eyes = this.eyes || new Eyes()).step(this.pos, this.rot, dt); if (this.holder || this.still || this.held_) return;
-    const y = this.pos[1]; this.vel[1] -= 9.81 * dt; this.pos = mad(this.pos, this.vel, dt);
+    const y = this.pos[1]; this.vel[1] -= G_PULL * dt; this.pos = mad(this.pos, this.vel, dt);
     pushOut(this.pos, .12, this.pos[1] - .02, this.pos[1] + .1);
     const f = qrot(this.rot, [0, 0, 1]), g = floorAt(this.pos[0], this.pos[2], y + .3) + (this.type === 'Revolver' ? .09 : this.type === 'Shield' ? .06 : .045);
     this.rot = qmix(this.rot, qmul(qlook(hyp(f[0], f[2]) > .1 ? flat(f) : [0, 0, 1]), qaxis([0, 0, 1], Math.PI / 2)), 1 - Math.exp(-9 * dt)); // ends up lying on its side
@@ -244,7 +244,7 @@ class Tricks {
     const m = this.m, now = m.now;
     this.flying = this.flying.filter(n => {
       if (n.type === 'rocket' || n.type === 'glitter') return m.legends.fly(n, dt);
-      n.age += dt; n.spin += 400 * dt; n.vel[1] -= 12 * dt; const l = len(n.vel) * dt, d = norm(n.vel), h = castWorld(n.pos, d, l + .08);
+      n.age += dt; n.spin += 400 * dt; n.vel[1] -= 1.22 * G_PULL * dt; const l = len(n.vel) * dt, d = norm(n.vel), h = castWorld(n.pos, d, l + .08);
       if (h) { n.pos = mad(n.pos, d, Math.max(0, h.t - .08)); const k = dot(n.vel, h.n); n.vel = mul(mad(n.vel, h.n, -k * 1.42), .62); if (h.n[1] > .5) { n.down = n.down || n.age; if (n.type === 'boom' && Math.abs(k) > 1.5) sound('thud', n.pos, 1.8, .4); } }
       else n.pos = mad(n.pos, n.vel, dt);
       const g = floorAt(n.pos[0], n.pos[2], n.pos[1] + .3); if (n.pos[1] < g + .07) { n.pos[1] = g + .07; n.down = n.down || n.age; if (n.vel[1] < 0) n.vel[1] *= -.35; n.vel[0] *= .8; n.vel[2] *= .8; }

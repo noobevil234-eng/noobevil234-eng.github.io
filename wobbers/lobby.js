@@ -9,7 +9,7 @@ const lobby = {
   back() { store.picked = null; show('lobby'); this.refresh(); },
   /* Who stands where: people first, then bots, then empty spots. */
   spots() {
-    const { mode, fill } = party.settings(), size = MODES[mode].size, people = party.people().slice(0, size), out = people.map(p => ({ key: p.you ? 'you' : p.peer, ...p, kind: 'human' }));
+    const { mode, fill: bots } = party.settings(), size = MODES[mode].size, fill = bots && !MODES[mode].box, people = party.people().slice(0, size), out = people.map(p => ({ key: p.you ? 'you' : p.peer, ...p, kind: 'human' }));
     const mine = out.findIndex(p => p.you); if (mine > 0) out.unshift(out.splice(mine, 1)[0]); // you're always at the front
     for (let k = 0; out.length < size; k++) out.push(fill ? { key: 'bot' + k, kind: 'bot', name: LOBBY_NAMES[k] } : { key: 'gap' + k, kind: 'gap', name: '' });
     return out;
@@ -51,10 +51,10 @@ const lobby = {
     if (app.mode !== 'lobby' && app.mode !== 'count') { $('ask').hidden = true; return; }
     const { mode, fill, mix } = party.settings(), lead = party.leading, people = party.people(), size = MODES[mode].size;
     for (const b of document.querySelectorAll('#modes button')) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = !lead || MODES[b.dataset.mode].size < people.length; }
-    $('fill').setAttribute('aria-checked', String(fill)); $('fill').disabled = !lead; $('fill').hidden = size === 1; $('mix').setAttribute('aria-checked', String(mix)); $('mix').disabled = !lead; $('mix').hidden = !net.room;
+    $('fill').setAttribute('aria-checked', String(fill)); $('fill').disabled = !lead; $('fill').hidden = size === 1 || !!MODES[mode].box; $('mix').setAttribute('aria-checked', String(mix)); $('mix').disabled = !lead; $('mix').hidden = !net.room || !!MODES[mode].box;
     put('ready', 'text', party.seek ? 'Cancel' : party.ready ? 'Not ready' : 'Ready'); $('ready').classList.toggle('off', party.ready);
     const late = people.filter(p => !p.ready && !p.you), busy = people.filter(p => p.playing);
-    put('status', 'text', app.mode === 'count' ? 'Here we go!' : party.seek ? party.news() : busy.length ? `${busy[0].name} is still in a match` : party.ready && late.length ? `Waiting for ${late.map(p => p.name).join(' and ')}` : people.length > 1 && !party.ready ? 'The round starts when everyone is ready' : size === 1 ? `You against ${CROWD - 1} others` : fill ? (size === 2 ? 'Tap your teammate to bring a friend' : 'Tap a teammate to bring a friend') : 'Tap + to bring a friend');
+    put('status', 'text', app.mode === 'count' ? 'Here we go!' : party.seek ? party.news() : busy.length ? `${busy[0].name} is still in a match` : party.ready && late.length ? `Waiting for ${late.map(p => p.name).join(' and ')}` : people.length > 1 && !party.ready ? 'The round starts when everyone is ready' : MODES[mode].box ? 'No ring, no enemies. Do what you like!' : size === 1 ? `You against ${CROWD - 1} others` : fill ? (size === 2 ? 'Tap your teammate to bring a friend' : 'Tap a teammate to bring a friend') : 'Tap + to bring a friend');
     $('leave').hidden = lead && people.length < 2; put('leave', 'text', lead ? 'Leave squad' : `Leave ${net.nameOf(party.leader() || { presence: {} })}'s squad`);
     if (!$('team').hidden) this.list();
     this.ask();

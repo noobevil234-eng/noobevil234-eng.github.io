@@ -89,7 +89,7 @@ function giveKit(f) { Object.assign(f, { gifts: ['', '', ''], curses: [], souls:
 /* Put on a rune. slot: where, or -1 for the first empty place. Gives back what had to come off, if anything. */
 function bless(f, id, match, slot = -1) {
   if (has(f, id)) return ''; if (slot < 0) slot = f.gifts.indexOf(''); if (slot < 0) { do f.turnOut = (f.turnOut + 1) % 3; while (BLESSINGS[f.gifts[f.turnOut]].big && f.gifts.some(g => !BLESSINGS[g].big)); slot = f.turnOut; }
-  const old = f.gifts[slot]; f.gifts[slot] = id; if (id === 'shield') { const now = app.match ? app.match.now : 0; if (now > f.shieldAt + OVER.again) { f.over = OVER.most; f.shieldAt = now; } } // (taking it off and putting it on again doesn't fill it up) if (BLESSINGS[id].shout && f.cool[id] === undefined) f.cool[id] = 0;
+  const old = f.gifts[slot]; f.gifts[slot] = id; if (id === 'shield') { const now = app.match ? app.match.now : 0; if (now > f.shieldAt + OVER.again) { f.over = OVER.most; f.shieldAt = now; } } // (taking it off and putting it on again doesn't fill it up)
   if (f.isPlayer && match) { match.tip(id, `${BLESSINGS[id].name}: ${BLESSINGS[id].tip[0].toLowerCase() + BLESSINGS[id].tip.slice(1)}`, 3.2); sound('bless', null, 1, .8); if (BLESSINGS[id].shout) voice.teach(match); }
   return old;
 }
@@ -100,10 +100,10 @@ function curseWith(f, id, match) {
 /* One curse fewer. */
 function uncurse(f, match) { const id = f.curses.shift(); if (!id) return ''; if (f.isPlayer) { match.say(`${CURSES[id].name} lifted!`, 2); sound('bless', null, 1.1, .8); } return id; }
 /* For friends to read: a letter for each rune, one for each curse, how many times you've come back, whether you're out for good, and how many souls you carry. */
-const kitCode = f => [f.gifts.map(g => g ? BLESSING_NAMES.indexOf(g).toString(36) : '-').join(''), f.curses.map(c => CURSE_NAMES.indexOf(c).toString(36)).join(''), f.back || 0, f.gone ? 1 : 0, f.souls, (f.rage > (f.match ? f.match.now : 0) ? 1 : 0) + (f.backed > (f.match ? f.match.now : 0) ? 2 : 0)].join('.');
+const kitCode = f => [f.gifts.map(g => g ? BLESSING_NAMES.indexOf(g).toString(36) : '-').join(''), f.curses.map(c => CURSE_NAMES.indexOf(c).toString(36)).join(''), f.back || 0, f.gone ? 1 : 0, f.souls, (f.rage > (f.match ? f.match.now : 0) ? 1 : 0) + (f.backed > (f.match ? f.match.now : 0) ? 2 : 0) + (f.safe ? 4 : 0)].join('.');
 function readKit(f, code) {
   const [g, c, b, out, s, x] = String(code || '').split('.'); f.gifts = [0, 1, 2].map(k => BLESSING_NAMES[parseInt((g || '')[k], 36)] || ''); f.curses = [...(c || '')].map(n => CURSE_NAMES[parseInt(n, 36)]).filter(Boolean).slice(0, 3); f.souls = clamp(Number(s) || 0, 0, SOUL.most);
-  const now = f.match ? f.match.now : 0; f.rage = Number(x) & 1 ? now + .5 : 0; f.backed = Number(x) & 2 ? now + .5 : 0; return { back: Number(b) || 0, out: out === '1' };
+  const now = f.match ? f.match.now : 0; f.rage = Number(x) & 1 ? now + .5 : 0; f.backed = Number(x) & 2 ? now + .5 : 0; f.safe = !!(Number(x) & 4) && !!(f.match && f.match.box); return { back: Number(b) || 0, out: out === '1' };
 }
 
 /* Runs every frame for you: orbs from deep pockets, curses that make you do things, and the drum when shots count double. */

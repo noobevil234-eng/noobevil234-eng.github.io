@@ -98,7 +98,8 @@ class Show {
   /* Slow the world down for a moment. Not when friends are playing: everyone's clock has to agree. */
   slowly(seconds, to = .22) { if (this.m.online || calm) return; this.slow = Math.max(this.slow, seconds); this.slowTo = to; if (!vr.on) render.punch = Math.max(render.punch, 1); }
   /* How fast time runs this frame. dt is real time. */
-  pace(dt) { if (this.freeze > 0) { this.freeze -= dt; return .02; } this.slow = Math.max(0, this.slow - dt); this.k = mix(this.k === undefined ? 1 : this.k, this.slow > 0 ? this.slowTo : 1, 1 - Math.exp(-(this.slow > 0 ? 30 : 9) * dt)); return this.k > .985 ? 1 : this.k; }
+  pace(dt) { return this.beat_(dt) * (this.m.box ? this.m.box.pace : 1); }
+  beat_(dt) { if (this.freeze > 0) { this.freeze -= dt; return .02; } this.slow = Math.max(0, this.slow - dt); this.k = mix(this.k === undefined ? 1 : this.k, this.slow > 0 ? this.slowTo : 1, 1 - Math.exp(-(this.slow > 0 ? 30 : 9) * dt)); return this.k > .985 ? 1 : this.k; }
   /* You got somebody. */
   scored() {
     const m = this.m; this.streak = m.now < this.streakEnd ? this.streak + 1 : 1; this.streakEnd = m.now + 7; const n = this.streak; if (n > 1) { sound('coin', null, 1 + n * .12, .7); }

@@ -2,7 +2,7 @@
 /* Talking to friends. The page's live room tells us who has it open right now, and passes along one small object from each person.
    Everything goes through that object: your name, whose squad you're in, whether you're ready, and in a match where you are and what you hit.
    Without a room (say, when the page is opened outside Claude) all of this stays quiet and you play with bots. */
-const PROTO = 20;
+const PROTO = 21;
 /* Numbers squeezed into letters, six bits a letter, because everything a browser tells its friends has to fit in one small message. */
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', ABC_AT = Object.fromEntries([...ABC].map((c, k) => [c, k]));
 class Pack {
@@ -93,7 +93,7 @@ const party = {
       if (!gone && mine >= MODES[this.settings().mode].size) { if (this.settings().mode !== 'solo' && Date.now() - this.joined > 1500) this.leave(); }
     } else {
       const n = this.people().length; // a friend joined: make room for them
-      if (n > MODES[this.mode].size && this.mode !== 'squad') { this.mode = n > 2 ? 'squad' : 'duo'; this.publish(); }
+      if (n > MODES[this.mode].size && MODES[this.mode].size < 4) { this.mode = n > 2 ? 'squad' : 'duo'; this.publish(); }
     }
   },
 
@@ -106,8 +106,8 @@ const party = {
     if (!this.leading) return this.follow();
     const all = this.people().slice(0, MODES[this.mode].size);
     if (!all.length || !all.every(p => p.ready && !p.playing)) return this.stop();
-    const own = { lead: net.me || 'me', mode: this.mode, fill: this.fill, people: all.map(p => [p.peer, p.name]), whole: true };
-    if (!this.mix || !net.online) return this.begin([own]);
+    const own = { lead: net.me || 'me', mode: this.mode, fill: this.fill && !MODES[this.mode].box, people: all.map(p => [p.peer, p.name]), whole: true };
+    if (!this.mix || !net.online || MODES[this.mode].box) return this.begin([own]); // the sandbox is just for your own squad
     this.look(own);
   },
   get crowd() { return typeof crowd === 'undefined' ? null : crowd; },
@@ -142,7 +142,7 @@ const party = {
     const all = [{ peer: net.me, presence: net.mine }, ...net.peers].filter(p => p.presence.j && typeof p.presence.j === 'object' && p.presence.j.i && p.presence.r && p.presence.s === 'L'), there = new Set(all.map(p => p.peer)), taken = new Set(), out = [];
     for (const p of all.filter(p => Array.isArray(p.presence.j.p)).sort((a, b) => a.presence.j.k - b.presence.j.k || (a.peer < b.peer ? -1 : 1))) {
       const people = p.presence.j.p.slice(0, 4).filter(q => Array.isArray(q) && !taken.has(q[0])).map(q => [String(q[0]), p.peer === net.me ? cleanName(q[1]) : politeName(q[1])]); if (!people.some(q => q[0] === p.peer)) continue; for (const q of people) taken.add(q[0]);
-      out.push({ lead: p.peer, mode: MODES[p.presence.m] ? p.presence.m : 'squad', fill: !!p.presence.f, people, whole: people.every(q => there.has(q[0])), left: clamp(Number(p.presence.j.t) || 0, 0, 99) });
+      out.push({ lead: p.peer, mode: MODES[p.presence.m] && !MODES[p.presence.m].box ? p.presence.m : 'squad', fill: !!p.presence.f, people, whole: people.every(q => there.has(q[0])), left: clamp(Number(p.presence.j.t) || 0, 0, 99) });
     }
     return out;
   },

@@ -61,7 +61,7 @@ class Car {
       const slip = vs * (1 - Math.exp(-(ice ? .9 : 5.2) * grip * dt)), wheel = vf * Math.tan(this.turn * C.turn) / (C.axle[1] * 1.55) / (1 + (vf / 15) ** 2 * .9); this.yawV += (wheel - this.yawV) * (1 - Math.exp(-(ice ? 3 : 9) * grip * dt));
       for (let k = 0; k < 3; k += 2) v[k] += f[k] * a * dt - r[k] * slip; if (Math.abs(vs) > 4.5 && m.now > this.skid) { this.skid = m.now + .28; if (!ice) sound('skid', this.p, .85 + Math.random() * .3, .5); for (const x of [-1, 1]) m.puff(this.at([x * C.half[0], .1, -C.axle[1]]), ice ? [.95, .97, 1] : [.8, .78, .75], .4, 1.6); }
     }
-    v[1] += (up - 9.81) * dt; const side = this.yawV * vf; // leaning: back when it speeds up, and out of a bend (a motorbike leans in)
+    v[1] += (up - G_PULL) * dt; const side = this.yawV * vf; // leaning: back when it speeds up, and out of a bend (a motorbike leans in)
     this.pitchV += (tip / 1.35 - a * (C.bike ? .5 : .62) * grip) * dt; if (C.bike) this.rollV += ((clamp(-side * .062, -.75, .75) + (this.driver ? 0 : .22) - this.roll) * 70 - this.rollV * 8.5) * dt; else this.rollV += (lean / .75 + side * .5 * grip) * dt;
     this.pitchV *= Math.exp(-(grip ? .8 : .25) * dt); if (!C.bike) this.rollV *= Math.exp(-(grip ? .8 : .25) * dt); if (!grip) { this.pitchV += -this.pitch * 1.2 * dt; if (!C.bike) this.rollV += -this.roll * 1.2 * dt; }
     this.pitch = clamp(this.pitch + this.pitchV * dt, -.8, .8); this.roll = clamp(this.roll + this.rollV * dt, -.85, .85); if (Math.abs(this.pitch) > .79) this.pitchV *= -.3; if (Math.abs(this.roll) > .84) this.rollV *= -.3;

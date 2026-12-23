@@ -6,6 +6,7 @@ const SNOW = { slip: .62, start: .24 };      // how steep snow has to be before 
 const CLIFF = 1.25;                          // steeper than this and nobody can climb it
 /* How fast you have to run into each kind of thing to go through it, and how much it bothers you: chance of ending up on your face */
 const CRASH = { door: { fast: 2.4, trip: .05 }, fence: { fast: 2.4, trip: .14 }, board: { fast: 3, trip: .1 }, wall: { fast: 4.4, trip: .34 }, roof: { fast: 14, trip: 1 } };
+let G_PULL = 9.81;                           // how hard the world pulls. Only the sandbox changes it
 const liftFor = up => Math.sqrt(2 * 9.81 * up);   // how fast you have to leave the ground to get this high
 
 /* The hill under somebody's feet: which way is up, how steep, and whether it's snow. Null when they're standing on something built. */
@@ -93,7 +94,7 @@ class Toys {
     if (!this.m.demo) turnWheels(this.m.now, dt); for (const s of this.soon) if ((s.t -= dt) <= 0) this.smash(s.l, add(s.l.p, [Math.random() - .5, 1, Math.random() - .5]), [0, -4, 0]); this.soon = this.soon.filter(s => s.t > 0);
     this.bits = this.bits.filter(b => {
       b.age += dt; if (!b.still) {
-        b.v[1] -= 9.81 * dt; b.p = mad(b.p, b.v, dt); const l = len(b.w); if (l > .01) b.q = qnorm(qmul(qaxis(mul(b.w, 1 / l), l * dt), b.q)); const g = floorAt(b.p[0], b.p[2], b.p[1] + .4) + b.thick;
+        b.v[1] -= G_PULL * dt; b.p = mad(b.p, b.v, dt); const l = len(b.w); if (l > .01) b.q = qnorm(qmul(qaxis(mul(b.w, 1 / l), l * dt), b.q)); const g = floorAt(b.p[0], b.p[2], b.p[1] + .4) + b.thick;
         if (b.p[1] < g) { b.p[1] = g; b.v = [b.v[0] * .55, b.v[1] < -1.5 ? b.v[1] * -.3 : 0, b.v[2] * .55]; b.w = mul(b.w, .5); if (len(b.v) < .25) b.still = true; }
       } return b.age < b.life;
     });

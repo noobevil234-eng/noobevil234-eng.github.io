@@ -55,7 +55,7 @@ function bindControls() {
     if (!app.match.player.alive && !app.match.player.trying) { app.watch = nextFriend(app.watch); return; } // tap to watch someone else
     e.preventDefault(); setTouch(e.pointerType !== 'mouse');
     if (e.pointerType === 'mouse') {
-      if (e.button === 2) { input.aim = true; return; } if (document.pointerLockElement === view) { if (e.button === 0) input.fire = true; return; }
+      if (toys.shown) return toys.open(false); if (e.button === 2) { input.aim = true; return; } if (document.pointerLockElement === view) { if (e.button === 0) input.fire = true; return; }
       catchMouse();
       fingers.set(e.pointerId, { kind: 'mouse', x: e.clientX, y: e.clientY }); input.fire = !!app.dragAim; app.dragAim = true;
       return;
@@ -110,8 +110,9 @@ function bindControls() {
     if (e.code === 'KeyG') input.drop = true;
     if (e.code === 'KeyV' && app.mode === 'play') look3(!app.third);
     if (e.code === 'KeyR') input.reload = true; if (e.code === 'KeyN' && playing() && app.match.player.ride && app.match.player.ride.car) radio.press();
+    if (e.code === 'KeyZ' && playing() && toys.box) toys.open(!toys.shown);
     if (e.code === 'KeyM' || e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); openChart(!app.chart); }
-    if ((e.code === 'Escape' || e.code === 'KeyP') && app.mode === 'play') { if (app.chart) openChart(false); else pause(!app.paused); } if (e.code === 'Escape' && app.mode === 'store') lobby.back();
+    if ((e.code === 'Escape' || e.code === 'KeyP') && app.mode === 'play') { if (app.chart) openChart(false); else if (toys.shown) toys.open(false); else pause(!app.paused); } if (e.code === 'Escape' && app.mode === 'store') lobby.back();
     if (e.code === 'Enter' && app.mode === 'over' && app.match.now - app.match.over.at > 1) lobby.open();
   });
   addEventListener('keyup', e => keys.delete(e.code));
@@ -121,7 +122,7 @@ function bindControls() {
   for (const t of ['touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, e => { if (!e.target.closest || !e.target.closest('.panel')) e.preventDefault(); }, { passive: false });
   $('play').addEventListener('click', () => { startAudio(); lobby.open(); }); for (const id of ['again', 'quit', 'home']) $(id).addEventListener('click', () => lobby.open());
   $('pause').addEventListener('click', () => pause(true)); $('resume').addEventListener('click', () => { pause(false); catchMouse(); });
-  $('mini').addEventListener('click', () => openChart(!app.chart)); bag.bind();
+  $('mini').addEventListener('click', () => openChart(!app.chart)); bag.bind(); toys.bind();
   for (const id of ['vr', 'vr2']) $(id).addEventListener('click', () => { startAudio(); vr.enter(); });
   $('look').addEventListener('click', () => look3(!app.third)); look3(app.third);
   $('mute').addEventListener('click', () => { muted = !muted; $('mute').textContent = muted ? 'Sound on' : 'Sound off'; }); radio.bind();
@@ -136,8 +137,8 @@ const app = { mode: '', chart: false, mapped: 0, match: null, paused: false, tim
 }
 /* See yourself from behind, or look through your own eyes. */
 function look3(on) { app.third = on; put('look', 'text', on ? 'Look through my eyes' : 'See myself'); try { localStorage.setItem('wobbly-look', on ? 'behind' : 'eyes'); } catch { /* private window */ } }
-function openChart(on) { const you = app.match && app.match.player, was = app.chart; app.chart = !!on && app.mode === 'play' && !vr.on; $('chart').hidden = !app.chart; if (app.chart) { bag.picked = -1; bag.key = ''; app.mapped = -1; letGo(); if (app.locked) freeMouse(); if (you) tips.learn('pack'); sound('RifleReload', null, .9, .35); } else if (was && app.mode === 'play' && !app.paused && !input.touch && !vr.on && you && you.alive) catchMouse(); }
-function show(mode) { if (mode === 'lobby' && app.match) app.match.clear(); app.mode = mode; document.body.dataset.mode = mode; app.paused = false; delete document.body.dataset.paused; letGo(); openChart(false); if (mode === 'lobby') net.set({ g: null, q: null, b: null, h: null, w: null, go: null, c: null, tr: null, p: null, dr: null, o: null, d: null, u: null, y: null, z: null, j: null }); for (const k of [0, 1, 2]) input.runes[k] = false; if (mode !== 'title') freeMouse(); }
+function openChart(on) { const you = app.match && app.match.player, was = app.chart; app.chart = !!on && app.mode === 'play' && !vr.on; $('chart').hidden = !app.chart; if (app.chart) { toys.open(false); bag.picked = -1; bag.key = ''; app.mapped = -1; letGo(); if (app.locked) freeMouse(); if (you) tips.learn('pack'); sound('RifleReload', null, .9, .35); } else if (was && app.mode === 'play' && !app.paused && !input.touch && !vr.on && you && you.alive) catchMouse(); }
+function show(mode) { if (mode === 'lobby' && app.match) app.match.clear(); app.mode = mode; document.body.dataset.mode = mode; app.paused = false; delete document.body.dataset.paused; letGo(); openChart(false); if (mode === 'lobby') net.set({ g: null, q: null, b: null, h: null, w: null, go: null, c: null, tr: null, p: null, dr: null, o: null, d: null, u: null, sb: null, y: null, z: null, j: null }); for (const k of [0, 1, 2]) input.runes[k] = false; if (mode !== 'title') freeMouse(); }
 function play() {
   const go = app.go; input.aim = false; app.dragAim = false; app.watch = null; app.quake = 0; if (app.match) app.match.clear();
   app.match = new Match({ ...go, me: net.me || 'me' }); if (vr.on) vr.settle(); show('play'); party.ready = false; party.publish(); catchMouse();
@@ -193,7 +194,7 @@ function fadeMarks(dt) { hurtGlow = Math.max(0, hurtGlow - dt * 1.6); hitMark = 
 function drawHud(dt) {
   if (app.mode === 'store') return;
   if (app.mode === 'lobby' || app.mode === 'count') { lobby.tags(); if (app.mode === 'count') put('three', 'text', app.count > .2 ? String(Math.min(3, Math.ceil(app.count - .2))) : 'Drop!'); }
-  const m = app.match, you = m && m.player;
+  const m = app.match, you = m && m.player; if (!vr.on) toys.tend();
   if (!vr.on) fadeMarks(dt);
   put('glow', 'opacity', (app.mode === 'play' || app.mode === 'over' ? hurtGlow : 0).toFixed(2));
   if (!you || (app.mode !== 'play' && app.mode !== 'over')) return;
@@ -210,7 +211,7 @@ function drawHud(dt) {
   if (m.now - app.mapped > .12 || m.now < app.mapped) { app.mapped = m.now; if (app.chart && !vr.on) { bag.draw(); const c = $('chartMap'), S = Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1)) || 600; if (c.width !== S) c.width = c.height = S; chart.draw(c.getContext('2d'), S, m, true); } }
   $('hud').classList.toggle('out', out); $('hud').classList.toggle('trying', busy);
   // Your squad: a small health bar each, and a name over their heads
-  const mates = m.fighters.filter(f => f.squad === 0 && !f.isPlayer);
+  const mates = m.fighters.filter(f => f.squad === 0 && !f.isPlayer && !f.away);
   for (let k = 0; k < 3; k++) {
     const f = mates[k]; put('mate' + k, 'hidden', !f); if (!f) { put('name' + k, 'hidden', true); continue; }
     put('mateName' + k, 'text', f.name); put('mateBar' + k, 'transform', `scaleX(${(f.health / maxHealth(f)).toFixed(2)})`); $('mate' + k).classList.toggle('gone', !f.alive);
@@ -450,7 +451,7 @@ function sceneNow() {
     const p = mad(from, back, d); p[1] = Math.max(p[1], height(p[0], p[2]) + .7, SEA + .8);
     cam = { p, q: qlook(sub(add(f, [0, tall ? .28 : .3, 0]), p)), fov: tall ? 66 : 48, near: .16 }; out.focus = f; radius = 22;
   }
-  out.cam = cam; out.shadowRadius = radius; screen_.tall = tall; screen_.wide = Math.tan(cam.fov * DEG / 2) * view.clientWidth / view.clientHeight;
+  cam.shift = toys.shift(); out.cam = cam; out.shadowRadius = radius; screen_.tall = tall; screen_.wide = Math.tan(cam.fov * DEG / 2) * view.clientWidth / view.clientHeight;
   const ahead = qrot(cam.q, [0, 0, 1]);
   for (const f of m.fighters) { if (f.slung || f.stowed) wearBack(f); if (f.human && f.alive && (f.isPlayer ? vr.on || (behind && you.boomed > .95) : len(sub(f.root, cam.p)) < 70)) drawPack(f, out); }
   for (const g of m.guns) { const to = sub(g.pos, cam.p), mine = you && g.holder === you, d2 = dot(to, to); if (mine ? !watching && !you.scoped && (!behind || you.boomed > .95) : dot(to, ahead) > -2 && d2 < (g.holder ? 6400 : 3600) && !(vr.on && beside(to, ahead, 4))) drawGun(g, out); if (g.lit && d2 < 22500 && dot(to, ahead) > 0) m.toys.beam(out, g.pos, 'gun', 7.5, .36, cam.p); } // skip guns too far away to see

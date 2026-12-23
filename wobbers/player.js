@@ -60,8 +60,8 @@ class Player {
     }
     const now = match ? match.now : 0, dash = this.dashing > now, leaps = has(this, 'jump'), heavy = cursed(this, 'heavy'), wing = has(this, 'air'), m = this.down > 0 ? 0 : Math.min(1, hyp(input.moveX, input.moveY)), look = qrot(this.view(), [0, 0, 1]), yaw = vr.on ? Math.atan2(look[0], look[2]) : this.yaw, s = Math.sin(yaw), c = Math.cos(yaw);
     let y = this.pos[1]; const deep = floorAt(this.pos[0], this.pos[2], y + .42) < SEA - .3 && y < SEA + .2, hill = this.landed && this.fallSpeed <= 0 ? hillAt(this.pos) : null, wish = [input.moveY * s + input.moveX * c, 0, input.moveY * c - input.moveX * s];
-    const speed = !this.landed ? GLIDE.speed : (input.run ? SPRINT : WALK) * (deep ? .6 : 1) * (has(this, 'speed') ? 1.45 : 1) * (heavy ? .66 : 1) * (this.gun && this.gun.weighs && !this.stowed ? this.gun.weighs : 1) * (this.aiming ? .7 : 1), ease = !this.landed ? 1 - Math.exp(-(wing ? 4 : this.rise ? .3 : 1.6) * dt) : cursed(this, 'slip') ? 1 - Math.exp(-1.2 * dt) : this.bounced ? 1 - Math.exp(-(wing ? 6 : 1.5) * dt) : this.third ? 1 - Math.exp(-13 * dt) : 1;
-    const go = this.down > 0 ? 0 : speed * (!this.landed && wing ? 1.35 : 1);
+    const speed = !this.landed ? GLIDE.speed : (input.run ? SPRINT : WALK) * (deep ? .6 : 1) * (has(this, 'speed') ? 1.45 : 1) * (heavy ? .66 : 1) * (this.gun && this.gun.weighs && !this.stowed ? this.gun.weighs : 1) * (this.aiming ? .7 : 1), ease = !this.landed ? 1 - Math.exp(-(wing || this.jets > .2 ? 4 : this.rise ? .3 : 1.6) * dt) : cursed(this, 'slip') ? 1 - Math.exp(-1.2 * dt) : this.bounced ? 1 - Math.exp(-(wing ? 6 : 1.5) * dt) : this.third ? 1 - Math.exp(-13 * dt) : 1;
+    const go = this.down > 0 ? 0 : speed * (!this.landed && wing ? 1.35 : 1), jet = !!match && !!match.box && match.box.own.jet && input.jump && this.down <= 0; if (!input.jump) this.jets = 0;
     if (match && !vr.on && climbStep(this, wish, m, dt, match)) { this.shove = mul(this.shove, Math.exp(-6 * dt)); this.sprint = 0; return; } if (vr.on && this.heave) { climbStep(this, wish, 0, dt, match); return; } if (vr.on && match && vr.climbing(this, match, dt)) { this.sprint = 0; return; }
     if (match && !dash) this.slip(hill, wish, m, dt); if (!this.slide) this.vel = mix3(this.vel, mul(wish, go), ease); this.vel[1] = 0;
     if (hill && !this.slide && hill.s > CLIFF) { const k = this.vel[0] * hill.x + this.vel[2] * hill.z, back = 1.5 + (hill.s - CLIFF) * 4; this.vel[0] -= hill.x * (Math.max(0, k) + back); this.vel[2] -= hill.z * (Math.max(0, k) + back); } // too steep: back down you go
@@ -82,12 +82,17 @@ class Player {
       const was = Math.floor(this.bob / Math.PI); if (!this.slide) this.bob += m * speed * dt * 2.3;
       if (Math.floor(this.bob / Math.PI) !== was) { sound(stepOn(this.pos), this.pos, .9 + Math.random() * .25, .3); if (match && match.playing && input.run && !input.fire && this.sure < 0 && Math.random() < .011) this.flop(.5, add(mul(this.vel, 15), [0, 26, 0])); } // tripped over nothing
     } else {
-      this.fallSpeed -= (heavy ? 12.5 : 9.81) * dt; if (this.fallSpeed > 0) this.ceiling(dt); else this.rise = false; if (wing && this.landed && input.jump && this.fallSpeed < -1.7) { this.fallSpeed = -1.7; this.floats = true; }
+      this.fallSpeed -= (heavy ? 1.27 : 1) * G_PULL * dt; if (jet) this.jetpack(dt, match); if (this.fallSpeed > 0) this.ceiling(dt); else this.rise = false; if (wing && this.landed && input.jump && this.fallSpeed < -1.7) { this.fallSpeed = -1.7; this.floats = true; }
       if (!this.landed && !this.rise) this.fallSpeed = Math.max(this.fallSpeed, -GLIDE.fall * (wing ? .62 : heavy ? 1.5 : 1));   // gliding in
       else if (match && this.landed && this.fallSpeed < -4.5 && y - floor > FLY.fallsOpen) { this.landed = false; this.rise = false; this.slide = 0; this.bounced = 0; sound('whoosh', null, 1.2, .5); } // a long way down: the glider opens by itself
     }
     this.pos[1] += this.fallSpeed * dt;
     if (this.pos[1] < floor && this.fallSpeed < 0) this.pos[1] = floor;
+  }
+  /* Hold jump and up you go. A quick press is still a hop. */
+  jetpack(dt, match) {
+    this.jets = (this.jets || 0) + dt; if (this.jets < .2 || this.pos[1] > 112) return; this.landed = false; this.rise = true; this.fallSpeed = Math.min(8.5, Math.max(-3, this.fallSpeed) + 34 * dt); const back = add(this.pos, [-Math.sin(this.yaw) * .25, 1.05, -Math.cos(this.yaw) * .25]);
+    for (let k = 0; k < 2; k++) match.dots.push({ p: add(back, [(Math.random() - .5) * .3, 0, (Math.random() - .5) * .3]), v: [(Math.random() - .5) * 1.5 + this.vel[0] * .5, -6 - Math.random() * 3, (Math.random() - .5) * 1.5 + this.vel[2] * .5], life: .35, age: 0, size: .1 + Math.random() * .14, c: k ? [1, .7, .2] : [1, .4, .1], glow: 1 }); if (match.now > (this.jetAt || 0)) { this.jetAt = match.now + .15; sound('spray', this.pos, .5, .5); if (vr.on) vr.buzz(40, .25); }
   }
   /* Don't go through the floor above */
   ceiling(dt) { const o = [this.pos[0], this.pos[1] + 1.55, this.pos[2]], h = castWorld(o, [0, 1, 0], this.fallSpeed * dt + .35); if (h && h.b) { this.fallSpeed = 0; this.rise = false; sound('thud', this.pos, 1.3, .7); this.body.sagV -= 1; if (this.double) this.double.stumble(.8); } }

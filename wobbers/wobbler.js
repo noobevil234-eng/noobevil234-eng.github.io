@@ -67,6 +67,7 @@ class Wobbler {
     if (!this.alive) { this.deadFor += dt; return; }
     if (this.puppet) return this.follow(match, now);
     if (this.root[1] < SEA - .6 && !this.ride) this.splash(match);
+    if (this.dummy) { this.wish = [0, 0, 0]; this.target = null; if (this.homeYaw !== undefined) this.turn = clamp(angleDelta(this.yaw, this.homeYaw) * 4, -5, 5); return; }
     if (!match.playing && !(this.ride && this.ride.car)) { this.wish = [0, 0, 0]; this.target = null; if (match.party && this.squad === match.party) this.dance = .3; return; }
     if (grooving(this, match) && !this.air && !this.ride) { this.wish = [0, 0, 0]; this.target = null; if (this.stagger < .6) this.dance = .3; return; }
     if (this.air) { // gliding in: head for the squad's landing spot
@@ -90,7 +91,7 @@ class Wobbler {
   seek(match, now) {
     const before = this.target; this.target = null; let best = BOTS.sight; const here = this.root, near = this.gun && this.gun.reach ? this.gun.reach * .5 : 14; // water guns and pans only work close up
     if (match.fighting) for (const f of match.fighters) {
-      if (f.squad === this.squad || !f.alive || !f.landed) continue;
+      if (f.squad === this.squad || !f.alive || !f.landed || f.dummy) continue;
       const to = f.aimPoint(), d = len(sub(to, this.aimPoint()));
       if (d < best && this.canSee(to)) { best = d; this.target = f; }
     }
@@ -168,6 +169,7 @@ class Wobbler {
   }
   /* Nobody to shoot: head for the last gunfire if it was close, or for the next place on the map. */
   roam(match, now, here) {
+    if (match.box) return match.box.hunt(this, now, here);
     this.idle = 0; const reach = g => { const k = standAt(g, 4); return k < 0 ? g : [nav.x[k], nav.y[k], nav.z[k]]; }; // somewhere you can actually stand
     const { c, r } = match.safe, shots = match.noise, inside = (x, z) => hyp(x - c[0], z - c[2]) < r * .82; this.nextGoal = now + 26 + Math.random() * 14; this.heard = now; this.after = null; this.path = null;
     const head = p => { const a = Math.random() * TAU, d = Math.random() * p.r * .7; this.goal = reach([p.x + Math.cos(a) * d, height(p.x, p.z), p.z + Math.sin(a) * d]); this.sign = [p.name, [p.x, height(p.x, p.z), p.z]]; };
@@ -259,18 +261,18 @@ class Wobbler {
 
   step(dt) {
     if (this.alive) this.steer(dt); if (this.real) return; // somebody's own head and hands are in charge (moves.js)
-    const limp = !this.alive || this.stagger >= 1, strong = limp ? 0 : 1 - this.stagger, drag = limp ? Math.exp(-dt * .5) : 1, P = this.p, V = this.v, G = this.goalPose, B = this.before, W = this.vel;
+    const limp = !this.alive || this.stagger >= 1, strong = limp ? 0 : 1 - this.stagger, drag = limp ? Math.exp(-dt * .5) : 1, P = this.p, V = this.v, G = this.goalPose, B = this.before, W = this.vel, pull_ = G_PULL;
     if (strong) { // a head that has been spun back to front turns round again
       const n = P[NECK], c = P[CROWN], f = P[FACE], a = G[FACE], b = G[NECK]; let ux = c[0] - n[0], uy = c[1] - n[1], uz = c[2] - n[2]; const l = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1; ux /= l; uy /= l; uz /= l; const fx = f[0] - n[0], fy = f[1] - n[1], fz = f[2] - n[2], d = fx * ux + fy * uy + fz * uz, zx = fx - ux * d, zy = fy - uy * d, zz = fz - uz * d;
       if (zx * (a[0] - b[0]) + zy * (a[1] - b[1]) + zz * (a[2] - b[2]) < 0) { const s = norm(cross([ux, uy, uz], [zx, zy, zz])); V[FACE] = mad(V[FACE], s, 90 * dt * (dot(s, sub(a, b)) < 0 ? -1 : 1)); }
     }
     for (let k = 0; k < 17; k++) {
       const p = P[k], v = V[k], w = B[k]; w[0] = p[0]; w[1] = p[1]; w[2] = p[2];
-      let ax = 0, ay = -9.81, az = 0; const j = this.jab && this.jab.t < FIST.time && strong > 0 && k === (this.jab.k ? HAND_R : HAND_L) ? this.jab : null;
+      let ax = 0, ay = -pull_, az = 0; const j = this.jab && this.jab.t < FIST.time && strong > 0 && k === (this.jab.k ? HAND_R : HAND_L) ? this.jab : null;
       if (strong > 0) {
         const g = G[k], K = MUSCLE[k] * strong, D = 2 * BOUNCE[k] * Math.sqrt(MUSCLE[k]) * (.35 + .65 * strong);
         ax = (g[0] - p[0]) * K - (v[0] - W[0]) * D;
-        ay += (g[1] - p[1]) * K - (v[1] - W[1]) * D + 9.81 * strong;
+        ay += (g[1] - p[1]) * K - (v[1] - W[1]) * D + pull_ * strong;
         az = (g[2] - p[2]) * K - (v[2] - W[2]) * D;
       }
       if (j) { const S = P[j.k ? SHO_R : SHO_L], u = j.t < .05 ? -.12 : .64; ax = (S[0] + j.dir[0] * u - p[0]) * 1500 - (v[0] - W[0]) * 42; ay = (S[1] + j.dir[1] * u - p[1]) * 1500 - (v[1] - W[1]) * 42; az = (S[2] + j.dir[2] * u - p[2]) * 1500 - (v[2] - W[2]) * 42; } // a punch
@@ -333,7 +335,7 @@ class Wobbler {
     } else if (this.ride) { const p = this.ride.cannon.p, k = 1 - Math.exp(-12 * dt); r[0] += (p[0] - r[0]) * k; r[1] += (p[1] + SEAT + .99 - r[1]) * k; r[2] += (p[2] - r[2]) * k; v[0] = v[1] = v[2] = 0; // in a cannon
     } else if (this.hang) { const k = 1 - Math.exp(-5 * dt); r[1] += (this.hang - r[1]) * k; v[0] = v[1] = v[2] = 0; // trying on a glider in the store
     } else if (this.air) { // on the way up you tumble; on the way down you hang under the glider
-      if (this.rise) { for (const j of [0, 2]) v[j] += (this.wish[j] * GLIDE.speed - v[j]) * .3 * dt; v[1] -= 9.81 * dt; const h = castWorld(r, [0, 1, 0], .9 + v[1] * dt); if (h && h.b) v[1] = 0; if (v[1] <= 0) this.rise = false; }
+      if (this.rise) { for (const j of [0, 2]) v[j] += (this.wish[j] * GLIDE.speed - v[j]) * .3 * dt; v[1] -= G_PULL * dt; const h = castWorld(r, [0, 1, 0], .9 + v[1] * dt); if (h && h.b) v[1] = 0; if (v[1] <= 0) this.rise = false; }
       else { for (const j of [0, 2]) v[j] += (this.wish[j] * GLIDE.speed - v[j]) * 1.3 * dt; v[1] += (-GLIDE.fall - v[1]) * 3 * dt; }
       r[0] += v[0] * dt; r[1] += v[1] * dt; r[2] += v[2] * dt; pushOut(r, .3, r[1] - .55, r[1] + .7);
       if (!this.rise && r[1] - floorAt(r[0], r[2], r[1]) < 1.1) { this.air = false; this.landed = true; this.stagger = .4; }
@@ -349,7 +351,7 @@ class Wobbler {
       if (hill && hill.ice) { const k = 9.81 * hill.s / (1 + hill.s * hill.s) * (this.slide ? 1.6 : .5); ax -= hill.x * k; az -= hill.z * k; } else if (hill && hill.s > CLIFF) { const up = v[0] * hill.x + v[2] * hill.z, k = (Math.max(0, up) + 1.5 + (hill.s - CLIFF) * 4) * 14; ax -= hill.x * k; az -= hill.z * k; }
       v[0] += ax * s * dt; v[2] += az * s * dt; if (quick > FLY.slide) { v[0] *= FLY.slide / quick; v[2] *= FLY.slide / quick; }
       const belt = this.beltHere; if (belt) { r[0] += belt[0] * dt; r[2] += belt[2] * dt; }
-    } else { v[1] -= 9.81 * dt; if (v[1] < -4.5 && !this.big && r[1] - g > FLY.fallsOpen + 1) { this.air = true; this.rise = false; this.slide = false; this.landed = false; if (this.goal) this.landing = [...this.goal]; } }
+    } else { v[1] -= G_PULL * dt; if (v[1] < -4.5 && !this.big && r[1] - g > FLY.fallsOpen + 1) { this.air = true; this.rise = false; this.slide = false; this.landed = false; if (this.goal) this.landing = [...this.goal]; } }
     if (!n && !this.air && !this.hang && !this.ride && !this.deck) {
       r[0] += v[0] * dt; r[1] += v[1] * dt; r[2] += v[2] * dt; const px = r[0], pz = r[2]; this.keepOut(r, .3, r[1] - .55, r[1] + .7); if (bumped.deep) { if ((this.sunk = (this.sunk || 0) + dt) > .35) { this.sunk = 0; r[1] = floorAt(r[0], r[2], r[1] + 4) + 1; for (const q of this.p) q[1] = Math.max(q[1], r[1] - .9); } } else this.sunk = 0; // ended up inside a wall: pop out on top
       if (bumped.panel && this.match && this.match.toys && hyp(r[0] - px, r[2] - pz) > hyp(v[0], v[2]) * dt * .4 && this.match.toys.crash(this, bumped.panel, v, .78)) { r[0] = px; r[2] = pz; } if (this.match && !this.big) this.match.tricks.hold(this, r);

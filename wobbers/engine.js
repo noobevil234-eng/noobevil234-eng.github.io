@@ -413,6 +413,7 @@ class Renderer {
     if (gl.isContextLost()) return;
     this.resize();
     const W = this.canvas.width, H = this.canvas.height, near = cam.near || .05, far = 1100, fy = 1 / Math.tan(cam.fov * DEG / 2), fx = fy * H / W, proj = new Float32Array([fx, 0, 0, 0, 0, fy, 0, 0, 0, 0, (far + near) / (far - near), 1, 0, 0, -2 * far * near / (far - near), 0]);
+    if (cam.shift) { proj[8] = cam.shift[0]; proj[9] = cam.shift[1]; }
     this.shadows(scene, time); if (scene.lens) scene.lens(); const S = this.bloom ? this.stage(W, H) : null; if (S) this.mirror(scene, time, cam.p, cam.q, proj, S);
     gl.bindFramebuffer(gl.FRAMEBUFFER, S ? S.fb : null); this.inked = !!(S && S.ink); if (this.inked) gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
     this.zed = [proj[10], proj[14]]; this.view(scene, time, cam.p, cam.q, proj, 0, 0, W, H); this.inked = false; if (S) this.finish(S, time);

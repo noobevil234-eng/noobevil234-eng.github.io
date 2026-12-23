@@ -8,7 +8,7 @@ const BOTS = { sight: 34, aimError: 5.2, react: [.5, 1.2], damageToYou: 1, damag
 const ZONE = { every: 120, sizes: [260, 134, 80, 44, 22, 9], damage: 4 };
 const AGAIN = { times: 2, rings: 3, wait: 1.5 }; // second chances: how many you get, and only until this many rings have landed
 /* size = people in a squad. A round has as many enemy squads as it takes to fill it up. */
-const MODES = { solo: { name: 'Solo', size: 1 }, duo: { name: 'Duo', size: 2 }, squad: { name: 'Squad', size: 4 } };
+const MODES = { solo: { name: 'Solo', size: 1 }, duo: { name: 'Duo', size: 2 }, squad: { name: 'Squad', size: 4 }, sandbox: { name: 'Sandbox', size: 4, box: true } }; // box: no enemies, no ring, no end (sandbox.js)
 const CROWD = 30;
 /* What somebody is holding, squeezed into nine letters: both guns, and everything clipped onto them. */
 function gunCode(f) {
@@ -64,23 +64,23 @@ class Match {
         if (k === mine) { this.player = join(new Player()); this.player.name = name; this.player.pos = [p[0], top, p[1] - 4]; this.player.peer = peer; }
         else { const f = drop(p[0], top + 1, p[1] - 4, 0, name, num(side(r))); Object.assign(f, { human: true, puppet: true, peer, look: store.read((net.find(peer) || { presence: {} }).presence.k) }); }
       });
-      let taken = 0; for (let t = 0; t < sides; t++) { // bots fill up the squads that want them
+      let taken = 0; if (MODES[o.mode].box) this.box = new Sandbox(this, squad => { const f = drop(0, -400, 0, 0, names.pop() || 'Wobbler ' + this.fighters.length, squad); f.air = false; f.landed = true; return f; }); else for (let t = 0; t < sides; t++) { // bots fill up the squads that want them
         const people = o.roster.filter(r => side(r) === t).length, full = Math.max(people, o.teams ? o.teams[t] | 0 : o.fill ? size : 0); taken += full;
         for (let k = people; k < full; k++) kit(drop(beside[k % 4][0], top + 1 - k * .5, beside[k % 4][1] - 4, 0, names.pop() || 'Wobbler ' + this.fighters.length, num(t)));
       }
       // Every squad of bots picks its own place on the map to land.
       const spots = [...SPOTS]; for (let k = spots.length - 1; k > 0; k--) { const j = Math.floor(random() * (k + 1)); [spots[k], spots[j]] = [spots[j], spots[k]]; }
-      for (let left = (o.crowd || CROWD) - taken, s = 0; left > 0; left -= size, s++) { // everyone's on the whale. Each of them jumps when it passes closest to where they're going
+      for (let left = this.box ? 0 : (o.crowd || CROWD) - taken, s = 0; left > 0; left -= size, s++) { // everyone's on the whale. Each of them jumps when it passes closest to where they're going
         const p = spots[s % spots.length], a = random() * TAU, far = s >= spots.length ? 22 : p.r * .3, spot = [p.x + Math.cos(a) * far, 0, p.z + Math.sin(a) * far], b = random() * TAU, from = [spot[0] + Math.cos(b) * 30, 0, spot[2] + Math.sin(b) * 30];
         for (let k = 0; k < Math.min(size, left); k++) { const f = kit(drop(from[0] + (k % 2 ? 2 : -2) * (k > 1 ? 1.6 : 1), top - 8 + random() * 14, from[2] + (k > 1 ? 2.5 : -1), -b - Math.PI / 2, names.pop() || 'Wobbler ' + this.fighters.length, sides + s)); f.landing = spot; f.leap = k * .35; }
       }
-      for (const f of this.fighters) {
+      if (this.box) { this.box.begin(); this.zoneText = 'Sandbox'; } else for (const f of this.fighters) {
         if (f.isPlayer) { f.ride = { whale: true }; f.pos = this.whale.seat(f.idx, 0).p; continue; } let at = 1e9; if (f.landing) { let near = 1e9; for (let t = 1.4; t < WHALE.ends - .6; t += .25) { const w = this.whale.at(t).p, d = hyp(w[0] - f.landing[0], w[2] - f.landing[2]); if (d < near) { near = d; at = t; } } at = Math.max(1.2, at - 1.2) + f.leap; }
         const s = this.whale.seat(f.idx, 0); f.place(s.p, s.yaw); f.air = false; f.landed = false; f.vel = [0, 0, 0]; f.ride = f.human ? null : { whale: true, at }; f.deck = { p: s.p }; f.how = 6; f.dance = .3;
       }
-      this.mercy = BOTS.damageToYou * { solo: .95, duo: 1, squad: 1.05 }[o.mode] * .92; // more help the fewer friends you have
+      this.mercy = BOTS.damageToYou * ({ solo: .95, duo: 1, squad: 1.05 }[o.mode] || .8) * .92; // more help the fewer friends you have
       this.online = o.roster.length > 1; this.hosting = mine === 0; this.epoch = 0; this.host = o.roster[0][0]; this.heard = performance.now(); this.hits = []; this.hitCount = 0; this.sent = 0; this.byes = 0;
-      this.say(vr.on ? 'Press A to jump' : input.touch ? 'Tap the arrow to jump' : 'Press Space to jump', 5);
+      if (this.box) this.say(vr.on ? 'Press X for the toy box' : input.touch ? 'Tap the toy box' : 'Press Z for the toy box', 6); else this.say(vr.on ? 'Press A to jump' : input.touch ? 'Tap the arrow to jump' : 'Press Space to jump', 5);
     }
     if (!this.online) this.hosting = true;
   }
@@ -93,47 +93,47 @@ class Match {
       const list = { nade: NADE_LOTTERY, part: PART_LOTTERY, blessing: LOOSE_GIFTS, ammo: ['ammo'], heal: ['heal'] }[kind]; this.loot.push(new Loot(kind, list[Math.floor(which * list.length)], q));
     }
   }
-  get fighting() { return this.playing && this.now > this.peace; }
+  get fighting() { return this.playing && this.now > this.peace && !(this.box && this.box.world.truce); }
   say(text, seconds) { this.message = text; this.messageEnd = this.now + seconds; }
   /* Something worth explaining once. After that you know it, so it never comes up again. */
   tip(key, text, seconds) { if (tips.known(key)) return false; tips.learn(key); this.say(text, seconds); return true; }
   /* Puts a gun in a wobbler's hand, or one in each. second: the same again, or the name of another one */
   arm(f, type, second) {
     for (const g of [f.gun, f.off]) if (g) { const k = this.guns.indexOf(g); if (k >= 0) this.guns.splice(k, 1); } f.gun = f.off = null;
-    const g = new Gun(type, f.root); g.take(f); this.guns.push(g); if (second) { const o = new Gun(second === true ? type : second, f.root); o.holder = f; f.off = o; this.guns.push(o); } return f;
+    const at = f.root || f.pos, g = new Gun(type, at); g.take(f); this.guns.push(g); if (second) { const o = new Gun(second === true ? type : second, at); o.holder = f; f.off = o; this.guns.push(o); } return f;
   }
   shake(pos, k) { const you = this.player; if (!you || calm) return; const d = len(sub(pos, you.pos)); if (d > 60) return; const e = k / (1 + d / 12); if (vr.on) { if (e > .15) vr.buzz(90, e); } else app.quake = Math.min(1, (app.quake || 0) + e); }
   /* Is there a real person in their squad? */
   crewed(f) { return this.fighters.some(g => g.human && g.squad === f.squad); }
   /* Who a bot should stay near: the closest real person in its squad, or else the first of the squad. */
   bossOf(f) {
-    if (this.demo) return null;
+    if (this.demo || this.box && f.squad) return null;
     let best = null, near = 1e9; for (const g of this.fighters) if (g.human && g.squad === f.squad && g.alive && g !== f) { const d = len(sub(g.root || g.pos, f.root)); if (d < near) { near = d; best = g; } }
     if (best) return best;
     const first = this.fighters.find(g => g.squad === f.squad && g.alive && !g.human); return first === f ? null : first || null;
   }
 
   /* The day goes faster when people drop out, so the last fight is always under the stars. */
-  passTime(dt) { const all = this.squads || (this.squads = new Set(this.fighters.map(f => f.squad)).size), up = new Set(this.fighters.filter(f => f.alive || f.trying).map(f => f.squad)).size, out = sat((all - up) / Math.max(1, all - 1)), goal = Math.max(this.now * 90 / ZONE.every, out ** 1.35 * 290); this.hour += clamp(goal - this.hour, dt * .5, dt * 3.2); }
+  passTime(dt) { if (this.box) { this.hour = this.box.hour; return; } const all = this.squads || (this.squads = new Set(this.fighters.map(f => f.squad)).size), up = new Set(this.fighters.filter(f => f.alive || f.trying).map(f => f.squad)).size, out = sat((all - up) / Math.max(1, all - 1)), goal = Math.max(this.now * 90 / ZONE.every, out ** 1.35 * 290); this.hour += clamp(goal - this.hour, dt * .5, dt * 3.2); }
   update(dt) {
     this.now += dt; this.step_ = dt; this.fly(dt); if (this.playing && !this.demo) this.passTime(dt); const you = this.player; guide.tend(vr.on ? 3 : slowPhone ? 5 : 12); if (!this.demo) tendSigns(vr.on ? 350 : slowPhone ? 400 : 900);
     if (this.playing) {
-      if (!this.demo) this.moveRing(dt);
+      if (!this.demo && !this.box) this.moveRing(dt); if (this.box) this.box.tend(dt);
       if (!this.demo && !this.warned && this.fighting) { this.warned = true; }
       if (this.hosting) for (const f of this.fighters) {
         if (f.trying && f.trying !== 'soon' && this.now > f.backAt) { if (f.human) { f.trying = null; this.count(); } else { const r = Math.random(); this.wake(f, r < .45 ? 'cursed' : r < .7 ? 'back' : 'win'); } }
         if (!f.alive) continue;
         const p = f.aimPoint();
-        if (f.how !== 6 && hyp(p[0] - this.zone.c[0], p[2] - this.zone.c[2]) > this.zone.r + .6) this.hurt(f, ZONE.damage * (1 + this.step * .5) * dt, p, [0, 0, 0], 1, null);
+        if (f.how !== 6 && !this.box && hyp(p[0] - this.zone.c[0], p[2] - this.zone.c[2]) > this.zone.r + .6) this.hurt(f, ZONE.damage * (1 + this.step * .5) * dt, p, [0, 0, 0], 1, null);
         if (f.health > maxHealth(f)) f.health = maxHealth(f);
         if (!has(f, 'shield')) f.over = 0; // nothing heals by itself: not your health, and not the shield
       }
       if (this.now > this.messageEnd) this.message = '';
     } else if (you && you.trying) you.trying = null;
     if (you && you.trying) this.course(dt);
-    if (!this.demo) { if (this.playing && !this.giant && this.now > BIG.arrives && this.now < BIG.bored - 30) { this.giant = new Giant(this); this.say('Big Wobble is coming!', 3); sound('giant', this.giant.head(), .85, 4); } if (this.giant) this.giant.tend(dt); this.whale.update(this, dt); this.drops.update(dt); }
+    if (!this.demo) { if (this.playing && !this.box && !this.giant && this.now > BIG.arrives && this.now < BIG.bored - 30) { this.giant = new Giant(this); this.say('Big Wobble is coming!', 3); sound('giant', this.giant.head(), .85, 4); } if (this.giant) this.giant.tend(dt); this.whale.update(this, dt); this.drops.update(dt); }
     this.legends.update(dt); for (const b of this.blasts) b.age += dt; this.blasts = this.blasts.filter(b => b.age < .55);
-    this.left = this.fighters.filter(f => (f.alive || f.trying) && f.squad !== 0).length;
+    this.left = this.fighters.filter(f => (f.alive || f.trying) && f.squad !== 0 && !f.dummy).length;
     for (const f of this.fighters) f.update(this, this.now, dt);
     // Bodies run at a steady 120 steps a second whatever the screen does.
     this.slack = Math.min(this.slack + dt, .06);
@@ -213,8 +213,9 @@ class Match {
   /* What a hit really takes off somebody, once runes and cars have had their say. The same sums as hurt(). */
   worth(f, n, from) { if (f.big) return n; if (from.squad === f.squad && !this.ff && !this.demo) return 0; return n * (has(f, 'skin') ? .65 : 1) * (f.how === 8 && f.ride && f.ride.car ? .8 : 1) * (has(from, 'mighty') ? 1.5 : 1); }
   /* The little box under your gun: what that hit took off, or what they've got left */
+  /* (A practice dummy always shows how hard you hit it.) */
   read(f, h, gun, heals) {
-    if (gun.belly !== 'count' && gun.belly !== 'pulse') return; const full = f.big ? f.most || f.health : maxHealth(f), knew = f.guess && this.now < f.guess.till ? f.guess.v : f.health, n = heals ? Math.min(full - knew, h.amount) : this.worth(f, h.amount, this.player), left = clamp(knew + (heals ? n : -n), 0, 1e9); if (!this.hosting) f.guess = { v: left, till: this.now + .5 };
+    if (gun.belly !== 'count' && gun.belly !== 'pulse') { if (f.dummy) this.show.tally('hurt', f, this.worth(f, h.amount, this.player), h, heals); return; } const full = f.big ? f.most || f.health : maxHealth(f), knew = f.guess && this.now < f.guess.till ? f.guess.v : f.health, n = heals ? Math.min(full - knew, h.amount) : this.worth(f, h.amount, this.player), left = clamp(knew + (heals ? n : -n), 0, 1e9); if (!this.hosting) f.guess = { v: left, till: this.now + .5 };
     if (gun.belly === 'count') { if (n > .4) this.show.tally('hurt', f, n, h, heals); } else this.show.tally('left', f, left, h, heals, left / full);
   }
   /* A healing barrel fixes whoever you hit, friend or not. If a friend is running the match, tell them. */
@@ -243,7 +244,7 @@ class Match {
 
   /* Only the browser running the match calls this. */
   hurt(f, amount, point, push, part, from, along = .5, how = '') {
-    if (!f.alive || amount <= 0 || !this.playing) return; f.last = how; const mate = !!from && from !== f && from.squad !== undefined && from.squad === f.squad; if (mate) { if (!this.ff && !this.demo) return; if (!from.human) amount *= .35; if (from.isPlayer && !f.human && amount > 3 && this.now > (f.moan || 0)) { f.moan = this.now + 3; } }
+    if (!f.alive || amount <= 0 || !this.playing || f.safe) return; f.last = how; const mate = !!from && from !== f && from.squad !== undefined && from.squad === f.squad; if (mate) { if (!this.ff && !this.demo) return; if (!from.human) amount *= .35; if (from.isPlayer && !f.human && amount > 3 && this.now > (f.moan || 0)) { f.moan = this.now + 3; } }
     if (from && has(f, 'skin')) amount *= .65; if (f.how === 8 && f.ride && f.ride.car && from) amount *= .8; if (from && from !== f && has(from, 'mighty')) amount *= 1.5; if (from && from !== f && from.alive && !mate && has(from, 'vampire')) heal(from, Math.min(amount, f.health) * .35);
     if (amount > .5 && f.over > 0 && from) { const k = Math.min(f.over, amount); f.over -= k; amount -= k; if (k > 2) sound('zing', f.isPlayer ? null : point, 1.7, .3); if (amount <= 0) { f.quiet = 0; f.by = from.idx; if (f.isPlayer) screenHurt(.6, from); return; } }
     f.health = Math.max(0, f.health - amount); if (from && amount > 4) fumble(f, this, .3); f.by = from ? from.idx : -1; if (amount > .5 || !from) f.quiet = 0;
@@ -265,7 +266,7 @@ class Match {
   }
   /* Is it over for you? Count the squads that still have somebody standing, or on their way back. Every browser does this for its own squad. */
   count() {
-    if (!this.playing) return;
+    if (!this.playing || this.box) return;
     const standing = new Set(this.fighters.filter(g => g.alive || g.trying).map(g => g.squad));
     if (!standing.has(0)) this.end(Math.max(2, standing.size + 1)); else if (standing.size === 1) this.end(1);
   }
@@ -274,7 +275,7 @@ class Match {
     const at = f.root || f.pos; if (!this.demo && f.squad) this.loot.push(new Loot('ammo', 'ammo', [at[0] + Math.random() - .5, floorAt(at[0], at[2], at[1] + .5), at[2] + Math.random() - .5])); if (!this.demo) for (const n of f.nades.splice(0)) this.loot.push(new Loot('nade', n, [at[0] + Math.random() - .5, floorAt(at[0], at[2], at[1] + .5), at[2] + Math.random() - .5]));
     if (f.isPlayer) f.killer = from; else { f.die(); f.shove(part, along, mul(push, 2.4)); } if (f.isPlayer && f.double) { f.double.die(); f.double.shove(part, along, mul(push, 2.4)); }
     if (this.demo) return;
-    const chance = this.playing && f.lives < AGAIN.times && this.step < AGAIN.rings; // a second chance?
+    const chance = this.box ? f.human : this.playing && f.lives < AGAIN.times && this.step < AGAIN.rings; // a second chance?
     if (f.isPlayer) { if (chance) { f.lives++; f.trying = 'soon'; f.courseAt = this.now + AGAIN.wait; } else f.gone = true; this.say(from ? (from === f ? 'You got yourself!' : from.name + ' got you!') : f.last === 'squash' ? 'Squashed by a pillar!' : f.last === 'giant' ? 'Big Wobble got you!' : f.pos[1] < SEA ? 'The sea got you!' : 'You got burned outside the ring!', chance ? AGAIN.wait : 3); return; }
     if (chance && this.hosting && (f.human || (f.lives < 1 && Math.random() < (this.crewed(f) ? .6 : BOTS.comeBack)))) { f.lives++; f.trying = f.human ? 'friend' : 'bot'; f.backAt = this.now + (f.human ? 36 : 14 + Math.random() * 5); }
     if (from && from.isPlayer && from !== f && !f.squad) this.say('Oops, that was a teammate!', 2);
@@ -283,7 +284,7 @@ class Match {
   /* ---------------- second chances ---------------- */
   course(dt) {
     const you = this.player;
-    if (you.trying === 'soon') { if (this.now < you.courseAt) return; you.trying = new Course(you.lives, Math.floor(Math.random() * 1e9), you); app.watch = null; hurtGlow = 0; sound('whoosh', null, .6, 1); if (vr.on) vr.settle(); return; }
+    if (you.trying === 'soon') { if (this.now < you.courseAt) return; if (this.box) return this.wake(you, 'back'); you.trying = new Course(you.lives, Math.floor(Math.random() * 1e9), you); app.watch = null; hurtGlow = 0; sound('whoosh', null, .6, 1); if (vr.on) vr.settle(); return; }
     const run = you.trying; if (run.stage !== run.told && !run.over) { run.told = run.stage; this.say(STAGES[run.stage].rule, 3.4); if (run.stage) sound('bless', null, .9 + run.stage * .15, .7); } if (run.rumble > .2 && !calm) app.quake = Math.max(app.quake, run.rumble * .6);
     const steer = vr.on ? vr.lean() : input.touch ? [input.moveX, input.moveY] : [input.moveX, input.moveY], end = run.update(steer, dt); input.lookX = input.lookY = 0; if (run.shaken) { run.shaken = 0; app.quake = calm ? 0 : 1; buzz(200, 1); }
     run.act(you, dt); if (!end) return;
@@ -292,10 +293,10 @@ class Match {
   }
   /* Back into the match, from the sky. how: 'win' brings a free rune, 'cursed' a curse, and 'back' neither. */
   wake(f, how) {
-    const { c, r } = this.safe, a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r * .55, at = [c[0] + Math.cos(a) * d, GLIDE.height * .62, c[2] + Math.sin(a) * d]; f.trying = null; f.alive = true; f.health = maxHealth(f); f.quiet = 99; f.back++; f.landed = false; f.unarmed = 0; f.rage = f.dashing = f.backed = 0; const curse = how === 'cursed' ? pick(CURSED.filter(c => !cursed(f, c))) : '', gift = how === 'win' ? pick(LOOSE_GIFTS.filter(g => !has(f, g))) : '';
+    const { c, r } = this.safe, a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r * .55, at = this.box ? this.box.landing() : [c[0] + Math.cos(a) * d, GLIDE.height * .62, c[2] + Math.sin(a) * d]; f.trying = null; f.alive = true; f.health = maxHealth(f); f.quiet = 99; f.back++; f.landed = false; f.unarmed = 0; f.rage = f.dashing = f.backed = 0; const curse = how === 'cursed' ? pick(CURSED.filter(c => !cursed(f, c))) : '', gift = how === 'win' ? pick(LOOSE_GIFTS.filter(g => !has(f, g))) : '';
     if (f.isPlayer) {
-      Object.assign(f, { rise: false, slide: 0, ride: null, rope: null, groove: 0, bounced: 0, offer: null, pos: at, vel: [0, 0, 0], shove: [0, 0, 0], fallSpeed: -4, sink: 0, down: 0, sure: 6, glide: 1, killer: null, nades: [], ahead: !this.hosting, boomed: 3, yaw: vr.on ? f.yaw : Math.atan2(c[0] - at[0], c[2] - at[2]), pitch: .4 }); f.body.reset(); app.watch = null; if (vr.on) vr.settle();
-      const g = new Gun('Fingers', at); g.take(f); g.wasBy = [true, true]; this.guns.push(g); if (curse) curseWith(f, curse, this); else if (gift) { bless(f, gift, this); this.say('You\'re back!', 2); } else this.say('You\'re back!', 2); return;
+      Object.assign(f, { rise: false, slide: 0, ride: null, rope: null, groove: 0, bounced: 0, offer: null, pos: at, vel: [0, 0, 0], shove: [0, 0, 0], fallSpeed: -4, sink: 0, down: 0, sure: 6, glide: 1, killer: null, nades: [], ahead: !this.hosting, boomed: 3, yaw: vr.on || this.box ? f.yaw : Math.atan2(c[0] - at[0], c[2] - at[2]), pitch: .4 }); f.body.reset(); app.watch = null; if (vr.on) vr.settle();
+      const g = new Gun(this.box ? this.box.last : 'Fingers', at); g.take(f); g.wasBy = [true, true]; this.guns.push(g); if (curse) curseWith(f, curse, this); else if (gift) { bless(f, gift, this); this.say('You\'re back!', 2); } else this.say('You\'re back!', 2); return;
     }
     f.deadFor = 0; f.place([at[0], at[1] - .99, at[2]], a); f.vel = [0, -6, 0]; f.air = true; f.rise = f.slide = false; f.deck = null; f.ride = f.path = f.after = f.sign = null; f.nextGoal = 0; f.target = null; f.landing = [c[0] + Math.cos(a) * d * .5, 0, c[2] + Math.sin(a) * d * .5]; if (curse) curseWith(f, curse, this); else if (gift) bless(f, gift, this);
     if (!f.human) this.arm(f, pick(SHOOTERS)); if (!f.squad) this.say(f.name + ' is back!', 2);
@@ -313,7 +314,7 @@ class Match {
   /* Is there a real person in another squad who's still in it? */
   others() { return !!this.online && this.fighters.some(f => { const p = f.human && !f.isPlayer && f.squad !== 0 && (f.alive || f.trying) && net.find(f.peer); return p && p.presence.g === this.id && !p.presence.d; }); }
   /* Leaving: take the walls and pillars out of the world again. */
-  clear() { this.cars.clear(); for (const w of this.tricks.towers) dropSolid(w.solid); this.tricks.towers = []; grips.reset(); for (const r of [this.ring, this.rising, ...this.oldRings]) if (r) r.remove(); for (const w of this.tricks.walls) w.solids.forEach(dropSolid); this.tricks.walls = []; this.ring = this.rising = null; this.oldRings = []; mendAll(); }
+  clear() { if (this.box) this.box.end(); this.cars.clear(); for (const w of this.tricks.towers) dropSolid(w.solid); this.tricks.towers = []; grips.reset(); for (const r of [this.ring, this.rising, ...this.oldRings]) if (r) r.remove(); for (const w of this.tricks.walls) w.solids.forEach(dropSolid); this.tricks.walls = []; this.ring = this.rising = null; this.oldRings = []; mendAll(); }
 
   /* ---------------- playing with friends ----------------
      One browser runs the bots and keeps the score. Everybody sends where they are, what they hit, and where their car is.
@@ -325,7 +326,7 @@ class Match {
       if (!f.human || f.isPlayer) continue;
       const p = net.find(f.peer), here = p && p.presence.g === this.id, q = here && p.presence.q;
       if (here) try {
-        this.tricks.hear(p.presence.tr); this.toys.hear(p.presence.p); if (this.drops) { this.drops.hear(p.presence.dr); this.chests.hear(p.presence.o); } this.cars.hear(p.presence.z); f.kit = readKit(f, p.presence.c); moves.hear(f, p.presence.b); if (this.hosting) this.second(f);
+        if (this.box) this.box.hear(p.peer, p.presence.sb); this.tricks.hear(p.presence.tr); this.toys.hear(p.presence.p); if (this.drops) { this.drops.hear(p.presence.dr); this.chests.hear(p.presence.o); } this.cars.hear(p.presence.z); f.kit = readKit(f, p.presence.c); moves.hear(f, p.presence.b); if (this.hosting) this.second(f);
         const y = p.presence.y; if (Array.isArray(y) && y[0] !== f.criedAt) { const id = BLESSING_NAMES[y[1] | 0]; if (f.criedAt !== undefined && id && BLESSINGS[id].shout) voice.heard(f, id); f.criedAt = y[0]; } else if (f.criedAt === undefined) f.criedAt = 0;
       } catch { /* that made no sense: never mind */ }
       if (q) {
@@ -351,8 +352,8 @@ class Match {
     if (t - this.sent < 70) return;
     this.sent = t; const r = (v, k) => Math.round(v * k);
     const look = qrot(you.view(), [0, 0, 1]), yaw = vr.on ? Math.atan2(look[0], look[2]) : you.yaw, pitch = vr.on ? -Math.asin(clamp(look[1], -1, 1)) : you.pitch, car = you.ride && you.ride.car ? you.ride.car.idx << 2 | you.ride.seat : -1;
-    const out = { g: this.id, q: [r(this.now, 100), ...you.pos.map(v => r(v, 50)), r(yaw, 100) % 6283, r(pitch, 100), gunCode(you), you.shots & 63, you.how, r(you.vel[0], 10), r(you.vel[2], 10), car], h: this.hits, c: kitCode(you), tr: this.tricks.log, p: this.toys.news, dr: this.drops.log, o: this.chests.news, z: this.cars.news(), y: you.cried, d: this.over ? 1 : null, u: you.slung ? gunCode({ gun: you.slung, off: null }) : '', w: null };
-    if (this.hosting) out.w = { i: this.id, e: this.epoch, t: r(this.now, 100), o: this.over ? this.over.place : 0, s: this.score(), b: this.bots(), G: this.giant ? this.giant.news : 0, x: this.bye ? 1 : 0 };
+    const out = { g: this.id, q: [r(this.now, 100), ...you.pos.map(v => r(v, 50)), r(yaw, 100) % 6283, r(pitch, 100), gunCode(you), you.shots & 63, you.how, r(you.vel[0], 10), r(you.vel[2], 10), car], h: this.hits, c: kitCode(you), tr: this.tricks.log, p: this.toys.news, dr: this.drops.log, o: this.chests.news, z: this.cars.news(), y: you.cried, d: this.over ? 1 : null, sb: this.box ? this.box.news : null, u: you.slung ? gunCode({ gun: you.slung, off: null }) : '', w: null };
+    if (this.hosting) out.w = { i: this.id, e: this.epoch, t: r(this.now, 100), o: this.over ? this.over.place : 0, s: this.score(), b: this.bots(), G: this.giant ? this.giant.news : 0, x: this.bye ? 1 : 0, ...(this.box ? { A: this.box.there } : {}) };
     if (this.bye && this.hosting && ++this.byes > 3) this.hosting = false; // said it often enough
     net.set(out);
   }
@@ -372,7 +373,7 @@ class Match {
     if (back > f.backSeen) { f.backSeen = back; if (!f.alive) { f.trying = null; f.alive = true; f.health = maxHealth(f); f.quiet = 99; f.deadFor = 0; f.lastHit = Math.max(f.lastHit || 0, 0); this.back(f); } }
     else if (out && f.trying) { f.trying = null; this.count(); }
   }
-  back(f) { const n = f.live; f.place(n ? [n.p[0], n.p[1] - .99, n.p[2]] : [0, GLIDE.height * .62, 0], 0); f.air = true; f.landed = false; if (!f.squad) this.say(f.name + ' is back!', 2); }
+  back(f) { const n = f.live; f.place(n ? [n.p[0], n.p[1] - .99, n.p[2]] : [0, GLIDE.height * .62, 0], 0); f.air = !this.box; f.landed = !!this.box; if (!f.squad && !this.box) this.say(f.name + ' is back!', 2); }
 
   /* Can this be news from whoever runs the match? Not if its clock is way off, unless it's yours that stood still. */
   sane(w) { return !!w && w.i === this.id && Number.isInteger(w.e) && w.e >= 0 && w.e < this.epoch + 5 && Number.isFinite(w.t) && typeof w.s === 'string' && typeof w.b === 'string' && (!this.lastNews && !this.hosting || performance.now() - (this.woke || 0) < 5000 || Math.abs(w.t / 100 - this.now) < 8); }
@@ -384,7 +385,7 @@ class Match {
       if (!this.lastNews || best.t !== this.lastNews.t) this.heard = t;
       this.lastNews = best; this.epoch = tidyNum(best.e, 0, 1e4);
       const late = tidyNum(best.t, 0, 4e5) / 100 - this.now; if (Math.abs(late) > 1) this.now += late; else this.now += late * .1;
-      for (const u = new Unpack(typeof best.b === 'string' ? best.b : ''); u.left > 80;) {
+      if (this.box) this.box.seen(best.A); for (const u = new Unpack(typeof best.b === 'string' ? best.b : ''); u.left > 80;) {
         const f = this.fighters[u.get(6)], p = [u.get(14) / 32 - 255, u.get(12) / 20 - 10, u.get(14) / 32 - 255], yaw = u.get(6) / 64 * TAU, target = u.get(7), shots = u.get(6), how = Math.min(8, u.get(4)), v = [u.get(7) / 4 - 16, 0, u.get(7) / 4 - 16], flop = u.get(1), armed = u.get(1), car = how === 8 ? u.get(7) : -1, gun = armed ? u.letters(9) : f && f.live ? f.live.gun : undefined; if (!f || f.isPlayer) continue;
         f.puppet = true; if (f.human) { f.human = false; f.aim = null; } f.live = { p, yaw, pitch: -.3, target: target === 127 ? 99 : target - 1, shots, how, v, gun, car, age: 0 }; if (flop && f.stagger < .6 && f.alive) f.flop(.6);
       }
@@ -398,7 +399,7 @@ class Match {
         if (f.isPlayer) { screenHurt(lost, lost > 2 ? from : null); if (lost > 2) { buzz(60); f.quiet = 0; if (f.double && f.third) f.double.hit(lost, 1, .5, [0, 0, 0]); } } else if (lost > 2 && from !== this.player) f.hit(lost, 1, .5, [0, 0, 0]);
         f.health = hp; if (hp <= 0) this.knockOut(f, from);
       } }
-      if (best.G && this.giant) this.giant.hear(best.G);
+      if (this.box && Array.isArray(best.G) && best.G[0] && (!this.giant || !this.giant.up && this.giant.state === 'gone')) this.giant = new Giant(this); if (best.G && this.giant) this.giant.hear(best.G);
       if (best.o === 1) { const f = this.fighters.find(f => f.peer === boss); this.end(f && f.squad ? 2 : 1); } // they've won
       this.count(); if (best.x) this.heard = -1e9;
     }
