@@ -158,6 +158,59 @@ const BONES = 23;
 /* Pictures drawn over the whole screen */
 const FLAT = 'out vec2 v; void main(){ v = vec2(gl_VertexID == 1 ? 2. : 0., gl_VertexID == 2 ? 2. : 0.); gl_Position = vec4(v * 2. - 1., 0., 1.); }';
 
+/* Things from the workshop (fine.js), up close. Each knows what it's made of (vK, from STUFF), and gets the grain, the scratches and the shine that go with it.
+   uVol is its shade map: how much stuff is near every spot. uFine: is that ready, how close you are, how big one of its dots is, and how big to draw the grain. */
+const GLSL_FINE = `
+in vec3 vW, vN, vC, vP, vO; flat in int vK; uniform vec3 uTint, uVolO, uVolS; uniform vec4 uFine; uniform float uGrain; uniform float uFlash; uniform highp sampler3D uVol;
+/* Tips the light where a pattern goes up and down */
+vec3 bumpy(vec3 n, vec3 p, float h){ vec3 a = dFdx(p), b = dFdy(p), r = cross(b, n), s = cross(n, a); float d = dot(a, r); return normalize(abs(d) * n - sign(d) * (dFdx(h) * r + dFdy(h) * s)); }
+/* What something shiny sees when it looks along r. k: how blurry */
+vec3 around(vec3 r, float k){
+  float y = r.y, e = .03 + k * .55; vec3 c = mix(lin(horizon(r)) * .92, lin(uTop) + uUp * .25, smoothstep(0., .8, y));
+#if LOOK && !LITE
+  c *= mix(.72 + .62 * smoothstep(.44, .6, texture(uNoise, r.xz / (abs(y) + .45) * .09).r), 1., k);
+#endif
+  c = mix(mix((uDown + uSunC * .1) * vec3(.8, .78, .7), lin(horizon(r)) * .7, exp(min(y, 0.) * 3.4)), c, smoothstep(-e, e, y)); return c + uSunC * .5 * smoothstep(.7 - k * .5, .93, y + r.x * .1);
+}
+void main(){
+  vec3 n = normalize(vN), v = vW - uEye, base = vC * uTint; float l = length(v), big = max(vC.r, max(vC.g, vC.b)), near = uFine.y, m; v /= l;
+  if (big > 1.3) { vec3 c = shade(base, n, vW, 0., m); o = vec4(mix(c, vec3(1.), uFlash), max(m, uFlash * .6)); face(n, l); return; }
+  float bend = length(vO), ao = 1., gap = 0.; vec3 on = vO / bend, a = abs(on), g = vP; if (uGrain > 1.5) { a = a.zyx; g = g.zyx; } else if (uGrain > .5) { a = a.xzy; g = g.xzy; } vec2 q = (a.x > a.y && a.x > a.z ? g.zy : a.y > a.z ? g.zx : g.xy) * uFine.w; // grain runs along the longest way
+  if (uFine.x > .5) { vec3 p = (vP - uVolO) * uVolS, e = on * uVolS * uFine.z; float c = texture(uVol, p + e * 1.8).r, d = texture(uVol, p + e * 4.2).g; ao = (1. - .7 * smoothstep(.03, .62, c)) * (1. - .55 * smoothstep(.03, .5, d)); gap = smoothstep(.1, .6, c); }
+  float worn = smoothstep(.955, .8, bend), rough = .3, h = 0., t = 0.; vec3 f0 = vec3(.045), body = base; // edges are where the light turns quickly
+  vec4 big_ = texture(uNoise, vec2(dot(g, vec3(.86, .33, .24)), dot(g, vec3(-.18, .58, .79))) * uFine.w * .9 + .37); // one smooth pattern right through the middle of it, so there's never a seam
+  if (vK == 6) { // metal: brushed lines, smudges, and bright bare edges
+    float line = texture(uNoise, q * vec2(.13, 17.)).g, nick = texture(uNoise, q * vec2(3.3, 4.1)).b, pale = smoothstep(.12, .75, big); rough = mix(.36, .15, pale) + (big_.r - .5) * .07; t = worn * (.3 + .7 * smoothstep(.3, .72, nick)) * near;
+    base *= 1. + ((line - .5) * mix(.36, .1, 1. - min(vC.r, min(vC.g, vC.b)) / big) + (big_.b - .5) * .2) * near; base = mix(base, max(base * 1.55, vec3(.5, .52, .57) * mix(vec3(1.), base / big, .7)), t * .72); h = (line - .5) * .00007; body = base * (mix(.66, .46, pale) + .34 * (1. - min(vC.r, min(vC.g, vC.b)) / big) * pale); f0 = max(lin(base) * 1.15, vec3(.09)); rough = mix(rough, .2, t);
+  } else if (vK == 7) { // wood: rings that wander, long pores, a coat of varnish
+    float wob = texture(uNoise, q * vec2(.42, 1.6)).r, pore = texture(uNoise, q * vec2(.8, 14.)).g, ring = abs(fract(q.y * 34. + wob * 5.2) * 2. - 1.); base *= mix(1., (.7 + .42 * smoothstep(.1, .85, ring)) * (.8 + .42 * pore), near); t = worn * (.35 + .65 * smoothstep(.3, .7, texture(uNoise, q * vec2(2.1, 5.3)).b)) * near; base = mix(base, base * 1.4 + .03, t * .6); h = (pore - .5) * .00022 + ring * .00005; rough = .3 + pore * .16; body = base; f0 = vec3(.05);
+  } else if (vK == 8) { // rubber and moulded plastic: fine pimples, soft shine
+    float dot_ = texture(uNoise, q * 11.).g; h = (dot_ - .5) * .0003; rough = .52; base *= 1. + (dot_ - .5) * .3 * near; t = worn * near; base += t * .07 * smoothstep(.35, .6, big_.g); body = base; f0 = vec3(.04);
+  } else if (vK == 9) { // paint: glossy, a little uneven, chipped at the edges
+    float nick = texture(uNoise, q * vec2(3.3, 4.1)).b; base *= 1. + (big_.r - .5) * .16 * near; t = worn * smoothstep(.42, .66, nick) * near; base = mix(base, base * .62 + .3, t * .42); rough = .2 + t * .3 + (big_.b - .5) * .1; body = base; h = (big_.g - .5) * .00006;
+  } else if (vK == 5) { // cloth and leather
+    vec2 w = q * 420.; float over = sin(w.x) * sin(w.y), thread = texture(uNoise, q * 9.).g; h = over * .00008 * near; base *= 1. + (over * .055 + (thread - .5) * .2) * near; rough = .8; f0 = vec3(.03); body = base; t = worn * near; base += t * .06;
+  } else if (vK == 3) { // salt: a pile of tiny crystals
+    vec2 i = q * 520., c = floor(i); float r = hash(c), glint = step(.93, r) * pow(.5 + .5 * sin(r * 91. + dot(v, vec3(41., 57., 33.))), 18.); h = (texture(uNoise, q * 13.).g - .5) * .0011; base *= 1. + (texture(uNoise, q * 13.).g - .5) * .26 * near; body = base; rough = .6; f0 = vec3(.04 + glint * near * 2.6);
+  } else if (vK == 2) { rough = .12; f0 = vec3(.06); body = base; // eyes and paper: smooth, with nothing on them
+  } else if (vK == 4) { f0 = vec3(.16); rough = .04; body = base * .55; // glass
+  } else { rough = .62; f0 = vec3(.03); base *= 1. + (big_.g - .5) * .12 * near; body = base; }
+#if !LITE
+  if (near > .01) n = bumpy(n, vW, h * near * (1. / uFine.w));
+#endif
+  base = vK == 6 || vK == 4 ? body : base; vec3 c = shade(base * mix(1., ao, .9), n, vW, 0., m), r = reflect(v, n); float up = max(-dot(v, n), 0.), roof = 0.;
+#if LOOK && !LITE
+  if (uIsle > .5) open_(n, vW, roof);
+#endif
+  float s = max(dot(r, uSun), 0.), hot = pow(s, mix(900., 9., sqrt(rough))) * mix(7., .22, sqrt(rough)); if (hot > .004) hot *= sunlit(n, vW);
+  vec3 F = f0 + (max(vec3(1. - rough), f0) - f0) * pow(1. - up, 5.), k = (around(r, rough) * mix(1., .4, roof) * ao + uSunC * hot) * F;
+#if LOOK
+  k += gleam(r, vW) * F * (1. - rough);
+#endif
+  k = pow(clamp(k * 1.12 / (1. + k * .55), 0., 1.), vec3(1. / 2.2)) * uFine.y; c += k * (1. - c); // laid over the top, like a coat of varnish
+  o = vec4(mix(c, vec3(1.), uFlash), max(max(m, uFlash * .6), min(hot * light_(F) * .5, .5) * uFine.y)); face(n, l);
+}`;
+
 /* The programs for one look: { name: [what happens to each corner, what happens to each dot] }. lite: with less work in them, for headsets and slow phones. */
 function shadersFor(key, lite) {
   const L = LOOKS[key].n, edges = LOOKS[key].edges, def = `#define LOOK ${L}\n#define LITE ${lite ? 1 : 0}\n`, wind = L ? GLSL_WIND : '', LIGHT = def + wind + GLSL_LIGHT;
@@ -168,10 +221,11 @@ function shadersFor(key, lite) {
   const P = {
     solid: [wind + `uniform mat4 uVP, uM; in vec3 aP, aN, aC; out vec3 vW, vN, vC;
       void main(){ vec4 w = uM * vec4(aP, 1.); ${sway}vW = w.xyz; vN = mat3(uM) * aN; vC = aC; gl_Position = uVP * w; }`,
-      LIGHT + out + `in vec3 vW, vN, vC; uniform vec3 uTint; uniform float uFlash, uStill, uMetal;
-      void main(){ float m; vec3 n = normalize(vN), c = shade(vC * uTint, n, vW, uStill, m);
-      if (uMetal > .5 && dot(vN, vN) < .5) { vec3 v = normalize(vW - uEye), r = reflect(v, n); float sky = smoothstep(-.25, .75, r.y), rim = pow(1. - max(-dot(v, n), 0.), 3.), sun = pow(max(dot(r, uSun), 0.), 36.); c = c * (.62 + .62 * sky) + vec3(.7, .82, 1.) * rim * (.12 + .3 * sky) + vec3(1., .9, .7) * sun * .55 * max(uSun.y + .2, 0.); }
-      o = vec4(mix(c, vec3(1.), uFlash), max(m, uFlash * .6)); face(n, distance(vW, uEye)); }`],
+      LIGHT + out + `in vec3 vW, vN, vC; uniform vec3 uTint; uniform float uFlash, uStill;
+      void main(){ float m; vec3 n = normalize(vN), c = shade(vC * uTint, n, vW, uStill, m); o = vec4(mix(c, vec3(1.), uFlash), max(m, uFlash * .6)); face(n, distance(vW, uEye)); }`],
+    fine: [`uniform mat4 uVP, uM; in vec3 aP, aN, aC; out vec3 vW, vN, vC, vP, vO; flat out int vK;
+      void main(){ vec4 w = uM * vec4(aP, 1.); float l = length(aN); vK = int(l * 10. + .5); vO = aN / l; vW = w.xyz; vN = mat3(uM) * vO; vC = aC; vC *= 3.; vP = aP; gl_Position = uVP * w; }`,
+      LIGHT + (L ? '' : 'uniform sampler2D uNoise;\n') + out + GLSL_FINE],
     skin: [skin + `uniform mat4 uVP; uniform vec3 uTeam; in vec3 aP, aN, aC; out vec3 vW, vN, vC;
       void main(){ mat4 b = bone(); vec4 w = b * vec4(aP, 1.); w /= w.w; vW = w.xyz; vN = mat3(b) * aN; vC = max(max(abs(aC.r - .5), abs(aC.g - .5)), abs(aC.b - .5)) < .012 ? uTeam : aC; gl_Position = uVP * w; }`,
       LIGHT + out + `in vec3 vW, vN, vC; uniform vec3 uTint, uEdge; uniform float uFlash, uRim;

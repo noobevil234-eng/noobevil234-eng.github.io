@@ -15,17 +15,17 @@ class Player {
   /* Watching yourself from outside? */
   get third() { return !vr.on && app.third; }
   /* Looking down a scope? */
-  get scoped() { return !vr.on && this.aiming && !!this.gun && this.gun.zoom >= 1.9 && this.zoomed > 1.6; }
+  get scoped() { return !vr.on && this.aiming && !!this.gun && this.gun.sights.length > 0 && this.peeped > .55; }
   /* Where you're looking. In the headset that's your real head, turned by the stick. */
   view() {
     const turn = qaxis([0, 1, 0], this.yaw); if (vr.on) return qmul(turn, vr.head.q);
-    return qmul(turn, qmul(qaxis([1, 0, 0], this.pitch - this.recoil.view[0] * DEG * (this.third ? .55 : 1) / this.zoomed), qaxis([0, 0, 1], this.third ? 0 : this.sink * .35)));
+    return qmul(turn, qmul(qaxis([1, 0, 0], this.pitch - this.recoil.view[0] * DEG * (this.third ? .55 : 1) / Math.max(.8, this.zoomed)), qaxis([0, 0, 1], this.third ? 0 : this.sink * .35)));
   }
   eye() { const z = sizeOf(this); return vr.on ? [this.pos[0], this.pos[1] + vr.head.p[1] * z, this.pos[2]] : [this.pos[0], this.pos[1] + mix(1.65, .3, this.sink) * z, this.pos[2]]; }
   aimPoint() { return this.third && this.down > 0 && this.double ? this.double.aimPoint() : [this.pos[0], this.eye()[1] - .35 * sizeOf(this), this.pos[2]]; }
   /* The camera on a normal screen: over your shoulder, or in your head. */
   cam() {
-    const q = this.view(); if (!this.third || this.scoped) return { p: this.eye(), q, far: 0 };
+    const q = this.view(); if (!this.third || this.scoped) { const p = this.eye(), up = this.scoped && this.gun.lift; if (up) { const roof = castWorld(p, [0, 1, 0], up + .15); p[1] += roof ? Math.max(0, roof.t - .15) : up; } return { p, q, far: 0 }; } // a periscope looks from higher up
     const { from, dir } = this.boom(q); return { p: mad(from, dir, this.boomed), q, far: this.boomed };
   }
   get flat() { return !this.alive && this.last === 'squash'; } // squashed: look at it from above, or all you'd see is pillar
@@ -41,7 +41,7 @@ class Player {
     }
     this.floats = false; if (this.pos[1] < SEA - 1 && this.alive && !this.ride) this.splash(match);
     if (grooving(this, match)) { input.moveX = input.moveY = 0; input.jump = input.run = input.fire = false; this.rope = null; }
-    if (this.alive) { tendKit(this, match, dt); this.pressRunes(match); } { const g = this.gun, can = !!g && !g.legend && !vr.on && this.landed && this.down <= 0 && !g.ready && !(this.ride && !this.ride.car); if (!can) input.aim = false; this.aiming = can && input.aim; this.zoomed = mix(this.zoomed, this.aiming ? Math.max(1.3, g.zoom) : 1, 1 - Math.exp(-13 * dt)); }
+    if (this.alive) { tendKit(this, match, dt); this.pressRunes(match); } { const g = this.gun, can = !!g && !g.legend && !vr.on && this.landed && this.down <= 0 && !g.ready && !(this.ride && !this.ride.car); if (!can) input.aim = false; this.aiming = can && input.aim; const ease_ = 1 - Math.exp(-13 * dt), S = this.aiming && g.sights.length > 0; this.peeped = mix(this.peeped || 0, S ? 1 : 0, ease_); this.zoomed = mix(this.zoomed, this.aiming ? S ? g.closeUp : 1.3 : 1, ease_); if (S && this.peeped > .995) this.zoomed = g.closeUp; }
     this.move(dt, match); this.how = this.ride ? (this.ride.whale ? 6 : this.ride.cannon ? 5 : this.ride.car ? 8 : 4) : this.climb || this.heave ? 7 : !this.landed ? (this.rise ? 2 : 1) : this.slide ? 3 : 0;
     if (this.alive) { this.gather(match); this.look4(match); if (vr.on) { vr.grab(this, match, now); vr.punch(this, match, now); vr.hammer(this, match, now); } else if (this.down <= 0) this.pickUp(match); }
     this.holdThings(match, now, dt); this.follow(dt);
@@ -53,7 +53,7 @@ class Player {
 
   /* Walking, jumping, falling, gliding, sliding down snow, and being thrown about. */
   move(dt, match) {
-    if (vr.on) vr.walk(this); else { const k = 1 / this.zoomed ** .85; this.looked = Math.abs(input.lookX) + Math.abs(input.lookY); this.yaw += input.lookX * k * (cursed(this, 'turn') ? -1 : 1); this.pitch = clamp(this.pitch + input.lookY * k, -1.45, this.third ? 1.2 : 1.45); }
+    if (vr.on) vr.walk(this); else { const k = 1 / Math.max(.8, this.zoomed) ** .85; this.looked = Math.abs(input.lookX) + Math.abs(input.lookY); this.yaw += input.lookX * k * (cursed(this, 'turn') ? -1 : 1); this.pitch = clamp(this.pitch + input.lookY * k, -1.45, this.third ? 1.2 : 1.45); }
     input.lookX = input.lookY = 0; if (this.ride) return this.riding(dt, match); if (this.rope && match) this.reel(dt, match);
     if (this.down > 0 && this.third && this.double) { // floppy: you go where your body goes
       const D = this.double, h = D.root, floor = floorAt(h[0], h[2], h[1] + .3); this.pos = [h[0], Math.max(floor, h[1] - .99), h[2]]; this.vel = [0, 0, 0]; this.shove = [0, 0, 0]; this.fallSpeed = Math.min(0, D.v[HIP][1]); this.sprint = 0; this.slide = 0; return;
@@ -266,7 +266,7 @@ class Player {
   /* What's under the crosshair: a point in the world. */
   spot(match, c, fwd) {
     const o = mad(c.p, fwd, c.far * .9), h = castWorld(o, fwd, RANGE); let t = h ? h.t : RANGE;
-    for (const f of targets(match, this)) if (f.alive) { const k = f.cast(o, fwd, t); if (k) t = k.t; }
+    let by = .09; for (const f of targets(match, this)) if (f.alive) { const k = f.cast(o, fwd, t); if (k) { t = k.t; by = 0; } else if (by && !f.big) { const d = sub(f.aimPoint(), o), l = len(d); if (l < t && l > 4) { const off = Math.acos(clamp(dot(d, fwd) / l, -1, 1)); if (off < by) { by = off; t = l; } } } } // aiming just in front of somebody? Then that's how far away you mean
     return mad(o, fwd, Math.max(t, 2.5));
   }
   /* Nothing in your hands? Then they're fists. Each swing is a real one: it only hurts if it gets there. */
@@ -285,16 +285,16 @@ class Player {
   stow() { if (this.stowed) { const [g, o] = this.stowed; this.stowed = null; if (!this.gun) { this.gun = g.holder === this ? g : null; this.off = o && o.holder === this ? o : null; } for (const x of [g, o]) if (x) { x.was = true; x.wasBy = [true, true]; } sound('click', null, 1, .7); return; } if (!this.gun || vr.on) return; this.stowed = [this.gun, this.off]; this.gun = this.off = null; input.aim = false; sound('click', null, .8, .7); }
   shoot(match, now, dt) {
     const guns = this.off ? [this.gun, this.off] : [this.gun], held = input.fire || this.forced; if (input.reload) for (const g of guns) g.reload(now); input.reload = false;
-    let fwd, to; if (!vr.on) { const c = this.cam(); fwd = qrot(c.q, [0, 0, 1]); if (input.touch) fwd = this.assist(match, c.p, fwd, dt); to = this.spot(match, c, fwd); }
+    let fwd, to; if (!vr.on) { const c = this.cam(); fwd = qrot(c.q, [0, 0, 1]); const help = input.touch ? this.assist(match, c.p, fwd, dt) : null; to = help || this.spot(match, c, fwd); if (help) fwd = norm(sub(help, c.p)); }
     guns.forEach((g, n) => {
-      if (g.holder !== this) return; g.peek(); // (a big gun can knock itself out of your hands)
+      if (g.holder !== this) return; // (a big gun can knock itself out of your hands)
       for (const h of vr.on ? (g.pair ? [0, 1] : [n ? 1 - vr.gunHand : vr.gunHand]) : [n || (g.pair && g.turn) ? 0 : 1]) {
         const at = g.pair && !h && g.other ? g.other : g, from = g.muzzle(at), dir = vr.on ? qrot(at.rot, [0, 0, 1]) : g.nose === 'periscope' && !this.scoped ? fwd : norm(sub(to, from)), each = vr.on && g.pair;
         if (each) g.was = g.wasBy[h]; const way = dir, shot = g.trigger(vr.on ? (vr.pads[h].trigger > .5 && !vr.taken(h) && !vr.pads[h].hush) || !!this.forced : held, from, way, this.landed && this.fallSpeed === 0 ? 0 : 1, this, match, now); if (each) g.wasBy[h] = g.was; if (!shot) continue;
-        this.shots++; g.turn = !g.turn; const k = g.kick, side = h ? 1 : -1, float = (g.belly === 'balloon' ? .35 : 1) * (has(this, 'steady') ? .3 : 1) * (g.loose(this) ? 1.55 : 1) * (this.aiming ? .8 : 1) * (g.way === 'both' ? 1.6 : 1), steady = (vr.on && vr.braced ? .45 : 1) * float;
-        (n || (g.pair && !h) ? this.recoil2 : this.recoil).shot(k, steady); this.shove = mad(this.shove, norm(flat(dir)), -k.push * float * (vr.on ? .5 : 1)); if (n || (g.pair && !h)) this.recoil.view[1] += k.view * 13 / .546 * float;
+        this.shots++; g.turn = !g.turn; const k = g.kick, side = h ? 1 : -1, float = (g.belly === 'balloon' ? .35 : 1) * (has(this, 'steady') ? .3 : 1) * (g.loose(this) ? 1.55 : 1) * (this.aiming ? .8 : 1) * (g.way === 'both' ? 1.6 : 1) * (g.end_.kick || 1), rise = g.end_.rise || 1, steady = (vr.on && vr.braced ? .45 : 1) * float;
+        (n || (g.pair && !h) ? this.recoil2 : this.recoil).shot(k, steady, rise, rise * (g.end_.kick || 1)); this.shove = mad(this.shove, norm(flat(dir)), -k.push * float * (vr.on ? .5 : 1)); if (n || (g.pair && !h)) this.recoil.view[1] += k.view * 13 / .546 * float * rise;
         if (this.third && this.double) this.double.kickback(dir, h, g); else this.body.kick(k.body * float * (vr.on && vr.braced ? .75 : 1), side);
-        if (!vr.on) { this.pitch = Math.max(-1.45, this.pitch - k.climb * DEG * float); this.yaw += (Math.random() - .42) * k.climb * DEG * .8 * float; }
+        if (!vr.on) { this.pitch = Math.max(-1.45, this.pitch - k.climb * DEG * float * rise); this.yaw += (Math.random() - .42) * k.climb * DEG * .8 * float; }
         this.launchBy(g, dir, float, match); if (g.legend === 'swing' && (n || (g.pair && !h)) && this.double) this.double.swing2 = now; fumble(this, match, .07);
         if (g.topples && g.holder === this && !this.ride && Math.random() < g.topples * (has(this, 'steady') ? .2 : 1)) this.flop(.7, add(mul(dir, -80), [0, 40, 0]));
         buzz(k.body > 1 ? 40 : g.auto ? 9 : 18, k.buzz);
@@ -322,17 +322,17 @@ class Player {
 
   /* Thumbs are clumsy, so on a phone the view leans gently toward a bot that's nearly in the middle. */
   assist(match, eye, fwd, dt) {
-    let best = .11 / this.zoomed ** .7, goal = null;
+    let best = .11 / Math.max(.6, this.zoomed) ** .7, goal = null, who = null;
     for (const f of foes(match, this.squad)) {
       if (!f.alive) continue;
       const to = sub(f.aimPoint(), eye), d = len(to), dir = mul(to, 1 / d), off = Math.acos(clamp(dot(dir, fwd), -1, 1));
-      if (d < 60 && off < best && !castWorld(eye, dir, d)) { best = off; goal = dir; }
+      if (d < 60 && off < best && !castWorld(eye, dir, d)) { best = off; goal = dir; who = f; }
     }
-    if (!goal) return fwd;
+    if (!goal) return null;
     const pull = (input.fire ? 5.5 : 1.6) * dt;
     this.yaw += clamp(angleDelta(this.yaw, Math.atan2(goal[0], goal[2])), -.06, .06) * pull;
     this.pitch += clamp(-Math.asin(goal[1]) - this.pitch, -.06, .06) * pull;
-    return best < .035 ? norm(mix3(fwd, goal, .75)) : fwd;
+    if (best >= .035) return null; const at = leadOn(this.gun, eye, who); return mix3(mad(eye, fwd, len(sub(at, eye))), at, .75); // the exact spot, a little ahead of anybody who's running
   }
 
   cast(o, d, max) {

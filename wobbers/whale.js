@@ -5,15 +5,15 @@ const WHALE = { speed: 17, deck: 5.75, from: 172, ends: 20.5, circle: 236, spots
 PAINT.whale = [.25, .47, .82]; PAINT.whaleDark = [.17, .34, .66]; PAINT.belly = [.93, .94, .97]; PAINT.bellyLine = [.76, .81, .91]; PAINT.saddle = [.86, .2, .24]; PAINT.eyeWhite = [1, 1, 1]; PAINT.pupil = [.05, .05, .07]; PAINT.cheek = [.98, .56, .66];
 
 /* A smooth tube through a list of rings: [z, y, how wide, how tall]. paint(angle, z) gives the colour of each patch; angle 0 is the top. */
-function loft(g, rings, sides, paint) {
+function loft(g, rings, sides, paint) { if (g.fine && !g.rough) sides = Math.round(sides * 1.6); else if (g.rough > 1) sides = Math.round(sides * .6);
   const last = rings.length - 1, P = rings.map(([z, y, w, h]) => Array.from({ length: sides + 1 }, (_, k) => { const a = k / sides * TAU; return [Math.sin(a) * w, y + Math.cos(a) * h, z]; }));
   const N = P.map((ring, r) => ring.map((p, k) => { const n = cross(sub(ring[(k + 1) % sides], ring[(k + sides - 1) % sides]), sub(P[Math.min(r + 1, last)][k], P[Math.max(r - 1, 0)][k])), l = len(n); return l > 1e-6 ? mul(n, 1 / l) : [0, 0, r ? 1 : -1]; }));
-  for (let r = 0; r < last; r++) for (let k = 0; k < sides; k++) { const c = paint((k + .5) / sides * 360, (rings[r][0] + rings[r + 1][0]) / 2), id = [[r, k], [r + 1, k], [r + 1, k + 1], [r, k + 1]].map(([i, j]) => g.vert(P[i][j], N[i][j], c)); g.quad(...id); }
+  for (let r = 0; r < last; r++) for (let k = 0; k < sides; k++) { const c_ = paint((k + .5) / sides * 360, (rings[r][0] + rings[r + 1][0]) / 2), c = g.tone ? g.tone(c_) : c_, id = [[r, k], [r + 1, k], [r + 1, k + 1], [r, k + 1]].map(([i, j]) => g.vert(P[i][j], N[i][j], c)); g.quad(...id); }
 }
-const WHALE_RINGS = [[-18, 1.5, 0, 0], [-17.6, 1.5, .5, .35], [-15.5, 1.25, 1.15, .85], [-12.5, .8, 2.2, 1.75], [-9, .35, 3.45, 3], [-5, .05, 4.7, 4.35], [0, 0, 5.7, 5.35], [4.5, 0, 6.05, 5.6], [8.5, -.05, 5.85, 5.3], [11.6, -.2, 5.1, 4.6], [14, -.4, 3.8, 3.4], [15.6, -.55, 2.2, 2], [16.35, -.6, .9, .8], [16.6, -.6, 0, 0]];
+const WHALE_RINGS = bend([[-18, 1.5, 0, 0], [-17.6, 1.5, .5, .35], [-15.5, 1.25, 1.15, .85], [-12.5, .8, 2.2, 1.75], [-9, .35, 3.45, 3], [-5, .05, 4.7, 4.35], [0, 0, 5.7, 5.35], [4.5, 0, 6.05, 5.6], [8.5, -.05, 5.85, 5.3], [11.6, -.2, 5.1, 4.6], [14, -.4, 3.8, 3.4], [15.6, -.55, 2.2, 2], [16.35, -.6, .9, .8], [16.6, -.6, 0, 0]], 3).map(([z, y, w, h]) => [z, y, Math.max(0, w), Math.max(0, h)]);
 const EYE_ON = s => [s * 3.7, 2.5, 12.9], EYE_ROLL = 1.02; // the middle of each eye, and how far out the pupil sits
-function whaleArt() {
-  const body = new Geo(), Q = qeuler(0, 0, 0), S = (kind, p, s, col, e = [0, 0, 0]) => body.shape(kind, p, qeuler(...e), s, PAINT[col]), at = z => { let k = 1; while (k < WHALE_RINGS.length - 1 && WHALE_RINGS[k][0] < z) k++; const a = WHALE_RINGS[k - 1], b = WHALE_RINGS[k], u = invLerp(a[0], b[0], z); return a.map((v, i) => mix(v, b[i], u)); };
+function whaleArt(rough = 0) {
+  const body = new FineGeo(rough, 14), Q = qeuler(0, 0, 0), S = (kind, p, s, col, e = [0, 0, 0]) => body.shape(kind, p, qeuler(...e), s, PAINT[col]), at = z => { let k = 1; while (k < WHALE_RINGS.length - 1 && WHALE_RINGS[k][0] < z) k++; const a = WHALE_RINGS[k - 1], b = WHALE_RINGS[k], u = invLerp(a[0], b[0], z); return a.map((v, i) => mix(v, b[i], u)); };
   loft(body, WHALE_RINGS, 30, (a, z) => { const low = Math.min(Math.abs(a - 180), 180); return low < 60 && z > -11 ? (Math.floor(a / 12) % 2 ? PAINT.belly : PAINT.bellyLine) : low < 72 ? PAINT.whaleDark : PAINT.whale; });
   // saddle: striped cloth over the back, with a wooden deck, rails, lanterns and flags
   { const cloth = [-8.2, -5.5, -2.7, 0, 2.7, 5.4]; loft(body, cloth.flatMap((z, k) => { const [, y, w, h] = at(z); return [[z, y, w + .1, h + .1]]; }), 30, a => { const low = Math.min(Math.abs(a - 180), 180); return low < 72 ? PAINT.whaleDark : Math.floor(a / 12) % 2 ? PAINT.saddle : PAINT.cream; }); }
@@ -30,9 +30,9 @@ function whaleArt() {
   // captain's hat, tipped over one eye
   { const c = [.7, 5.05, 9.7], q = qeuler(12, 0, -12), H = (kind, p, s, col, e = [0, 0, 0]) => body.shape(kind, add(c, qrot(q, p)), qmul(q, qeuler(...e)), s, PAINT[col]); H('cyl', [0, .3, 0], [3.7, .9, 3.7], 'ink'); H('cyl', [0, .95, -.05], [4.6, .7, 4.6], 'white'); H('ball', [0, 1.25, -.1], [4.4, .9, 4.4], 'white'); H('cyl', [0, .1, 1.35], [3.3, .18, 2.7], 'black'); H('cyl', [0, .62, 0], [3.8, .18, 3.8], 'gold'); H('ball', [0, .75, 1.9], [.95, .95, .3], 'gold'); }
   S('cyl', [0, 5.38, 7.4], [1.1, .3, 1.1], 'whaleDark'); S('cyl', [0, 5.5, 7.4], [.7, .12, .7], 'ink'); // the blowhole
-  const tail = new Geo(), fin = [-1, 1].map(s => { const g = new Geo(); g.shape('ball', [s * 3.3, 0, -.6], qeuler(0, s * -18, s * -6), [7.4, .55, 3], PAINT.whale); g.shape('ball', [s * 3.4, -.13, -.6], qeuler(0, s * -18, s * -6), [6.9, .5, 2.7], PAINT.bellyLine); return g; });
+  const tail = new FineGeo(rough, 14), fin = [-1, 1].map(s => { const g = new FineGeo(rough, 14); g.shape('ball', [s * 3.3, 0, -.6], qeuler(0, s * -18, s * -6), [7.4, .55, 3], PAINT.whale); g.shape('ball', [s * 3.4, -.13, -.6], qeuler(0, s * -18, s * -6), [6.9, .5, 2.7], PAINT.bellyLine); return g; });
   for (const s of [-1, 1]) { tail.shape('ball', [s * 2.7, 0, -1.9], qeuler(0, s * 32, s * 7), [6.6, .6, 3], PAINT.whale); tail.shape('ball', [s * 2.7, -.12, -1.9], qeuler(0, s * 32, s * 7), [6.1, .55, 2.6], PAINT.whaleDark); } tail.shape('ball', [0, 0, -.5], Q, [1.7, .9, 2.8], PAINT.whale);
-  const eye = new Geo(); eye.shape('ball', [0, 0, 0], Q, [1.75, 1.75, .9], PAINT.pupil); eye.shape('ball', [.28, .34, .3], Q, [.5, .5, .4], PAINT.eyeWhite); return { body, tail, finL: fin[0], finR: fin[1], eye };
+  const eye = new FineGeo(rough, 14); eye.shape('ball', [0, 0, 0], Q, [1.75, 1.75, .9], PAINT.pupil); eye.shape('ball', [.28, .34, .3], Q, [.5, .5, .4], PAINT.eyeWhite); return { body, tail, finL: fin[0], finR: fin[1], eye };
 }
 
 /* The whale's whole flight is worked out from the match's seed, so everyone sees it in the same place. */

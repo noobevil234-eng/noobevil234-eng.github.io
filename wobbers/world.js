@@ -173,7 +173,7 @@ const pads = [];      // glowing launch pads and bouncy ones: { p, r, up: how hi
 const cannons = [];   // { p, yaw }
 const zips = [];      // cables to ride: { a, b }
 const belts = [];     // conveyor belts: { p, yaw, w, l, speed }
-const movers = [], leaves = [];
+const movers = [], leaves = [], scenery = []; // scenery: things with a careful version for up close (scenery.js)
 let rng, base, group = '', panel = null;
 const R = (a = 0, b = 1) => a + (b - a) * rng.next();
 const pickOne = list => list[rng.int(list.length)];
@@ -182,6 +182,8 @@ const pickOne = list => list[rng.int(list.length)];
 const setFrame = (x, z, yaw = 0, y) => { base = { p: [x, y === undefined ? height(x, z) : y, z], yaw, q: qeuler(0, yaw, 0) }; };
 const at = (x, y, z) => add(base.p, qrot(base.q, [x, y, z]));
 const piece = (kind, p, s, col, o = {}) => { const e = o.e || [0, o.yaw || 0, 0], q = { kind, col, p: at(...p), e: [e[0], (e[1] + base.yaw) % 360, e[2]], s, solid: o.solid !== false, group }; (panel ? panel.parts : pieces).push(q); return q; };
+/* Everything placed inside "make" is only how it looks from far away (it still stops you). Up close there's a better one. */
+const careful = (kind, x, z, o, make) => { const from = pieces.length; scenery.push({ kind, p: at(x, 0, z), q: base.q, k: 1, ...o }); make(); for (let k = from; k < pieces.length; k++) pieces[k].plain = kind === 'container' ? 'c' : 'f'; };
 /* y is the bottom of the shape */
 const box = (x, y, z, w, h, d, col, o) => piece('box', [x, y + h / 2, z], [w, h, d], col, o);
 const cyl = (x, y, z, r, h, col, o) => piece('cyl', [x, y + h / 2, z], [r * 2, h, r * 2], col, o);
@@ -236,19 +238,19 @@ function road(line) {
 }
 
 /* ---------------- trees and bits ---------------- */
-function tree(x, z, k = R(.85, 1.3)) { const y = height(x, z); setFrame(x, z, R(0, 360)); cyl(0, -.4, 0, .2 * k, 2.6 * k, 'wood'); ball(0, 3.2 * k, 0, 2.9 * k, 2.7 * k, 2.9 * k, 'leaves', soft); ball(.8 * k, 2.6 * k, .3 * k, 1.9 * k, 1.6 * k, 1.9 * k, 'lime', soft); leaves.push({ p: [x, y + 3.2 * k, z], r: 1.7 * k }); }
-function pine(x, z, k = R(.8, 1.5)) { setFrame(x, z, R(0, 360)); cyl(0, -.6, 0, .17 * k, 2 * k, 'dark'); cone(0, 1 * k, 0, 1.45 * k, 2.4 * k, 'pine'); cone(0, 2.4 * k, 0, 1.1 * k, 2.1 * k, 'pine'); cone(0, 3.7 * k, 0, .72 * k, 1.7 * k, 'pine'); cone(0, 4.65 * k, 0, .4 * k, .8 * k, 'snow'); cone(0, 3.35 * k, 0, .66 * k, .75 * k, 'snow'); }
-function palm(x, z) { setFrame(x, z, R(0, 360)); const k = R(.9, 1.25); cyl(0, -.4, 0, .15, 3.9 * k, 'plank'); for (let a = 0; a < 6; a++) { const r = a * 60 * DEG; piece('box', [Math.sin(r) * .95, 3.45 * k, Math.cos(r) * .95], [.5, .06, 2.1], a % 2 ? 'leaves' : 'lime', { e: [18, a * 60, 0], solid: false }); } ball(.15, 3.35 * k, .1, .3, .3, .3, 'syrup', soft); }
-function rock(x, z, k = R(.8, 1.5), col = 'stone') { setFrame(x, z, R(0, 360)); ball(0, .25 * k, 0, 2.3 * k, 1.5 * k, 1.8 * k, col); }
-function cactus(x, z, k = R(.8, 1.3)) { setFrame(x, z, R(0, 360)); cyl(0, -.3, 0, .2 * k, 2.6 * k, 'cactus'); ball(0, 2.3 * k, 0, .4 * k, .4 * k, .4 * k, 'cactus', soft); for (const s of [-1, 1]) { box(s * .35 * k, (s > 0 ? 1.1 : .8) * k, 0, .5 * k, .2 * k, .2 * k, 'cactus', soft); cyl(s * .55 * k, (s > 0 ? 1.1 : .8) * k, 0, .12 * k, .9 * k, 'cactus', soft); } }
-function crate(x, z, armed) { setFrame(x, z, R(0, 360)); box(0, 0, 0, 1.2, 1.1, 1.2, 'wood'); box(0, .45, 0, 1.24, .16, 1.24, 'plank', soft); if (armed) loot(0, 1.12, 0, 1); }
+function tree(x, z, k = R(.85, 1.3)) { const y = height(x, z); setFrame(x, z, R(0, 360)); careful('tree', 0, 0, { k }, () => { cyl(0, -.4, 0, .2 * k, 2.6 * k, 'wood'); ball(0, 3.2 * k, 0, 2.9 * k, 2.7 * k, 2.9 * k, 'leaves', soft); ball(.8 * k, 2.6 * k, .3 * k, 1.9 * k, 1.6 * k, 1.9 * k, 'lime', soft); }); leaves.push({ p: [x, y + 3.2 * k, z], r: 1.7 * k }); }
+function pine(x, z, k = R(.8, 1.5)) { setFrame(x, z, R(0, 360)); careful('pine', 0, 0, { k }, () => { cyl(0, -.6, 0, .17 * k, 2 * k, 'dark'); cone(0, 1 * k, 0, 1.45 * k, 2.4 * k, 'pine'); cone(0, 2.4 * k, 0, 1.1 * k, 2.1 * k, 'pine'); cone(0, 3.7 * k, 0, .72 * k, 1.7 * k, 'pine'); cone(0, 4.65 * k, 0, .4 * k, .8 * k, 'snow'); cone(0, 3.35 * k, 0, .66 * k, .75 * k, 'snow'); }); }
+function palm(x, z) { setFrame(x, z, R(0, 360)); const k = R(.9, 1.25); careful('palm', 0, 0, { k }, () => { cyl(0, -.4, 0, .15, 3.9 * k, 'plank'); for (let a = 0; a < 6; a++) { const r = a * 60 * DEG; piece('box', [Math.sin(r) * .95, 3.45 * k, Math.cos(r) * .95], [.5, .06, 2.1], a % 2 ? 'leaves' : 'lime', { e: [18, a * 60, 0], solid: false }); } ball(.15, 3.35 * k, .1, .3, .3, .3, 'syrup', soft); }); }
+function rock(x, z, k = R(.8, 1.5), col = 'stone') { setFrame(x, z, R(0, 360)); careful('rock', 0, 0, { k, look: col === 'red' ? 'red' : inNorth(x, z) ? 'snow' : Math.hypot(x, z) < 140 && height(x, z) > 1.5 ? 'moss' : '' }, () => ball(0, .25 * k, 0, 2.3 * k, 1.5 * k, 1.8 * k, col)); }
+function cactus(x, z, k = R(.8, 1.3)) { setFrame(x, z, R(0, 360)); careful('cactus', 0, 0, { k }, () => { cyl(0, -.3, 0, .2 * k, 2.6 * k, 'cactus'); ball(0, 2.3 * k, 0, .4 * k, .4 * k, .4 * k, 'cactus', soft); for (const s of [-1, 1]) { box(s * .35 * k, (s > 0 ? 1.1 : .8) * k, 0, .5 * k, .2 * k, .2 * k, 'cactus', soft); cyl(s * .55 * k, (s > 0 ? 1.1 : .8) * k, 0, .12 * k, .9 * k, 'cactus', soft); } }); }
+function crate(x, z, armed) { setFrame(x, z, R(0, 360)); careful('crate', 0, 0, {}, () => { box(0, 0, 0, 1.2, 1.1, 1.2, 'wood'); box(0, .45, 0, 1.24, .16, 1.24, 'plank', soft); }); if (armed) loot(0, 1.12, 0, 1); }
 function fence(x0, z0, x1, z1, col = 'white', per = 2.6) { // inside the current frame. Each length comes away on its own.
   const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(x1 - x0, z1 - z0) / DEG, n = Math.max(1, Math.round(l / per)), y = (t) => { const p = at(mix(x0, x1, t), 0, mix(z0, z1, t)); return height(p[0], p[2]) - base.p[1]; };
   for (let k = 0; k < n; k++) { const t = (k + .5) / n, px = mix(x0, x1, t), pz = mix(z0, z1, t), Y = y(t), on = at(px, 0, pz); if (ROADS.some(r => toLine(on[0], on[2], r) < 4.6)) continue; loose('fence', 26, () => { box(px, Y - .1, pz, .1, 1.15, l / n - .02, col, { yaw, solid: true }).ghost = true; for (const h of [.3, .75]) box(px, Y + h, pz, .06, .16, l / n, col, { yaw, solid: false }); for (let q = -1; q <= 1; q++) { const o = qrot(qeuler(0, yaw, 0), [0, 0, q * l / n / 3]); box(px + o[0], Y - .1, pz + o[2], .1, 1.2, .16, col, { yaw, solid: false }); } }); }
 }
-function car(x, z, yaw, col) { const f = base, a = at(x, 0, z); setFrame(a[0], a[2], f.yaw + yaw); box(0, .35, 0, 1.8, .6, 4, col); box(0, .95, -.2, 1.6, .6, 2.1, 'glass'); box(0, 1.5, -.2, 1.5, .08, 1.9, col, soft); for (const [i, j] of [[-.85, -1.25], [.85, -1.25], [-.85, 1.25], [.85, 1.25]]) piece('cyl', [i, .36, j], [.72, .28, .72], 'ink', { e: [0, 0, 90], solid: false }); box(0, .5, 2.02, 1.5, .18, .06, 'lemon', soft); base = f; }
-function lamp(x, z) { cyl(x, -.3, z, .07, 4, 'steel'); ball(x, 3.85, z, .5, .5, .5, 'glowWarm', soft); }
-function bench(x, z, yaw) { box(x, .38, z, 1.8, .12, .5, 'plank', { yaw }); box(x, 0, z, 1.4, .38, .3, 'steel', { yaw, solid: false }); }
+function car(x, z, yaw, col) { const f = base, a = at(x, 0, z); setFrame(a[0], a[2], f.yaw + yaw); careful('car', 0, 0, { col }, () => { box(0, .35, 0, 1.8, .6, 4, col); box(0, .95, -.2, 1.6, .6, 2.1, 'glass'); box(0, 1.5, -.2, 1.5, .08, 1.9, col, soft); for (const [i, j] of [[-.85, -1.25], [.85, -1.25], [-.85, 1.25], [.85, 1.25]]) piece('cyl', [i, .36, j], [.72, .28, .72], 'ink', { e: [0, 0, 90], solid: false }); box(0, .5, 2.02, 1.5, .18, .06, 'lemon', soft); }); base = f; }
+function lamp(x, z) { careful('lamp', x, z, {}, () => { cyl(x, -.3, z, .07, 4, 'steel'); ball(x, 3.85, z, .5, .5, .5, 'glowWarm', soft); }); }
+function bench(x, z, yaw) { careful('bench', x, z, { q: qmul(base.q, qeuler(0, yaw || 0, 0)) }, () => { box(x, .38, z, 1.8, .12, .5, 'plank', { yaw }); box(x, 0, z, 1.4, .38, .3, 'steel', { yaw, solid: false }); }); }
 function ruin(x, z, yaw, n = 5) { setFrame(x, z, yaw); for (let k = 0; k < n; k++) { const a = k / n * TAU, r = 3.6, h = [3.2, 1.4, 2.4, .9, 2.8][k % 5]; cyl(Math.cos(a) * r, -.4, Math.sin(a) * r, .42, h + .4, 'marble'); if (h > 2) cyl(Math.cos(a) * r, h, Math.sin(a) * r, .58, .25, 'marbleDark', soft); } box(0, -.4, 0, 4.4, .5, 4.4, 'marbleDark'); box(-3.4, -.4, -2.4, 2.4, 1.5, .5, 'marble', { yaw: 20 }); loot(0, .12, 0, 3); }
 /* Chunky block letters, for signs you can read from far away. */
 const FONT = { A: '010 101 111 101 101', C: '011 100 100 100 011', D: '110 101 101 101 110', E: '111 100 110 100 111', F: '111 100 110 100 100', G: '0111 1000 1011 1001 0111', I: '111 010 010 010 111', K: '101 101 110 101 101', L: '100 100 100 100 111', N: '1001 1101 1011 1001 1001', O: '111 101 101 101 111', P: '110 101 110 100 100', R: '110 101 110 101 101', S: '011 100 010 001 110', T: '111 010 010 010 010', W: '10001 10001 10101 11011 10001', X: '101 101 010 101 101', Y: '101 101 010 010 010' };
@@ -301,8 +303,8 @@ function plankBridge(a, b, y) {
 function container(x, y, z, yaw, col, open, neon) {
   const f = base, p = at(x, y, z); setFrame(p[0], p[2], f.yaw + yaw, p[1]); const L_ = 7, W = 2.5, H = 2.6;
   if (open) { box(0, 0, 0, W, .12, L_, 'steel'); box(0, H - .1, 0, W, .1, L_, col); for (const s of [-1, 1]) box(s * (W / 2 - .05), .12, 0, .1, H - .22, L_, col); box(0, .12, L_ / 2 - .05, W, H - .22, .1, col); for (const s of [-1, 1]) box(s * (W / 2 - .13), H - .3, 0, .05, .08, L_ - .4, neon || 'neonBlue', soft); loot(0, .14, .6, 3); }
-  else { box(0, 0, 0, W, H, L_, col); box(0, .12, -L_ / 2 - .03, W - .3, H - .3, .06, 'steel', soft); for (const s of [-.5, .5]) box(s, .1, -L_ / 2 - .07, .07, H - .2, .05, 'white', soft); }
-  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) box(s * (W / 2 + .02), .2, (k - 1.5) * 1.6, .05, H - .4, .7, col, soft); if (neon) for (const s of [-1, 1]) box(s * (W / 2 + .02), H - .12, 0, .08, .1, L_, neon, soft); base = f;
+  else box(0, 0, 0, W, H, L_, col);
+  careful('container', 0, 0, { col, open: !!open }, () => { if (!open) { box(0, .12, -L_ / 2 - .03, W - .3, H - .3, .06, 'steel', soft); for (const s of [-.5, .5]) box(s, .1, -L_ / 2 - .07, .07, H - .2, .05, 'white', soft); } for (const s of [-1, 1]) for (let k = 0; k < 4; k++) box(s * (W / 2 + .02), .2, (k - 1.5) * 1.6, .05, H - .4, .7, col, soft); }); if (neon) for (const s of [-1, 1]) box(s * (W / 2 + .02), H - .12, 0, .08, .1, L_, neon, soft); base = f;
 }
 
 /* ---------------- the five places ---------------- */
@@ -513,13 +515,14 @@ function planWorld() {
 const LEAFY = new Set(['leaves', 'lime', 'pine']);
 function buildWorld() {
   if (!pieces.length) planWorld();
-  const blocks = new Map(), block = (x, z, soil) => { const k = (soil ? 'g' : 'p') + Math.floor(x / 42) + ',' + Math.floor(z / 42); if (!blocks.has(k)) blocks.set(k, Object.assign(new Geo(), { soil })); return blocks.get(k); };
+  const blocks = new Map(), block = (x, z, soil, far) => { const k = (soil ? 'g' : far || 'p') + Math.floor(x / 42) + ',' + Math.floor(z / 42); if (!blocks.has(k)) blocks.set(k, Object.assign(new Geo(), { soil, hard: far === 'c' })); return blocks.get(k); };
   for (const g of grounds) for (let j = 0; j < g.n - 1; j++) for (let i = 0; i < g.n - 1; i++) {
     const X = g.x + i * g.cell, Z = g.z + j * g.cell, H = (a, b) => g.h[(j + b) * g.n + i + a]; if (Math.max(H(0, 0), H(1, 0), H(0, 1), H(1, 1)) < -4.5) continue;
     const b = block(X + .1, Z + .1, true), P = (a, c) => [X + a * g.cell, H(a, c), Z + c * g.cell], t = (j * (g.n - 1) + i) * 2; b.face([P(0, 0), P(0, 1), P(1, 1)], SHADES[g.t[t]]); b.face([P(0, 0), P(1, 1), P(1, 0)], SHADES[g.t[t + 1]]);
   }
   for (const q of quads) drape(q, p => block(p[0][0], p[0][2], true).face(p, PAINT[q.c]));
-  for (const p of pieces) if (!p.ghost) { const g = block(p.p[0], p.p[2]), from = g.count; g.shape(p.kind, p.p, qeuler(...p.e), p.s, PAINT[p.col]); if (LEAFY.has(p.col) && !p.solid) for (let k = from; k < g.count; k++) for (let a = 3; a < 6; a++) g.v[k * 9 + a] *= 1.5; } // a longer normal tells the shaders that it sways in the wind
+  for (const s of scenery) { const g = block(s.p[0], s.p[2], false, s.kind === 'container' ? 'c' : 'f'); (g.careful = g.careful || []).push(s); } // trees and such are kept apart, because up close they get swapped for better ones
+  for (const p of pieces) if (!p.ghost) { const g = block(p.p[0], p.p[2], false, p.plain), from = g.count; g.shape(p.kind, p.p, qeuler(...p.e), p.s, PAINT[p.col]); if (LEAFY.has(p.col) && !p.solid) for (let k = from; k < g.count; k++) for (let a = 3; a < 6; a++) g.v[k * 9 + a] *= 1.5; } // a longer normal tells the shaders that it sways in the wind
   return [...blocks.values()];
 }
 /* The area you're standing in. */

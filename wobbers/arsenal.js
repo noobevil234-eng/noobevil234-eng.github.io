@@ -49,29 +49,48 @@ const GUN_ART = {
 };
 const DUCK_ART = [['ball', [0, .045, 0], [.1, .085, .13], 'duck'], ['ball', [0, .1, .035], [.075, .072, .075], 'duck'], ['ball', [0, .092, .08], [.04, .018, .04], 'beak'], ['cone', [0, .07, -.07], [.05, .05, .04], 'duck', [-40, 0, 0]], ...[-1, 1].flatMap(s => [['ball', [s * .022, .115, .064], [.02, .022, .014], 'eyeWhite'], ['ball', [s * .023, .114, .07], [.011, .012, .01], 'pupil'], ['ball', [s * .048, .05, -.005], [.02, .045, .08], 'mustard']])];
 /* Things that snap onto a gun's rails. nose: on the end of the barrel. top: scopes, and you can stack three. belly: underneath. art is built round the spot where it sits. */
+/* fov: how wide you see through a sight, in degrees. zoom: the same thing for a headset, where the lens itself is the picture. lift: how far up it looks from.
+   On a barrel, long: how much further out bullets start. The rest are what it does to every shot: spread, kick (all of the recoil), rise (just the upwards part), rate, hurt and speed. 1 is the same as before. */
 const PARTS_LIST = {
-  periscope: { on: 'nose', name: 'Periscope barrel', tip: 'Shoots round corners', art: s => [['ball', [0, 0, .02], [.05, .05, .05], 'orange'], ['cyl', [s * .29, 0, .02], [.036, .58, .036], 'steel', [0, 0, 90]], ['ball', [s * .58, 0, .02], [.056, .056, .056], 'orange'], ['cyl', [s * .58, 0, .1], [.04, .16, .04], 'steel', [90, 0, 0]], ['cyl', [s * .58, 0, .185], [.052, .03, .052], 'orange', [90, 0, 0]]] },
-  rubber: { on: 'nose', name: 'Rubber bullets', tip: 'Shots bounce off walls', art: () => [['cyl', [0, 0, -.03], [.055, .07, .055], 'pink', [90, 0, 0]], ['ball', [0, 0, .02], [.075, .075, .075], 'pink'], ['cyl', [0, 0, .06], [.03, .03, .03], 'white', [90, 0, 0]]] },
-  long: { on: 'nose', name: 'Long barrel', tip: 'Hits harder and straighter', long: .34, art: () => [['cyl', [0, 0, .15], [.034, .38, .034], 'steel', [90, 0, 0]], ['cyl', [0, 0, .33], [.05, .05, .05], 'gold', [90, 0, 0]], ['cyl', [0, 0, -.02], [.05, .05, .05], 'gold', [90, 0, 0]]] },
-  silencer: { on: 'nose', name: 'Silencer', tip: 'Nobody hears you', long: .2, art: () => [['cyl', [0, 0, .09], [.062, .22, .062], 'ink', [90, 0, 0]], ...[.03, .09, .15].map(z => ['cyl', [0, 0, z], [.067, .02, .067], 'steel', [90, 0, 0]])] },
-  splitter: { on: 'nose', name: 'Duckbill', tip: 'Three bullets side by side', long: .1, art: () => [['ball', [0, 0, .06], [.15, .05, .17], 'orange'], ['ball', [0, .022, .02], [.075, .07, .1], 'mustard'], ...[-1, 1].map(s => ['ball', [s * .03, .055, .03], [.03, .03, .03], 'eyeWhite'])] },
-  dot: { on: 'top', name: 'Red dot', tip: 'Straighter shots', zoom: 1.4, art: () => [['box', [0, .008, 0], [.04, .016, .07], 'ink'], ['box', [-.024, .04, .01], [.007, .055, .02], 'ink'], ['box', [.024, .04, .01], [.007, .055, .02], 'ink'], ['box', [0, .068, .01], [.055, .008, .02], 'ink'], ['ball', [0, .042, .012], [.011, .011, .006], 'redDot']] },
-  scope2: { on: 'top', name: 'Scope', tip: 'Twice as close', zoom: 2, art: () => [['box', [0, .008, 0], [.026, .02, .08], 'steel'], ['cyl', [0, .038, 0], [.036, .17, .036], 'ink', [90, 0, 0]], ['cyl', [0, .038, .08], [.05, .04, .05], 'ink', [90, 0, 0]], ['cyl', [0, .038, .101], [.042, .004, .042], 'lens', [90, 0, 0]], ['cyl', [0, .038, -.087], [.03, .004, .03], 'lens', [90, 0, 0]], ['cyl', [0, .063, 0], [.016, .02, .016], 'gold']] },
-  scope4: { on: 'top', name: 'Big scope', tip: 'Four times as close', zoom: 4, art: () => [['box', [0, .008, 0], [.03, .02, .12], 'steel'], ['cyl', [0, .046, 0], [.044, .27, .044], 'boxGreen', [90, 0, 0]], ['cyl', [0, .046, .13], [.074, .08, .074], 'boxGreen', [90, 0, 0]], ['cyl', [0, .046, .172], [.062, .004, .062], 'lens', [90, 0, 0]], ['cyl', [0, .046, -.13], [.054, .04, .054], 'boxGreen', [90, 0, 0]], ['cyl', [0, .046, -.151], [.04, .004, .04], 'lens', [90, 0, 0]], ['cyl', [0, .08, 0], [.022, .03, .022], 'gold'], ['cyl', [.034, .046, 0], [.02, .03, .02], 'gold', [0, 0, 90]]] },
-  balloon: { on: 'belly', name: 'Balloon grip', tip: 'Floats, so it barely kicks', art: () => [['cyl', [0, -.05, 0], [.034, .1, .034], 'purple'], ['cyl', [.05, .16, 0], [.006, .42, .006], 'white', [0, 0, -13]], ['ball', [.1, .5, 0], [.2, .25, .2], 'purple'], ['cone', [.1, .375, 0], [.035, .03, .035], 'purple']] },
-  laser: { on: 'belly', name: 'Laser', tip: 'Shows where you\'ll hit', art: () => [['box', [0, -.022, .02], [.034, .036, .11], 'ink'], ['cyl', [0, -.022, .078], [.018, .012, .018], 'laser', [90, 0, 0]], ['box', [0, -.022, .02], [.037, .008, .09], 'boxRed']] },
+  dot: { on: 'top', name: 'Red dot', tip: 'A clear view, with a dot where you\'ll hit', fov: 70, zoom: 1, tall: .08, once: true },
+  scope2: { on: 'top', name: '2x scope', tip: 'For things a fair way off', fov: 40, zoom: 2, tall: .072, eye: [.039, -.091, .0185] },
+  scope4: { on: 'top', name: '4x scope', tip: 'For things a long way off', fov: 27, zoom: 4, tall: .09, eye: [.047, -.155, .0235] },
+  scope8: { on: 'top', name: '8x scope', tip: 'For the other side of the island', fov: 15, zoom: 8, tall: .108, eye: [.056, -.224, .0265] },
+  wide: { on: 'top', name: '0.5x scope', tip: 'Makes everything further away. Useless!', fov: 125, zoom: .5, rare: true, tall: .1, eye: [.05, -.052, .0162] },
+  peri: { on: 'top', name: 'Periscope', tip: 'See over walls while you stay behind them', fov: 45, zoom: 1.5, lift: .42, tall: .44, once: true, eye: [.052, -.068, .017] },
+  comp: { on: 'nose', name: 'Compensator', tip: 'Your gun climbs half as much', long: .085, rise: .5 },
+  silencer: { on: 'nose', name: 'Suppressor', tip: 'Quiet, steadier, and nobody sees your bullets', long: .2, kick: .8 },
+  fast: { on: 'nose', name: 'Fast barrel', tip: 'Bullets fly twice as fast and hardly drop', long: .235, speed: 2 },
+  long: { on: 'nose', name: 'Accuracy barrel', tip: 'Bullets land twice as close together', long: .355, spread: .5 },
+  rapid: { on: 'nose', name: 'Fire rate barrel', tip: 'Shoots 20% faster, but each shot hurts 15% less', long: .175, rate: 1.2, kick: .95, hurt: .85 },
+  heavy: { on: 'nose', name: 'Heavy barrel', tip: 'Hits 28% harder, but it\'s slower and kicks more', long: .185, rate: .8, kick: 1.25, hurt: 1.28 },
+  double: { on: 'nose', name: 'Double barrel', tip: 'Two bullets at once. Eats twice the ammo', long: .22, twin: true, hurt: .7, spread: 1.4, kick: 1.1 },
+  heal: { on: 'nose', name: 'Healing barrel', tip: 'Bullets heal whoever you hit. Anybody!', long: .205, heals: true },
+  periscope: { on: 'nose', name: 'Periscope barrel', tip: 'Shoot over walls while you stay behind them' },
+  rubber: { on: 'nose', name: 'Rubber bullets', tip: 'Shots bounce off walls', long: .08 },
+  splitter: { on: 'nose', name: 'Duckbill', tip: 'Three bullets side by side', long: .12 },
+  laser: { on: 'belly', name: 'Laser sight', tip: 'A red dot that only you can see, and steadier shots from the hip' },
+  count: { on: 'belly', name: 'Damage analyzer', tip: 'Shows how much every hit hurt' },
+  pulse: { on: 'belly', name: 'Health analyzer', tip: 'Shows how much health they\'ve got left' },
+  balloon: { on: 'belly', name: 'Balloon grip', tip: 'Floats, so it barely kicks' },
   // The silly ones. any: they go on anything with a trigger, even your fingers (funny.js)
-  popper: { on: 'nose', any: true, name: 'Party popper', tip: 'Confetti! People in front can\'t help dancing', long: .08, art: () => [['cone', [0, 0, .07], [.12, .2, .12], 'neonPink', [-90, 0, 0]], ['cyl', [0, 0, .165], [.13, .02, .13], 'boxYellow', [90, 0, 0]], ['cyl', [0, 0, .1], [.088, .02, .088], 'boxBlue', [90, 0, 0]], ['cyl', [0, 0, -.03], [.04, .05, .04], 'boxYellow', [90, 0, 0]]] },
-  trumpet: { on: 'nose', any: true, name: 'Trumpet', tip: 'Every shot is a honk that blows people over', long: .22, art: () => [['cyl', [0, 0, .06], [.034, .2, .034], 'gold', [90, 0, 0]], ['cone', [0, 0, .2], [.17, .16, .17], 'gold', [-90, 0, 0]], ['cyl', [0, 0, .28], [.18, .014, .18], 'mustard', [90, 0, 0]], ...[.02, .06, .1].map(z => ['cyl', [0, .035, z], [.016, .05, .016], 'white'])] },
-  horn: { on: 'nose', any: true, name: 'Unicorn horn', tip: 'Rainbow shots that go straight through people', long: .24, art: () => [['cone', [0, 0, .13], [.075, .32, .075], 'hornA', [90, 0, 0]], ...[.02, .08, .14].map((z, k) => ['cyl', [0, 0, z], [.078 - k * .013, .016, .078 - k * .013], 'hornB', [80, 0, 0]])] },
-  duck: { on: 'top', any: true, zoom: 1, tall: .13, name: 'Rubber duck', tip: 'Quacks, and throws exploding ducks', art: () => DUCK_ART },
-  eyes: { on: 'top', any: true, zoom: 1, tall: .1, name: 'Googly eyes', tip: 'Your gun sees them, so shots bend their way', art: () => [['box', [0, .008, 0], [.09, .016, .04], 'ink'], ...[-1, 1].flatMap(s => [['cyl', [s * .036, .05, .012], [.074, .03, .074], 'ink', [90, 0, 0]], ['cyl', [s * .036, .05, .02], [.066, .024, .066], 'eyeWhite', [90, 0, 0]]])] },
-  glove: { on: 'belly', any: true, name: 'Boxing glove', tip: 'Punches anybody who gets too close', art: () => [['box', [0, -.03, .02], [.06, .06, .14], 'ink'], ['cyl', [0, -.03, .095], [.07, .02, .07], 'steel', [90, 0, 0]]] },
-  toaster: { on: 'belly', any: true, name: 'Toaster', tip: 'Fires hot toast that goes bang', art: () => [['box', [0, -.07, .02], [.1, .12, .17], 'steel'], ['box', [0, -.12, .02], [.106, .02, .176], 'ink'], ...[-.022, .022].map(x => ['box', [x, -.068, .06], [.018, .1, .11], 'toast']), ['box', [.056, -.05, .06], [.014, .02, .03], 'boxRed'], ['cyl', [.052, -.09, -.02], [.03, .012, .03], 'white', [0, 0, 90]]] },
-  fan: { on: 'belly', any: true, name: 'Desk fan', tip: 'Blows people away, and slows your fall', art: () => [['cyl', [0, -.02, .02], [.026, .06, .026], 'steel'], ['ball', [0, -.06, .04], [.06, .06, .1], 'boxBlue'], ...[...Array(10).keys()].map(k => ['box', [Math.sin(k * 36 * DEG) * .078, -.06 + Math.cos(k * 36 * DEG) * .078, .1], [.052, .008, .03], 'white', [0, 0, -k * 36]])] },
-  launcher: { on: 'belly', name: 'Orb launcher', tip: 'Fires your orbs a long way, and makes its own', art: () => [['cyl', [0, -.045, .03], [.07, .24, .07], 'boxOrange', [90, 0, 0]], ['cyl', [0, -.045, .152], [.078, .03, .078], 'ink', [90, 0, 0]], ['cyl', [0, -.045, .168], [.056, .004, .056], 'black', [90, 0, 0]], ['box', [0, -.09, -.05], [.02, .05, .03], 'ink']] }
+  popper: { on: 'nose', any: true, name: 'Party popper', tip: 'Confetti! People in front can\'t help dancing', long: .08 },
+  trumpet: { on: 'nose', any: true, name: 'Trumpet', tip: 'Every shot is a honk that blows people over', long: .22 },
+  horn: { on: 'nose', any: true, name: 'Unicorn horn', tip: 'Rainbow shots that go straight through people', long: .24 },
+  duck: { on: 'top', any: true, zoom: 1, tall: .13, name: 'Rubber duck', tip: 'Quacks, and throws exploding ducks' },
+  eyes: { on: 'top', any: true, zoom: 1, tall: .1, name: 'Googly eyes', tip: 'Your gun sees them, so shots bend their way' },
+  glove: { on: 'belly', any: true, name: 'Boxing glove', tip: 'Punches anybody who gets too close' },
+  toaster: { on: 'belly', any: true, name: 'Toaster', tip: 'Fires hot toast that goes bang' },
+  fan: { on: 'belly', any: true, name: 'Desk fan', tip: 'Blows people away, and slows your fall' },
+  launcher: { on: 'belly', name: 'Orb launcher', tip: 'Fires your orbs a long way, and makes its own' }
 };
-const PART_NAMES = Object.keys(PARTS_LIST), PART_LOTTERY = PART_NAMES.flatMap(n => PARTS_LIST[n].any ? [n, n] : [n]), SPOT_PARTS = { nose: PART_NAMES.filter(n => PARTS_LIST[n].on === 'nose'), top: PART_NAMES.filter(n => PARTS_LIST[n].on === 'top'), belly: PART_NAMES.filter(n => PARTS_LIST[n].on === 'belly') };
+const PART_NAMES = Object.keys(PARTS_LIST), PART_LOTTERY = PART_NAMES.flatMap(n => PARTS_LIST[n].rare ? [n] : [n, n, n]), SPOT_PARTS = { nose: PART_NAMES.filter(n => PARTS_LIST[n].on === 'nose'), top: PART_NAMES.filter(n => PARTS_LIST[n].on === 'top'), belly: PART_NAMES.filter(n => PARTS_LIST[n].on === 'belly') };
+/* How much closer things look through a sight, compared with just looking. Normal is 68 degrees from top to bottom. */
+const closer = fov => Math.tan(34 * DEG) / Math.tan(fov * DEG / 2);
+/* How fast each gun's bullets fly, in metres a second. Anything that isn't here gets there straight away. */
+const FLIES = { Rifle: 430, SMG: 330, Pistol: 320, Shotgun: 290, Sniper: 640, Revolver: 360, Rattler: 330, Minigun: 390, Mac: 270, Salt: 300, Fingers: 260 }, NOTHING_ON = {};
+/* Where to point so that a bullet and somebody who's running meet: a bit in front of them, and a bit high */
+const leadOn = (g, from, f) => { const p = f.aimPoint(), v = g && g.fast; if (!v) return p; const t = len(sub(p, from)) / v, m = f.big || !f.vel ? [0, 0, 0] : f.vel; return [p[0] + m[0] * t, p[1] + 4.9 * t * t, p[2] + m[2] * t]; };
 const STACK = 3; // how many scopes you can pile up. Each one looks through the one below it
 /* Which of the things you're holding could take this, with an empty spot for it */
 const fitOn = (f, id) => [f.gun, f.off].find(g => g && g.takes_ && g.room(id)) || null;
@@ -92,17 +111,27 @@ class Gun {
   get takes_() { return !this.melee; }
   /* Would this part go on this gun at all? The silly ones go on anything. */
   can(id) { return !this.melee && (!!PARTS_LIST[id].any || (!this.legend && !this.bare)); }
-  room(id) { const on = PARTS_LIST[id].on; return this.can(id) && (on === 'top' ? this.tops.length < STACK && !((id === 'dot' || PARTS_LIST[id].any) && this.tops.includes(id)) : !this[on]); }
+  room(id) { const on = PARTS_LIST[id].on; return this.can(id) && (on === 'top' ? this.tops.length < STACK && !((PARTS_LIST[id].once || PARTS_LIST[id].any) && this.tops.includes(id)) : !this[on]); }
   snap(id) { const on = PARTS_LIST[id].on; this.flip = 1; if (on === 'top') { if (this.tops.length < STACK) { this.tops.push(id); return ''; } const old = this.tops.pop(); this.tops.push(id); return old; } const old = this[on]; this[on] = id; return old; }
   unsnap(id) { const on = PARTS_LIST[id].on; if (on === 'top') { const k = this.tops.lastIndexOf(id); if (k >= 0) this.tops.splice(k, 1); } else if (this[on] === id) this[on] = ''; }
   /* Where each thing sits, in the gun's own space */
   spotOf(id, n = 0) { const on = PARTS_LIST[id].on; return on === 'nose' ? [0, this.barrel, this.tip] : on === 'top' ? [0, this.rail[0] + this.tops.slice(0, n).reduce((h, t) => h + (PARTS_LIST[t].tall || .064), 0), this.rail[1]] : [0, this.under[0], this.under[1]]; }
-  get zoom() { return Math.min(16, this.tops.reduce((z, id) => z * PARTS_LIST[id].zoom, 1)); }
+  /* zoom: how many times bigger, in a headset's lens. closeUp: the same on a flat screen, from how wide each sight sees */
+  get zoom() { return clamp(this.tops.reduce((z, id) => z * PARTS_LIST[id].zoom, 1), .25, 16); }
+  get sights() { return this.tops.filter(id => PARTS_LIST[id].fov); }
+  get closeUp() { const S = this.sights, L = S.filter(id => id !== 'dot'); return clamp((L.length ? L : S).reduce((z, id) => z * closer(PARTS_LIST[id].fov), 1), .3, 16); }
+  /* A periscope on top looks from up here */
+  get lift() { return this.tops.includes('peri') ? PARTS_LIST.peri.lift : 0; }
+  /* What's on the end of the barrel, which does something to every shot */
+  get end_() { return this.nose && PARTS_LIST[this.nose] || NOTHING_ON; }
+  get fast() { return (FLIES[this.type] || 0) * (this.end_.speed || 1); }
+  /* How far bullets can wander off, in degrees, for whoever's holding it */
+  cone(f) { const way = this.way; return this.spread * (way === 'single' && this.auto ? .4 : way === 'burst' ? .7 : way === 'fan' ? 5 : 1) * (this.end_.spread || 1) * (f.aiming ? (this.sights.length ? .36 : .45) : this.belly === 'laser' ? .75 : 1) * (this.loose(f) ? 2.2 : 1); }
   get way() { return this.modes ? this.modes[this.mode] : this.auto ? 'auto' : 'single'; }
   /* Flick the switch on the side */
   flick() { if (!this.modes) return false; this.mode = (this.mode + 1) % this.modes.length; this.left = 0; this.flip = 1; sound('click', this.holder && this.holder.isPlayer ? null : this.pos, 1.5, .9); return true; }
   /* Where bullets come out. "at" is the other hand of a pair of finger guns. */
-  muzzle(at = this) { return add(at.pos, qrot(at.rot, this.nose === 'periscope' ? [this.side * .58, this.barrel, this.tip + .21] : [0, this.barrel, this.tip + .01 + (this.nose && PARTS_LIST[this.nose].long || 0)])); }
+  muzzle(at = this) { return add(at.pos, qrot(at.rot, this.nose === 'periscope' ? [0, this.barrel + PEEK.up, this.tip + .21] : [0, this.barrel, this.tip + .01 + (this.nose && PARTS_LIST[this.nose].long || 0)])); }
   foregrip() { return add(this.pos, qrot(this.rot, [0, this.low, this.front])); }
   /* Where the other hand should be right now: on the front, or busy with a reload */
   busy(now) { return WORK.kit(this) ? WORK.hand(this, now) : { p: [-.004, this.low - .012, this.front], busy: false }; }
@@ -123,13 +152,13 @@ class Gun {
     if (this.ready || now < this.next || (chain ? !this.left : !held || (way !== 'auto' && !pressed))) return false;
     if (this.ammo <= 0) { this.left = 0; if (pressed) { sound('Empty', this.pos, 1, .6); if (!vr.manual(this)) this.reload(now); } return false; }
     this.shotAt = now; this.shotN++; if (!this.melee && !this.wet && !this.legend) { this.heat = Math.min(1, this.heat + .5 / Math.max(3, this.rate)); WORK.spent(this); }
-    const quick = (way === 'burst' ? 1.6 : way === 'fan' ? 4.6 : 1) * (rage ? 1.35 : 1); this.next = now + 1 / (this.rate * quick); if (chain && !--this.left) this.next = now + (way === 'fan' ? 1.1 : .3); if (this.tops.includes('eyes')) dir = ANTICS.look(this, match, from, dir, holder); if (!this.melee) { ANTICS.show(this, match, from, dir); ANTICS.act(this, match, from, dir, holder); } if (this.legend) { if (!this.endless && !rage) this.ammo--; if (this.legend !== 'swing') match.noise = { p: from, at: now }; if (this.legend === 'hook') { if (holder.isPlayer) holder.throwHook(match, this, from, dir); } else match.legends[this.legend](this, from, dir, holder); return true; }
-    const both = way === 'both' && this.ammo > 1; if (!rage) this.ammo -= both ? 2 : 1; if (!this.wet && this.nose !== 'silencer') match.noise = { p: from, at: now };
+    const E = this.end_, quick = (way === 'burst' ? 1.6 : way === 'fan' ? 4.6 : 1) * (rage ? 1.35 : 1) * (E.rate || 1); this.next = now + 1 / (this.rate * quick); if (chain && !--this.left) this.next = now + (way === 'fan' ? 1.1 : .3); if (this.tops.includes('eyes')) dir = ANTICS.look(this, match, from, dir, holder); if (!this.melee) { ANTICS.show(this, match, from, dir); ANTICS.act(this, match, from, dir, holder); } if (this.legend) { if (!this.endless && !rage) this.ammo--; if (this.legend !== 'swing') match.noise = { p: from, at: now }; if (this.legend === 'hook') { if (holder.isPlayer) holder.throwHook(match, this, from, dir); } else match.legends[this.legend](this, from, dir, holder); return true; }
+    const both = way === 'both' && this.ammo > 1, eats = both ? 2 : 1, twin = !!E.twin && (rage || this.ammo >= eats * 2); if (!rage) this.ammo -= twin ? eats * 2 : eats; // two barrels eat twice as much if (!this.wet && this.nose !== 'silencer') match.noise = { p: from, at: now };
     this.perfect = pressed && has(holder, 'beat') && beatPhase(now) < .11; this.flash(match, from, dir); const hits = new Map();
-    const spray = has(holder, 'spray') ? 2 : 0, tight = (way === 'single' && this.auto ? .4 : way === 'burst' ? .7 : way === 'fan' ? 5 : 1) * (this.nose === 'long' ? .55 : 1) * (this.tops.includes('dot') ? .7 : 1) * (this.belly === 'laser' ? .7 : 1) * (holder.aiming ? .45 : 1) * (this.loose(holder) ? 2.2 : 1), side = this.nose === 'splitter' ? [-1, 0, 1] : [0];
-    this.might = (way === 'single' && this.auto ? 1.3 : 1) * (this.nose === 'long' ? 1.25 : 1) * (spray ? .58 : 1) * (side.length > 1 ? .5 : 1);
-    for (let k = 0; k < (this.pellets + spray) * (both ? 2 : 1); k++) for (const e of side) match.bullet(from, e ? qrot(qaxis([0, 1, 0], e * 3.4 * DEG), dir) : dir, this.spread * tight + (spray ? 1.6 : 0) + extra, this, holder, false, hits);
-    match.land(hits, this, holder);
+    const spray = has(holder, 'spray') ? 2 : 0, wide = this.cone(holder), side = this.nose === 'splitter' ? [-1, 0, 1] : [0];
+    this.might = (way === 'single' && this.auto ? 1.3 : 1) * (E.hurt || 1) * (spray ? .58 : 1) * (side.length > 1 ? .5 : 1); const shot = Object.assign(Object.create(this), { might: this.might, perfect: this.perfect, nose: this.nose, belly: this.belly }); // how the gun was when it went off, because its bullets take a moment to land
+    for (let k = 0; k < (this.pellets + spray) * (both ? 2 : 1); k++) for (const t of twin ? [-1, 1] : [0]) for (const e of side) match.bullet(t ? add(from, qrot(this.rot, [t * PEEK.twin, 0, 0])) : from, e ? qrot(qaxis([0, 1, 0], e * 3.4 * DEG), dir) : dir, wide + (spray ? 1.6 : 0) + extra, shot, holder, false, hits);
+    match.land(hits, shot, holder);
     return true;
   }
   /* A big gun in one hand, because there's something in the other */
@@ -139,17 +168,12 @@ class Gun {
     if (this.smelly) { for (let k = 0; k < 2; k++) match.dots.push({ p: mad(from, dir, .04), v: add(mul(dir, 7 + Math.random() * 4), [(Math.random() - .5) * 1.8, (Math.random() - .3) * 1.4, (Math.random() - .5) * 1.8]), life: .75, age: 0, size: .16 + Math.random() * .22, c: k ? [.62, .9, .35] : [.8, .95, .55], g: -.3 }); if (match.now > (this.hiss || 0)) { this.hiss = match.now + .13; sound('spray', from, 1.5 + Math.random() * .2, .55); } return; }
     if (this.wet) { for (let k = 0; k < 2; k++) match.dots.push({ p: mad(from, dir, .05), v: add(mul(dir, 15 + Math.random() * 6), [(Math.random() - .5) * 1.6, 1.4 + Math.random(), (Math.random() - .5) * 1.6]), life: .7, age: 0, size: .07 + Math.random() * .05, c: [.55, .85, 1], g: 9 }); if (match.now > (this.hiss || 0)) { this.hiss = match.now + .16; sound('spray', from, .9 + Math.random() * .2, .5); } return; }
     if (hush) { sound('pop', from, .55 + Math.random() * .1, .5); sound('spray', from, 1.5, .3); match.dots.push({ p: mad(from, dir, .06), v: mul(dir, 1.5), life: .3, age: 0, size: .16, c: [.8, .8, .82], g: -1 }); return; }
-    match.show.lamps.flash(mad(from, dir, .3), mul([3, 1.9, .8], big), 5 + big * 2.5, .07);
-    match.dots.push({ p: mad(from, dir, .06), v: holder.vel || [0, 0, 0], life: .055, age: 0, size: .34 * big, c: [1, .78, .3], glow: 1 }, { p: mad(from, dir, .1), v: [0, 0, 0], life: .045, age: 0, size: .13 * big, c: [1, .98, .85], glow: 1 });
+    const kind_ = this.end_.heals; match.show.lamps.flash(mad(from, dir, .3), mul(kind_ ? [.7, 3, 1.2] : [3, 1.9, .8], big), 5 + big * 2.5, .07);
+    match.dots.push({ p: mad(from, dir, .06), v: holder.vel || [0, 0, 0], life: .055, age: 0, size: .34 * big, c: kind_ ? [.4, 1, .5] : [1, .78, .3], glow: 1 }, { p: mad(from, dir, .1), v: [0, 0, 0], life: .045, age: 0, size: .13 * big, c: [1, .98, .85], glow: 1 });
     if (this.voice === 'pew') sound('pew', from, .85 + Math.random() * .4, .8);
     else if (this.voice === 'boom') { sound('Sniper1', from, .62, 1.3); sound('Shotgun1', from, .55, 1.1); }
     else sound((this.as || this.type) + (1 + Math.floor(Math.random() * this.takes)), from, .95 + Math.random() * .1, 1);
     if (this.after && holder.isPlayer) sound(this.after[0], from, 1, .5, this.after[1]);
-  }
-  /* A periscope looks out on whichever side is open. */
-  peek() {
-    if (this.nose !== 'periscope') return; const f = qrot(this.rot, [0, 0, 1]), open = s => { const p = add(this.pos, qrot(this.rot, [s * .58, this.barrel, this.tip])), h = castWorld(p, f, 14), wall = castWorld(this.pos, norm(sub(p, this.pos)), len(sub(p, this.pos))); return wall ? 0 : h ? h.t : 14; };
-    if (open(-this.side) > open(this.side) + 1.5) this.side = -this.side;
   }
   fall(dt) {
     if (this.holder && app.match) WORK.tend(this, app.match.now, dt); this.flip = Math.max(0, this.flip - dt * 5); if (this.tops.includes('eyes')) (this.eyes = this.eyes || new Eyes()).step(this.pos, this.rot, dt); if (this.holder || this.still || this.held_) return;
@@ -166,9 +190,9 @@ class Gun {
 /* The jump of a gun in somebody's hands: springs that a shot kicks and that swing back. */
 class Recoil {
   constructor() { this.up = [0, 0]; this.side = [0, 0]; this.back = [0, 0]; this.view = [0, 0]; this.w = 20; }
-  shot(k, grip = 1) { // grip below 1: held steady with both hands
+  shot(k, grip = 1, rise = 1, jolt = rise) { // grip below 1: held steady with both hands. rise below 1: something on the barrel holds it down. jolt: how much of it the screen feels
     const w = this.w = k.spring, hit_ = (v, peak) => { v[1] += peak * w / .546 * grip; };
-    hit_(this.up, k.up * (.85 + Math.random() * .3)); hit_(this.side, k.side * (Math.random() * 2 - .85)); hit_(this.back, k.back); this.view[1] += k.view * 13 / .546;
+    hit_(this.up, k.up * (.85 + Math.random() * .3) * rise); hit_(this.side, k.side * (Math.random() * 2 - .85)); hit_(this.back, k.back); this.view[1] += k.view * 13 / .546 * jolt;
   }
   step(dt) {
     for (let left = Math.min(dt, .05); left > 0; left -= 1 / 120) {

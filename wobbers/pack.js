@@ -33,7 +33,7 @@ class Backpack {
     g.was = true; g.wasBy = [true, true]; g.next = Math.max(g.next, now + .2); y.unarmed = 0; sound('PistolReload', null, 1.3, .5); this.touch();
   }
   /* Could this attachment go on this gun? */
-  suits(id, g) { const P = PARTS_LIST[id]; return !!g && g.can(id) && !(P.on === 'top' && (id === 'dot' || P.any) && g.tops.includes(id)) && g[P.on] !== id; }
+  suits(id, g) { const P = PARTS_LIST[id]; return !!g && g.can(id) && !(P.on === 'top' && (P.once || P.any) && g.tops.includes(id)) && g[P.on] !== id; }
   /* Snap number k onto a gun. Whatever was there comes back into the pack. */
   fit(k, g) { const id = this.parts[k]; if (!id || !this.suits(id, g)) { sound('Empty', null, 1.2, .4); return false; } this.parts.splice(k, 1); const old = g.snap(id); if (old) this.parts.push(old); this.touch(); sound('RifleReload', null, 1.4, .6); buzz(30, .6); return true; }
   /* Take one off a gun and keep it */
@@ -69,7 +69,7 @@ const bag = {
   /* A small picture of a gun with everything on it, or of one attachment */
   picture(kind, x) {
     const key = kind === 'gun' ? 'gun' + gunCode({ gun: x, off: null }) : 'part' + x; if (this.pictures[key]) return this.pictures[key]; const c = document.createElement('canvas'), out = { solids: [], skins: [], lines: [], dots: [], panels: [], lights: [], cam: null }; c.width = c.height = 176; this.pictures[key] = c; this.fresh = true;
-    if (kind === 'gun') { const long = Math.max(.42, x.tip + .3), rot = qeuler(0, -90, 0), pos = [x.tip * .36, -.04, 0]; out.solids.push({ mesh: meshes.guns[x.type], metal: true, m: m4(pos, rot), tint: tintOf(x) }); if (x.takes_) gunParts(Object.assign(Object.create(x), { flip: 0 }), out, null, pos, rot); out.cam = { p: [0, .08, -1.9 * long], at: [0, 0, 0], fov: 32 }; }
+    if (kind === 'gun') { const long = Math.max(.42, x.tip + .3), rot = qeuler(0, -90, 0), pos = [x.tip * .36, -.04, 0]; out.solids.push({ mesh: meshes.guns[x.type], m: m4(pos, rot), tint: tintOf(x) }); if (x.takes_) gunParts(Object.assign(Object.create(x), { flip: 0 }), out, null, pos, rot); out.cam = { p: [0, .08, -1.9 * long], at: [0, 0, 0], fov: 32 }; }
     else { out.solids.push({ mesh: meshes.items[x], m: m4([0, 0, 0], qeuler(12, -58, 0), 1) }); out.cam = { p: [0, .06, -.72], at: [0, 0, .0], fov: 32 }; }
     render.snapshot(c, { solids: out.solids, skins: [], cam: out.cam }); return c;
   },

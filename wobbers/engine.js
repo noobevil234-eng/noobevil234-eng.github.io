@@ -178,7 +178,7 @@ const DAYLIGHT = { sun: SUN, light: [1.12, 1.04, .88], up: [.3, .36, .47], down:
 const EDGE = new Map();
 const CLEAR = { start: 110, range: 430, max: .88, sky: 0 }; // an ordinary day: how the haze builds up with distance
 /* Which of the graphics chip's sockets each picture is plugged into. From 9 up they're for the finishing touches. */
-const SLOT = { uShadow: 0, uTex: 1, uShore: 1, uHigh: 2, uFar: 3, uNoise: 4, uPaint: 5, uMirror: 6, uLand: 7, uRipple: 8 };
+const SLOT = { uShadow: 0, uTex: 1, uShore: 1, uHigh: 2, uFar: 3, uNoise: 4, uPaint: 5, uMirror: 6, uLand: 7, uRipple: 8, uVol: 15 };
 const ISLE = 190; // how much of the island the big shadow picture covers, from the middle out
 
 class Renderer {
@@ -192,7 +192,7 @@ class Renderer {
     this.dyn = this.mesh(new Float32Array(9 * 6144), null, gl.DYNAMIC_DRAW); this.bare = gl.createVertexArray();
     const q = [[-.5, -.5], [-.5, .5], [.5, .5], [.5, -.5]].flatMap(([x, y]) => [x, y, 0, x + .5, .5 - y, 0, 0, 0, 0]);
     this.quad = this.mesh(new Float32Array(q), [0, 1, 2, 0, 2, 3]);
-    this.IDENT = m4([0, 0, 0], [0, 0, 0, 1]); [this.noiseTex, this.rippleTex] = Maps.noise(this);
+    this.IDENT = m4([0, 0, 0], [0, 0, 0, 1]); this.shades = []; this.chores = []; { const t = this.noShade = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + SLOT.uVol); gl.bindTexture(gl.TEXTURE_3D, t); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.activeTexture(gl.TEXTURE0); } [this.noiseTex, this.rippleTex] = Maps.noise(this);
   }
 
   /* ---------------- programs ---------------- */
@@ -226,15 +226,42 @@ class Renderer {
         if (slot === 3) gl.vertexAttribIPointer(3, 4, gl.UNSIGNED_BYTE, 0, 0); else gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 0, 0);
       }
     }
-    if (index) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(index), gl.STATIC_DRAW); }
+    const ibo = index ? gl.createBuffer() : null; if (index) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(index), gl.STATIC_DRAW); }
     gl.bindVertexArray(null);
-    return { vao, vbo, n: index ? index.length : 0 };
+    return { vao, vbo, ibo, n: index ? index.length : 0 };
   }
   geo(g) {
-    const m = this.mesh(new Float32Array(g.v), g.i), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    const m = g.fine ? this.squeeze(g) : this.mesh(new Float32Array(g.v), g.i), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (let k = 0; k < g.v.length; k += 9) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], g.v[k + a]); hi[a] = Math.max(hi[a], g.v[k + a]); }
-    m.c = mix3(lo, hi, .5); m.r = len(sub(hi, lo)) / 2; m.top = hi[1]; return m; // a ball around it, to skip what can't be seen
+    m.c = mix3(lo, hi, .5); m.r = len(sub(hi, lo)) / 2; m.top = hi[1]; if (g.fine) { m.fine = true; m.triangles = g.i.length / 3; } return m; // a ball around it, to skip what can't be seen
   }
+  /* Things from the workshop have a lot of corners, so each one is squeezed: 20 bytes instead of 36. Colours go up to 3, for things that glow. */
+  squeeze(g) {
+    const gl = this.gl, v = g.v, n = v.length / 9, b = new ArrayBuffer(n * 20), F = new Float32Array(b), I = new Int8Array(b), U = new Uint32Array(b), q = c => Math.max(0, Math.min(1023, Math.round(c * 341))); for (let k = 0; k < n; k++) { const o = k * 9; F[k * 5] = v[o]; F[k * 5 + 1] = v[o + 1]; F[k * 5 + 2] = v[o + 2]; for (let a = 0; a < 3; a++) I[k * 20 + 12 + a] = Math.round(v[o + 3 + a] * 127); U[k * 5 + 4] = (q(v[o + 6]) | q(v[o + 7]) << 10 | q(v[o + 8]) << 20) >>> 0; }
+    const vao = gl.createVertexArray(), vbo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, b, gl.STATIC_DRAW); for (let k = 0; k < 3; k++) gl.enableVertexAttribArray(k); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 20, 12); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_INT_2_10_10_10_REV, true, 20, 16);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); const tiny = n < 65536; gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tiny ? new Uint16Array(g.i) : new Uint32Array(g.i), gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, vbo, n: g.i.length, kind: tiny ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT };
+  }
+  /* The good versions of a model get made when there's a moment, one at a time, so nothing has to wait for them. m: the far-off one. shape(rough) makes the others. */
+  later(m, shape, more) { m.jobs = [() => { m.mid = this.geo(shape(1)); m.mid.shade = m.shade; }, () => { const g = shape(0); m.full = this.geo(g); m.shade = m.mid.shade = m.full.shade = g.shade || (g.solids.length ? new ShadeMap(g.solids) : null); if (more) more(g, m); }]; this.chores.push(m); return m; }
+  /* Trees and rocks near you get swapped for careful ones, made one at a time while you walk up to them, and thrown away again once you've left. */
+  garden(scene, e) {
+    const D = this.gardenD = this.vr ? 22 : this.level < 2 ? 26 : 38, gl = this.gl; let next = null; for (const o of scene.solids) { if (!o.careful) continue;
+      if (!o.lo) { o.lo = [1e9, 1e9]; o.hi = [-1e9, -1e9]; for (const s of o.careful) for (const k of [0, 1]) { o.lo[k] = Math.min(o.lo[k], s.p[k * 2] - 1.5); o.hi[k] = Math.max(o.hi[k], s.p[k * 2] + 1.5); } }
+      o.d = Math.hypot(Math.max(o.lo[0] - e[0], 0, e[0] - o.hi[0]), Math.max(o.lo[1] - e[2], 0, e[2] - o.hi[1]), Math.max(0, e[1] - o.mesh.top - 6));
+      if (o.near) { if (o.d > D + 45) { gl.deleteVertexArray(o.near.vao); gl.deleteBuffer(o.near.vbo); gl.deleteBuffer(o.near.ibo); o.near = null; } } else if (o.d < D + 28) { if (!o.work) { const g = new Geo(), W = o.work = { little: true, jobs: o.careful.map(s => () => growOne(g, s)) }; W.jobs.push(() => { o.near = this.geo(g); o.work = null; }); this.chores.push(W); } if (!next || o.d < next.d) next = o; }
+    }
+    if (next) this.hurry(next.work); // the closest one first
+  }
+  /* Somebody's looking right at it */
+  hurry(m) { const k = this.chores.indexOf(m); if (k > 0) { this.chores.splice(k, 1); this.chores.unshift(m); } }
+  finish_(m) { if (!m.jobs) return; while (m.jobs.length) m.jobs.shift()(); m.jobs = null; const k = this.chores.indexOf(m); if (k >= 0) this.chores.splice(k, 1); }
+  /* A few milliseconds of that work: one model, then shade maps with whatever time is left */
+  tend(ms) {
+    const t0 = performance.now(), end = t0 + ms; if (this.chores.length && (this.chores[0].little || (this.odd_ = !this.odd_))) do { const m = this.chores[0]; m.jobs.shift()(); if (!m.jobs.length) { m.jobs = null; this.chores.shift(); } } while (this.chores.length && this.chores[0].little && performance.now() - t0 < ms * .5);
+    while (this.shades.length && performance.now() < end) { const s = this.shades[0]; if (!s.tex) { s.job = s.job || s.work(this.gl); s.job.next(); } if (s.tex) { s.job = null; this.shades.shift(); } }
+  }
+  /* One that can't wait, for the small pictures */
+  now_(m) { this.finish_(m); const s = m.shade; if (!s || s.tex) return; s.job = s.job || s.work(this.gl); while (!s.tex) s.job.next(); s.job = null; }
   /* Changes part of a mesh that's already with the graphics chip. from: which number to start at. */
   patch(mesh, from, data) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, from * 4, data); }
   /* Lots of loose boxes in one go: { p, q, s: size, c }. Used for flying bits of wall. */
@@ -335,7 +362,7 @@ class Renderer {
     c.width = c.height = size; const g = c.getContext('2d'), img = g.createImageData(size, size); for (let y = 0; y < size; y++) img.data.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4); g.putImageData(img, 0, 0); return c;
   }); }
   /* A small picture of something on its own, copied into a 2D canvas. */
-  snapshot(canvas, { cam, solids, skins }) { this.plainly(() => {
+  snapshot(canvas, { cam, solids, skins }) { for (const o of solids) this.now_(o.mesh); this.plainly(() => {
     const gl = this.gl, S = Math.min(canvas.width, this.canvas.width, this.canvas.height), near = .05, far = 60, f = 1 / Math.tan(cam.fov * DEG / 2), scene = { solids, skins, lines: [], dots: [], focus: [0, 0, 0], shadowRadius: 3, plain: true, day: DAYLIGHT };
     this.shadows(scene, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, S, S); gl.viewport(0, 0, S, S); gl.clearColor(.85, .9, .98, 1); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
     this.view(scene, 0, cam.p, qlook(sub(cam.at, cam.p)), new Float32Array([f, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (far - near), 1, 0, 0, -2 * far * near / (far - near), 0]), 0, 0, S, S); gl.disable(gl.SCISSOR_TEST);
@@ -351,7 +378,7 @@ class Renderer {
   }
   /* scene: { solids:[{mesh,m,tint,flash,noShadow}], skins:[{mesh,bones,team,flash,shade}], still: the part of solids that never moves, sea, zone:{c,r}, dots:[], lines:[], panels:[], lights:[{p,r,c}], push:[{p,r}], day, focus, shadowRadius } */
   shadows(scene, time) {
-    const gl = this.gl, R = scene.shadowRadius || 30, day = scene.day || this.day, { c, lx, ly, svp, sh } = this.fromSun(day.sun, scene.focus, R, 110); this.sh = sh;
+    if (!scene.plain) { this.garden(scene, scene.head || (scene.cam ? scene.cam.p : scene.focus)); if (this.shades.length || this.chores.length) this.tend(this.vr ? 1.3 : 3); } const gl = this.gl, R = scene.shadowRadius || 30, day = scene.day || this.day, { c, lx, ly, svp, sh } = this.fromSun(day.sun, scene.focus, R, 110); this.sh = sh;
     const start = fb => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, this.shadowSize, this.shadowSize); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.activeTexture(gl.TEXTURE0 + SLOT.uNoise); gl.bindTexture(gl.TEXTURE_2D, this.noiseTex); gl.activeTexture(gl.TEXTURE0); };
     start(this.near.fb); gl.clear(gl.DEPTH_BUFFER_BIT);
     let u = this.use('solidDepth'); gl.uniformMatrix4fv(u.uVP, false, svp); gl.uniform1f(u.uT, time);
@@ -359,7 +386,7 @@ class Renderer {
       if (o.noShadow) continue;
       if (o.m && o.mesh.c) { const d = [o.m[12] - c[0], o.m[13] - c[1], o.m[14] - c[2]], far = R + (len(o.mesh.c) + o.mesh.r) * 2; if (Math.abs(dot(d, lx)) > far || Math.abs(dot(d, ly)) > far) continue; }
       if (!o.m && o.mesh.c) { const d = sub(o.mesh.c, c); if (Math.abs(dot(d, lx)) > R + o.mesh.r || Math.abs(dot(d, ly)) > R + o.mesh.r) continue; }
-      gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); this.go(o.mesh);
+      gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); this.go(o.near && !o.hard && o.d < 12 ? o.near : o.mesh.r > .8 && o.mesh.r < 2.2 && o.mesh.mid || o.mesh);
     }
     u = this.use('skinDepth'); gl.uniformMatrix4fv(u.uVP, false, svp);
     for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.shade || o.bones); this.go(o.mesh); }
@@ -397,6 +424,17 @@ class Renderer {
       gl.uniform1f(k.uFarOn, on); if (on) gl.uniformMatrix4fv(k.uFh, false, F.sh); gl.uniform1f(k.uIsle, isle ? 1 : 0); gl.uniform1f(k.uHaze_, isle && !haze.c ? day.haze || 0 : 0); if (this.maps) gl.uniform3fv(k.uMap, this.maps.at); };
     return { day, haze, far_, common, skyward };
   }
+  /* Things from the workshop. The further off they are (the fewer dots they cover), the simpler they get. */
+  crafted(list, common, seen, eye, px) {
+    const gl = this.gl, u = this.use('fine'), [low, high] = this.vr ? [60, 210] : [36, 130]; common(u); gl.activeTexture(gl.TEXTURE0 + SLOT.uVol); let bound = null;
+    for (const o of list) {
+      if (!seen(o.mesh, o.m)) continue; const M = o.m || this.IDENT, c = o.mesh.c, s = Math.max(Math.hypot(M[0], M[1], M[2]), Math.hypot(M[4], M[5], M[6])), d = Math.max(.05, Math.hypot(M[0] * c[0] + M[4] * c[1] + M[8] * c[2] + M[12] - eye[0], M[1] * c[0] + M[5] * c[1] + M[9] * c[2] + M[13] - eye[1], M[2] * c[0] + M[6] * c[1] + M[10] * c[2] + M[14] - eye[2])), size = (o.mesh.size || o.mesh.r) * s / d * px;
+      const F = o.mesh, mesh = size < low ? F : size < high ? F.mid || F : F.full || F.mid || F, hurry = size > low && F.jobs && !F.soon && (F.soon = true, this.hurry(F)), S = o.mesh.shade, on = S && S.tex && size > 26, ask = S && !S.asked && size > 60 && (S.asked = this.shades.push(S)), T = on ? S.tex : this.noShade; if (T !== bound) { gl.bindTexture(gl.TEXTURE_3D, T); bound = T; }
+      if (on) { gl.uniform3fv(u.uVolO, S.lo); gl.uniform3f(u.uVolS, 1 / (S.n[0] * S.h), 1 / (S.n[1] * S.h), 1 / (S.n[2] * S.h)); } gl.uniform4f(u.uFine, on ? 1 : 0, sat((size - 24) / 90), S ? S.h : .005, S ? S.scale : 1); gl.uniform1f(u.uGrain, S ? S.grain === 1 ? 1 : S.grain === 0 ? 2 : 0 : 0);
+      gl.uniformMatrix4fv(u.uM, false, M); gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); this.go(mesh);
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  }
   /* What the sea reflects: the island again, upside down and smaller. Only when there was sea to see last time. */
   mirror(scene, time, eye, turn, proj, S) {
     const gl = this.gl; S.shown = false; if (this.level < 3 || !scene.sea || !this.progs.mirror || this.kind.n === 4 || eye[1] < SEA + .15) return;
@@ -406,7 +444,7 @@ class Renderer {
     const a = .05; vp[2] = -vp[3]; vp[6] = a - vp[7]; vp[10] = -vp[11]; vp[14] = -a * (SEA - .04) - vp[15]; // and nothing that's under water
     gl.activeTexture(gl.TEXTURE0 + SLOT.uMirror); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, S.glass.fb); gl.viewport(0, 0, S.glass.w, S.glass.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); gl.frontFace(gl.CCW);
     const { common } = this.light(scene, time, E, vp); let u = this.use('mirror'); common(u);
-    for (const o of scene.solids) { if (o.mesh.top !== undefined && !o.m && o.mesh.top < SEA + .2 || (o.mesh.c && !seen(o.mesh, o.m))) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh); }
+    for (const o of scene.solids) { if (o.mesh.top !== undefined && !o.m && o.mesh.top < SEA + .2 || (o.mesh.c && !seen(o.mesh, o.m))) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.mesh.fine ? mul(o.tint || [1, 1, 1], 3) : o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh); }
     u = this.use('mirrorSkin'); common(u); for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.bones); gl.uniform3fv(u.uTeam, o.team); this.go(o.mesh); }
     gl.frontFace(gl.CW); gl.bindFramebuffer(gl.FRAMEBUFFER, null); S.shown = true;
   }
@@ -417,7 +455,8 @@ class Renderer {
     for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.bones); gl.uniform3fv(u.uTeam, o.team); gl.uniform3fv(u.uEdge, o.edge || EDGE.get(o.team) || o.team); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh); }
     if (this.progs.hull && !this.inked && !scene.simple && this.kind.n !== 4) { u = this.use('hull'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uEye, eye); gl.cullFace(gl.FRONT); for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.bones); this.go(o.mesh); } gl.cullFace(gl.BACK); }
     u = this.use('solid'); common(u);
-    for (const o of scene.solids) { if (o.mesh.c && !seen(o.mesh, o.m)) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); gl.uniform1f(u.uStill, o.m || !o.mesh.c ? 0 : 1); gl.uniform1f(u.uMetal, o.metal ? 1 : 0); this.go(o.mesh); }
+    const made = []; for (const o of scene.solids) { if (o.mesh.fine) { made.push(o); continue; } if (o.mesh.c && !seen(o.mesh, o.m)) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); gl.uniform1f(u.uStill, o.m || !o.mesh.c ? 0 : 1); this.go(o.near && o.d < this.gardenD * (o.hard ? .75 : 1) ? o.near : o.mesh); }
+    if (made.length) this.crafted(made, common, seen, eye, px);
     if (scene.sea && full && this.maps && !scene.simple && this.level > 0) this.grass(scene, common, scene.head || eye, Z);
     if (scene.sea) { u = this.use('sea'); common(u); gl.uniform1f(u.uSpan, this.shoreSpan || 1); const S = this.post, glass = !scene.simple && S && S.shown && W === S.W; gl.uniform3f(u.uGlass, 1 / W, 1 / H, glass ? 1 : 0); if (glass) { gl.activeTexture(gl.TEXTURE0 + SLOT.uMirror); gl.bindTexture(gl.TEXTURE_2D, S.glass.tex); }
       if (!full) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.shoreTex || null); } gl.activeTexture(gl.TEXTURE0); const ask = full && !scene.simple && !this.asked && W === this.canvas.width; if (ask) { this.query = this.query || gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, this.query); } this.go(scene.sea); if (ask) { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); this.asked = this.query; } }
@@ -454,7 +493,7 @@ class Renderer {
     gl.activeTexture(gl.TEXTURE0 + SLOT.uLand); gl.bindTexture(gl.TEXTURE_2D, land.tex); gl.activeTexture(gl.TEXTURE0); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.bare);
     sides.forEach((side, k) => { const gap = k ? .2 : .4, R = side * gap / 2; gl.uniform4f(u.uPlot, side, gap, head[0] + f[0] * R * .55, head[2] + f[2] * R * .55); gl.uniform1f(u.uSeed, k); gl.drawArrays(gl.TRIANGLES, 0, side * side * 12); }); gl.enable(gl.CULL_FACE); // thinner far away, and twice as thick round your feet
   }
-  go(mesh) { const gl = this.gl; gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_INT, 0); }
+  go(mesh) { const gl = this.gl; gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, mesh.n, mesh.kind || gl.UNSIGNED_INT, 0); }
 
   /* Tracer lines: thin strips that turn to face you and never get thinner than a pixel and a half. A "tube" is a beam of light: as wide at the end, with soft edges. */
   ribbons(lines, eye, vp, px) {

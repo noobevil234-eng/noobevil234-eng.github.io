@@ -204,8 +204,14 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #aim{width:54px;height:54px;background:rgb(20 28 58/.62)}#aim.on{background:#fff;color:var(--ink)}#thumbs{display:grid;gap:12px;justify-items:center}
 #breath{position:absolute;left:50%;top:calc(50% + 34px);width:92px;height:9px;margin-left:-46px;border-radius:5px;background:rgb(20 28 58/.6);overflow:hidden}#breath i{position:absolute;inset:0;background:#8df06a;transform-origin:0 50%}#breath.low i{background:var(--red)}
 #over_{position:absolute;inset:0;background:#8fd0ff;transform-origin:0 50%;opacity:.75;transform:scaleX(0)}
-#lens{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle closest-side at 50% 50%,transparent 93%,#0b1022 95%)}#lens::before,#lens::after{content:'';position:absolute;background:rgb(11 16 34/.8)}#lens::before{left:50%;top:0;bottom:0;width:2px;margin-left:-1px}#lens::after{top:50%;left:0;right:0;height:2px;margin-top:-1px}
-#lens i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--s)*100vmin);height:calc(var(--s)*100vmin);border-radius:50%;border:3px solid rgb(11 16 34/.7)}#lens b{position:absolute;left:50%;top:calc(50% + 30vmin);transform:translateX(-50%);font:700 15px/1 var(--text,inherit);color:#0b1022;background:rgb(255 255 255/.72);padding:4px 9px;border-radius:9px}
+#lens{position:fixed;inset:0;pointer-events:none;--ink:#0b1022;--line:rgb(11 16 34/.85);--tick:0%;--gap:2.2vmin;background:radial-gradient(circle closest-side at 50% 50%,transparent 92%,var(--ink) 94.5%)}
+#lens::before,#lens::after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:linear-gradient(90deg,var(--line) calc(50% - var(--gap)),transparent 0 calc(50% + var(--gap)),var(--line) 0)}#lens::before{width:92vmin;height:2px}#lens::after{width:92vmin;height:2px;transform:translate(-50%,-50%) rotate(90deg)}
+#lens s{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#ff3b2f;box-shadow:0 0 0 1.5px #fff}
+#lens.scope4 u,#lens.scope8 u{position:absolute;left:50%;top:50%;width:14px;height:36vmin;margin-left:-7px;background:repeating-linear-gradient(180deg,transparent 0 calc(6vmin - 2px),var(--line) calc(6vmin - 2px) 6vmin)}#lens.scope8{--gap:1vmin}#lens.scope8::before,#lens.scope8::after{height:1.5px}#lens.scope8 u{width:20px;margin-left:-10px;background:repeating-linear-gradient(180deg,transparent 0 calc(3.6vmin - 1.5px),var(--line) calc(3.6vmin - 1.5px) 3.6vmin)}
+#lens.dot{background:none}#lens.dot::before{left:50%;top:50%;width:50vmin;height:52vmin;background:none;border:1.5vmin solid #171b29;border-bottom-width:3vmin;border-radius:24% 24% 8% 8%;box-shadow:inset 0 0 0 .5vmin #49526b,0 0 0 .35vmin rgb(11 16 34/.35)}#lens.dot::after{width:26px;height:26px;border:1.5px solid rgb(255 60 48/.75);border-radius:50%;background:none}#lens.dot s{width:7px;height:7px;margin:-3.5px;box-shadow:0 0 0 1.5px #fff,0 0 10px 4px rgb(255 50 40/.7)}
+#lens.wide{background:radial-gradient(circle closest-side at 50% 50%,transparent 84%,#ff4d9f 85% 92%,#ffd42e 92.5% 94%,var(--ink) 94.5%)}#lens.wide::before,#lens.wide::after{width:7vmin}#lens.peri{background:radial-gradient(circle closest-side at 50% 50%,transparent 84%,#0f7c7e 85% 90%,#d9a441 90.5% 91.5%,var(--ink) 92%)}#lens.peri::before,#lens.peri::after,#lens.peri s,#lens.wide s{display:none}
+#lens i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(var(--s)*100vmin);height:calc(var(--s)*100vmin);border-radius:50%;border:3px solid rgb(11 16 34/.7)}#lens b{position:absolute;left:50%;top:calc(50% + 30vmin);transform:translateX(-50%);font:700 15px/1 var(--text,inherit);color:#0b1022;background:rgb(255 255 255/.72);padding:4px 9px;border-radius:9px}#lens b:empty{display:none}
+#cross.open::before{content:'';position:absolute;left:50%;top:50%;width:calc(var(--r)*2);height:calc(var(--r)*2);transform:translate(-50%,-50%);border-radius:50%;border:1.5px solid rgb(255 255 255/.5);box-shadow:0 0 0 1px rgb(20 28 58/.18),inset 0 0 0 1px rgb(20 28 58/.18)}
 #carBar{position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--blue);transform-origin:0 50%}
 #nade{pointer-events:auto;touch-action:none;background:#fff;color:var(--ink)}#nade kbd{font:inherit;padding:0 7px;border-radius:7px;background:#dbe3f5}
 #load{position:absolute;left:0;right:0;bottom:0;height:4px;background:#fff;transform-origin:0 50%}
@@ -232,7 +238,7 @@ body:not(.touch) #grab:not(.low){bottom:max(25vh,150px)}
   <div id="zoneRow"><span id="zone">Pillars 1:30</span><button id="mini" type="button" aria-label="Open your backpack"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 6V4.500A1.500 1.500 0 0 1 10 3h4a1.500 1.500 0 0 1 1.500 1.500V6M5 11a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v8.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 19.500zM5 12h14M8.500 12v4.500h7V12"/></svg><kbd class="k">Tab</kbd></button></div>
   <div id="boss" hidden><span>Big Wobble</span><div><i id="bossBar"></i></div></div>
   <p id="say" aria-live="polite"></p>
-  <div id="lens" hidden><i></i><i></i><b id="lensX"></b></div>
+  <div id="lens" hidden><i></i><i></i><u></u><s></s><b id="lensX"></b></div>
   <div id="from"></div><div id="cross"></div><div id="beat" hidden></div><div id="breath" hidden><i id="breathBar"></i></div>
   <div id="run" hidden><p id="runText"></p><div><i id="runBar"></i><b></b><b></b></div></div>
   <svg id="mark" viewBox="0 0 30 30" aria-hidden="true"><path d="M5 5l6 6M25 5l-6 6M5 25l6-6M25 25l-6-6"/></svg>
@@ -272,42 +278,45 @@ body:not(.touch) #grab:not(.low){bottom:max(25vh,150px)}
 <section class="screen" id="paused"><div class="box"><h2 id="pausedTitle">Paused</h2><p><span class="t">Hold Shoot and slide your thumb to aim while firing.</span><span class="k">WASD move, Shift run, Space jump and climb. Click shoots, right click aims, R reloads, B fire mode. E grab, T gun on your back, X fists, Q orb, 1 2 3 runes. V view, Tab backpack and map.</span></p><button class="big" id="resume" type="button">Keep playing</button><button class="plain" id="shader2" type="button">Shaders: Epic</button><button class="plain" id="look" type="button">Look through my eyes</button><div class="pair"><button class="plain" id="mute" type="button">Sound off</button><button class="plain" id="tune" type="button">Music off</button></div><button class="plain" id="quit" type="button">Leave match</button></div></section>
 <p id="broken" role="alert"></p>
 
-<script src="models.js?v=641e5d27"></script>
-<script src="clothes.js?v=641e5d27"></script>
-<script src="sounds.js?v=641e5d27"></script>
-<script src="shaders.js?v=641e5d27"></script>
-<script src="engine.js?v=641e5d27"></script>
-<script src="maps.js?v=641e5d27"></script>
-<script src="world.js?v=641e5d27"></script>
-<script src="toys.js?v=641e5d27"></script>
-<script src="arsenal.js?v=641e5d27"></script>
-<script src="legend.js?v=641e5d27"></script>
-<script src="guns.js?v=641e5d27"></script>
-<script src="funny.js?v=641e5d27"></script>
-<script src="mood.js?v=641e5d27"></script>
-<script src="music.js?v=641e5d27"></script>
-<script src="perks.js?v=641e5d27"></script>
-<script src="pack.js?v=641e5d27"></script>
-<script src="souls.js?v=641e5d27"></script>
-<script src="voice.js?v=641e5d27"></script>
-<script src="ring.js?v=641e5d27"></script>
-<script src="course.js?v=641e5d27"></script>
-<script src="body.js?v=641e5d27"></script>
-<script src="nav.js?v=641e5d27"></script>
-<script src="wobbler.js?v=641e5d27"></script>
-<script src="giant.js?v=641e5d27"></script>
-<script src="climb.js?v=641e5d27"></script>
-<script src="cars.js?v=641e5d27"></script>
-<script src="whale.js?v=641e5d27"></script>
-<script src="map.js?v=641e5d27"></script>
-<script src="store.js?v=641e5d27"></script>
-<script src="vr.js?v=641e5d27"></script>
-<script src="net.js?v=641e5d27"></script>
-<script src="lobby.js?v=641e5d27"></script>
-<script src="player.js?v=641e5d27"></script>
-<script src="match.js?v=641e5d27"></script>
-<script src="rooms.js?v=641e5d27"></script>
-<script src="game.js?v=641e5d27"></script>
-<script src="app.js?v=641e5d27"></script>
+<script src="models.js?v=164aaf2e"></script>
+<script src="clothes.js?v=164aaf2e"></script>
+<script src="sounds.js?v=164aaf2e"></script>
+<script src="shaders.js?v=164aaf2e"></script>
+<script src="engine.js?v=164aaf2e"></script>
+<script src="maps.js?v=164aaf2e"></script>
+<script src="world.js?v=164aaf2e"></script>
+<script src="fine.js?v=164aaf2e"></script>
+<script src="toys.js?v=164aaf2e"></script>
+<script src="arsenal.js?v=164aaf2e"></script>
+<script src="legend.js?v=164aaf2e"></script>
+<script src="guns.js?v=164aaf2e"></script>
+<script src="funny.js?v=164aaf2e"></script>
+<script src="mood.js?v=164aaf2e"></script>
+<script src="music.js?v=164aaf2e"></script>
+<script src="perks.js?v=164aaf2e"></script>
+<script src="pack.js?v=164aaf2e"></script>
+<script src="souls.js?v=164aaf2e"></script>
+<script src="voice.js?v=164aaf2e"></script>
+<script src="ring.js?v=164aaf2e"></script>
+<script src="course.js?v=164aaf2e"></script>
+<script src="body.js?v=164aaf2e"></script>
+<script src="nav.js?v=164aaf2e"></script>
+<script src="wobbler.js?v=164aaf2e"></script>
+<script src="giant.js?v=164aaf2e"></script>
+<script src="climb.js?v=164aaf2e"></script>
+<script src="cars.js?v=164aaf2e"></script>
+<script src="whale.js?v=164aaf2e"></script>
+<script src="craft.js?v=164aaf2e"></script>
+<script src="scenery.js?v=164aaf2e"></script>
+<script src="map.js?v=164aaf2e"></script>
+<script src="store.js?v=164aaf2e"></script>
+<script src="vr.js?v=164aaf2e"></script>
+<script src="net.js?v=164aaf2e"></script>
+<script src="lobby.js?v=164aaf2e"></script>
+<script src="player.js?v=164aaf2e"></script>
+<script src="match.js?v=164aaf2e"></script>
+<script src="rooms.js?v=164aaf2e"></script>
+<script src="game.js?v=164aaf2e"></script>
+<script src="app.js?v=164aaf2e"></script>
 </body>
 </html>

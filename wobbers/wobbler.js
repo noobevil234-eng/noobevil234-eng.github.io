@@ -189,14 +189,14 @@ class Wobbler {
     for (const g of guns) if (g.ammo === 0) g.reload(now);
     if (aiming && now > this.nextBurst) { this.burstEnd = now + .25 + Math.random() * .45; this.nextBurst = this.burstEnd + .8 + Math.random(); }
     guns.forEach((g, n) => {
-      const hand = n || (g.pair && g.turn) ? 0 : 1, from = g.muzzle(hand || n ? g : g.other), dir = aiming ? norm(sub(this.target.aimPoint(), from)) : [0, 0, 1];
+      const hand = n || (g.pair && g.turn) ? 0 : 1, from = g.muzzle(hand || n ? g : g.other), dir = aiming ? norm(sub(leadOn(g, from, this.target), from)) : [0, 0, 1];
       if (g.trigger(aiming && (now < this.burstEnd || g.legend === 'swing'), from, dir, BOTS.aimError * (cursed(this.target, 'head') ? .6 : 1) * (cursed(this, 'jitter') || cursed(this, 'turn') ? 1.7 : 1) * (has(this.target, 'small') ? 1.3 : 1), this, match, now)) { this.shots++; g.turn = !g.turn; this.kickback(dir, hand, g); fumble(this, match, .04); if (g.topples && g.holder === this && Math.random() < g.topples) this.flop(.8, add(mul(dir, -85), [0, 45, 0])); }
     });
   }
 
   /* The gun shoves back: hand first, then the arm, the shoulder and the whole body. Big guns nearly knock you over. */
   kickback(dir, hand = 1, gun = this.gun) {
-    const k = (gun ? gun.kick.body : .3) * (gun && gun.belly === 'balloon' ? .4 : 1) * (has(this, 'steady') ? .3 : 1), up = [0, 1, 0], [H, E, S] = hand ? [HAND_R, ELB_R, SHO_R] : [HAND_L, ELB_L, SHO_L], shove = (j, back, lift) => { this.v[j] = add(this.v[j], add(mul(dir, -back * k), mul(up, lift * k))); };
+    const tip = gun && gun.end_ || NOTHING_ON, k = (gun ? gun.kick.body : .3) * (gun && gun.belly === 'balloon' ? .4 : 1) * (has(this, 'steady') ? .3 : 1) * (tip.kick || 1), up = [0, 1, 0], [H, E, S] = hand ? [HAND_R, ELB_R, SHO_R] : [HAND_L, ELB_L, SHO_L], shove = (j, back, lift) => { this.v[j] = add(this.v[j], add(mul(dir, -back * k), mul(up, lift * k * (tip.rise || 1)))); };
     shove(H, 5.5, 4.2); shove(E, 3.6, 1.6); shove(S, 3, .3); shove(CHEST, 1.3, 0); shove(NECK, 1, 0); shove(CROWN, .3, 0); if (gun && gun.front) { shove(HAND_L, 3.4, 2.6); shove(ELB_L, 1.8, .6); }
     this.vel = mad(this.vel, flat(dir), gun ? -gun.kick.push * .8 : 0); this.stagger = Math.min(.8, this.stagger + Math.max(0, k - .5) * .26); this.turn += k * 1.5;
   }
@@ -218,9 +218,9 @@ class Wobbler {
     if (fresh && !this.gun && now > (this.nextShown || 0)) { this.shots = (this.shots + 1) % 64; this.nextShown = now + .2; swingFist(match, this, this, this.aim || (this.target ? norm(sub(this.target.aimPoint(), this.p[SHO_R])) : [Math.sin(this.yaw), 0, Math.cos(this.yaw)])); }
     if (fresh && this.gun && now > (this.nextShown || 0)) {
       this.shots = (this.shots + 1) % 64; this.nextShown = now + .7 / this.gun.rate;
-      const odd = this.shots & 1, g = odd && this.off ? this.off : this.gun, hand = odd && (this.off || g.pair) ? 0 : 1, from = g.muzzle(!hand && g.pair ? g.other : g), dir = this.human ? this.aim : this.target ? norm(sub(this.target.aimPoint(), from)) : qrot(g.rot, [0, 0, 1]);
+      const odd = this.shots & 1, g = odd && this.off ? this.off : this.gun, hand = odd && (this.off || g.pair) ? 0 : 1, from = g.muzzle(!hand && g.pair ? g.other : g), dir = this.human ? this.aim : this.target ? norm(sub(leadOn(g, from, this.target), from)) : qrot(g.rot, [0, 0, 1]);
       g.shotAt = now; g.shotN++; if (g.legend) { if (g.legend === 'swing') match.legends.swing(g, from, dir, this, true); this.kickback(dir, hand, g); return; }
-      if (!g.melee) ANTICS.show(g, match, from, dir); g.flash(match, from, dir); if (!g.melee && !g.wet) WORK.spent(g); for (let k = 0; k < g.pellets; k++) match.bullet(from, dir, g.spread + (this.human ? 0 : BOTS.aimError), g, this, true);
+      if (!g.melee) ANTICS.show(g, match, from, dir); g.flash(match, from, dir); if (!g.melee && !g.wet) WORK.spent(g); for (let k = 0; k < g.pellets * (g.end_.twin ? 2 : 1); k++) match.bullet(from, dir, g.spread * (g.end_.spread || 1) + (this.human ? 0 : BOTS.aimError), g, this, true);
       this.kickback(dir, hand, g);
     }
   }

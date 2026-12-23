@@ -71,18 +71,29 @@ const words = {
     const words_ = text.split(' '), rows = text.length > 9 && words_.length > 1 ? (() => { let best = null; for (let n = 1; n < words_.length; n++) { const a = words_.slice(0, n).join(' '), b = words_.slice(n).join(' '), l = Math.max(a.length, b.length); if (!best || l < best.l) best = { l, r: [a, b] }; } return best.r; })() : [text], FAT_ = "'Bagel Fat One','Arial Black','Fira Sans Black',system-ui,sans-serif"; let size = rows.length > 1 ? 82 : 104; g.font = `400 ${size}px ${FAT_}`; const wide = Math.max(...rows.map(t => g.measureText(t).width)); if (wide > 392) size *= 392 / wide; g.font = `400 ${size}px ${FAT_}`;
     g.textAlign = 'center'; g.textBaseline = 'middle'; rows.forEach((t, n) => { const y = 128 + (n - (rows.length - 1) / 2) * size * .98; g.lineWidth = size * .2; g.strokeStyle = '#141c3a'; g.strokeText(t, 256, y); g.fillStyle = col; g.fillText(t, 256, y); }); return this.made[k] = render.texture(c);
   },
-  forget() { this.made = {}; },
+  /* A number that pops off whoever you hit. look: how it's coloured. The last few dozen are kept, since the same ones keep coming up. */
+  number(text, look, heart) {
+    const k = look + text, had = this.sums.get(k); if (had) { this.sums.delete(k); this.sums.set(k, had); return had; } if (this.sums.size > 47) { const [old, tex] = this.sums.entries().next().value; render.gl.deleteTexture(tex); this.sums.delete(old); }
+    const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); g.font = "400 74px 'Bagel Fat One','Arial Black','Fira Sans Black',system-ui,sans-serif"; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const w = g.measureText(text).width, all = w + (heart ? 66 : 0), k_ = Math.min(1, 232 / all); g.translate(128 - all * k_ / 2, 50); g.scale(k_, k_);
+    if (heart) { g.beginPath(); g.moveTo(29, 27); g.bezierCurveTo(-14, -4, 4, -40, 29, -17); g.bezierCurveTo(54, -40, 72, -4, 29, 27); g.closePath(); g.lineWidth = 15; g.strokeStyle = '#141c3a'; g.stroke(); g.fillStyle = look; g.fill(); g.translate(66, 0); } g.lineWidth = 17; g.strokeStyle = '#141c3a'; g.strokeText(text, 0, 0); g.fillStyle = look; g.fillText(text, 0, 0); const t = render.texture(c); this.sums.set(k, t); return t;
+  }, sums: new Map(),
+  forget() { this.made = {}; this.sums = new Map(); },
   /* All drawn while the countdown runs, so the first one doesn't hold things up. */
   ready() { for (const k in WORDS) WORDS[k].list.forEach((_, n) => this.tex(k, n)); }
 };
 
 /* What a match shows off with: words, slow motion, streaks. */
 class Show {
-  constructor(match) { this.m = match; this.signs = []; this.lamps = new Lamps(); this.slow = 0; this.slowTo = 1; this.last = {}; this.streak = 0; this.streakEnd = 0; this.freeze = 0; }
+  constructor(match) { this.m = match; this.signs = []; this.sums = []; this.lamps = new Lamps(); this.slow = 0; this.slowTo = 1; this.last = {}; this.streak = 0; this.streakEnd = 0; this.freeze = 0; }
   /* A word at a spot. big: how much it matters. The same kind can't pile up. */
   word(kind, p, big = 1) { if (!LOUD_WORDS.has(kind)) return;
     const m = this.m, you = m.player; if (m.demo && kind !== 'bonk' && kind !== 'boom') return; const now = m.now; if (now - (this.last[kind] === undefined ? -9 : this.last[kind]) < (big > 1.5 ? .1 : .35)) return; const eye = you ? you.eye() : app.look || p; if (len(sub(p, eye)) > 90 * big) return; this.last[kind] = now;
     if (this.signs.length > 6) this.signs.shift(); this.signs.push({ kind, n: Math.floor(Math.random() * WORDS[kind].list.length), p: [...p], age: 0, life: .75 + big * .2, big, roll: (Math.random() - .5) * 26, drift: (Math.random() - .5) * .6 });
+  }
+  /* What the analyzers under your gun say. kind: 'hurt' (a new number for every hit) or 'left' (one for each person, kept up to date) */
+  tally(kind, f, n, h, heals, share = 1) {
+    const old = this.sums.find(s => s.kind === kind && s.f === f && (kind === 'left' || (s.pull === h.pull && h.pull && s.age < .5))); if (old) { old.n = kind === 'left' ? n : old.n + n; old.share = share; old.age = Math.min(old.age, .12); old.p = [...h.at]; old.head = old.head || h.part === 0; return; }
+    if (this.sums.length > 14) this.sums.shift(); this.sums.push({ kind, f, n, share, heals, head: h.part === 0 && !heals, pull: h.pull, p: [...h.at], age: 0, side: (this.sums.length % 2 ? 1 : -1) * (.12 + Math.random() * .22) });
   }
   /* Slow the world down for a moment. Not when friends are playing: everyone's clock has to agree. */
   slowly(seconds, to = .22) { if (this.m.online || calm) return; this.slow = Math.max(this.slow, seconds); this.slowTo = to; if (!vr.on) render.punch = Math.max(render.punch, 1); }
@@ -92,9 +103,9 @@ class Show {
   scored() {
     const m = this.m; this.streak = m.now < this.streakEnd ? this.streak + 1 : 1; this.streakEnd = m.now + 7; const n = this.streak; if (n > 1) { sound('coin', null, 1 + n * .12, .7); }
   }
-  update(dt) { this.lamps.update(dt); for (const s of this.signs) s.age += dt; this.signs = this.signs.filter(s => s.age < s.life); }
+  update(dt) { this.lamps.update(dt); for (const s of this.signs) s.age += dt; this.signs = this.signs.filter(s => s.age < s.life); for (const s of this.sums) s.age += dt; this.sums = this.sums.filter(s => s.age < (s.kind === 'left' ? 1.5 : .95)); }
   scene(out, eye, up = [0, 1, 0]) {
-    this.lamps.scene(out);
+    this.lamps.scene(out); for (const s of this.sums) { const left = s.kind === 'left', life = left ? 1.5 : .95, t = s.age / life, who = left && s.f.alive ? add(s.f.big ? s.f.head() : s.f.root || s.p, [0, s.f.big ? 1 : .95, 0]) : s.p, look = left ? s.share > .6 ? '#5dff8f' : s.share > .3 ? '#ffd42e' : '#ff6a5a' : s.heals ? '#5dff8f' : s.head ? '#ffd42e' : '#ffffff', tex = words.number((s.heals && !left ? '+' : '') + Math.max(left && s.n > 0 ? 1 : 0, Math.round(s.n)), look, left), d = len(sub(who, eye)), pop = s.age < .09 ? .5 + s.age / .09 * .8 : s.age < .18 ? mix(1.3, 1, (s.age - .09) / .09) : 1, size = Math.max(.08, d * (out.cam ? 2 * Math.tan(out.cam.fov * DEG / 2) / ($('view').clientHeight || 700) * (left ? 62 : 70) : .1)) * pop * (s.head ? 1.3 : 1), f = norm(sub(who, eye)), r_ = norm(cross(up, f)), p = add(add(who, mul(r_, left ? 0 : s.side * size * 1.5)), mul(up, size * (left ? .3 : .3 + t * 1.1))), m = m4(p, qlook(f, up)); for (let k = 0; k < 3; k++) { m[k] *= size * 1.35; m[4 + k] *= size * .506; } out.panels.push({ tex, m, a: t > .7 ? (1 - t) / .3 : 1, top: d < 60 }); }
     for (const s of this.signs) {
       if (s.who) { const w = s.who, you = w.isPlayer; s.p = you ? (w.third && w.double && !w.scoped ? add(w.double.head(), qrot(w.view(), [screen_.tall ? .4 : .9, -.02, 0])) : add(w.eye(), qrot(w.view(), vr.on ? [.62, .1, 1.7] : [0, .2, 1.7]))) : add(w.head(), [0, .3, 0]); }
       const t = s.age / s.life, d = len(sub(s.p, eye)), pop = s.age < .1 ? s.age / .1 * 1.35 : s.age < .2 ? mix(1.35, 1, (s.age - .1) / .1) : 1, size = (s.who && s.who.isPlayer ? (screen_.tall ? .33 : .37) : clamp(d * .13, .55, 9)) * pop * (.75 + s.big * .25) * (t > .8 ? 1 - (t - .8) * 3 : 1), p = add(s.p, [0, s.who ? .1 + size * .78 : .35 + size * .25 + s.age * .7, 0]), f = norm(sub(p, eye)), m = m4(p, qmul(qlook(f, up), qeuler(0, 0, s.roll + (calm ? 0 : Math.sin(s.age * 38) * 9 * Math.max(0, 1 - s.age * 3)))));

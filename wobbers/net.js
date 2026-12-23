@@ -2,7 +2,7 @@
 /* Talking to friends. The page's live room tells us who has it open right now, and passes along one small object from each person.
    Everything goes through that object: your name, whose squad you're in, whether you're ready, and in a match where you are and what you hit.
    Without a room (say, when the page is opened outside Claude) all of this stays quiet and you play with bots. */
-const PROTO = 16;
+const PROTO = 17;
 /* Numbers squeezed into letters, six bits a letter, because everything a browser tells its friends has to fit in one small message. */
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', ABC_AT = Object.fromEntries([...ABC].map((c, k) => [c, k]));
 class Pack {
