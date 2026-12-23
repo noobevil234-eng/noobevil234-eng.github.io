@@ -41,7 +41,7 @@ class Whale {
   constructor(seed) {
     const r = seeded(seed ^ 0x5eed), a = r() * TAU, off = (r() * 2 - 1) * 30, d = [Math.sin(a), Math.cos(a)], c = [d[1] * off, -d[0] * off]; let x = c[0] - d[0] * WHALE.from, z = c[1] - d[1] * WHALE.from, yaw = a; const way_ = r() < .5 ? 1 : -1; this.track = [];
     for (let k = 0; k < 2600; k++) { // a step every quarter of a second: straight across, then round and round
-      this.track.push([x, z, yaw]); if (k * .25 > WHALE.ends + 1) { const far = Math.hypot(x, z), round = Math.atan2(x, z) + way_ * (Math.PI / 2 + clamp((far - WHALE.circle) / 90, -1.1, .8)); yaw += clamp(angleDelta(yaw, round), -.05, .05); } x += Math.sin(yaw) * WHALE.speed * .25; z += Math.cos(yaw) * WHALE.speed * .25;
+      this.track.push([x, z, yaw]); if (k * .25 > WHALE.ends + 1) { const far = hyp(x, z), round = Math.atan2(x, z) + way_ * (Math.PI / 2 + clamp((far - WHALE.circle) / 90, -1.1, .8)); yaw += clamp(angleDelta(yaw, round), -.05, .05); } x += Math.sin(yaw) * WHALE.speed * .25; z += Math.cos(yaw) * WHALE.speed * .25;
     }
     this.spout = 0; this.v = [d[0] * WHALE.speed, 0, d[1] * WHALE.speed]; this.eyes = [[0, 0], [0, 0]]; this.sang = -9;
   }
@@ -92,7 +92,7 @@ class Drops {
       if (d.open || now < d.at) continue; if (!d.p) { if (now > d.at + 200) { d.open = true; continue; } d.p = this.spot(d); d.turn = d.c * 360; sound('bless', null, .8, .8); }
       const t = (now - d.at) / DROPS.fall; d.y = d.p[1] + Math.max(0, 1 - t) * DROPS.high; if (t < 1) continue;
       if (!d.landed) { d.landed = true; d.downAt = now; if (now - d.at < DROPS.fall + 1) { sound('slam', d.p, 1.4, 1); m.shake(d.p, .4); for (let k = 0; k < 16; k++) { const a = Math.random() * TAU; m.dots.push({ p: add(d.p, [0, .2, 0]), v: [Math.cos(a) * 6, 1 + Math.random() * 2, Math.sin(a) * 6], life: .7, age: 0, size: .6, c: [.86, .8, .66], g: 2 }); } } }
-      for (const f of m.fighters) { if (!f.alive || (f.human && !f.isPlayer) || (!f.isPlayer && !m.hosting) || f.air || (f.isPlayer && (!f.landed || f.ride))) continue; const q = f.root ? [f.root[0], f.root[1] - .99, f.root[2]] : f.pos; if (Math.hypot(q[0] - d.p[0], q[2] - d.p[2]) < 1.75 && Math.abs(q[1] - d.p[1]) < 2) { this.burst(d, f); break; } }
+      for (const f of m.fighters) { if (!f.alive || (f.human && !f.isPlayer) || (!f.isPlayer && !m.hosting) || f.air || (f.isPlayer && (!f.landed || f.ride))) continue; const q = f.root ? [f.root[0], f.root[1] - .99, f.root[2]] : f.pos; if (hyp(q[0] - d.p[0], q[2] - d.p[2]) < 1.75 && Math.abs(q[1] - d.p[1]) < 2) { this.burst(d, f); break; } }
     }
   }
   /* Open it. who: null when we only heard about it. */

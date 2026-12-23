@@ -8,7 +8,7 @@ function wallAhead(p, dir, y = 1.1, far = CLIMB.near) { const h = castWorld([p[0
 /* The top edge of what's in front, if there's room to stand on it: [x, y, z] or null. from and to: how high above your feet it may be. */
 function ledgeAt(p, dir, from, to) {
   for (const d of [.55, .85]) {
-    const x = p[0] + dir[0] * d, z = p[2] + dir[2] * d, top = floorAt(x, z, p[1] + to); if (top < p[1] + from) continue; const q = [x, top, z]; pushOut(q, .24, top + .35, top + 1.6); if (Math.hypot(q[0] - x, q[2] - z) > .3) continue; const y = floorAt(q[0], q[2], top + .3); if (Math.abs(y - top) > .35) continue;
+    const x = p[0] + dir[0] * d, z = p[2] + dir[2] * d, top = floorAt(x, z, p[1] + to); if (top < p[1] + from) continue; const q = [x, top, z]; pushOut(q, .24, top + .35, top + 1.6); if (hyp(q[0] - x, q[2] - z) > .3) continue; const y = floorAt(q[0], q[2], top + .3); if (Math.abs(y - top) > .35) continue;
     const up = castWorld([p[0], p[1] + 1.2, p[2]], [0, 1, 0], Math.max(.1, top - p[1] + .3)); if (up && up.b) continue; return [q[0], y, q[2]]; // (no ceiling in the way)
   } return null;
 }
@@ -39,7 +39,7 @@ function botHeave(f, dt) { const h = f.heave; h.t += dt / h.T; const p = heaveAt
 function touching(p, r) {
   for (const b of around(p[0], p[2])) {
     const dy = p[1] - b.p[1]; if (Math.abs(dy) > b.h[1] + r) continue; const dx = p[0] - b.p[0], dz = p[2] - b.p[2]; if (dx * dx + dz * dz > (b.r + r) ** 2) continue;
-    if (b.kind === 'cyl') { if (Math.hypot(dx, dz) < b.h[0] + r) return { b }; continue; } const [lx, lz] = toLocal(b, dx, dz); if (b.kind === 'ball') { if (Math.hypot(lx / (b.h[0] + r), dy / (b.h[1] + r), lz / (b.h[2] + r)) < 1) return { b }; continue; }
+    if (b.kind === 'cyl') { if (hyp(dx, dz) < b.h[0] + r) return { b }; continue; } const [lx, lz] = toLocal(b, dx, dz); if (b.kind === 'ball') { if (hyp(lx / (b.h[0] + r), dy / (b.h[1] + r), lz / (b.h[2] + r)) < 1) return { b }; continue; }
     if (Math.abs(lx) > b.h[0] + r || Math.abs(lz) > b.h[2] + r) continue; if (b.kind === 'prism' && dy > b.h[1] - 2 * b.h[1] * Math.abs(lx) / b.h[0] + r) continue; if (b.kind === 'wedge' && dy > b.h[1] - b.h[1] * (1 - lz / b.h[2]) + r) continue; return { b };
   }
   const h = height(p[0], p[2]); return p[1] < h + r && Math.hypot(...uphill(p[0], p[2])) > .9 ? { b: null } : null; // steep rock will do as well

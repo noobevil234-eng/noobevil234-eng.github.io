@@ -55,7 +55,7 @@ class Eyes {
       let v = mul(sub(at[k], this.at[k]), 1 / dt); if (len(v) > 40) v = [...this.v[k]]; const a = mul(sub(v, this.v[k]), 1 / dt), l = len(a), pull = qrot(back, add(mul(a, -.3 * Math.min(1, 45 / (l || 1))), [0, -5.5, 0])); this.at[k] = at[k]; this.v[k] = v;
       const n = Math.max(1, Math.ceil(dt * 240)), h = Math.min(dt, .1) / n, rub = Math.exp(-(k ? 1.5 : 1.1) * h), bounce = k ? .62 : .72; // no two eyes roll quite the same
       for (let i = 0; i < n; i++) {
-        e[2] = (e[2] + pull[0] * (k ? .85 : 1.15) * h) * rub; e[3] = (e[3] + pull[1] * (k ? 1.12 : .92) * h) * rub; e[0] += e[2] * h; e[1] += e[3] * h; const r = Math.hypot(e[0], e[1]); if (r <= EYE_PLAY) continue;
+        e[2] = (e[2] + pull[0] * (k ? .85 : 1.15) * h) * rub; e[3] = (e[3] + pull[1] * (k ? 1.12 : .92) * h) * rub; e[0] += e[2] * h; e[1] += e[3] * h; const r = hyp(e[0], e[1]); if (r <= EYE_PLAY) continue;
         const nx = e[0] / r, ny = e[1] / r, out = e[2] * nx + e[3] * ny; e[0] = nx * EYE_PLAY; e[1] = ny * EYE_PLAY; if (out > 0) { const kick = out > .05 ? 1 + bounce : 1; e[2] -= nx * out * kick; e[3] -= ny * out * kick; }
       }
     });
@@ -97,7 +97,7 @@ class Body {
     // Which way the chest faces: where you look, and a bit of where your hands are.
     let f = qrot(head.q, [0, 0, 1]); if (Math.abs(f[1]) > .8) f = mix3(f, mul(qrot(head.q, [0, 1, 0]), -Math.sign(f[1])), sat((Math.abs(f[1]) - .8) * 8));
     let want = Math.atan2(f[0], f[2]); const mid = flat(sub(mix3(hands[0].p, hands[1].p, .5), head.p)); if (len(mid) > .14) want += clamp(angleDelta(want, Math.atan2(mid[0], mid[2])), -.6, .6) * .35; if (sit) want = sit.yaw + clamp(angleDelta(sit.yaw, want), -.75, .75);
-    const speed = Math.hypot(vel[0], vel[2]);
+    const speed = hyp(vel[0], vel[2]);
     if (!this.ready) { this.yaw = want; this.tip = [0, 0]; this.spin = [0, 0]; this.sag = 0; this.sagV = 0; this.back = [0, 0, 0]; this.swing = [0, 0, 0]; this.feet = null; }
     let turn = angleDelta(this.yaw, want); this.yaw += turn * (1 - Math.exp(-(speed > .6 ? 11 : Math.abs(turn) > .55 ? 8 : 2.5) * dt)); turn = angleDelta(this.yaw, want); if (Math.abs(turn) > 1.15) this.yaw += turn - Math.sign(turn) * 1.15;
     const F = [Math.sin(this.yaw), 0, Math.cos(this.yaw)], X = [F[2], 0, -F[0]];
@@ -114,7 +114,7 @@ class Body {
     if (!this.ready || sit) { this.hips = [...goal]; if (sit) this.swing = [0, 0, 0]; }
     if (len(sub(this.hips, goal)) > 1.2) { this.hips = [...goal]; this.swing = [0, 0, 0]; this.feet = null; }
     for (let a = 0; a < 3; a++) { const k = a === 1 ? 420 : 210, c = a === 1 ? 34 : 15; this.swing[a] += ((goal[a] - this.hips[a]) * k - (this.swing[a] - vel[a] * (a === 1 && !air ? 0 : 1)) * c) * dt; this.hips[a] += this.swing[a] * dt; }
-    let up = norm(sub(neck, this.hips)); const lean = Math.hypot(up[0], up[2]), most = sit ? .75 : air ? .55 : .34; if (lean > most) { up = norm([up[0] * most / lean, Math.sqrt(1 - most * most), up[2] * most / lean]); }
+    let up = norm(sub(neck, this.hips)); const lean = hyp(up[0], up[2]), most = sit ? .75 : air ? .55 : .34; if (lean > most) { up = norm([up[0] * most / lean, Math.sqrt(1 - most * most), up[2] * most / lean]); }
     if (neck[1] - floor < .75 * s && !air) up = norm(add(up, mul(F, .9 * sat((.75 * s - neck[1] + floor) / .4)))); // bending right down
     const hips = this.hips = mad(neck, up, -SPINE * s);
 
@@ -144,8 +144,8 @@ class Body {
       const side = k ? 1 : -1, home = rest(side), other = this.feet[1 - k];
       if (air) { const w = Math.sin((this.wave = (this.wave || 0) + dt * .5) * 9 + k * 2.4) * .06; q.p = add(add(home, mul(F, -.16 - Math.min(.3, speed * .02) + w)), [0, hips[1] - (.8 + side * .05) * s, 0]); q.t = 1; return; }
       if (q.t >= 1) {
-        const off = Math.hypot(q.p[0] - home[0], q.p[2] - home[2]), wound = Math.abs(angleDelta(q.yaw, this.yaw));
-        if ((off > .13 * s + speed * .02 || wound > .7) && (!moving || (other.t > .55 && speed > 1.2)) && !(other.t >= 1 && Math.hypot(other.p[0] - rest(-side)[0], other.p[2] - rest(-side)[2]) > off + .04)) { q.from = q.p; q.t = 0; moving = true; }
+        const off = hyp(q.p[0] - home[0], q.p[2] - home[2]), wound = Math.abs(angleDelta(q.yaw, this.yaw));
+        if ((off > .13 * s + speed * .02 || wound > .7) && (!moving || (other.t > .55 && speed > 1.2)) && !(other.t >= 1 && hyp(other.p[0] - rest(-side)[0], other.p[2] - rest(-side)[2]) > off + .04)) { q.from = q.p; q.t = 0; moving = true; }
       }
       if (q.t < 1) {
         q.t = Math.min(1, q.t + dt / stepTime); const to = mad(home, [vel[0], 0, vel[2]], stepTime * .62); to[1] = ground(to); const e = q.t * q.t * (3 - 2 * q.t);

@@ -211,16 +211,28 @@ void main(){
   o = vec4(mix(c, vec3(1.), uFlash), max(max(m, uFlash * .6), min(hot * light_(F) * .5, .5) * uFine.y)); face(n, l);
 }`;
 
-/* The programs for one look: { name: [what happens to each corner, what happens to each dot] }. lite: with less work in them. 1: for slow phones, 2: for headsets. */
+/* ---------------- both eyes in one go ----------------
+   A headset needs everything twice, seen from two places six centimetres apart. Most of them can do that by themselves: the graphics chip is told once and makes both pictures, which halves the work.
+   A program for that has to ask which eye it's busy with. This turns a normal program into one that does. */
+const PER_EYE = { uVP: 'mat4', uP: 'mat4', uEye: 'vec3', uX: 'vec3', uY: 'vec3', uZ: 'vec3' }, TWO_EYES = ['solid', 'fine', 'skin', 'ghost', 'sky', 'sea', 'zone', 'dots', 'lines', 'panel', 'grass', 'motes'];
+const HEAD_TWO = HEAD.replace('300 es\n', '300 es\n#extension GL_OVR_multiview2 : require\n') + 'layout(num_views = 2) in;\n';
+function twinned([vs, fs]) {
+  const own = src => { const got = []; return [src.replace(/uniform (mat4|vec3) ([^;]+);/g, (all, type, names) => { const rest = names.split(',').map(s => s.trim()).filter(s => !PER_EYE[s] || (got.push(s), false)); return rest.length ? `uniform ${type} ${rest.join(', ')};` : ''; }), got]; };
+  const [v, a] = own(vs), [d, b] = own(fs), all = [...new Set([...a, ...b])];
+  return [all.map(n => `uniform ${PER_EYE[n]} ${n}_2[2];\n#define ${n} ${n}_2[gl_ViewID_OVR]\n`).join('') + b.map(n => `flat out ${PER_EYE[n]} ${n}_v;\n`).join('') + v.replace(/void main\(\)\s*\{/, m => m + b.map(n => ` ${n}_v = ${n};`).join('')),
+    b.map(n => `flat in ${PER_EYE[n]} ${n}_v;\n#define ${n} ${n}_v\n`).join('') + d, true];
+}
+
+/* The programs for one look: { name: [what happens to each corner, what happens to each dot] }. lite: with less work in them. 1: for slow phones, 2: for headsets, 3: for headsets that draw both eyes in one go. */
 function shadersFor(key, lite) {
-  const L = LOOKS[key].n, edges = LOOKS[key].edges, def = `#define LOOK ${L}\n#define LITE ${+lite}\n`, wind = L ? GLSL_WIND : '', LIGHT = def + wind + GLSL_LIGHT;
+  const L = LOOKS[key].n, edges = LOOKS[key].edges, two = +lite === 3, def = `#define LOOK ${L}\n#define LITE ${two ? 2 : +lite}\n`, wind = L ? GLSL_WIND : '', LIGHT = def + wind + GLSL_LIGHT;
   // Looks with ink lines also remember which way everything faces and how far off it is, to find the edges
   const out = edges ? 'layout(location=0) out vec4 o; layout(location=1) out vec4 oN; void face(vec3 n, float l){ oN = vec4(n * .5 + .5, 1. / (1. + l * .06)); }\n' : 'out vec4 o; void face(vec3 n, float l){}\n';
   const skin = `uniform mat4 uB[${BONES}]; in uvec4 aI; in vec4 aW;\nmat4 bone(){ return uB[aI.x]*aW.x + uB[aI.y]*aW.y + uB[aI.z]*aW.z + uB[aI.w]*aW.w; }\n`;
-  const sway = L ? 'if (dot(aN, aN) > 1.44) w.xyz += breeze(w.xyz); ' : ''; // leaves are marked with a longer normal
+  const sway = L ? 'if (aN.w < -.5 || dot(aN.xyz, aN.xyz) > 1.44) w.xyz += breeze(w.xyz); ' : ''; // leaves are marked with a longer normal
   const P = {
-    solid: [wind + `uniform mat4 uVP, uM; in vec3 aP, aN, aC; out vec3 vW, vN, vC;
-      void main(){ vec4 w = uM * vec4(aP, 1.); ${sway}vW = w.xyz; vN = mat3(uM) * aN; vC = aC; gl_Position = uVP * w; }`,
+    solid: [wind + `uniform mat4 uVP, uM; in vec3 aP; in vec4 aN, aC; out vec3 vW, vN, vC; // a 0 at the end of a colour: it comes packed (engine.js, island)
+      void main(){ vec4 w = uM * vec4(aP, 1.); ${sway}if (aN.w > .3 && aN.w < .7) w.xyz += normalize(aN.xyz) * max(0., (uVP * w).w * .0008 - .035); vW = w.xyz; vN = mat3(uM) * aN.xyz; vC = aC.rgb * (aC.w < .5 ? 3. : 1.); gl_Position = uVP * w; }`,
       LIGHT + out + `in vec3 vW, vN, vC; uniform vec3 uTint; uniform float uFlash, uStill;
       void main(){ float m; vec3 n = normalize(vN), c = shade(vC * uTint, n, vW, uStill, m); o = vec4(mix(c, vec3(1.), uFlash), max(m, uFlash * .6)); face(n, distance(vW, uEye)); }`],
     fine: [`uniform mat4 uVP, uM; in vec3 aP, aN, aC; out vec3 vW, vN, vC, vP, vO; flat out int vK;
@@ -232,7 +244,7 @@ function shadersFor(key, lite) {
       void main(){ float m; vec3 n = normalize(vN), c = shade(vC * uTint, n, vW, 0., m), e = normalize(uEye - vW); float r = 1. - max(dot(n, e), 0.); r = r * r * r * uRim;
         ${L === 1 || L === 5 ? 'float g = pow(max(dot(n, normalize(e + uSun)), 0.), 36.) * .17 * (1. - uNight * .5), back = pow(max(-dot(e, uSun), 0.), 3.) * r; c += uSunC * (g + back * .5); r *= .8;' : L === 2 || L === 3 ? 'r = step(.3, r) * .3;' : L === 4 ? 'r *= 1.6;' : ''}
         o = vec4(mix(c + uEdge * r, vec3(1.), uFlash), max(max(m, r * .75), uFlash * .6)); face(n * .3, distance(vW, uEye)); }`],
-    solidDepth: [wind + `uniform mat4 uVP, uM; in vec3 aP, aN; void main(){ vec4 w = uM * vec4(aP, 1.); ${sway}gl_Position = uVP * w; }`, 'void main(){}'],
+    solidDepth: [wind + `uniform mat4 uVP, uM; in vec3 aP; in vec4 aN; void main(){ vec4 w = uM * vec4(aP, 1.); ${sway}gl_Position = uVP * w; }`, 'void main(){}'],
     skinDepth: [skin + 'uniform mat4 uVP; in vec3 aP; void main(){ gl_Position = uVP * bone() * vec4(aP, 1.); }', 'void main(){}'],
     ghost: [skin + 'uniform mat4 uVP; uniform vec3 uEye; in vec3 aP, aN; out float vR; void main(){ mat4 b = bone(); vec4 w = b * vec4(aP, 1.); vR = 1. - abs(dot(normalize(mat3(b) * aN), normalize(uEye - w.xyz))); gl_Position = uVP * w; }', 'uniform vec4 uCol; in float vR; out vec4 o; void main(){ o = vec4(uCol.rgb, uCol.a * (.42 + .58 * vR)); }'], // somebody seen through a wall
     sky: ['uniform mat4 uP; uniform vec3 uX, uY, uZ; out vec3 v; void main(){ vec2 q = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); v = uZ + uX * (q.x - uP[2][0]) / uP[0][0] + uY * (q.y - uP[2][1]) / uP[1][1]; gl_Position = vec4(q, 1., 1.); }',
@@ -252,17 +264,17 @@ function shadersFor(key, lite) {
     panel: ['uniform mat4 uVP, uM; in vec3 aP, aN; out vec2 v; void main(){ v = aN.xy; gl_Position = uVP * uM * vec4(aP, 1.); }',
       'uniform sampler2D uTex; uniform float uA; in vec2 v; out vec4 o; void main(){ vec4 c = texture(uTex, v); float r = length(v - .5) * 2.; o = uA > 1.5 ? vec4(mix(c.rgb, vec3(.03, .03, .05), smoothstep(.86, .93, r)), 1. - smoothstep(.985, 1., r)) : vec4(c.rgb, c.a * uA); }']
   };
-  if (!L) return P; if (+lite === 2) Object.assign(P, eyeShaders(def)); // the headset's finishing touches (eyes.js)
+  const done = () => { if (two) for (const k of TWO_EYES) if (P[k]) P[k] = twinned(P[k]); return P; }; if (+lite >= 2) Object.assign(P, eyeShaders(def, two)); if (!L) return done(); // the headset's finishing touches (eyes.js)
   P.mirror = [P.solid[0], LIGHT + `in vec3 vW, vN, vC; out vec4 o; uniform vec3 uTint; uniform float uFlash, uStill; void main(){ float m; o = vec4(mix(shade(vC * uTint, normalize(vN), vW, 0., m), vec3(1.), uFlash), 1.); }`]; // what the sea reflects
   P.mirrorSkin = [P.skin[0], LIGHT + `in vec3 vW, vN, vC; out vec4 o; void main(){ float m; o = vec4(shade(vC, normalize(vN), vW, 0., m), 1.); }`];
-  P.survey = ['uniform mat4 uVP; in vec3 aP, aN, aC; out vec3 vC; out float vY, vL; void main(){ vC = aC; vY = aP.y; vL = dot(aN, aN); gl_Position = uVP * vec4(aP, 1.); }', // measures the island from above
+  P.survey = ['uniform mat4 uVP; in vec3 aP; in vec4 aN, aC; out vec3 vC; out float vY, vL; void main(){ vC = aC.rgb * (aC.w < .5 ? 3. : 1.); vY = aP.y; vL = aN.w < -.5 ? 2. : dot(aN.xyz, aN.xyz); gl_Position = uVP * vec4(aP, 1.); }', // measures the island from above
     'in vec3 vC; in float vY, vL; out vec4 o; uniform float uSoil, uBare, uTall; void main(){ if (uBare > .5 && vL > 1.44) discard; if (uTall < .5) o = vec4(vC, uSoil); else { vec3 q = fract(clamp((vY + 8.) / 96., 0., .9999) * vec3(1., 255., 65025.)); o = vec4(q - q.yzz * vec3(1. / 255., 1. / 255., 0.), 1.); } }'];
   if (L === 1 || L === 5) P.rays = [FLAT, 'uniform sampler2D uTex; uniform vec2 uTo; uniform float uStep, uFirst; in vec2 v; out vec4 o; void main(){ vec2 d = (uTo - v) * uStep; vec3 c = vec3(0.); float k = 0.; for (int i = 0; i < 12; i++) { vec2 q = v + d * float(i); vec4 t = texture(uTex, q); float z = 1. - float(i) / 13.; vec2 r = (q - uTo) * vec2(1.6, 1.); c += (uFirst > .5 ? pow(t.rgb, vec3(3.)) * smoothstep(.62, .05, length(r)) * step(.004, t.a) : t.rgb) * z * step(0., q.x) * step(q.x, 1.) * step(q.y, 1.); k += z; } o = vec4(c / k, 1.); }'];
   if (edges) { P.hull = [skin + 'uniform mat4 uVP; uniform vec3 uEye; in vec3 aP, aN; void main(){ mat4 b = bone(); vec4 w = b * vec4(aP, 1.); w.xyz += normalize(mat3(b) * aN) * (.006 + .0022 * distance(w.xyz, uEye)) * max(length(b[0].xyz), 1.); gl_Position = uVP * w; }', 'out vec4 o; void main(){ o = vec4(.05, .07, .16, 0.); }']; } // a black shell round each wobbler: ink lines for a headset
   P.grass = [GLSL_WIND + def + GRASS_VS, def + out + 'in vec4 vc; in vec3 vf; in vec2 vg; void main(){ o = vec4(pow(mix(vc.rgb, vf, vc.a), vec3(1. / 2.2)), vg.x); face(vec3(0., 1., 0.), vg.y); }'];
   P.motes = [GLSL_WIND + MOTES_VS, 'in vec4 vc; in float vg; out vec4 o; void main(){ float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; o = vec4(vc.rgb, vc.a * mix(smoothstep(1., .5, r), (1. - r) * (1. - r), vg)); }'];
   if (edges) for (const k of ['zone', 'dots', 'lines', 'panel', 'motes']) P[k] = [P[k][0], P[k][1].replace('out vec4 o;', 'layout(location=0) out vec4 o; layout(location=1) out vec4 oN;').replace(/void main\(\)\{/g, 'void main(){ oN = vec4(0.);')]; // see-through things leave the ink alone
-  return P;
+  return done();
 }
 
 /* ---------------- the sky ---------------- */
@@ -358,16 +370,32 @@ const ZONE_FS = `in vec3 v; out vec4 o; uniform float uT; uniform vec4 uCol;
   void main(){ float id, up = v.y * 9., k = floor(v.z * 6.2832 / 2.2), e = comb(vec2(v.x * k, v.y * 7.5), id), line = smoothstep(.1, .02, e), beat = .5 + .5 * sin(uT * 2. + id * 6.28), wave = smoothstep(.75, 1., sin(v.y * 16. - uT * 3.4)); float a = (.24 + line * .75 + beat * .16 + wave * .5) * pow(1. - v.y, 1.5); o = vec4(uCol.rgb * (1. + line * .5 + wave * .5), clamp(uCol.a * a * 1.15, 0., 1.)); }
 #endif`;
 
+/* The Pixels look. Everything keeps its own pixels: they're big on what's near you, and get smaller along with whatever is further off, so a wobbler across the island is made of as many as one next to you.
+   uDot: how many big dots there are across and up, how many metres away they start to shrink, and how often they can halve. uZ: turns depth into metres. D(p): the depth there, T(p): the colour. */
+const GLSL_DOTS = `uniform vec4 uDot; uniform vec2 uZ;
+  vec2 dotAt(vec2 v, out vec2 cell, out float k){ cell = uDot.xy; k = 0.; vec2 p = (floor(v * cell) + .5) / cell; for (int i = 0; i < 4; i++) { if (k >= uDot.w || uZ.y / min(D(p) * 2. - 1. - uZ.x, -1e-6) < uDot.z * exp2(k)) break; k += 1.; cell *= 2.; p = (floor(v * cell) + .5) / cell; } return p; }
+  vec3 dotOf(vec2 p, vec2 cell){ vec2 e = .25 / cell; return (T(p + e).rgb + T(p - e).rgb + T(p + vec2(e.x, -e.y)).rgb + T(p + vec2(-e.x, e.y)).rgb) * .25; }
+  vec3 fewer(vec3 c, vec2 v, vec2 cell, float k, float n){ ivec2 q = ivec2(floor(v * cell)) & 3; float t = (float(((q.x ^ q.y) & 1) * 8 + (q.y & 1) * 4 + (((q.x ^ q.y) >> 1) & 1) * 2 + ((q.y >> 1) & 1)) + .5) / 16. - .5; n *= 1. + k * .6; return floor(clamp(c + t / n, 0., 1.) * n + .5) / n; } // not many colours, mixed by turns
+`;
+/* How big the biggest dots are, in dots of the screen: an even number, so they halve nicely. tall: how high the picture is, dots: roughly how many big ones should fit in it */
+const bigDot = (tall, dots) => Math.max(4, 4 * Math.round(tall / dots / 4)), halves = size => size >= 16 ? 3 : size >= 8 ? 2 : 1;
+
 /* ---------------- the finishing touches ---------------- */
 const FINISH_FS = `uniform sampler2D uTex, uA, uB, uR, uN; uniform float uPunch, uGrey, uT; uniform vec2 uShape, uOne; uniform vec4 uRay; in vec2 v; out vec4 o;
 #if LOOK == 2 || LOOK == 3 || LOOK == 4
   float ink(vec2 p, float w){ vec2 e = uOne * w; vec4 a = texture(uN, p + e * vec2(-1., -1.)), b = texture(uN, p + e), c = texture(uN, p + e * vec2(1., -1.)), d = texture(uN, p + e * vec2(-1., 1.)); float n = length(a.xyz - b.xyz) + length(c.xyz - d.xyz), far = max(max(a.a, b.a), max(c.a, d.a)), z = (abs(a.a - b.a) + abs(c.a - d.a)) / max(far, .02); return clamp(smoothstep(.22, .5, n) * smoothstep(.03, .16, far) + smoothstep(.16, .4, z) * smoothstep(.012, .05, far), 0., 1.); }
 #endif
+#if LOOK == 5
+  uniform highp sampler2D uDeep; float D(vec2 p){ return texture(uDeep, p).r; } vec4 T(vec2 p){ return texture(uTex, p); }
+${GLSL_DOTS}
+#endif
   void main(){ vec2 d = v - .5, p = v;
 #if LOOK == 5
-    float tall = 200.; vec2 cell = vec2(floor(tall * uOne.y / uOne.x + .5), tall); p = (floor(v * cell) + .5) / cell;
+    vec2 cell; float small; p = dotAt(v, cell, small); vec3 c = dotOf(p, cell);
+#else
+    vec3 c = texture(uTex, p).rgb;
 #endif
-    vec3 c = texture(uTex, p).rgb; if (uPunch > .01) { vec2 k = d * uPunch * .016; c = vec3(texture(uTex, p - k).r, c.g, texture(uTex, p + k).b); } // colours split for a moment on a big hit
+    if (uPunch > .01) { vec2 k = d * uPunch * .016; c = vec3(texture(uTex, p - k).r, c.g, texture(uTex, p + k).b); } // colours split for a moment on a big hit
 #if LOOK == 2
     c = mix(c, vec3(.07, .08, .18), ink(p, .9));
 #elif LOOK == 3
@@ -389,7 +417,7 @@ const FINISH_FS = `uniform sampler2D uTex, uA, uB, uR, uN; uniform float uPunch,
 #endif
     float e = dot(d * uShape, d * uShape); c *= 1. - e * .55; c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, uGrey);
 #if LOOK == 5
-    { ivec2 q = ivec2(floor(v * cell)) & 3; int n = (q.x ^ q.y) & 1; float t = (float(((q.x ^ q.y) & 1) * 8 + (q.y & 1) * 4 + (((q.x ^ q.y) >> 1) & 1) * 2 + ((q.y >> 1) & 1)) + .5) / 16. - .5; c = floor(clamp(c + t / 14., 0., 1.) * 14. + .5) / 14.; }
+    c = fewer(c, v, cell, small, 14.);
 #endif
     o = vec4(c, 1.); }`;
 

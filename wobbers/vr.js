@@ -29,7 +29,7 @@ const vr = {
   pads: [-1, 1].map(s => ({ p: [s * .25, 1.1, .3], q: [0, 0, 0, 1], v: [0, 0, 0], trigger: 0, grip: 0, x: 0, y: 0, b: [], held: false, pull: false, seen: false })),
 
   async find() {
-    const ask = async () => { let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch { /* no headset here */ } $('vr').hidden = $('vr2').hidden = !ok; this.can = ok; if (ok) setTimeout(() => { try { for (const k of [looks.key, ...LOOK_NAMES]) render.begin(k, 2); } catch { /* it will try again when you go in */ } }, 1500); }; // the headset's own shaders, both looks, ready in good time
+    const ask = async () => { let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch { /* no headset here */ } $('vr').hidden = $('vr2').hidden = !ok; this.can = ok; if (ok) setTimeout(() => { try { render.twice(); for (const k of [looks.key, ...LOOK_NAMES]) render.begin(k, render.eyeSet); } catch { /* it will try again when you go in */ } }, 1500); }; // the headset's own shaders, both looks, ready in good time
     await ask(); try { navigator.xr && navigator.xr.addEventListener('devicechange', ask); } catch { /* fine */ }
   },
   async enter() {
@@ -38,10 +38,10 @@ const vr = {
       const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }), gl = render.gl;
       if (gl.makeXRCompatible) await gl.makeXRCompatible();
       try { if (s.supportedFrameRates && [...s.supportedFrameRates].includes(72)) s.updateTargetFrameRate(72); } catch { /* the headset picks */ }
-      this.flat = render.level; render.level = 3; render.vr = this.step(); render.setLook(looks.key); this.session = s; this.fit(); this.space = await s.requestReferenceSpace('local-floor'); s.addEventListener('end', () => this.leave());
-      Object.assign(this, { on: true, last: 0, was: null, lift: 0, stand: 1.5, warm: 0, me: new Player(), twin: new Body(), board: new Panel(1100, 800, 2), wrist: new Panel(320, 132, .17), shout: new Panel(1024, 256, 1.1), ammo: new Panel(160, 80, .07), ammo2: new Panel(160, 80, .07), blinkers: new Panel(512, 512, 2.6), nade: null, items: [null, null], mid: null, hurt: new Panel(256, 256, 1.1) });
-      this.hurt.paint('x', g => { const r = g.createRadialGradient(128, 128, 30, 128, 128, 128); r.addColorStop(0, 'rgb(224 43 28 / 0)'); r.addColorStop(1, 'rgb(224 43 28 / .9)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
-      this.blinkers.paint('x', g => { const r = g.createRadialGradient(256, 256, 92, 256, 256, 256); r.addColorStop(0, 'rgb(16 8 40 / 0)'); r.addColorStop(.55, 'rgb(16 8 40 / .96)'); r.addColorStop(1, 'rgb(16 8 40 / 1)'); g.fillStyle = r; g.fillRect(0, 0, 512, 512); }); // for the fast tunnel: less at the edges is easier on the stomach
+      this.flat = render.level; render.level = 3; render.vr = this.step(); this.begin(); render.twice(); render.setLook(looks.key); this.session = s; this.fit(); this.space = await s.requestReferenceSpace('local-floor'); s.addEventListener('end', () => this.leave());
+      Object.assign(this, { on: true, last: 0, was: null, lift: 0, stand: 1.5, warm: 0, me: new Player(), twin: new Body(), board: new Panel(1100, 800, 2), wrist: new Panel(320, 132, .17), shout: new Panel(1024, 256, 1.1), ammo: new Panel(160, 80, .07), ammo2: new Panel(160, 80, .07), blinkers: new Panel(512, 512, 7.8), nade: null, items: [null, null], mid: null, hurt: new Panel(256, 256, 3.3) }); // (these two are far wider than you can see, or you'd see where they end)
+      this.hurt.paint('x', g => { const r = g.createRadialGradient(128, 128, 10, 128, 128, 43); r.addColorStop(0, 'rgb(224 43 28 / 0)'); r.addColorStop(1, 'rgb(224 43 28 / .9)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
+      this.blinkers.paint('x', g => { const r = g.createRadialGradient(256, 256, 31, 256, 256, 86); r.addColorStop(0, 'rgb(16 8 40 / 0)'); r.addColorStop(.55, 'rgb(16 8 40 / .96)'); r.addColorStop(1, 'rgb(16 8 40 / 1)'); g.fillStyle = r; g.fillRect(0, 0, 512, 512); }); // for the fast tunnel: less at the edges is easier on the stomach
       document.body.dataset.vr = ''; if (app.mode === 'title' || app.mode === 'over') lobby.open(); else if (app.mode === 'store') lobby.back(); this.settle(); this.loop = (t, f) => this.frame(t, f); s.requestAnimationFrame(this.loop);
     } catch (e) { console.warn('VR did not start', e); put('status', 'text', 'The headset didn\'t start. Try again.'); }
     this.busy = false;
@@ -71,11 +71,18 @@ const vr = {
     }
     return pose;
   },
+  /* Hopping in: whichever way you look is now the front, and wherever your head is, is the middle of the seat. */
+  sit(you, yaw) { const q = this.head.q, f = qrot(q, [0, 0, 1]), a = Math.abs(f[1]) > .85 ? mul(qrot(q, [0, 1, 0]), -Math.sign(f[1])) : f; you.yaw = yaw - Math.atan2(a[0], a[2]); this.chair = [...this.head.p]; },
+  /* How far your head is from there, in the world. Lean about as much as you like. If you sit down on another chair, that slowly becomes the middle. */
+  sway(you, dt, c = this.chair || (this.chair = [...this.head.p])) {
+    const h = this.head.p, z = sizeOf(you), d = sub(h, c), l = hyp(d[0], d[2]); if (l > .5) { const k = 1 - .5 / l; c[0] += d[0] * k; c[2] += d[2] * k; } if (Math.abs(d[1]) > .45) c[1] += d[1] - Math.sign(d[1]) * .45;
+    if (hyp(l, d[1]) > .16) for (let a = 0; a < 3; a++) c[a] += (h[a] - c[a]) * Math.min(1, dt * .14); const o = qrot(qaxis([0, 1, 0], you.yaw), [(h[0] - c[0]) * z, 0, (h[2] - c[2]) * z]); o[1] = (h[1] - c[1]) * z; return o;
+  },
   /* From the real room to the game world. */
   place(you) { const z = you.gifts ? sizeOf(you) : 1, turn = qaxis([0, 1, 0], you.yaw), o = sub(you.pos, qrot(turn, [this.head.p[0] * z, 0, this.head.p[2] * z])); return { turn, o, z, at: p => add(o, qrot(turn, mul(p, z))) }; }, // small people have small arms
   /* Sticks, plus the steps you really take across the room. */
   walk(you) {
-    const [l, r] = this.pads; input.moveX = l.x; input.moveY = -l.y; const m = Math.hypot(l.x, l.y); if (m > 1) { input.moveX /= m; input.moveY /= m; }
+    const [l, r] = this.pads; input.moveX = l.x; input.moveY = -l.y; const m = hyp(l.x, l.y); if (m > 1) { input.moveX /= m; input.moveY /= m; }
     if (l.b[3] && !this.clicked) this.running = !this.running; this.clicked = l.b[3]; if (m < .2) this.running = false; input.run = !!this.running; input.jump = r.b[4];
     if (Math.abs(r.x) > .7 && !this.turned) { this.turned = true; you.yaw += Math.sign(r.x) * 30 * DEG * (cursed(you, 'turn') ? -1 : 1); } else if (Math.abs(r.x) < .35) this.turned = false;
     const now = [this.head.p[0], this.head.p[2]]; if (this.was) { const d = qrot(qaxis([0, 1, 0], you.yaw), [now[0] - this.was[0], 0, now[1] - this.was[1]]); if (len(d) < .5) { const z = sizeOf(you); you.pos[0] += d[0] * z; you.pos[2] += d[2] * z; } } this.was = now;
@@ -92,7 +99,7 @@ const vr = {
   /* Magazines wait at the front of your hips, on both sides, in a spot big enough to find without looking. Your own hips, that is: the wobbler's body hangs a good bit behind your eyes, so that you can see past it.
      How near a hand is: 0 is the middle, 1 the edge. */
   pouch(you, k) { const z = sizeOf(you), y = you.body.yaw, s = (k ? .2 : -.2) * z, f = .3 * z; return add(you.body.hips, [Math.cos(y) * s + Math.sin(y) * f, -.01 * z, Math.cos(y) * f - Math.sin(y) * s]); },
-  atPouch(you, p) { const z = sizeOf(you); return Math.min(...[0, 1].map(k => { const c = this.pouch(you, k); return Math.hypot((p[0] - c[0]) / (.31 * z), (p[1] - c[1]) / (.38 * z), (p[2] - c[2]) / (.31 * z)); })); },
+  atPouch(you, p) { const z = sizeOf(you); return Math.min(...[0, 1].map(k => { const c = this.pouch(you, k); return hyp((p[0] - c[0]) / (.31 * z), (p[1] - c[1]) / (.38 * z), (p[2] - c[2]) / (.31 * z)); })); },
   /* Is a hand at p after a magazine? 0: no. 1: yes, unless there's something else there to grab. 2: yes. 3: yes, before anything else, because the gun can't shoot without one.
      bracing: this hand is holding the front of the gun right now. */
   wantsMag(you, p, bracing) {
@@ -197,12 +204,12 @@ const vr = {
   /* What goes in a gun, drawn at a spot. The middle is where it meets the gun. */
   ammoAt(S, type, p, q, z, quiet, flash = 0, n = 1) {
     const K = GUN_KIT[type], put_ = (mesh, m) => S.solids.push({ mesh, m, noShadow: quiet, flash }); if (!K) { S.solids.push({ mesh: meshes.items.ammoBox, m: m4(p, q, .4 * z), noShadow: quiet }); return; }
-    if (K.kind === 'mag' || K.kind === 'rocket' || K.kind === 'ball') { const part = K.kind === 'mag' ? 'mag' : K.kind === 'rocket' ? 'rocket' : 'disc', s = z * (quiet && K.kind !== 'mag' ? .45 : 1); if (quiet && K.kind === 'mag') q = qmul(q, qaxis([1, 0, 0], .15)); put_(meshes_.kit[type].parts[part], m4(sub(p, mul(qrot(q, K.parts[part].at), s)), q, s)); return; }
+    if (K.kind === 'mag' || K.kind === 'rocket' || K.kind === 'ball') { if (!meshes_.ready[type]()) return; const part = K.kind === 'mag' ? 'mag' : K.kind === 'rocket' ? 'rocket' : 'disc', s = z * (quiet && K.kind !== 'mag' ? .45 : 1); if (quiet && K.kind === 'mag') q = qmul(q, qaxis([1, 0, 0], .15)); put_(meshes_.kit[type].parts[part], m4(sub(p, mul(qrot(q, K.parts[part].at), s)), q, s)); return; }
     const bit = K.kind === 'shell' ? K.bit || 'shellCase' : K.kind === 'moon' ? 'moon' : 'bottle', row = K.kind === 'shell', wide = (K.bit ? .05 : .027) * (quiet ? 1.35 : 1);
     for (let k = 0; k < (row ? (quiet ? 4 : n) : 1); k++) put_(meshes_.bits[bit], m4(add(p, qrot(q, row ? [(k - (quiet ? 1.5 : 1)) * wide * (quiet ? z : 1), quiet ? 0 : -.03, 0] : [0, 0, 0])), row && quiet ? qmul(q, qaxis([1, 0, 0], -.7)) : q, z * (quiet ? row ? 1.35 : bit === 'bottle' ? .8 : 1 : 1)));
   },
   nearSlot(you, k, p, reach, empty) { let best = -1, near = reach; for (const s of [0, 1, 2]) { if (s === k + 1 || (empty && you.gifts[s])) continue; const d = len(sub(this.slot(you, s).p, p)); if (d < near) { near = d; best = s; } } return best; },
-  bowl(match, p) { return match.souls.stones.find(s => Math.hypot(p[0] - s.p[0], p[2] - s.p[2]) < .85 && p[1] > s.p[1] - .4 && p[1] < s.p[1] + 1.3) || null; },
+  bowl(match, p) { return match.souls.stones.find(s => hyp(p[0] - s.p[0], p[2] - s.p[2]) < .85 && p[1] > s.p[1] - .4 && p[1] < s.p[1] + 1.3) || null; },
   /* Opening your hand with a rune, a part or a magazine in it */
   letGo(you, match, k, p) {
     if (this.items[k].kind === 'mag' && !this.items[k].used) { this.feel(you, match, k, p, true); if (!this.items[k]) return; }
@@ -223,14 +230,14 @@ const vr = {
   bar(car) { return { p: car.at(car.C.helm), q: car.C.bike ? car.q : qmul(car.q, qaxis([1, 0, 0], 34 * DEG)) }; },
   /* Take hold of the wheel, or a handlebar */
   wheel(you, car, k, p, q) {
-    const b = this.bar(car), v = qrot(qinv(b.q), sub(p, b.p)), bike = car.C.bike, off = bike ? len(sub(v, [k ? .42 : -.42, .02, 0])) : len(v); if (off > (bike ? .5 : .48)) return; const f = qrot(qinv(car.q), qrot(q, [0, 0, 1]));
+    const b = this.bar(car), v = qrot(qinv(b.q), sub(p, b.p)), bike = car.C.bike, off = bike ? len(sub(v, BAR_HOLD[k].p)) : len(v); if (off > (bike ? .5 : .48)) return; const f = qrot(qinv(car.q), qrot(q, [0, 0, 1]));
     this.pads[k].wheel = { was: Math.atan2(v[0], v[1]), a: 0, spot: Math.atan2(v[0], v[1]), z: v[2], twist: Math.atan2(f[1], f[2]), turn: car.turn }; for (const o of this.pads) if (o.wheel) { o.wheel.turn = car.turn; o.wheel.a = 0; if (bike) { const w = qrot(qinv(b.q), sub(this.place(you).at(o.p), b.p)); o.wheel.z = w[2]; } } this.pulse(k, 40, .6); sound('grab', null, 1.2, .5);
   },
   /* Your hands turn it. Right trigger goes, left trigger stops and backs up. A motorbike also goes when you twist the right grip. The left stick does all of it too. */
   drive(you, c, dt) {
     const { turn, at } = this.place(you), b = this.bar(c), back = qinv(b.q), bike = c.C.bike, held = [0, 1].filter(k => this.pads[k].wheel), armed = k => { const g = this.gunIn(you, k); return !!g && !g.bare; }; let goal = null, twist = 0;
     if (held.length) {
-      const l = held.map(k => { const pad = this.pads[k], w = pad.wheel, v = qrot(back, sub(at(pad.p), b.p)); if (bike) { const f = qrot(qinv(c.q), qrot(qmul(turn, pad.q), [0, 0, 1])); if (k) twist = sat((Math.atan2(f[1], f[2]) - w.twist - .12) / .6); return w.turn + (k ? -1 : 1) * (v[2] - w.z) / (held.length > 1 ? .17 : .2); } if (Math.hypot(v[0], v[1]) > .05) { const a = Math.atan2(v[0], v[1]); w.a += angleDelta(w.was, a); w.was = a; } return w.turn + w.a / 1.9; });
+      const l = held.map(k => { const pad = this.pads[k], w = pad.wheel, v = qrot(back, sub(at(pad.p), b.p)); if (bike) { const f = qrot(qinv(c.q), qrot(qmul(turn, pad.q), [0, 0, 1])); if (k) twist = sat((Math.atan2(f[1], f[2]) - w.twist - .12) / .6); return w.turn + (k ? -1 : 1) * (v[2] - w.z) / (held.length > 1 ? .17 : .2); } if (hyp(v[0], v[1]) > .05) { const a = Math.atan2(v[0], v[1]); w.a += angleDelta(w.was, a); w.was = a; } return w.turn + w.a / 1.9; });
       goal = clamp(l.reduce((a, b) => a + b) / l.length, -1, 1); if (!bike) held.forEach((k, n) => { if (Math.abs(l[n]) > 1) this.pads[k].wheel.a = (clamp(l[n], -1, 1) - this.pads[k].wheel.turn) * 1.9; });
     } else goal = clamp(input.moveX * 1.15, -1, 1);
     c.turn += (goal * (cursed(you, 'turn') && !held.length ? -1 : 1) - c.turn) * (1 - Math.exp(-(held.length ? 22 : 8) * dt));
@@ -269,13 +276,13 @@ const vr = {
   },
   /* In the underworld you glide with your arms: stretch them out and tip them to turn, raise them to climb, lower them to dive. Sticks and leaning work too. */
   lean() {
-    const [l, r] = this.pads, d = this.mid ? qrot(qaxis([0, 1, 0], app.match.player.yaw), sub(this.head.p, this.mid)) : [0, 0, 0], wide = Math.hypot(r.p[0] - l.p[0], r.p[2] - l.p[2]) / this.size, w = sat((wide - .5) / .3), low = this.head.p[1] - .3 * this.size, x = (l.p[1] - r.p[1]) / .5, y = ((l.p[1] + r.p[1]) / 2 - low) / .3, soft = v => Math.abs(v) < .12 ? 0 : v;
+    const [l, r] = this.pads, d = this.mid ? qrot(qaxis([0, 1, 0], app.match.player.yaw), sub(this.head.p, this.mid)) : [0, 0, 0], wide = hyp(r.p[0] - l.p[0], r.p[2] - l.p[2]) / this.size, w = sat((wide - .5) / .3), low = this.head.p[1] - .3 * this.size, x = (l.p[1] - r.p[1]) / .5, y = ((l.p[1] + r.p[1]) / 2 - low) / .3, soft = v => Math.abs(v) < .12 ? 0 : v;
     return [clamp(l.x + r.x + d[0] * 2.5 + soft(x) * w, -1, 1), clamp(-l.y - r.y + d[1] * 2.5 + soft(y) * w, -1, 1)];
   },
   /* Both hands in the world this frame, with the guns jumping in them when they fire. */
   hands(you, R, now) {
     const { turn, at } = this.place(you), g = you.gun, car = you.ride && you.ride.car, shaky = cursed(you, 'jitter'), raw = this.pads.map((p, k) => ({ p: at(p.p), q: shaky ? qmul(qmul(turn, p.q), qeuler((perlin(now * 5, 3 + k * 40) - .5) * 13, (perlin(now * 5, 9 + k * 40) - .5) * 13, 0)) : qmul(turn, p.q), style: 'open', close: .15 + .85 * p.grip, thumb: [.3 + .35 * p.grip, .3 + .3 * p.grip] }));
-    if (this.nade) raw[this.nade.k].close = .8; for (const k of [0, 1]) { const h = grips.holds[k], w = this.pads[k].wheel; if (this.items[k]) raw[k].close = .75; if (h && !h.hook) raw[k] = { ...raw[k], p: [...h.p], close: 1 }; if (w && car) { const b = this.bar(car), a = w.spot + (car.helm - w.turn) * 1.9, s = k ? 1 : -1, q = car.C.bike ? qmul(b.q, qaxis([0, 1, 0], car.helm * car.C.turn * .8)) : b.q; raw[k] = { p: add(b.p, qrot(q, car.C.bike ? [s * .42, .02, -.03] : [Math.sin(a) * .19, Math.cos(a) * .19, 0])), q: qmul(q, qeuler(-60, s * -30, 0)), style: 'grip' }; } } if (!g) return raw;
+    if (you.how === 1 || you.how === 2) for (const h of raw) h.close = 1; if (this.nade) raw[this.nade.k].close = .8; for (const k of [0, 1]) { const h = grips.holds[k], w = this.pads[k].wheel; if (this.items[k]) raw[k].close = .75; if (h && !h.hook) raw[k] = { ...raw[k], p: [...h.p], close: 1 }; if (w && car) { const b = this.bar(car), a = w.spot + (car.helm - w.turn) * 1.9, s = k ? 1 : -1, q = car.C.bike ? qmul(b.q, qaxis([0, 1, 0], car.helm * car.C.turn * .8)) : b.q; raw[k] = { p: add(b.p, qrot(q, car.C.bike ? BAR_HOLD[k].p : [Math.sin(a) * .19, Math.cos(a) * .19, 0])), q: qmul(q, car.C.bike ? BAR_HOLD[k].q : qeuler(-60, s * -30, 0)), style: 'grip' }; } } if (!g) return raw;
     const out = [...raw], fit = (gun, k, K, q) => { q = qmul(q || raw[k].q, qeuler(-K.up[0], K.side[0], -K.side[0] * 1.3)); return { p: mad(raw[k].p, qrot(q, [0, 0, 1]), -K.back[0]), q, style: gun.bare ? 'point' : 'grip' }; };
     if (g.pair) { for (const k of [0, 1]) if (!this.taken(k)) out[k] = fit(g, k, k ? R : you.recoil2); g.pos = out[1].p; g.rot = out[1].q; g.other = { pos: out[0].p, rot: out[0].q }; return out; }
     const h = raw[this.gunHand], k = 1 - this.gunHand, o = raw[k]; let q = h.q;
@@ -286,6 +293,8 @@ const vr = {
       out[k] = { p: add(g.pos, qrot(g.rot, [0, g.low, g.busy(now).p[2]])), q: main.q, style: 'under' };
     } else { if (g.slack && g.pulled !== undefined && GUN_KIT[g.type] && GUN_KIT[g.type].kind === 'shell') g.pulled = undefined; const it = this.items[k]; if (it && it.kind === 'rack' && g.type === it.type) { const K = GUN_KIT[g.type]; out[k] = { p: add(g.pos, qrot(g.rot, add(K.rack, [0, 0, -K.pull * (g.pulled || 0)]))), q: qmul(main.q, qeuler(K.topRack ? -10 : 0, k ? -70 : 70, k ? 40 : -40)), style: 'cup' }; } else if (g.ready && g.busy(now).busy && !this.taken(k)) out[k] = { p: add(g.pos, qrot(g.rot, g.busy(now).p)), q: main.q, style: 'cup' }; }
     if (g.shakes && !g.ready) this.shake(g, this.gunHand, dt_());
+    { const it = this.items[k]; if (it && it.kind === 'mag') { // near the gun a magazine slides along the way it has to go, and your hand with it
+      const t = it.guide && it.guide.g === g ? it.guide : null; if (t) it.last = t; it.snap = moveTo(it.snap || 0, t ? 1 : 0, dt_() * 9); const T = it.last; if (T && T.g === g && it.snap > 0) { const K = T.K, u = it.snap * it.snap * (3 - 2 * it.snap), hold = K.kind === 'mag' ? .075 : K.kind === 'bottle' ? .11 : K.kind === 'rocket' ? .16 : .05; out[k] = { ...out[k], p: mix3(out[k].p, add(g.pos, qrot(g.rot, mad(K.well, T.F, T.far + hold))), u), q: K.kind === 'mag' && K.from[1] < -.9 ? qmix(out[k].q, g.rot, u) : out[k].q }; } } }
     // Flick a revolver sideways and its cylinder snaps shut
     if (g.out && g.type === 'Revolver' && g.ammo > 0 && Math.abs(qrot(qinv(g.rot), qrot(turn, this.pads[this.gunHand].v))[0]) > 1.5) this.shutCylinder(g, this.gunHand);
     return out;
@@ -301,30 +310,47 @@ const vr = {
     if (g.out && !g.ammo && g.spare > 0) return tips.hint('hBelt', 'Take one from your belt and push it in', dt);
     if (g.ammo <= 0 && g.spare > 0) return tips.hint('hBelt', K.kind === 'mag' ? 'Empty! Grab a mag from your belt and push it in' : K.kind === 'moon' ? 'Empty! Grab six more from your belt and push them in' : K.kind === 'shell' ? (K.bit ? 'Take some from your belt and push them in the drum' : 'Take shells from your belt and push them in underneath') : K.kind === 'bottle' ? 'Take a bottle from your belt and pour it in the top' : 'Take one from your belt and push it in the front', dt); return '';
   },
-  /* A headset has to keep up, or it makes you queasy. If it can't, the extras go one step at a time (eyes.js), and the plain look is the last resort. */
-  pace(dt) {
-    this.sum = (this.sum || 0) + Math.min(dt, .04); if (++this.seen_ < 90) return; const now = this.sum / this.seen_; this.sum = this.seen_ = 0; if (now < .0165 || !render.kind.n) { this.late = 0; if (render.kind.n && ++this.good === 40) this.keep(); return; } this.good = 0; // a minute without trouble: worth remembering
-    if (now < .022 && ++this.late < 2) return; this.late = 0; this.ease(now < .022 ? 1 : 2); // miles behind: two steps at once
+  /* A headset has to keep up, or it makes you queasy. This counts the frames that come too late, a second at a time, and looks at who's to blame.
+     Is it the picture? Then it's drawn a touch less sharp, and if that won't do, an extra goes (eyes.js). Is it the game itself? Then whoever is far away moves a little less smoothly (thrift).
+     Once it's been smooth for a while it tries one step up. If that doesn't work out, it goes straight back and leaves it alone for a good long time. */
+  flow: null, thrift: 0, toil: 0,
+  begin() { this.flow = { rest: 120, n: 0, late: 0, heavy: 0, toil: 0, calm: 0, bad: 0, trial: 0, beat: 1 / 60, bars: {}, wait: 45, spare: 25 }; this.thrift = 0; render.sharp = 1; },
+  /* Something's being loaded or put in place: that doesn't count */
+  excuse(n = 90) { const F = this.flow; if (F) { F.rest = Math.max(F.rest, n); F.n = F.late = F.heavy = F.toil = 0; } },
+  pace(raw) {
+    const F = this.flow, rate = this.session.frameRate; F.beat = rate > 30 ? 1 / rate : clamp(raw > .004 && raw < F.beat ? raw : F.beat * 1.0005, 1 / 144, 1 / 60); if (this.moods !== app.mode) { this.moods = app.mode; this.excuse(); } if (raw > .3) this.excuse(40);
+    if (F.rest > 0) { F.rest--; return; } const B = F.beat, late = raw > B * 1.5; F.n++; F.toil += this.toil; if (late) { F.late++; if (this.toil > B * 500) F.heavy++; }
+    if (F.n < 72 && !(F.trial && F.late > 4)) return; const missed = F.late / F.n, toil = F.toil / F.n, mine = F.heavy * 2 > F.late || toil > B * 450; F.n = F.late = F.heavy = F.toil = 0;
+    if (missed < .03) { // a smooth second
+      F.bad = 0; F.calm++; if (F.trial) F.trial--; if (render.sharp < 1 && F.calm > 3) render.sharp = Math.min(1, render.sharp + .02); if (F.calm === 8) this.keep();
+      if (this.thrift && F.calm > F.spare && toil < B * 330) { this.thrift--; F.spare *= 2; F.calm = 0; } const up = render.vr + 1;
+      if (F.calm > 9 && render.sharp >= 1 && render.kind.n && EYE_STEPS[up] && app.time > (F.bars[up] || 0)) { render.vr = up; F.trial = 6; F.calm = 0; } return;
+    }
+    F.calm = 0; if (F.trial) { F.bars[render.vr] = app.time + F.wait; F.wait = Math.min(900, F.wait * 2); render.vr--; F.trial = 0; F.rest = 30; return; }
+    if (mine) { if (this.thrift < 2) this.thrift++; else if (render.vr > 3) this.ease(1); return; } if (missed > .25) { F.bad = 0; return this.ease(2); }
+    if (++F.bad < 2 && missed < .1) return; F.bad = 0; if (render.both && render.sharp > .8) render.sharp -= .07; else this.ease(1);
   },
-  keep() { try { localStorage.setItem('wobbly-vr-' + looks.key, String(render.vr)); } catch { /* private window */ } },
-  ease(n) { if (render.vr > 1) { render.vr = Math.max(1, render.vr - n); this.keep(); } else { render.setLook('off'); looks.label(); } this.fit(); },
-  /* Which step to start on: a Quest 3 (or a computer) gets everything, older ones begin lower. Next time it tries one step more than it ended with. */
-  step() { const ua = navigator.userAgent, most = /OculusBrowser|Quest/.test(ua) && !/Quest 3/.test(ua) ? 4 : EYE_STEPS.length - 1; let last = 9; try { last = +(localStorage.getItem('wobbly-vr-' + looks.key) || 9); } catch { /* private window */ } return clamp(last + 1, 2, most); },
-  /* The headset's own picture. When the finishing touches fill it, its edges are smooth already. The dots want every bit of sharpness. */
+  keep() { try { localStorage.setItem('wobbers-vr-' + looks.key, String(render.vr)); } catch { /* private window */ } },
+  /* Less is more. At the very bottom only the plain look is left. */
+  ease(n) { const F = this.flow; if (render.vr > 1) { F.bars[render.vr] = app.time + F.wait; render.vr = Math.max(1, render.vr - n); render.sharp = 1; this.keep(); } else if (render.sharp > .8 && render.both) render.sharp -= .1; else if (render.kind.n) { render.setLook('off'); looks.label(); } F.rest = 30; this.fit(); },
+  /* Which step to start on: where it went well last time. The first time, a Quest 3 starts in the middle, older ones near the bottom and a computer at the top. */
+  step() { const ua = navigator.userAgent, first = /Quest 3/.test(ua) ? 4 : /OculusBrowser|Quest|Pico|Android/.test(ua) ? 2 : EYE_STEPS.length - 1; let last = first; try { last = +(localStorage.getItem('wobbers-vr-' + looks.key) || first); } catch { /* private window */ } return clamp(last, 1, EYE_STEPS.length - 1); },
+  /* The headset's own picture. When the finishing touches fill it, its edges are smooth already.  */
   fit() {
-    const s = this.session, full = render.finishing(), dots = full && render.kind.n === 5, id = full + ',' + dots; if (!s || (this.fits === id && s.renderState.baseLayer)) return; this.fits = id;
-    s.updateRenderState({ baseLayer: new XRWebGLLayer(s, render.gl, { antialias: !full, depth: !full, stencil: false, alpha: false, framebufferScaleFactor: dots ? 1 : .9 }), depthNear: .07, depthFar: 1100 });
+    const s = this.session, full = render.finishing(), dots = full && render.kind.n === 5, id = full + ',' + dots + ',' + render.both; if (!s || (this.fits === id && s.renderState.baseLayer)) return; this.fits = id;
+    s.updateRenderState({ baseLayer: new XRWebGLLayer(s, render.gl, { antialias: !full, depth: !full, stencil: false, alpha: false, ignoreDepthValues: true, framebufferScaleFactor: dots || render.both ? 1 : .9 }), depthNear: .07, depthFar: 1100 }); this.softly = -1;
   },
-  seen_: 0, late: 0, good: 0,
+  /* Older headsets may draw the edges, where the lenses blur things anyway, a little coarser */
+  soft() { const L = this.session && this.session.renderState.baseLayer, k = render.finishing() ? render.vr > 5 ? 0 : render.vr > 3 ? .25 : .5 : 1; if (L && L.fixedFoveation !== undefined && L.fixedFoveation !== null && this.softly !== k) { try { L.fixedFoveation = k; this.softly = k; } catch { /* it decides for itself */ } } },
 
   /* ---------------- every frame ---------------- */
   frame(t, f) {
-    const s = f.session; s.requestAnimationFrame(this.loop); if (!this.on) return;
-    const dt = this.step_ = Math.min(.05, this.last ? (t - this.last) / 1000 : .014); this.last = t; this.pace(dt); looks.tend(); const pose = this.track(f, dt); if (!pose) return; render.grey = moveTo(render.grey, app.match && app.match.player && app.mode === 'play' && !app.match.player.alive && !app.match.player.trying && !app.watch ? .2 : 1, dt / .7);
+    const s = f.session; s.requestAnimationFrame(this.loop); if (!this.on) return; const from = performance.now();
+    const raw = this.last ? (t - this.last) / 1000 : .014, dt = this.step_ = Math.min(.05, raw); this.last = t; this.pace(raw); looks.tend(); const pose = this.track(f, dt); if (!pose) return; render.grey = moveTo(render.grey, app.match && app.match.player && app.mode === 'play' && !app.match.player.alive && !app.match.player.trying && !app.watch ? .2 : 1, dt / .7);
     const x = this.pads[0].b[4], pressed = x && !this.xWas; this.xWas = x; const m = app.match, out = m && m.player && !m.player.alive && !m.player.trying;
     if (pressed) { if (app.mode === 'lobby' || app.mode === 'store') this.act('ready'); else if (app.mode === 'over' || (app.mode === 'play' && out)) lobby.open(); else if (app.mode === 'play') input.shout = true; }
     if (app.paused && app.mode === 'play') pause(false);
-    if (!app.hold) { tick(dt * (app.mode === 'play' || app.mode === 'over' ? app.match.show.pace(dt) : 1)); drawHud(dt); radio.tend(dt); } this.render(pose, dt);
+    if (!app.hold) { tick(dt * (app.mode === 'play' || app.mode === 'over' ? app.match.show.pace(dt) : 1)); fadeMarks(dt); this.told = (this.told || 0) + dt; if (this.told > .08) { drawHud(this.told); this.told = 0; } radio.tend(dt); } this.toil = performance.now() - from; this.render(pose, dt);
   },
   /* The lobby in the headset: walk about, point at the board, look at yourself in the mirror. */
   lobby(dt) {
@@ -382,22 +408,27 @@ const vr = {
     } else if (you.trying && you.trying.scene) { this.blinkers.put(mad(eye, look, 1), you.view()); S.panels.push(this.blinkers.scene(.8, true)); S.focus = [...Course.base]; S.shadowRadius = 4;
     } else {
       const free = 1 - this.gunHand, k = you.gun ? free : 0, hand = you.hands[k], to = norm(sub(hand.p, eye)), g = you.gun;
-      if (!this.braced && !this.nade && dot(to, look) > .8) { // your health and orbs float over your free hand when you look at it
+      if (!this.braced && !this.nade && dot(to, look) > .8 && !(g && !g.bare && len(sub(hand.p, g.pos)) < .24)) { // your health and orbs float over your free hand when you look at it
         this.wrist.paint(Math.floor(app.time * 7), (c, b) => { b.plate(0, 0, 320, 132, 30, '#fff'); c.save(); c.translate(0, -308); b.plate(12, 324, 296, 30, 15, '#c9d3ea'); b.plate(12, 324, Math.max(30, 296 * you.health / 100), 30, 15, '#1f5eea'); if (you.over > 1) b.plate(12, 324, Math.max(20, 296 * you.over / OVER.most), 9, 4, '#4fd8ff'); b.text(`${Math.ceil(you.health + you.over)}`, 160, 340, 24, you.health > 45 ? '#fff' : '#141c3a', 'center'); b.text(`${m.left} left`, 16, 380, 27, '#e02b1c'); b.text(m.zoneText.replace('Gaps shut in', 'Shuts'), 304, 380, 27, '#6a35c9', 'right'); b.text(you.nades.length ? `${NADES[you.nades[0]].name}${you.nades.length > 1 ? ' +' + (you.nades.length - 1) : ''}` : you.curses.length ? you.curses.map(c => CURSES[c].name).join(', ') : runesOf(you).map(i => BLESSINGS[i].name).join(', '), 160, 416, 24, you.curses.length && !you.nades.length ? '#e02b1c' : '#141c3a', 'center', TEXT, 700, 296); c.restore(); });
         face(this.wrist, add(hand.p, [0, .13 * this.size, 0])); S.panels.push(this.wrist.scene(this.items.some(o => o && (o.kind === 'mag' || o.kind === 'rack')) ? 0 : sat((dot(to, look) - .8) * 12)));
       }
-      [[g, this.ammo], [you.off, this.ammo2]].forEach(([g, panel]) => { if (!g || g.endless) return; const none = !g.ammo && g.dry; const word = g.ready ? 'reload' : none ? 'no ammo' : g.out ? (g.ammo ? 'shut it' : 'load it') : g.slack ? (g.type === 'Shotgun' ? 'pump it' : 'pull it') : ''; panel.paint(word || g.ammo + g.type + g.spare, (c, b) => { b.plate(0, 0, 160, 80, 26, none ? 'rgb(200 30 20 / .9)' : 'rgb(20 28 58 / .8)'); if (word) b.text(word, 80, 43, 34, '#fff', 'center', FAT); else { b.text(String(g.ammo), g.bare || g.shakes ? 80 : 58, 43, 54, g.ammo ? '#fff' : '#ff8a7d', 'center', FAT); if (!g.bare && !g.shakes) b.text(String(g.spare), 122, 48, 28, '#c9d6f7', 'center', FAT); } }); face(panel, add(g.pos, qrot(g.rot, [0, g.barrel + .055 + g.tops.length * .07, g.tops.length ? .16 : g.nose === 'periscope' ? -.1 : .05]))); S.panels.push(panel.scene()); });
-      if (g && you.alive) { const at = add(g.pos, qrot(g.rot, [0, g.barrel + .115, .06])), M = m4(at, qlook(sub(at, eye), qrot(g.rot, [0, 1, 0]))); for (let a = 0; a < 3; a++) { M[a] *= .15; M[4 + a] *= .15; } scope(you, S, M); }
+      [[g, this.ammo], [you.off, this.ammo2]].forEach(([g, panel], n) => { if (!g || g.endless) return; const none = !g.ammo && g.dry; const word = g.ready ? 'reload' : none ? 'no ammo' : g.out ? (g.ammo ? 'shut it' : 'load it') : g.slack ? (g.type === 'Shotgun' ? 'pump it' : 'pull it') : ''; panel.paint(word || g.ammo + g.type + g.spare, (c, b) => { b.plate(0, 0, 160, 80, 26, none ? 'rgb(200 30 20 / .9)' : 'rgb(20 28 58 / .8)'); if (word) b.text(word, 80, 43, 34, '#fff', 'center', FAT); else { b.text(String(g.ammo), g.bare || g.shakes ? 80 : 58, 43, 54, g.ammo ? '#fff' : '#ff8a7d', 'center', FAT); if (!g.bare && !g.shakes) b.text(String(g.spare), 122, 48, 28, '#c9d6f7', 'center', FAT); } }); face(panel, add(g.pos, qrot(g.rot, [((n ? 1 - this.gunHand : this.gunHand) ? -1 : 1) * (g.front ? .085 : .075), g.barrel + .004, g.front ? .03 : .01]))); S.panels.push(panel.scene()); }); // next to the gun, on the inside, so it's never in front of what you're aiming at
       if (you.alive) this.wearing(you, S, eye, m); bag.tend(you, S, at, turn);
-      { const s = Math.hypot(you.vel[0], you.fallSpeed, you.vel[2]), a = you.how >= 2 && you.how <= 4 ? sat((s - 6) / 12) * .75 : you.how === 8 ? sat((s - 9) / 14) * .45 : 0; this.dim = mix(this.dim || 0, a, 1 - Math.exp(-6 * dt)); if (this.dim > .03) { this.blinkers.put(mad(eye, look, 1), you.view()); S.panels.push(this.blinkers.scene(this.dim, true)); } } // flying, sliding or on a cable: darker edges are easier on the stomach
+      if (g && you.alive && !S.lens) { const at = add(g.pos, qrot(g.rot, [0, g.barrel + .115, .06])), M = m4(at, qlook(sub(at, eye), qrot(g.rot, [0, 1, 0]))); for (let a = 0; a < 3; a++) { M[a] *= .15; M[4 + a] *= .15; } scope(you, S, M); } // the periscope barrel's window, unless you're looking down a scope: there's one of those pictures a frame
+      { const s = hyp(you.vel[0], you.fallSpeed, you.vel[2]), a = you.how >= 2 && you.how <= 4 ? sat((s - 6) / 12) * .75 : you.how === 8 ? sat((s - 9) / 14) * .45 : 0; this.dim = mix(this.dim || 0, a, 1 - Math.exp(-6 * dt)); if (this.dim > .03) { this.blinkers.put(mad(eye, look, 1), you.view()); S.panels.push(this.blinkers.scene(this.dim, true)); } } // flying, sliding or on a cable: darker edges are easier on the stomach
       if (hurtGlow > .02) { this.hurt.put(mad(eye, look, .42), you.view()); S.panels.push(this.hurt.scene(hurtGlow, true)); }
       // Messages drift along in front of you
-      const words = you.trying ? [$('say').textContent, you.trying.scene ? tips.hint('hSteer', 'Stretch out your arms and tip them to steer', dt) : ''] : app.mode === 'over' ? [$('result').textContent, $('pay').textContent + '   Press X for the lobby'] : [$('say').textContent, you.alive || m.over ? (this.loading(you, dt) || (you.ride ? (you.ride.whale ? tips.hint('hWhale', 'Press A to jump', dt) : you.ride.cannon ? tips.hint('hCannon', 'Look, then pull the trigger', dt) : you.ride.car ? (you.ride.seat === 0 && you.ride.car.speed < 1 ? tips.hint('hCar', 'Grip the wheel. Right trigger goes, left stops, A jumps out', dt) : '') : tips.hint('hCable', 'Let go to drop', dt)) : you.offer ? (you.offer.stone ? tips.hint('hSoul', 'Squeeze your grip over the bowl to drop a soul in', dt) : you.offer.chest ? tips.hint('hChest', 'Grip to open the chest', dt) : you.offer.car ? tips.hint('hHop', 'Grip to hop in', dt) : you.offer.cannon ? tips.hint('hLoad', 'Grip to climb in', dt) : tips.hint('hZip', 'Grip the cable', dt)) : you.near ? tips.hint('hGrab', 'Grip to pick it up', dt) : '')) : 'Press X for the lobby']; const goal = norm(add(flat(look), [0, .1, 0])); this.drift = this.drift ? norm(mix3(this.drift, goal, 1 - Math.exp(-3.5 * dt))) : goal;
+      const words = you.trying ? [$('say').textContent, you.trying.scene ? tips.hint('hSteer', 'Stretch out your arms and tip them to steer', dt) : ''] : app.mode === 'over' ? [$('result').textContent, $('pay').textContent + '   Press X for the lobby'] : [$('say').textContent, you.alive || m.over ? (this.loading(you, dt) || (you.ride ? (you.ride.whale ? tips.hint('hWhale', 'Press A to jump', dt) : you.ride.cannon ? tips.hint('hCannon', 'Look, then pull the trigger', dt) : you.ride.car ? (you.ride.seat === 0 && you.ride.car.speed < 1 ? tips.hint('hCar', 'Grip the wheel. Right trigger goes, left stops, A jumps out', dt) : '') : tips.hint('hCable', 'Let go to drop', dt)) : you.offer ? (you.offer.stone ? tips.hint('hSoul', 'Squeeze your grip over the bowl to drop a soul in', dt) : you.offer.chest ? tips.hint('hChest', 'Grip to open the chest', dt) : you.offer.car ? tips.hint('hHop', 'Grip to hop in', dt) : you.offer.cannon ? tips.hint('hLoad', 'Grip to climb in', dt) : tips.hint('hZip', 'Grip the cable', dt)) : you.near ? tips.hint('hGrab', 'Grip to pick it up', dt) : '')) : 'Press X for the lobby']; const goal = norm(add(flat(look), [0, .1, 0])); if (words[1] && words[0].includes(words[1])) words[1] = ''; this.drift = this.drift ? norm(mix3(this.drift, goal, 1 - Math.exp(-3.5 * dt))) : goal;
       if ((words[0] || words[1]) && !app.chart) { this.shout.paint(words.join('|'), (c, b) => { c.lineJoin = 'round'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const [t, y, s, f] of [[words[0], 92, 76, FAT], [words[1], 200, 40, TEXT]]) { c.font = `${f === FAT ? 400 : 700} ${s}px ${f}`; c.lineWidth = s * .22; c.strokeStyle = '#141c3a'; c.strokeText(t, 512, y, 990); c.fillStyle = f === FAT ? '#fff' : '#ffd42e'; c.fillText(t, 512, y, 990); } }); face(this.shout, mad(eye, this.drift, 1.9)); S.panels.push(this.shout.scene(1, true)); }
     }
     const layer = this.session.renderState.baseLayer; render.shadows(S); if (S.lens) S.lens();
-    const views = []; for (const v of pose.views) { const w = layer.getViewport(v); if (!w || !w.width) continue; const e = fromXR(v.transform), P = new Float32Array(v.projectionMatrix); for (let k = 8; k < 12; k++) P[k] = -P[k]; e.p[1] += this.lift; views.push({ eye: at(e.p), turn: qmul(turn, e.q), proj: P, x: w.x, y: w.y, w: w.width, h: w.height }); }
-    render.eyes(S, app.time, { fb: layer.framebuffer, w: layer.framebufferWidth, h: layer.framebufferHeight }, views); if (render.broken) this.fit();
+    const views = [], near = this.close(you, eye, look); for (const v of pose.views) { const w = layer.getViewport(v); if (!w || !w.width) continue; const e = fromXR(v.transform), P = new Float32Array(v.projectionMatrix); for (let k = 8; k < 12; k++) P[k] = -P[k]; P[10] = (1100 + near) / (1100 - near); P[14] = -2200 * near / (1100 - near); e.p[1] += this.lift; views.push({ eye: at(e.p), turn: qmul(turn, e.q), proj: P, x: w.x, y: w.y, w: w.width, h: w.height }); }
+    render.eyes(S, app.time, { fb: layer.framebuffer, w: layer.framebufferWidth, h: layer.framebufferHeight }, views); this.fit(); this.soft();
+  },
+  /* How near is the nearest thing in front of your eyes? Your hands, or what's in them. Whatever is nearer than this doesn't get drawn, and the further off it can be, the finer everything in the distance is measured. */
+  close(you, eye, look) {
+    const z = sizeOf(you); let far = .3 * z; const see = (p, r) => { far = Math.min(far, (p[0] - eye[0]) * look[0] + (p[1] - eye[1]) * look[1] + (p[2] - eye[2]) * look[2] - r * z); }; for (const h of you.hands || []) if (h) see(h.p, .15);
+    for (const g of [you.gun, you.off]) if (g) { const f = qrot(g.rot, [0, 0, 1]); for (let k = -.35; k < 1.2; k += .25) see(mad(add(g.pos, [0, .06, 0]), f, k), .1); } return clamp(far * .5, .05 * z, .15 * z);
   },
   /* What you carry on you: runes, magazines, and whatever is in your hands. Plus what you see down a scope. */
   wearing(you, S, eye, match) {
@@ -407,7 +438,7 @@ const vr = {
       const g = this.gunIn(you, 1 - k) || you.gun; if (!this.needs(g) || this.items.some(o => o && o.kind === 'mag')) continue; const empty = g.out || g.ammo <= 0, p = this.pouch(you, k), o = this.pouch(you, 1 - k), beat = .5 + .5 * Math.sin(t * 7), here = this.pads.some((q, j) => q.mag > 1 && you.hands[j] && len(sub(you.hands[j].p, p)) <= len(sub(you.hands[j].p, o)));
       this.ammoAt(S, g.type, here ? add(p, [0, .03 * z, 0]) : p, qmul(qaxis([0, 1, 0], you.body.yaw), qeuler(0, (GUN_KIT[g.type] || {}).kind === 'shell' ? 0 : k ? 90 : -90, 0)), z * (here ? 1.45 : empty ? 1.25 : 1.1), true, here ? .16 : empty ? .1 * beat : 0); if (empty || here) S.dots.push({ p, size: (here ? .5 : .42) * z, c: [1, .8, .25], a: here ? .55 : .18 + .22 * beat, glow: 1 });
     }
-    this.items.forEach((o, k) => { if (!o) return; const h = you.hands[k], p = add(h.p, qrot(h.q, mul([0, .02, .07], z))); if (o.kind === 'blessing') runeScene(S, o.id, p, h.q, .2 * z, 1.1); else if (o.kind === 'rack') return; else if (o.kind === 'mag') { const t = o.guide; if (t && you.gun === t.g) { const K = t.K, w = mad(K.well, t.F, t.far); this.ammoAt(S, o.type, add(t.g.pos, qrot(t.g.rot, w)), K.kind === 'bottle' ? qmul(t.g.rot, qaxis([0, 0, 1], Math.PI)) : t.g.rot, 1, false, .35 + .25 * Math.sin(t_() * 14)); } else this.ammoAt(S, o.type, add(h.p, qrot(h.q, mul([0, .075, .02], z))), h.q, z, false, 0, o.n); } else { S.solids.push({ mesh: M[o.id], m: m4(p, h.q) }); const s = this.snapSpot(you, o.id, p, .4); if (s) S.solids.push({ mesh: M[o.id], m: m4(s.at, s.g.rot), flash: s.d < .24 ? .6 + .3 * Math.sin(t * 20) : .2, noShadow: true }); } });
+    this.items.forEach((o, k) => { if (!o) return; const h = you.hands[k], p = add(h.p, qrot(h.q, mul([0, .02, .07], z))); if (o.kind === 'blessing') runeScene(S, o.id, p, h.q, .2 * z, 1.1); else if (o.kind === 'rack') return; else if (o.kind === 'mag') { const t = o.last, free = add(h.p, qrot(h.q, mul([0, .075, .02], z))); if (t && you.gun === t.g && o.snap > 0) { const K = t.K, u = o.snap * o.snap * (3 - 2 * o.snap), w = add(t.g.pos, qrot(t.g.rot, mad(K.well, t.F, t.far))), q = K.kind === 'bottle' ? qmul(t.g.rot, qaxis([0, 0, 1], Math.PI)) : t.g.rot; this.ammoAt(S, o.type, mix3(free, w, u), qmix(h.q, q, u), mix(z, 1, u), false, (.35 + .25 * Math.sin(t_() * 14)) * u, o.n); } else this.ammoAt(S, o.type, free, h.q, z, false, 0, o.n); } else { S.solids.push({ mesh: M[o.id], m: m4(p, h.q) }); const s = this.snapSpot(you, o.id, p, .4); if (s) S.solids.push({ mesh: M[o.id], m: m4(s.at, s.g.rot), flash: s.d < .24 ? .6 + .3 * Math.sin(t * 20) : .2, noShadow: true }); } });
     if (this.nade) { const h = you.hands[this.nade.k], p = add(h.p, qrot(h.q, mul([0, 0, .075], z))); S.solids.push({ mesh: M[this.nade.type], m: m4(p, h.q, z) }); if (!this.nade.out) S.solids.push({ mesh: M.pin, m: m4(add(p, qrot(h.q, mul([0, .115, 0], z))), h.q, z), flash: .2 + .2 * Math.sin(t * 9) }); else S.dots.push({ p, size: .3, c: [1, .75, .3], a: .5 + .4 * Math.sin(t * 30), glow: 1 }); }
     for (const g of [you.gun, you.off]) { // down the scope: hold it up to your eye
       if (!g || !g.takes_ || !g.sights.length) continue; const n = g.tops.findLastIndex(o => PARTS_LIST[o].eye), id = g.tops[n], dot_ = n < 0, at_ = dot_ ? g.tops.indexOf('dot') : n, P = PARTS_LIST[g.tops[at_]], v = add(g.spotOf(g.tops[at_], at_), dot_ ? [0, .042, .01] : [0, P.eye[0], P.eye[1]]), p = add(g.pos, qrot(g.rot, v)), f = qrot(g.rot, [0, 0, 1]), to = sub(p, eye), l = len(to); if (l > .6 || dot(to, f) / l < .75) continue;

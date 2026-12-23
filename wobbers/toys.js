@@ -9,9 +9,9 @@ const CRASH = { door: { fast: 2.4, trip: .05 }, fence: { fast: 2.4, trip: .14 },
 const liftFor = up => Math.sqrt(2 * 9.81 * up);   // how fast you have to leave the ground to get this high
 
 /* The hill under somebody's feet: which way is up, how steep, and whether it's snow. Null when they're standing on something built. */
-function hillAt(p) { if (Math.abs(p[1] - height(p[0], p[2])) > .5) return null; const [x, z] = uphill(p[0], p[2]), s = Math.hypot(x, z); return { x: s > 1e-4 ? x / s : 0, z: s > 1e-4 ? z / s : 0, s, ice: slick(p[0], p[2]) > 0 }; }
+function hillAt(p) { if (Math.abs(p[1] - height(p[0], p[2])) > .5) return null; const [x, z] = uphill(p[0], p[2]), s = hyp(x, z); return { x: s > 1e-4 ? x / s : 0, z: s > 1e-4 ? z / s : 0, s, ice: slick(p[0], p[2]) > 0 }; }
 /* The pad under somebody's feet, if there is one */
-const padAt = p => { for (const q of pads) if (Math.abs(p[1] - q.p[1]) < .5 && Math.hypot(p[0] - q.p[0], p[2] - q.p[2]) < q.r + .15) return q; return null; };
+const padAt = p => { for (const q of pads) if (Math.abs(p[1] - q.p[1]) < .5 && hyp(p[0] - q.p[0], p[2] - q.p[2]) < q.r + .15) return q; return null; };
 /* How fast to set off sideways so that a hop ends up where a bouncer means you to go (you slow down a little in the air) */
 const hopTo = q => { const t = liftFor(q.up) / 9.81 + .45; return mul(q.to, 1.5 / (1 - Math.exp(-1.5 * t))); };
 /* The big wheel. It goes by the round's own clock, so friends see every seat in the same place. seats: the floors you stand on. */
@@ -28,7 +28,7 @@ function cableAt(p) {
   let best = null; const hand = [p[0], p[1] + 2.1, p[2]];
   zips.forEach((z, k) => { const d = sub(z.b, z.a), t = sat(dot(sub(hand, z.a), d) / dot(d, d)), far = len(sub(mad(z.a, d, t), hand)); if (far < FLY.reach && (!best || far < best.far)) best = { zip: z, k, t, far, l: len(d) }; }); return best;
 }
-const cannonAt = p => { let best = null; cannons.forEach((c, k) => { const d = Math.hypot(p[0] - c.p[0], p[2] - c.p[2]); if (d < 2.5 && Math.abs(p[1] - c.p[1]) < 1.6 && (!best || d < best.d)) best = { cannon: c, k, d }; }); return best; };
+const cannonAt = p => { let best = null; cannons.forEach((c, k) => { const d = hyp(p[0] - c.p[0], p[2] - c.p[2]); if (d < 2.5 && Math.abs(p[1] - c.p[1]) < 1.6 && (!best || d < best.d)) best = { cannon: c, k, d }; }); return best; };
 const SEAT = 1.32, TILT = .55; // how high off its plate you stand in a cannon, and how far above your view it points
 const barrelPitch = look => clamp(look - TILT, -1.35, -.12);
 
@@ -36,7 +36,7 @@ const barrelPitch = look => clamp(look - TILT, -1.35, -.12);
    They're baked into big meshes, a block at a time. When one breaks, its own corners are rubbed out of the mesh. */
 function buildPanels() {
   const blocks = new Map(); for (const l of panels) { const k = Math.floor(l.p[0] / 42) + ',' + Math.floor(l.p[2] / 42); if (!blocks.has(k)) blocks.set(k, new Geo()); const g = blocks.get(k); l.geo = g; l.from = g.count; for (const p of l.parts) if (!p.ghost) g.shape(p.kind, p.p, qeuler(...p.e), p.s, PAINT[p.col]); l.count = g.count - l.from; }
-  return [...blocks.values()].map(g => { const mesh = render.geo(g); g.mesh = mesh; g.v = new Float32Array(g.v); return mesh; });
+  return [...blocks.values()];
 }
 function rubOut(l, back) { if (!l.geo || !l.geo.mesh) return; render.patch(l.geo.mesh, l.from * 9, back ? l.geo.v.subarray(l.from * 9, (l.from + l.count) * 9) : new Float32Array(l.count * 9)); }
 /* Everything back the way it was */
@@ -62,7 +62,7 @@ class Toys {
   }
   smash(l, at, push = [0, 0, 0], told) {
     if (l.broken) return; l.broken = true; for (const s of l.solids) dropSolid(s); rubOut(l); roofs.off(l); this.log[l.id / 6 | 0] |= 1 << l.id % 6; this.code = '';
-    const you = this.m.player, eye = you ? you.pos : l.p, far = Math.hypot(l.p[0] - eye[0], l.p[2] - eye[2]), heavy = l.type === 'wall' || l.type === 'roof'; sound(heavy ? 'crash' : 'crack', l.p, .85 + Math.random() * .3, heavy ? 1 : .8);
+    const you = this.m.player, eye = you ? you.pos : l.p, far = hyp(l.p[0] - eye[0], l.p[2] - eye[2]), heavy = l.type === 'wall' || l.type === 'roof'; sound(heavy ? 'crash' : 'crack', l.p, .85 + Math.random() * .3, heavy ? 1 : .8);
     if (far < 90) { // bits fly
       const most = far < 35 ? 1 : .5; for (const p of l.parts) {
         if (p.ghost || Math.random() > (p.solid ? 1 : most)) continue; const q = qeuler(...p.e), n = p.solid && !told ? [0, 1, 2].map(a => Math.max(1, Math.min(4, Math.round(p.s[a] / (a === 1 ? 1.1 : 1.15))))) : [1, 1, 1], S = p.s.map((v, a) => v / n[a]), kind = p.kind === 'prism' ? [1, .16, 1] : [1, 1, 1];
@@ -77,7 +77,7 @@ class Toys {
   }
   /* Somebody ran into it. True if they went through. */
   crash(f, l, v, weak = 1) {
-    const s = Math.hypot(v[0], v[2]), c = CRASH[l.type]; if (l.broken || s < c.fast * weak) return false; const at = [...(f.root || add(f.pos, [0, 1, 0]))]; this.smash(l, at, mul(norm(flat(v)), 3 + s * .8)); this.m.shake(at, l.type === 'wall' ? .45 : .2); if (l.type === 'wall' || f.isPlayer) this.m.show.word('crash', add(at, [0, .4, 0]), l.type === 'wall' ? 1.3 : .8);
+    const s = hyp(v[0], v[2]), c = CRASH[l.type]; if (l.broken || s < c.fast * weak) return false; const at = [...(f.root || add(f.pos, [0, 1, 0]))]; this.smash(l, at, mul(norm(flat(v)), 3 + s * .8)); this.m.shake(at, l.type === 'wall' ? .45 : .2); if (l.type === 'wall' || f.isPlayer) this.m.show.word('crash', add(at, [0, .4, 0]), l.type === 'wall' ? 1.3 : .8);
     if (f.isPlayer) buzz(70, .8); if (f.flop && Math.random() < c.trip) f.flop(.55, add(mul(norm(flat(v)), 50), [0, 25, 0])); else if (!f.isPlayer) f.stumble(.7); else { f.body.kick(1, Math.random() < .5 ? 1 : -1); if (f.double) f.double.stumble(.8); } return true;
   }
   /* A bang nearby */
@@ -100,7 +100,7 @@ class Toys {
     for (const b of this.barrels) { b.puff = Math.max(0, b.puff - dt * 2.5); if (!b.rider || !b.rider.alive || b.rider.how !== 5) { b.rider = null; b.pitch = mix(b.pitch, -.7, 1 - Math.exp(-1.5 * dt)); } }
     // Altars: step up and take the blessing. A new one appears after a while.
     const now = this.m.now; for (const a of this.altars) if (now >= a.ready && !this.m.demo) for (const f of this.m.fighters) {
-      if (!f.alive || (!f.landed && !f.isPlayer)) continue; const p = f.root || f.pos; if (Math.hypot(p[0] - a.p[0], p[2] - a.p[2]) > 1.75 || Math.abs((f.root ? p[1] - .99 : p[1]) - a.p[1]) > 2) continue;
+      if (!f.alive || (!f.landed && !f.isPlayer)) continue; const p = f.root || f.pos; if (hyp(p[0] - a.p[0], p[2] - a.p[2]) > 1.75 || Math.abs((f.root ? p[1] - .99 : p[1]) - a.p[1]) > 2) continue;
       a.ready = now + 100; sound('bless', a.p, .8, 1.2); for (let k = 0; k < 26; k++) this.m.puff(add(a.p, [0, .4, 0]), k % 2 ? [1, .5, .9] : [1, .9, .5], .14, 5); if (f.human && !f.isPlayer) break;
       this.m.mend(f, 100); for (const id of a.top ? ['mighty', 'phoenix'] : [pick(HIGH.filter(g => !has(f, g))) || 'speed']) { const old = bless(f, id, this.m); if (old && f.isPlayer) { const l = new Loot('blessing', old, [p[0] + Math.random() - .5, floorAt(p[0], p[2], p[1] + .4), p[2] + 1]); l.free = 1; this.m.loot.push(l); } } break;
     }
@@ -119,7 +119,7 @@ class Toys {
     for (const a of this.altars) if (this.m.now >= a.ready && seen(a.p, 170)) { const p = add(a.p, [0, .95 + (calm ? 0 : Math.sin(t * 1.7 + a.at) * .12), 0]); put_(M.altarOrb, p, qeuler(0, t * 50, 0), { tint: a.top ? [2.6, 2, .7] : [2.6, 1, 2] }); this.beam(out, a.p, 'altar', a.top ? 26 : 13, .5, eye); }
   }
   /* A tall soft light over something worth having */
-  beam(out, p, kind, h, w, eye) { const d = Math.hypot(p[0] - eye[0], p[2] - eye[2]), a = sat((d - 1.4) / 2.5) * sat((150 - d) / 40) * .62; if (a > .02) out.lines.push({ a: add(p, [0, .05, 0]), b: add(p, [0, h, 0]), c: BEAM[kind], a0: a, a1: 0, w, tube: true }); }
+  beam(out, p, kind, h, w, eye, on) { const d = hyp(p[0] - eye[0], p[2] - eye[2]), a = sat((d - 1.4) / 2.5) * sat((150 - d) / 40) * .62; if (a <= .02) return; let l = on && on.beam_; if (!l) { l = { a: [0, 0, 0], b: [0, 0, 0], c: BEAM[kind], a0: 0, a1: 0, w, tube: true }; if (on) on.beam_ = l; } l.a[0] = l.b[0] = p[0]; l.a[1] = p[1] + .05; l.b[1] = p[1] + h; l.a[2] = l.b[2] = p[2]; l.a0 = a; l.w = w; out.lines.push(l); }
 }
 /* What each colour of light means */
 const BEAM = { chest: [1, .78, .3], gun: [1, .8, .22], part: [.72, .42, 1], ammo: [.35, 1, .45], blessing: [1, .4, .8], nade: [1, .52, .2], altar: [1, .55, .95], heal: [1, .55, .6], soul: [.4, .85, 1], car: [1, .95, .5] };

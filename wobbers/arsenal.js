@@ -180,7 +180,7 @@ class Gun {
     const y = this.pos[1]; this.vel[1] -= 9.81 * dt; this.pos = mad(this.pos, this.vel, dt);
     pushOut(this.pos, .12, this.pos[1] - .02, this.pos[1] + .1);
     const f = qrot(this.rot, [0, 0, 1]), g = floorAt(this.pos[0], this.pos[2], y + .3) + (this.type === 'Revolver' ? .09 : this.type === 'Shield' ? .06 : .045);
-    this.rot = qmix(this.rot, qmul(qlook(Math.hypot(f[0], f[2]) > .1 ? flat(f) : [0, 0, 1]), qaxis([0, 0, 1], Math.PI / 2)), 1 - Math.exp(-9 * dt)); // ends up lying on its side
+    this.rot = qmix(this.rot, qmul(qlook(hyp(f[0], f[2]) > .1 ? flat(f) : [0, 0, 1]), qaxis([0, 0, 1], Math.PI / 2)), 1 - Math.exp(-9 * dt)); // ends up lying on its side
     if (this.pos[1] > g) return;
     this.pos[1] = g; this.vel[0] *= .5; this.vel[2] *= .5;
     if (this.vel[1] < -1.6) this.vel[1] *= -.28; else if (Math.abs(qrot(this.rot, [1, 0, 0])[1]) > .995) this.still = true; else this.vel[1] = 0;
@@ -257,7 +257,7 @@ class Tricks {
     for (const s of this.storms) { s.age += dt; while (s.sent < 34 && s.age > .35 + s.sent * .042) { const a = s.rnd() * TAU, d = Math.sqrt(s.rnd()) * 4.2, to = [s.at[0] + Math.cos(a) * d, 0, s.at[2] + Math.sin(a) * d]; s.sent++; to[1] = floorAt(to[0], to[2], s.at[1] + 9); this.arrows.push({ to, from: add(to, [6 + s.rnd() * 2, 26, -5]), t: 0, age: 0, owner: s.owner, tilt: [s.rnd() * 10, s.rnd() * 360] }); if (s.sent % 5 === 0) sound('whoosh', to, 1 + Math.random() * .4, .5); } }
     this.storms = this.storms.filter(s => s.sent < 34);
     this.arrows = this.arrows.filter(a => {
-      if (a.t < 1) { a.t += dt * 1.9; if (a.t >= 1) { m.puff(a.to, [.8, .74, .62], .07, 1.6); sound('step', a.to, 1.7, .35); for (const f of m.fighters) if (f.alive && f.landed && harms(m, a.owner, f)) { const p = f.aimPoint(); if (Math.hypot(p[0] - a.to[0], p[2] - a.to[2]) < .85 && Math.abs(p[1] - a.to[1]) < 2.4) { if (m.hosting) m.hurt(f, 17, p, [0, -6, 0], 1, a.owner); if (Math.random() < .3) f.flop && f.flop(.5); } } } }
+      if (a.t < 1) { a.t += dt * 1.9; if (a.t >= 1) { m.puff(a.to, [.8, .74, .62], .07, 1.6); sound('step', a.to, 1.7, .35); for (const f of m.fighters) if (f.alive && f.landed && harms(m, a.owner, f)) { const p = f.aimPoint(); if (hyp(p[0] - a.to[0], p[2] - a.to[2]) < .85 && Math.abs(p[1] - a.to[1]) < 2.4) { if (m.hosting) m.hurt(f, 17, p, [0, -6, 0], 1, a.owner); if (Math.random() < .3) f.flop && f.flop(.5); } } } }
       return (a.age += dt) < 6;
     });
   }
@@ -298,7 +298,7 @@ class Tricks {
     const m = this.m, each = (c, r, f) => { for (const q of m.fighters) if (q.alive && !(q.ride && q.ride.whale) && q.how !== 6) { const p = q.aimPoint(), d = sub(p, c), l = len(d); if (l < r) f(q, d, l); } };
     this.towers = this.towers.filter(w => {
       const was = w.top, s = w.solid; w.age += dt; const u = w.age / TOWER.up, k = w.age > TOWER.lasts ? 1 - (w.age - TOWER.lasts) / .9 : u < 1 ? 1 - (1 - u) ** 2 : 1; if (k <= 0) { dropSolid(s); return false; } w.top = w.p[1] + .1 + TOWER.h * k; w.k = k; s.h[1] = Math.max(.05, (w.top - w.p[1]) / 2); s.p[1] = w.p[1] + s.h[1];
-      if (w.top > was) for (const f of m.fighters) { if (!f.alive || f.ride) continue; const q = f.root || f.pos, feet = f.root ? q[1] - .99 : q[1]; if (Math.hypot(q[0] - w.p[0], q[2] - w.p[2]) > TOWER.r + .2 || feet > w.top + .1 || feet < was - 1.2) continue; const up = w.top - feet; q[1] += up; if (f.p) for (const j of f.p) j[1] += up; if (u >= 1 && f.isPlayer) { f.fallSpeed = 3; f.bounced = .5; } else if (u >= 1 && f.vel) f.vel[1] = 3; } // going up!
+      if (w.top > was) for (const f of m.fighters) { if (!f.alive || f.ride) continue; const q = f.root || f.pos, feet = f.root ? q[1] - .99 : q[1]; if (hyp(q[0] - w.p[0], q[2] - w.p[2]) > TOWER.r + .2 || feet > w.top + .1 || feet < was - 1.2) continue; const up = w.top - feet; q[1] += up; if (f.p) for (const j of f.p) j[1] += up; if (u >= 1 && f.isPlayer) { f.fallSpeed = 3; f.bounced = .5; } else if (u >= 1 && f.vel) f.vel[1] = 3; } // going up!
       return true;
     });
     this.fields = this.fields.filter(w => {
@@ -325,8 +325,8 @@ class Tricks {
   /* Keeps people in or out of cages. Changes p. */
   hold(f, p) {
     for (const c of this.cages) {
-      if (c.age < .28 || c.age > 6) continue; const dx = p[0] - c.p[0], dz = p[2] - c.p[2], d = Math.hypot(dx, dz); if (Math.abs(p[1] - c.p[1]) > 3.2 || d > CAGE.r + .6) continue;
-      if (!c.caught) c.caught = new Set(); if (!c.done) { c.done = true; for (const g of this.m.fighters) { const q = g.root || g.pos; if (g.alive && Math.hypot(q[0] - c.p[0], q[2] - c.p[2]) < CAGE.r - .1) c.caught.add(g); } }
+      if (c.age < .28 || c.age > 6) continue; const dx = p[0] - c.p[0], dz = p[2] - c.p[2], d = hyp(dx, dz); if (Math.abs(p[1] - c.p[1]) > 3.2 || d > CAGE.r + .6) continue;
+      if (!c.caught) c.caught = new Set(); if (!c.done) { c.done = true; for (const g of this.m.fighters) { const q = g.root || g.pos; if (g.alive && hyp(q[0] - c.p[0], q[2] - c.p[2]) < CAGE.r - .1) c.caught.add(g); } }
       const inside = c.caught.has(f), edge = inside ? CAGE.r - .36 : CAGE.r + .36; if (inside ? d > edge : d < edge) { const k = edge / (d || 1e-3); p[0] = c.p[0] + dx * k; p[2] = c.p[2] + dz * k; }
     }
   }

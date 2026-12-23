@@ -76,6 +76,6 @@ class Maps {
     const gl = this.r.gl; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.high); gl.texSubImage2D(gl.TEXTURE_2D, 0, a1, c1, W, H, gl.RGBA, gl.FLOAT, out); gl.activeTexture(gl.TEXTURE0);
   }
   /* Called for each roof that breaks. */
-  unroof(l) { const p = l.parts.reduce((a, q) => { const r = Math.hypot(q.s[0], q.s[2]) / 2; return [Math.min(a[0], q.p[0] - r), Math.min(a[1], q.p[2] - r), Math.max(a[2], q.p[0] + r), Math.max(a[3], q.p[2] + r)]; }, [1e9, 1e9, -1e9, -1e9]); this.holes.push(p); this.change(...p, (k, x, z) => { const y = floorAt(x, z, 90); if (y < this.roof[k] - .5) { this.roof[k] = y; this.tops[k] = Math.min(this.tops[k], y); } }); }
+  unroof(l) { const p = l.parts.reduce((a, q) => { const r = hyp(q.s[0], q.s[2]) / 2; return [Math.min(a[0], q.p[0] - r), Math.min(a[1], q.p[2] - r), Math.max(a[2], q.p[0] + r), Math.max(a[3], q.p[2] + r)]; }, [1e9, 1e9, -1e9, -1e9]); this.holes.push(p); this.change(...p, (k, x, z) => { const y = floorAt(x, z, 90); if (y < this.roof[k] - .5) { this.roof[k] = y; this.tops[k] = Math.min(this.tops[k], y); } }); }
   mend() { for (const p of this.holes) this.change(...p, k => { this.roof[k] = this.first.roof[k]; this.tops[k] = this.first.tops[k]; }); this.holes = []; }
 }

@@ -36,7 +36,7 @@ class Player {
     if (this.trying && this.trying.scene) return;    // away on the second-chance course
     this.down = Math.max(0, this.down - dt); const low = !this.alive ? 1 : this.down > 0 && !vr.on ? .8 : 0; this.sink = moveTo(this.sink, low, dt * (low && this.alive ? 6 : 2.4));
     if (!this.alive && !vr.on) { // fall over, and look at whoever did it
-      if (this.killer) { const d = sub(this.killer.aimPoint(), this.eye()), k = 1 - Math.exp(-3 * dt); this.yaw += angleDelta(this.yaw, Math.atan2(d[0], d[2])) * k; this.pitch += (-Math.atan2(d[1], Math.hypot(d[0], d[2])) - this.pitch) * k; }
+      if (this.killer) { const d = sub(this.killer.aimPoint(), this.eye()), k = 1 - Math.exp(-3 * dt); this.yaw += angleDelta(this.yaw, Math.atan2(d[0], d[2])) * k; this.pitch += (-Math.atan2(d[1], hyp(d[0], d[2])) - this.pitch) * k; }
       this.holdThings(match, now, dt); this.follow(dt); return;
     }
     this.floats = false; if (this.pos[1] < SEA - 1 && this.alive && !this.ride) this.splash(match);
@@ -58,7 +58,7 @@ class Player {
     if (this.down > 0 && this.third && this.double) { // floppy: you go where your body goes
       const D = this.double, h = D.root, floor = floorAt(h[0], h[2], h[1] + .3); this.pos = [h[0], Math.max(floor, h[1] - .99), h[2]]; this.vel = [0, 0, 0]; this.shove = [0, 0, 0]; this.fallSpeed = Math.min(0, D.v[HIP][1]); this.sprint = 0; this.slide = 0; return;
     }
-    const now = match ? match.now : 0, dash = this.dashing > now, leaps = has(this, 'jump'), heavy = cursed(this, 'heavy'), wing = has(this, 'air'), m = this.down > 0 ? 0 : Math.min(1, Math.hypot(input.moveX, input.moveY)), look = qrot(this.view(), [0, 0, 1]), yaw = vr.on ? Math.atan2(look[0], look[2]) : this.yaw, s = Math.sin(yaw), c = Math.cos(yaw);
+    const now = match ? match.now : 0, dash = this.dashing > now, leaps = has(this, 'jump'), heavy = cursed(this, 'heavy'), wing = has(this, 'air'), m = this.down > 0 ? 0 : Math.min(1, hyp(input.moveX, input.moveY)), look = qrot(this.view(), [0, 0, 1]), yaw = vr.on ? Math.atan2(look[0], look[2]) : this.yaw, s = Math.sin(yaw), c = Math.cos(yaw);
     let y = this.pos[1]; const deep = floorAt(this.pos[0], this.pos[2], y + .42) < SEA - .3 && y < SEA + .2, hill = this.landed && this.fallSpeed <= 0 ? hillAt(this.pos) : null, wish = [input.moveY * s + input.moveX * c, 0, input.moveY * c - input.moveX * s];
     const speed = !this.landed ? GLIDE.speed : (input.run ? SPRINT : WALK) * (deep ? .6 : 1) * (has(this, 'speed') ? 1.45 : 1) * (heavy ? .66 : 1) * (this.gun && this.gun.weighs && !this.stowed ? this.gun.weighs : 1) * (this.aiming ? .7 : 1), ease = !this.landed ? 1 - Math.exp(-(wing ? 4 : this.rise ? .3 : 1.6) * dt) : cursed(this, 'slip') ? 1 - Math.exp(-1.2 * dt) : this.bounced ? 1 - Math.exp(-(wing ? 6 : 1.5) * dt) : this.third ? 1 - Math.exp(-13 * dt) : 1;
     const go = this.down > 0 ? 0 : speed * (!this.landed && wing ? 1.35 : 1);
@@ -69,7 +69,7 @@ class Player {
     this.shove = mul(this.shove, Math.exp(-6 * dt)); this.sprint = mix(this.sprint, input.run && m > .5 && this.landed && !input.fire && !this.slide ? 1 : 0, 1 - Math.exp(-9 * dt)); this.glide = mix(this.glide, this.landed ? 0 : 1, 1 - Math.exp(-7 * dt));
     const belt = this.landed && this.fallSpeed <= 0 ? beltAt(this.pos) : null; if (belt) { this.pos[0] += belt[0] * dt; this.pos[2] += belt[2] * dt; }
     this.pos[0] += (this.vel[0] + this.shove[0]) * dt; this.pos[2] += (this.vel[2] + this.shove[2]) * dt;
-    const px = this.pos[0], pz = this.pos[2]; pushOut(this.pos, .27, y + .4, y + 1.75); const bump = Math.hypot(this.pos[0] - px, this.pos[2] - pz), fast = Math.hypot(this.vel[0], this.vel[2]); let through = false; if (match && bumped.panel && bump > fast * dt * .45) { through = match.toys.crash(this, bumped.panel, this.vel); if (through) { this.pos[0] = px; this.pos[2] = pz; } } if (match) match.tricks.hold(this, this.pos);
+    const px = this.pos[0], pz = this.pos[2]; pushOut(this.pos, .27, y + .4, y + 1.75); const bump = hyp(this.pos[0] - px, this.pos[2] - pz), fast = hyp(this.vel[0], this.vel[2]); let through = false; if (match && bumped.panel && bump > fast * dt * .45) { through = match.toys.crash(this, bumped.panel, this.vel); if (through) { this.pos[0] = px; this.pos[2] = pz; } } if (match) match.tricks.hold(this, this.pos);
     if (match && !through && bump > fast * dt * .8 && bump < .5 && (this.slide ? fast > 7 : input.run && m > .9) && this.landed && this.sure < 0) { this.flop(.55, add(mul(norm(flat(this.vel)), -60), [0, 34, 0])); this.slide = 0; } // ran flat out into a wall
     if (bumped.deep && match) { if ((this.sunk = (this.sunk || 0) + dt) > .35) { this.sunk = 0; y = this.pos[1] = floorAt(this.pos[0], this.pos[2], y + 5) + .02; } } else this.sunk = 0; // ended up inside a wall: pop out on top
     const floor = floorAt(this.pos[0], this.pos[2], y + .42), pad = this.fallSpeed <= 0 && y - floor < .3 && match ? padAt([this.pos[0], floor, this.pos[2]]) : null; if (pad) return this.launch(pad, match);
@@ -94,14 +94,14 @@ class Player {
 
   /* Snow: run downhill, or step onto something steep, and you're off. Sticks steer a little. */
   slip(hill, wish, m, dt) {
-    const v = this.vel, fast = Math.hypot(v[0], v[2]);
+    const v = this.vel, fast = hyp(v[0], v[2]);
     if (!this.slide) {
       if (!hill || !hill.ice || this.down > 0 || (hill.s < SNOW.slip && !(input.run && m > .5 && hill.s > SNOW.start && -(v[0] * hill.x + v[2] * hill.z) > 2.2))) return;
       this.slide = .01; sound('whoosh', null, .8, .5); if (this.double) this.double.stagger = .5;
     }
     this.slide += dt; if (!this.landed) { this.slide = 0; return; } if (this.fallSpeed !== 0) return; if (!hill) hill = { x: 0, z: 0, s: 0, ice: false }; // in the air for a moment: carry on when you come down
     const pull = 9.81 * hill.s / (1 + hill.s * hill.s) * 1.15, rub = hill.ice ? .16 : 1.5, k = Math.exp(-rub * dt), dir = fast > .5 ? [v[0] / fast, v[2] / fast] : [-hill.x, -hill.z], side = wish[0] * dir[1] - wish[2] * dir[0], brake = Math.max(0, -(wish[0] * dir[0] + wish[2] * dir[1]));
-    v[0] = (v[0] - hill.x * pull * dt + dir[1] * side * 11 * dt - dir[0] * brake * 6 * dt) * k; v[2] = (v[2] - hill.z * pull * dt - dir[0] * side * 11 * dt - dir[1] * brake * 6 * dt) * k; const now = Math.hypot(v[0], v[2]); if (now > FLY.slide) { v[0] *= FLY.slide / now; v[2] *= FLY.slide / now; }
+    v[0] = (v[0] - hill.x * pull * dt + dir[1] * side * 11 * dt - dir[0] * brake * 6 * dt) * k; v[2] = (v[2] - hill.z * pull * dt - dir[0] * side * 11 * dt - dir[1] * brake * 6 * dt) * k; const now = hyp(v[0], v[2]); if (now > FLY.slide) { v[0] *= FLY.slide / now; v[2] *= FLY.slide / now; }
     if (!calm && Math.random() < dt * now * 2.2 && hill.ice && app.match) app.match.puff(add(this.pos, [(Math.random() - .5) * .5, .1, (Math.random() - .5) * .5]), [.95, .97, 1], .16, 2.4);
     if (this.slide > .5 && now < (hill.ice ? 1.6 : 4.5) && hill.s < SNOW.slip) { this.slide = 0; if (!hill.ice && Math.random() < .35) this.flop(.6, add(mul(v, 18), [0, 24, 0])); } // ran out of hill
   }
@@ -132,11 +132,11 @@ class Player {
     if (!this.alive) { this.ride = null; return; }
     if (r.cannon) { // stuffed down a cannon: look where you'd like to go, and pull the trigger
       const p = r.cannon.p, look = qrot(this.view(), [0, 0, 1]), b = match.toys.barrels[r.k], yaw = Math.atan2(look[0], look[2]), pitch = barrelPitch(-Math.asin(clamp(look[1], -1, 1))); b.rider = this; b.yaw += angleDelta(b.yaw, yaw) * (1 - Math.exp(-14 * dt)); b.pitch += (pitch - b.pitch) * (1 - Math.exp(-14 * dt));
-      this.vel = [0, 0, 0]; this.pos = [p[0], mix(this.pos[1], p[1] + SEAT, 1 - Math.exp(-14 * dt)), p[2]]; const fire = vr.on ? vr.pads.some(q => q.trigger > .5) : input.fire; if (!fire) r.ready = true;
+      this.vel = [0, 0, 0]; this.pos = [p[0], mix(this.pos[1], p[1] + SEAT, 1 - Math.exp(-14 * dt)), p[2]]; if (vr.on) { if (!r.sat) { r.sat = true; vr.chair = [...vr.head.p]; } const o = vr.sway(this, dt); this.pos[0] += o[0]; this.pos[2] += o[2]; } const fire = vr.on ? vr.pads.some(q => q.trigger > .5) : input.fire; if (!fire) r.ready = true;
       if (fire && r.ready) { const c = Math.cos(b.pitch), v = [Math.sin(b.yaw) * c * FLY.cannon, -Math.sin(b.pitch) * FLY.cannon, Math.cos(b.yaw) * c * FLY.cannon]; this.pos = add([p[0], p[1] + 1.4, p[2]], mul(v, .045)); this.fling(v); this.how = 2; match.toys.bang(b, this.pos, v); this.sure = 5; input.fire = false; return; }
       if (input.grab || input.jump) { input.grab = false; const out = qrot(qaxis([0, 1, 0], b.yaw + Math.PI / 2), [0, 0, 2]); this.ride = null; this.pos = [p[0] + out[0], floorAt(p[0] + out[0], p[2] + out[2], p[1] + 1.5), p[2] + out[2]]; } return;
     }
-    const d = sub(r.zip.b, r.zip.a), u = mul(d, r.dir / r.l); r.v = mix(r.v, FLY.zip, 1 - Math.exp(-1.6 * dt)); r.t += r.v * r.dir * dt / r.l; const on = mad(r.zip.a, d, sat(r.t)), goal = [on[0], on[1] - 2.12, on[2]]; this.pos = mix3(this.pos, goal, 1 - Math.exp(-(r.t > .05 ? 16 : 9) * dt)); this.vel = mul(u, r.v); if (match && match.now > r.hum) { r.hum = match.now + .22; sound('zip', this.pos, .8 + r.v / FLY.zip * .4, .5); if (vr.on) vr.buzz(30, .25); }
+    const d = sub(r.zip.b, r.zip.a), u = mul(d, r.dir / r.l); r.v = mix(r.v, FLY.zip, 1 - Math.exp(-1.6 * dt)); r.t += r.v * r.dir * dt / r.l; const on = mad(r.zip.a, d, sat(r.t)), goal = [on[0], on[1] - 2.12, on[2]]; r.got = Math.min(1, (r.got || 0) + dt * 2.5); if (vr.on && r.hand !== undefined) { const h = vr.pads[r.hand].p, e = vr.head.p, z = sizeOf(this), o = qrot(qaxis([0, 1, 0], this.yaw), [(h[0] - e[0]) * z, h[1] * z, (h[2] - e[2]) * z]); goal[0] = on[0] - o[0]; goal[1] = on[1] - .06 - o[1]; goal[2] = on[2] - o[2]; } this.pos = mix3(this.pos, goal, vr.on && r.got >= 1 ? 1 : 1 - Math.exp(-(r.t > .05 ? 16 : 9) * dt)); this.vel = mul(u, r.v); if (match && match.now > r.hum) { r.hum = match.now + .22; sound('zip', this.pos, .8 + r.v / FLY.zip * .4, .5); if (vr.on) vr.buzz(30, .25); }
     const block = castWorld([this.pos[0], this.pos[1] + 1, this.pos[2]], norm(flat(u)), .7), end = r.t <= 0 || r.t >= 1 || (block && r.v > 6);
     if (end || input.jump || input.grab) { input.grab = false; this.ride = null; this.vel = mul(flat(u), end ? r.v * .45 : r.v * .8); this.fallSpeed = end ? 1.5 : 3; this.bounced = 1; if (end && this.double) this.double.stumble(1); }
   }
@@ -144,16 +144,16 @@ class Player {
   /* In a car. Your thumb (or your hands on the wheel) steers it, and you look round freely. */
   driving(dt, match) {
     const r = this.ride, c = r.car, s = c.seatOf(r.seat); this.landed = true; this.fallSpeed = 0; this.slide = 0; this.sprint = 0; this.glide = 0; this.bounced = 0; this.down = 0; if (!this.alive || c.gone) { c.leave(this); return; }
-    if (r.was === undefined) { if (!vr.on) { this.yaw = c.yaw; this.pitch = .12; } } else this.yaw += angleDelta(r.was, c.yaw); r.was = c.yaw;
+    if (r.was === undefined) { if (vr.on) vr.sit(this, c.yaw); else { this.yaw = c.yaw; this.pitch = .12; } } else this.yaw += angleDelta(r.was, c.yaw); r.was = c.yaw;
     if (!vr.on) { r.idle = this.looked > .002 || input.fire || this.aiming ? 0 : (r.idle || 0) + dt; if (r.idle > 1 && c.speed > 2.5) { const k = 1 - Math.exp(-2.6 * dt), way_ = dot(c.v, [Math.sin(c.yaw), 0, Math.cos(c.yaw)]) < -1.5 ? Math.PI : 0; this.yaw += angleDelta(this.yaw, c.yaw + way_) * k; this.pitch += (.12 - this.pitch) * k; } }
     if (r.seat === 0) { if (vr.on) vr.drive(this, c, dt); else { c.gas = Math.abs(input.moveY) < .12 ? 0 : input.moveY; c.turn += (clamp(input.moveX * 1.15, -1, 1) * (cursed(this, 'turn') ? -1 : 1) - c.turn) * (1 - Math.exp(-9 * dt)); } }
-    if (vr.on) { const e = add(s.p, qrot(s.q, [0, .66 * sizeOf(this), .1])); this.pos = [e[0], e[1] - vr.head.p[1] * sizeOf(this), e[2]]; } else this.pos = [s.p[0], s.p[1] - .99, s.p[2]]; this.vel = [c.v[0], 0, c.v[2]];
+    if (vr.on) { const z = sizeOf(this), e = add(add(s.p, qrot(s.q, [0, .66 * z, .1])), vr.sway(this, dt)); this.pos = [e[0], e[1] - vr.head.p[1] * z, e[2]]; } else this.pos = [s.p[0], s.p[1] - .99, s.p[2]]; this.vel = [c.v[0], 0, c.v[2]];
     if (!input.jump && !input.grab) r.ready = true; if (r.ready && (input.jump || input.grab)) { const fly = (input.jump && !vr.on) || c.speed > (vr.on ? 3 : 6); input.jump = input.grab = false; c.leave(this, fly); this.sure = 4; }
   }
 
   /* On the whale: walk about on the deck, take in the view, and jump when you like. */
   whaling(dt, match) {
-    const r = this.ride, now = match.now, w = match.whale.at(now), m = Math.min(1, Math.hypot(input.moveX, input.moveY)), look = qrot(this.view(), [0, 0, 1]), a = (vr.on ? Math.atan2(look[0], look[2]) : this.yaw) - w.yaw, s = Math.sin(a), c = Math.cos(a), seat = match.whale.seat(this.idx, now);
+    const r = this.ride, now = match.now, w = match.whale.at(now), m = Math.min(1, hyp(input.moveX, input.moveY)), look = qrot(this.view(), [0, 0, 1]), a = (vr.on ? Math.atan2(look[0], look[2]) : this.yaw) - w.yaw, s = Math.sin(a), c = Math.cos(a), seat = match.whale.seat(this.idx, now);
     if (!r.was) { const k = qrot(qinv(w.q), sub(seat.p, w.p)); r.x = k[0]; r.z = k[2]; if (!vr.on) { this.yaw = w.yaw; this.pitch = .3; } else this.yaw += w.yaw; } else this.yaw += angleDelta(r.was, w.yaw); r.was = w.yaw;
     if (vr.on && r.at) { const d = qrot(qinv(w.q), sub(this.pos, r.at)); r.x += d[0]; r.z += d[2]; } // steps you really take
     r.x = clamp(r.x + (input.moveY * s + input.moveX * c) * 3.4 * dt, -3.1, 3.1); r.z = clamp(r.z + (input.moveY * c - input.moveX * s) * 3.4 * dt, -7.2, 4.5); this.pos = add(w.p, qrot(w.q, [r.x, WHALE.deck + .02, r.z])); r.at = [...this.pos]; r.moves = m > .15; if (m > .15) this.bob += m * 3.4 * dt * 2.3;
@@ -192,7 +192,7 @@ class Player {
 
   /* Orbs, gun parts, juice, runes and souls jump into your pockets when you walk over them. If you'd have to give something up, you're asked first. In a headset you pick runes and parts up yourself. */
   gather(match) {
-    this.ask = null; if (!this.landed || this.ride) return; const slow = Math.hypot(this.vel[0], this.vel[2]) < 2.6;
+    this.ask = null; if (!this.landed || this.ride) return; const slow = hyp(this.vel[0], this.vel[2]) < 2.6;
     for (const l of match.loot) if (!l.gone && Math.abs(l.pos[0] - this.pos[0]) < 1.2 && Math.abs(l.pos[2] - this.pos[2]) < 1.2 && Math.abs(l.pos[1] - this.pos[1]) < 1.6) { if (vr.on && (l.kind === 'blessing' || l.kind === 'part')) continue; if (l.wanted(this)) l.give(this, match); else if (slow && !this.ask && l.asks(this)) this.ask = l; }
   }
   /* The three rune buttons. Standing over a rune with no room for it, they swap. Otherwise they shout. */
@@ -205,7 +205,7 @@ class Player {
     this.near = null; let best = 2.4;
     for (const g of match.guns) {
       if (g.holder) continue;
-      const d = Math.hypot(g.pos[0] - this.pos[0], g.pos[2] - this.pos[2]);
+      const d = hyp(g.pos[0] - this.pos[0], g.pos[2] - this.pos[2]);
       if (d < best && Math.abs(g.pos[1] - this.pos[1] - .5) < 1.4) { best = d; this.near = g; }
     }
     if (this.ride || this.climb || this.heave) { this.near = null; input.drop = false; return; } if (this.near && this.offer && (this.offer.stone || this.offer.car || this.offer.chest)) this.near = null; if (this.near && this.landed && (input.grab || (!this.gun && !this.stowed && !this.slung && best < 1.1 && !(this.unarmed && match.now < this.unarmed + .8)))) { this.carry(this.near); this.near = null; }
@@ -234,7 +234,7 @@ class Player {
     else {
       const at = v => add(eye, qrot(q, v)), tall = screen_.tall, wide = screen_.wide, bx = Math.sin(this.bob) * .012 * moving, by = -Math.abs(Math.cos(this.bob)) * .014 * moving, run = this.sprint;
       const load = o => { const u = WORK.through(o, now); return u < 0 ? 0 : ease(u / .16) * ease((1 - u) / .14); }, fresh = o => 1 - ease((app.time - o.takenAt) / .3), y = tall ? -.215 : -.19, each = two || (g && g.pair) || car, x = Math.min(each ? .19 : .15, wide * (each ? .27 : .2));
-      const wheel = s => { const C = car.C, h = C.bike ? [s * .42, .02, -.03] : [Math.sin(s * 70 * DEG - car.helm * 1.9) * .19, Math.cos(s * 70 * DEG - car.helm * 1.9) * .19, 0], q = qmul(car.q, C.bike ? qaxis([0, 1, 0], car.helm * C.turn * .8) : qaxis([1, 0, 0], 34 * DEG)); return { p: add(car.at(C.helm), qrot(q, h)), q: qmul(q, qeuler(-60, s * -30, 0)), style: 'grip' }; };
+      const wheel = s => { const C = car.C, h = C.bike ? BAR_HOLD[s > 0 ? 1 : 0].p : [Math.sin(s * 70 * DEG - car.helm * 1.9) * .19, Math.cos(s * 70 * DEG - car.helm * 1.9) * .19, 0], q = qmul(car.q, C.bike ? qaxis([0, 1, 0], car.helm * C.turn * .8) : qaxis([1, 0, 0], 34 * DEG)); return { p: add(car.at(C.helm), qrot(q, h)), q: qmul(q, C.bike ? BAR_HOLD[s > 0 ? 1 : 0].q : qeuler(-60, s * -30, 0)), style: 'grip' }; };
       // Things to swing lean forward so you can see past them, go back over your shoulder, and come down
       const chop = o => { if (!o.melee) return null; const t = now - o.shotAt; if (o.melee.bash) { const k = t < .06 ? -t / .06 * .3 : t < .15 ? mix(-.3, 1, (t - .06) / .09) : 1 - ease((t - .15) / .25); return { a: 0, z: k * .22, y: k > 0 ? k * .03 : 0, x: 0 }; } const rest = o.type === 'Pan' ? 26 : 40, a = t < .1 ? mix(rest, -38, ease(t / .1)) : t < .19 ? mix(-38, 98, (t - .1) / .09) : mix(98, rest, ease((t - .22) / .3)), hit = t > .1 && t < .5 ? 1 - ease((t - .19) / .3) : 0; return { a, z: hit * .12, y: hit * -.05 + (t < .1 ? ease(t / .1) * .06 : 0), x: hit * -.07 }; };
       const held = (o, s, K, l, e = fresh(o), c = chop(o)) => c ? { p: at([s * (x + (o.melee.bash ? 0 : .07) + c.x) + bx, y - .02 + by + c.y - e * .24, .42 + c.z]), q: qmul(q, qeuler(c.a + e * 40, 0, s * (o.melee.bash ? 0 : -9 + c.x * 220))) } : ({ p: at([s * (x - l * .05) + bx - s * run * .02, y + by + l * (o.front ? .035 : .075) + (o.shakes && o.ready ? Math.sin(now * 42) * .045 * l : 0) - e * .24 - run * .035 + K.up[0] * .0011, .4 + l * .03 - K.back[0] - run * .05]), q: qmul(q, qeuler(-K.up[0] - l * 13 + run * 12 + e * 48, s * (K.side[0] - l * 16 - run * 38 - e * 20), s * (-K.side[0] * 1.3 - l * 20 - run * 10))) });
@@ -249,7 +249,7 @@ class Player {
       }
     }
     this.hands = hands; this.head = { p: eye, q };
-    this.bones = this.body.solve({ head: { p: eye, q: vr.on ? q : qmul(qaxis([0, 1, 0], this.yaw), qaxis([1, 0, 0], this.pitch * .6)) }, hands, floor: car ? this.eye()[1] - 1.13 * tiny : this.landed && this.fallSpeed <= .1 ? this.pos[1] : floorAt(this.pos[0], this.pos[2], this.pos[1] + .42), vel: [this.vel[0], this.fallSpeed, this.vel[2]], air: !car && (air || this.pos[1] - floorAt(this.pos[0], this.pos[2], this.pos[1] + .42) > .5), size: (vr.on ? vr.size : 1) * tiny, seen: false, sit: car ? moves.sit(car, this.ride.seat, tiny) : null, floorNear: car ? (x, z, y) => y : (x, z, y) => floorAt(x, z, y + .5) }, dt); if (vr.on) moves.share(this, match);
+    this.bones = this.body.solve({ head: { p: eye, q: vr.on ? q : qmul(qaxis([0, 1, 0], this.yaw), qaxis([1, 0, 0], this.pitch * .6)) }, hands, floor: car ? (vr.on ? car.seatOf(this.ride.seat).p[1] - .47 * tiny : this.eye()[1] - 1.13 * tiny) : this.landed && this.fallSpeed <= .1 ? this.pos[1] : floorAt(this.pos[0], this.pos[2], this.pos[1] + .42), vel: [this.vel[0], this.fallSpeed, this.vel[2]], air: !car && (air || this.pos[1] - floorAt(this.pos[0], this.pos[2], this.pos[1] + .42) > .5), size: (vr.on ? vr.size : 1) * tiny, seen: false, sit: car ? moves.sit(car, this.ride.seat, tiny) : null, floorNear: car ? (x, z, y) => y : (x, z, y) => floorAt(x, z, y + .5) }, dt); if (vr.on) moves.share(this, match);
   }
   /* The wobbler you see when you're watching from behind. It chases you like a puppet on springs. */
   lead() {

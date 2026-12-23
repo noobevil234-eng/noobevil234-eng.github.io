@@ -5,7 +5,7 @@ const chart = {
   size: 1000, span: HALF * 2 + 26, picture: null, wall: null,
   at(x, z, S = this.size) { return [(x / this.span + .5) * S, (.5 - z / this.span) * S]; },
   build() { // a photo of the real island from above, with marks for everything that throws you about
-    const c = this.picture = render.aerial([...meshes.world, { mesh: meshes.sea }], this.span, this.size), g = c.getContext('2d'), k = this.size / 640;
+    const c = this.picture = render.aerial(meshes.world, [{ mesh: meshes.sea }], this.span, this.size), g = c.getContext('2d'), k = this.size / 640;
     for (const z of zips) { const [a, b] = this.at(z.a[0], z.a[2]), [x, y] = this.at(z.b[0], z.b[2]); g.strokeStyle = 'rgb(20 28 58 / .8)'; g.lineWidth = 1.2 * k; g.beginPath(); g.moveTo(a, b); g.lineTo(x, y); g.stroke(); }
     const spot = (p, r, fill, line) => { const [x, y] = this.at(p[0], p[2]); g.beginPath(); g.arc(x, y, r * k, 0, TAU); g.fillStyle = fill; g.fill(); if (line) { g.strokeStyle = line; g.lineWidth = 1.4 * k; g.stroke(); } };
     for (const q of pads) if (q.bounce) spot(q.p, 2, '#ff6b9e'); else spot(q.p, 3.6, '#3fe3f5', '#fff'); for (const q of cannons) spot(q.p, 3.2, '#141c3a', '#ffd42e'); for (const q of altars) spot(q.p, 2.2, '#ff5fc4', '#fff'); for (const q of soulStones) spot(q.p, 2.4, '#5fd3ff', '#141c3a'); return c;

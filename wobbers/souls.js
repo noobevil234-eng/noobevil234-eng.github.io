@@ -17,11 +17,11 @@ class Souls {
   out(f) { const at = f.root || f.pos, l = new Loot('soul', 'soul', [at[0], at[1] + (f.root ? 0 : .9), at[2]]); l.v = [(Math.random() - .5) * 2, 4.2, (Math.random() - .5) * 2]; l.free = .8; this.m.loot.push(l); sound('soul', at, .8 + Math.random() * .3, .7); }
   got(you) { const m = this.m; if (!this.told || you.curses.length) { this.told = true; m.tip('soul', you.curses.length ? 'Soul in your backpack! Take it to a stone altar to lift a curse' : 'Soul in your backpack! A stone altar turns it into health', 3.2); } buzz(30, .5); }
   /* Into the backpack with it: one quick swoop round somebody's side to their back, and it's gone */
-  stash(f, p) { if (this.m.demo) return; const from = add(p, [0, .55, 0]), to = sub(this.back(f), from), y = f.yaw || 0, right = to[0] * Math.cos(y) - to[2] * Math.sin(y) > 0 ? -1 : 1, l = Math.hypot(to[0], to[2]) || 1; this.flying.push({ p: [...from], from, pack: f, t: 0, side: [Math.cos(y) * right, 0, -Math.sin(y) * right], wide: Math.min(.62, .3 + l * .4) }); }
+  stash(f, p) { if (this.m.demo) return; const from = add(p, [0, .55, 0]), to = sub(this.back(f), from), y = f.yaw || 0, right = to[0] * Math.cos(y) - to[2] * Math.sin(y) > 0 ? -1 : 1, l = hyp(to[0], to[2]) || 1; this.flying.push({ p: [...from], from, pack: f, t: 0, side: [Math.cos(y) * right, 0, -Math.sin(y) * right], wide: Math.min(.62, .3 + l * .4) }); }
   back(f) { if (!f.isPlayer) return f.p ? f.p[CHEST] : add(f.root, [0, .4, 0]); const z = sizeOf(f), b = vr.on && f.body.chest, y = b ? f.body.yaw : f.yaw; return add(b || add(f.pos, [0, 1.25 * z, 0]), [-Math.sin(y) * .24 * z, .02, -Math.cos(y) * .24 * z]); }
   /* The stone altar you're standing at, if there is one */
-  at(p, reach = SOUL.reach) { return this.stones.find(s => Math.hypot(p[0] - s.p[0], p[2] - s.p[2]) < reach && Math.abs(p[1] - s.floor[1]) < 1.7) || null; }
-  nearest(p, inside) { let best = null, near = 1e9; for (const s of this.stones) { if (inside && Math.hypot(s.p[0] - inside.c[0], s.p[2] - inside.c[2]) > inside.r) continue; const d = Math.hypot(p[0] - s.p[0], p[2] - s.p[2]); if (d < near) { near = d; best = s; } } return best; }
+  at(p, reach = SOUL.reach) { return this.stones.find(s => hyp(p[0] - s.p[0], p[2] - s.p[2]) < reach && Math.abs(p[1] - s.floor[1]) < 1.7) || null; }
+  nearest(p, inside) { let best = null, near = 1e9; for (const s of this.stones) { if (inside && hyp(s.p[0] - inside.c[0], s.p[2] - inside.c[2]) > inside.r) continue; const d = hyp(p[0] - s.p[0], p[2] - s.p[2]); if (d < near) { near = d; best = s; } } return best; }
   /* Is it worth it? A curse to lift, or some health to get back. */
   useful(f) { return f.souls > 0 && (f.curses.length > 0 || f.health < maxHealth(f) - 5); }
   /* Drop one in the bowl. It comes out of the backpack, or out of your hand (from) when you do it yourself. */
@@ -41,7 +41,7 @@ class Souls {
   scene(out, eye, ahead) {
     const m = this.m, t = app.time, you = m.player, need = you && you.alive && (you.curses.length || you.souls);
     for (const s of this.stones) {
-      const d = sub(s.p, eye), far = Math.hypot(d[0], d[2]); if (far > 160 || dot(d, ahead) < -8) continue; const k = .55 + s.flare + (need ? .35 : 0);
+      const d = sub(s.p, eye), far = hyp(d[0], d[2]); if (far > 160 || dot(d, ahead) < -8) continue; const k = .55 + s.flare + (need ? .35 : 0);
       if (far < 90) for (let j = 0; j < 5; j++) { const u = (t * .9 + j * .2) % 1, w = 1 - u; out.dots.push({ p: add(s.p, [Math.sin(t * 5 + j * 2) * .06 * u, .05 + u * (.7 + s.flare * 1.6), Math.cos(t * 4 + j) * .06 * u]), size: (.42 + s.flare * .7) * w + .06, c: [.35, .8, 1], a: .75 * w * Math.min(1, k), glow: 1 }); } // a cold little fire
       if (far < 34) out.lights.push({ p: add(s.p, [0, .7, 0]), r: 7 + s.flare * 8, c: mul([.35, 1.1, 1.5], k * (.9 + .1 * Math.sin(t * 9))) }); if (need) m.toys.beam(out, s.p, 'soul', 20, .45, eye);
     }

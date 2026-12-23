@@ -6,12 +6,12 @@ const PLUM = [.66, .2, .92]; EDGE.set(PLUM, [1, .5, 1.2]);
 
 class Giant extends Wobbler {
   constructor(match) {
-    const c = match.path[1].c, a = Math.hypot(c[0], c[2]) > 3 ? Math.atan2(c[0], c[2]) : match.path[1].r, S = BIG.size, x = Math.sin(a) * 214, z = Math.cos(a) * 214; super([x / S, height(x, z) / S, z / S], a + Math.PI, 'Big Wobble', -1);
+    const c = match.path[1].c, a = hyp(c[0], c[2]) > 3 ? Math.atan2(c[0], c[2]) : match.path[1].r, S = BIG.size, x = Math.sin(a) * 214, z = Math.cos(a) * 214; super([x / S, height(x, z) / S, z / S], a + Math.PI, 'Big Wobble', -1);
     Object.assign(this, { big: true, match, idx: 99, team: PLUM, S, up: true, state: 'walk', most: BIG.health[match.mode] || 1000, trips: false, look: { hat: 'crown' }, pace: BIG.walk, slackBig: 0, since: 0, diveAt: match.now + 14, dives: 0, falls: 0, sore: 0, foot: 0, puppet: !match.hosting, drawn: new Float32Array(BONES * 16), aims: null, goalAt: 0, steps: 0, act: '' });
     this.health = this.most; this.walls = Giant.blocks(); this.goal = [c[0], 0, c[2]];
   }
   /* Tall things that don't break, so it can walk round them */
-  static blocks() { return Giant.found || (Giant.found = pieces.filter(p => p.solid && !p.ghost && p.s[1] > 9 && Math.max(p.s[0], p.s[2]) < 40 && p.e[0] === 0 && p.e[2] === 0 && p.p[1] - p.s[1] / 2 < height(p.p[0], p.p[2]) + 5).map(p => ({ x: p.p[0], z: p.p[2], r: Math.hypot(p.s[0], p.s[2]) / 2 }))); }
+  static blocks() { return Giant.found || (Giant.found = pieces.filter(p => p.solid && !p.ghost && p.s[1] > 9 && Math.max(p.s[0], p.s[2]) < 40 && p.e[0] === 0 && p.e[2] === 0 && p.p[1] - p.s[1] / 2 < height(p.p[0], p.p[2]) + 5).map(p => ({ x: p.p[0], z: p.p[2], r: hyp(p.s[0], p.s[2]) / 2 }))); }
 
   /* The world through a giant's eyes: a small island with small steps. */
   under(x, z, y) { const S = this.S, X = x * S, Z = z * S, h = height(X, Z); return Math.max(h, Math.min(floorAt(X, Z, h + 4.6), h + 4.6)) / S; }
@@ -38,11 +38,11 @@ class Giant extends Wobbler {
     if (this.state === 'dive') { if (this.since > 3) this.state = 'down'; return; }
     if (this.state === 'down') { if (this.stagger < .3) { this.state = 'walk'; this.goalAt = 0; } return; }
     const bored = now > BIG.bored || m.step >= 4;
-    if (bored) { if (!this.told) { this.told = true; } const d = norm(flat(here[0] || here[2] ? here : [1, 0, 0])); this.goal = mul(d, 280); if (Math.hypot(here[0], here[2]) > 220) { this.up = false; this.state = 'gone'; return; } }
+    if (bored) { if (!this.told) { this.told = true; } const d = norm(flat(here[0] || here[2] ? here : [1, 0, 0])); this.goal = mul(d, 280); if (hyp(here[0], here[2]) > 220) { this.up = false; this.state = 'gone'; return; } }
     else if (now > this.goalAt) { // go for whoever's near, or stroll through some houses
-      this.goalAt = now + 1.2; const ring = m.safe, open = m.fighters.filter(f => f.alive && f.landed && f.how !== 6 && Math.hypot((f.root || f.pos)[0] - ring.c[0], (f.root || f.pos)[2] - ring.c[2]) < ring.r + 4), rate = f => len(flat(sub(f.root || f.pos, here))) * (f === this.prey ? .7 : 1) + (f.isPlayer ? 12 : 0);
+      this.goalAt = now + 1.2; const ring = m.safe, open = m.fighters.filter(f => f.alive && f.landed && f.how !== 6 && hyp((f.root || f.pos)[0] - ring.c[0], (f.root || f.pos)[2] - ring.c[2]) < ring.r + 4), rate = f => len(flat(sub(f.root || f.pos, here))) * (f === this.prey ? .7 : 1) + (f.isPlayer ? 12 : 0);
       const f = open.length ? open.reduce((a, b) => rate(a) < rate(b) ? a : b) : null; this.prey = f && rate(f) < 85 ? f : null;
-      if (this.prey) this.goal = [...(this.prey.root || this.prey.pos)]; else if (!this.stroll || now > this.strollEnd || len(flat(sub(this.stroll, here))) < 9) { const list = SPOTS.filter(p => Math.hypot(p.x - ring.c[0], p.z - ring.c[2]) < ring.r * .8), p = list.length ? pick(list) : { x: ring.c[0], z: ring.c[2] }; this.stroll = [p.x, 0, p.z]; this.strollEnd = now + 22; this.goal = this.stroll; } else this.goal = this.stroll;
+      if (this.prey) this.goal = [...(this.prey.root || this.prey.pos)]; else if (!this.stroll || now > this.strollEnd || len(flat(sub(this.stroll, here))) < 9) { const list = SPOTS.filter(p => hyp(p.x - ring.c[0], p.z - ring.c[2]) < ring.r * .8), p = list.length ? pick(list) : { x: ring.c[0], z: ring.c[2] }; this.stroll = [p.x, 0, p.z]; this.strollEnd = now + 22; this.goal = this.stroll; } else this.goal = this.stroll;
       if (this.prey && now > this.diveAt) { const d = flat(sub(this.prey.root || this.prey.pos, here)), l = len(d), ahead = dot(norm(d), [Math.sin(this.yaw), 0, Math.cos(this.yaw)]); if (l > BIG.dive.from && l < BIG.dive.to && ahead > .75 && height(here[0], here[2]) > -.5) { this.state = 'windup'; this.since = 0; this.act = 'cheer'; this.aims = norm(d); this.far = l; sound('giant', this.head(), 1.15, 3.4); m.say('Belly flop!', 1.8); return; } }
     }
     let d = flat(sub(this.goal, here)); const l = len(d); d = l > 2 ? norm(d) : [0, 0, 0]; for (const b of this.walls) { const o = [here[0] - b.x, 0, here[2] - b.z], q = len(o), near = b.r + 5; if (q < near && q > .1) d = add(d, mul(o, (near - q) / near / q * 3)); } this.wish = len(d) > .1 ? norm(d) : [0, 0, 0]; this.pace = BIG.walk;
@@ -55,7 +55,7 @@ class Giant extends Wobbler {
   /* Feet and belly hitting the ground */
   feel() {
     if (this.state === 'dive' && this.since > .4 && !this.hitFloor && this.p[CHEST][1] - this.under(this.p[CHEST][0], this.p[CHEST][2]) < .3) { this.hitFloor = true; this.belly(); }
-    if (this.state !== 'walk' || this.stagger > .7) return; const n = Math.floor((this.stepPhase - 2.3) / Math.PI), speed = Math.hypot(this.vel[0], this.vel[2]); if (n === this.foot) return; this.foot = n; if (speed > .5) this.tread(n & 1 ? FOOT_R : FOOT_L);
+    if (this.state !== 'walk' || this.stagger > .7) return; const n = Math.floor((this.stepPhase - 2.3) / Math.PI), speed = hyp(this.vel[0], this.vel[2]); if (n === this.foot) return; this.foot = n; if (speed > .5) this.tread(n & 1 ? FOOT_R : FOOT_L);
   }
   tread(k) {
     const m = this.match, q = this.at(k), h = height(q[0], q[2]), p = [q[0], Math.max(h, SEA), q[2]], wet = h < SEA - .4, you = m.player, far = you ? len(sub(p, you.pos)) : 99; this.steps++;

@@ -38,7 +38,7 @@ function readKeys() {
   if (input.touch || vr.on) return;
   const k = (...c) => c.some(x => keys.has(x)) ? 1 : 0;
   input.moveX = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'); input.moveY = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown');
-  const l = Math.hypot(input.moveX, input.moveY); if (l > 1) { input.moveX /= l; input.moveY /= l; }
+  const l = hyp(input.moveX, input.moveY); if (l > 1) { input.moveX /= l; input.moveY /= l; }
   input.run = !!k('ShiftLeft', 'ShiftRight'); input.jump = !!k('Space');
 }
 function letGo() { keys.clear(); Object.assign(input, { moveX: 0, moveY: 0, fire: false, jump: false, run: false, aim: false }); fingers.clear(); restStick(); $('fire').classList.remove('on'); }
@@ -73,7 +73,7 @@ function bindControls() {
     if (document.pointerLockElement === view) { if (playing()) { input.lookX += clamp(e.movementX, -150, 150) * .0022; input.lookY += clamp(e.movementY, -150, 150) * .0022; } return; }
     const f = fingers.get(e.pointerId); if (!f || !playing()) return;
     if (f.kind === 'move') {
-      const box = view.getBoundingClientRect(); let dx = e.clientX - box.left - f.x, dy = e.clientY - box.top - f.y; const d = Math.hypot(dx, dy), R = 46;
+      const box = view.getBoundingClientRect(); let dx = e.clientX - box.left - f.x, dy = e.clientY - box.top - f.y; const d = hyp(dx, dy), R = 46;
       if (d > R) { dx *= R / d; dy *= R / d; }
       nub.style.transform = `translate(${dx}px,${dy}px)`;
       const dead = d < 7; input.moveX = dead ? 0 : dx / R; input.moveY = dead ? 0 : -dy / R; input.run = d > R * 1.15;
@@ -187,11 +187,14 @@ function nextFriend(now) {
   return up.length ? up[(up.indexOf(now) + 1) % up.length] : null;
 }
 
+/* The red when you're hurt and the mark when you hit fade away */
+function fadeMarks(dt) { hurtGlow = Math.max(0, hurtGlow - dt * 1.6); hitMark = Math.max(0, hitMark - dt * 7); hurtAge += dt; }
+/* Everything written on the screen. A headset calls this a few times a second: the page itself is out of sight there, but what it says is used for the signs. */
 function drawHud(dt) {
   if (app.mode === 'store') return;
   if (app.mode === 'lobby' || app.mode === 'count') { lobby.tags(); if (app.mode === 'count') put('three', 'text', app.count > .2 ? String(Math.min(3, Math.ceil(app.count - .2))) : 'Drop!'); }
   const m = app.match, you = m && m.player;
-  hurtGlow = Math.max(0, hurtGlow - dt * 1.6); hitMark = Math.max(0, hitMark - dt * 7); hurtAge += dt;
+  if (!vr.on) fadeMarks(dt);
   put('glow', 'opacity', (app.mode === 'play' || app.mode === 'over' ? hurtGlow : 0).toFixed(2));
   if (!you || (app.mode !== 'play' && app.mode !== 'over')) return;
   const run = you.trying && you.trying.scene ? you.trying : null, out = !you.alive && !m.over && !you.trying, busy = !!you.trying;
@@ -202,7 +205,7 @@ function drawHud(dt) {
   put('say', 'text', m.message ? m.message : busy ? '' : out && app.watch ? 'Watching ' + app.watch.name : you.landed || you.how === 6 || tips.known('glide') ? '' : input.touch ? 'Left thumb steers, right thumb looks' : 'Steer to the place you want'); put('run', 'hidden', !run); if (run) { put('runBar', 'transform', `scaleX(${run.done.toFixed(3)})`); put('runText', 'text', run.over ? (run.over.end === 'win' ? 'You made it!' : run.over.end === 'cursed' ? 'Back, but cursed' : run.over.end === 'back' ? 'So close! Back you go' : 'Bonk! Out for good') : `Stage ${run.stage + 1} of 3: ${STAGES[run.stage].name}`); }
   put('zone', '--w', m.warn ? '#e02b1c' : '#6a35c9');
   // While you glide, the four nearest places have their names over them.
-  const off_ = p => Math.hypot(p.x - you.pos[0], p.z - you.pos[2]), close = you.landed ? 0 : PLACES.map(off_).sort((a, b) => a - b)[3];
+  const off_ = p => hyp(p.x - you.pos[0], p.z - you.pos[2]), close = you.landed ? 0 : PLACES.map(off_).sort((a, b) => a - b)[3];
   tagged.length = 0; PLACES.map((p, k) => [p, k]).sort((a, b) => off_(a[0]) - off_(b[0])).forEach(([p, k]) => pointer('spot' + k, !you.landed && you.alive && !busy && !app.chart && off_(p) <= close ? [p.x, Math.max(6, height(p.x, p.z) + 9), p.z] : null, p.name, 'spot'));
   if (m.now - app.mapped > .12 || m.now < app.mapped) { app.mapped = m.now; if (app.chart && !vr.on) { bag.draw(); const c = $('chartMap'), S = Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1)) || 600; if (c.width !== S) c.width = c.height = S; chart.draw(c.getContext('2d'), S, m, true); } }
   $('hud').classList.toggle('out', out); $('hud').classList.toggle('trying', busy);
@@ -220,7 +223,7 @@ function drawHud(dt) {
   $('gun').classList.toggle('gold', !!(g && g.gold)); if (g && g.endless && !(o && !o.endless)) { put('ammo', 'text', g.legend === 'hook' ? (input.touch ? 'Hold to fly' : 'Hold click to fly') : g.melee.bash ? 'Shove away' : 'Swing away'); put('load', 'transform', 'scaleX(1)'); }
   { // Big Wobble's health, and where the golden crate is
     const G = m.giant, by = G && G.up && (len(sub(G.where, you.pos)) < 130 || m.now - (you.kick || -9) < 6); put('boss', 'hidden', !by || busy); if (by) put('bossBar', 'transform', `scaleX(${sat(G.health / G.most).toFixed(3)})`);
-    let gold = null, far = 1e9; if (m.drops && you.alive && !busy && you.how !== 6) for (const d of m.drops.up) { const l = Math.hypot(d.p[0] - you.pos[0], d.p[2] - you.pos[2]); if (l < far) { far = l; gold = d; } } pointer('toGold', gold && far > 3 ? [gold.p[0], Math.min(gold.y + 2.4, gold.p[1] + 26), gold.p[2]] : null, gold ? `\u2605 ${Math.round(far)} m` : '');
+    let gold = null, far = 1e9; if (m.drops && you.alive && !busy && you.how !== 6) for (const d of m.drops.up) { const l = hyp(d.p[0] - you.pos[0], d.p[2] - you.pos[2]); if (l < far) { far = l; gold = d; } } pointer('toGold', gold && far > 3 ? [gold.p[0], Math.min(gold.y + 2.4, gold.p[1] + 26), gold.p[2]] : null, gold ? `\u2605 ${Math.round(far)} m` : '');
   }
   const n = you.nades, tube = [g, o].some(q => q && q.belly === 'launcher'); put('nade', 'hidden', (!n.length && !tube) || !you.alive); if (!n.length && tube) { put('nadeName', 'text', 'Launcher'); put('nadeMore', 'text', ''); } if (n.length) { put('nadeName', 'text', NADES[n[0]].name); put('nadeMore', 'text', n.length > 1 ? `+${n.length - 1}` : ''); }
   for (let k = 0; k < 3; k++) { // the runes you're wearing: some are buttons
@@ -240,8 +243,8 @@ function drawHud(dt) {
   if (you.landed && (!g || g.bare) && you.alive && !you.near) for (const x of m.guns) if (!x.holder) { const d = len(sub(x.pos, you.pos)); if (d < best) { best = d; near = x; } }
   pointer('toGun', near && [near.pos[0], near.pos[1] + .2, near.pos[2]], near ? `Gun ${Math.round(best)} m` : '');
   put('miniSouls', 'hidden', !you.souls); if (you.souls) put('miniCount', 'text', you.souls); if (you.souls !== shown.souls) { if (you.souls > (shown.souls || 0)) { const e = $('miniSouls'); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } shown.souls = you.souls; $('mini').setAttribute('aria-label', you.souls ? `Open your backpack, ${you.souls} ${you.souls > 1 ? 'souls' : 'soul'} inside` : 'Open your backpack'); }
-  { const s = you.alive && you.landed && !busy && (you.curses.length && you.souls) ? m.souls.nearest(you.pos, m.zone) : null, d = s ? Math.hypot(s.p[0] - you.pos[0], s.p[2] - you.pos[2]) : 0; pointer('toStone', s && d > 3 ? add(s.p, [0, 1.6, 0]) : null, `Stone altar ${Math.round(d)} m`); }
-  const ring = m.coming || !m.shut ? m.safe : m.zone, gone = Math.hypot(you.pos[0] - ring.c[0], you.pos[2] - ring.c[2]) - ring.r;
+  { const s = you.alive && you.landed && !busy && (you.curses.length && you.souls) ? m.souls.nearest(you.pos, m.zone) : null, d = s ? hyp(s.p[0] - you.pos[0], s.p[2] - you.pos[2]) : 0; pointer('toStone', s && d > 3 ? add(s.p, [0, 1.6, 0]) : null, `Stone altar ${Math.round(d)} m`); }
+  const ring = m.coming || !m.shut ? m.safe : m.zone, gone = hyp(you.pos[0] - ring.c[0], you.pos[2] - ring.c[2]) - ring.r;
   pointer('toZone', you.alive && gone > 0 ? [ring.c[0], you.pos[1] + 1, ring.c[2]] : null, `Ring ${Math.ceil(gone)} m`);
   if (m.over && app.mode === 'play' && m.now - m.over.at > (m.party === 0 ? 1.7 : .9)) {
     const { place } = m.over, crew = mates.length > 0;
@@ -255,28 +258,11 @@ function drawHud(dt) {
 /* ---------------- drawing one frame ---------------- */
 let render, meshes, meshes_; 
 const SUNNY = 2.7; // the side of the stage that the light falls on
-/* Which things are big, and how much bigger than something you'd hold */
-const GRAND = { radioStool: 2, paint_car: 5, bits_car: 5, tyre_car: 3, carHelm: 2, paint_truck: 6, bits_truck: 6, tyre_truck: 5, paint_bike: 4, bits_bike: 4, tyre_bike: 3, carBars: 3, cageTrap: 7, pillar: 9, barrel: 4, yoke: 4, chair: 5, goldCrate: 3, chute: 5, umbrella: 3, balloons: 2.5, plane: 3, sheet: 4, towerUp: 6, slab: 4, chestBox: 2, chestLid: 2, bigWheel: 12, seat0: 4, seat1: 4, seat2: 4, seat3: 4, gate: 16, hoop: 10, spike: 10, mirrorBall: 2.5, altarOrb: 1.5, Sword: 2, Shield: 1.6, Hammer: 1.6, straw: 1.5, crown: 1.4, shell: 1.5 };
 function loadMeshes() {
   render.cur = null;
-  const world = buildWorld().map(g => ({ mesh: render.geo(g), noShadow: g.soil, careful: g.careful, hard: g.hard })).concat(buildPanels().map(mesh => ({ mesh }))), guns = {}, items = {};
-  const build = (f, grand = 1, far = 2) => { const shape = r => { const g = new GunGeo(r, grand); f(g); return g; }; return render.later(render.geo(shape(far)), shape); }, model = (list, name) => build(CRAFT[name] || (g => g.list(list)), GRAND[name]), plain_ = list => { const g = new Geo(); for (const [kind, p, s, col, e] of list) g.shape(kind, p, qeuler(...(e || [0, 0, 0])), s, PAINT[col]); return render.geo(g); };
-  for (const kind of ['hat', 'glider']) for (const i of SHELF[kind].items) if (i.art) items[i.id] = model(kind === 'hat' && !CRAFT[i.id] ? i.art.map(([k, at, z, ...r]) => [k, [at[0] * 1.78, onHead(at[1]), at[2] * 1.52], [z[0] * 1.78, z[1] * 1.3, z[2] * 1.52], ...r]) : i.art, i.id); items.sheet = model(SHEET, 'sheet');
-  for (const n of NADE_NAMES) if (NADES[n].art.length) items[n] = model(NADES[n].art, n); for (const n of BLESSING_NAMES) items['rune_' + n] = model(RUNE_SIGNS[n], 'rune_' + n); for (const n of PART_NAMES) items[n] = model([], n); for (const k of CAR_NAMES) { for (const [n, art] of [['paint_', CAR_ART[k].paint], ['bits_', CAR_ART[k].bits], ['tyre_', TYRES[k]]]) items[n + k] = model(art, n + k); }
-  Object.assign(items, { packBody: model(PACK_ART, 'packBody'), packFlap: model(PACK_FLAP, 'packFlap'), chestBox: model(CHEST_ART, 'chestBox'), chestLid: model(CHEST_LID, 'chestLid'), runeStone: model(RUNE_ART, 'runeStone'), juice: model(JUICE_ART, 'juice'), soulBody: model(SOUL_ART, 'soulBody'), soulFace: model(SOUL_FACE, 'soulFace'), towerUp: model(TOWER_ART, 'towerUp'), shell: model(SHELL_ART, 'shell'), pin: model(NADE_PIN, 'pin'), spike: model(COURSE_ART.spike, 'spike'), carHelm: model(HELM_ART, 'carHelm'), carBars: model(BARS_ART, 'carBars'), blackBall: plain_([['ball', [0, 0, 0], [2, 2, 2], 'black']]), yoke: model(YOKE_ART, 'yoke'), barrel: model(BARREL_ART, 'barrel'), chair: model(CHAIR_ART, 'chair'), altarOrb: model(ALTAR_ART, 'altarOrb'), ammoBox: model(AMMO_ART, 'ammoBox'), slab: model(SLAB_ART, 'slab'), cageTrap: model(CAGE_ART, 'cageTrap'), arrowShaft: model(ARROW_ART, 'arrowShaft'), pillar: model(PILLAR_ART, 'pillar'), hoop: model(COURSE_ART.ring, 'hoop'), bar: plain_(COURSE_ART.bar), runes: plain_(COURSE_ART.runes), gate: model(COURSE_ART.gate, 'gate'), gloveFist: model(GLOVE_ART, 'gloveFist'), fanBlades: model(BLADES_ART, 'fanBlades'), boombox: model([], 'boombox'), boomCone: model([], 'boomCone'), radioStool: model([], 'radioStool'), carRadio: model([], 'carRadio'), gunPupil: model([], 'gunPupil') });
-  items.pillar.size = 3.4; // there are dozens of them, so they get simpler sooner
-  { const rim = []; for (const z of [-1.3, 1.3]) { for (let k = 0; k < 16; k++) { const t = k / 16 * TAU; rim.push(['box', [Math.sin(t) * 9, -Math.cos(t) * 9, z], [3.6, .28, .28], 'white', [0, 0, k * 22.5]]); } for (let k = 0; k < 4; k++) rim.push(['box', [0, 0, z], [.2, 18, .2], k % 2 ? 'boxRed' : 'white', [0, 0, k * 45]]); } items.bigWheel = model(rim, 'bigWheel'); ['boxRed', 'boxBlue', 'boxGreen', 'purple'].forEach((c, k) => { items['seat' + k] = model([['box', [0, 0, 0], [2.24, .16, 1.84], 'plank'], ...[-1.1, 1.1].map(x => ['box', [x, .5, 0], [.08, .95, 1.7], c]), ['cone', [0, 2.75, 0], [2.7, .75, 2.4], c]], 'seat' + k); }); }
-  belts.forEach((b, k) => { const list = []; for (let z = -b.l / 2 + .8; z < b.l / 2 - .2; z += 1.5) for (const s of [-1, 1]) list.push(['box', [s * .42, 0, z], [1, .02, .2], 'mustard', [0, s * 32, 0]]); items['belt' + k] = model(list); });
-  const rails = (name, v, n = 9) => { const G = GUNS[name], z0 = G.front ? .02 : -.02, z1 = z0 + .1; let top = -9, low = 9; for (let k = 0; k < v.length; k += n) if (Math.abs(v[k]) < .032) { const z = v[k + 2], y = v[k + 1]; if (z > z0 && z < z1) top = Math.max(top, y); if (z > (G.front || .1) - .05 && z < (G.front || .1) + .06) low = Math.min(low, y); } G.rail = [top > -9 ? top : G.barrel + .03, (z0 + z1) / 2]; G.under = [low < 9 ? low : G.barrel - .04, G.front ? G.front - .02 : .1]; };
-  for (const name in GUN_ART) { if (GUN_KIT[name]) continue; guns[name] = model(GUN_ART[name], name); { const g = new Geo(); for (const [kind, p, s, col, e] of GUN_ART[name]) g.shape(kind, p, qeuler(...(e || [0, 0, 0])), s, PAINT[col]); rails(name, g.v); } if (!GUNS[name].tip) GUNS[name].tip = Math.max(...GUN_ART[name].map(([, p, z, , e]) => p[2] + (e && e[0] === 90 ? z[1] : z[2]) / 2)); }
-  Object.assign(GUNS.Fingers, { rail: [.052, 0], under: [-.045, .01] });
-  meshes_ = { kit: {}, bits: {}, ready: {} };
-  for (const name in GUN_KIT) { // the built ones: all in one piece for far away, and in pieces for up close
-    const K = GUN_KIT[name], one = (r, f) => { const g = new GunGeo(r); f(g); return g; }, whole = g => { K.body(g); for (const p in K.parts) K.parts[p].make(g); }, body = one(1, K.body), all = one(1, whole); let tip = 0, big = 0; for (let k = 2; k < body.v.length; k += 9) tip = Math.max(tip, body.v[k]); for (let k = 0; k < all.v.length; k += 9) big = Math.max(big, Math.hypot(all.v[k], all.v[k + 1], all.v[k + 2]));
-    if (!GUNS[name].melee) GUNS[name].tip = K.tip || tip; rails(name, all.v); let done = null; const m = guns[name] = render.later(render.geo(one(2, whole)), r => r === 1 ? all : one(r, whole), (g, m) => { const piece = f => Object.assign(render.geo(one(0, f)), { size: big * .7, shade: m.shade }), parts = {}; for (const p in K.parts) parts[p] = piece(K.parts[p].make); done = { body: piece(K.body), parts }; });
-    Object.defineProperty(meshes_.kit, name, { enumerable: true, get() { if (!done) render.finish_(m); return done; } }); meshes_.ready[name] = () => !!done; // the moving pieces come with the best version
-  }
-  for (const b in GUN_BITS) meshes_.bits[b] = build(GUN_BITS[b], 1, 1); // (so small that the far-off shape would lose half of them)
+  const blocks = buildWorld(), walls = buildPanels(), world = render.island([...blocks, ...walls]).map((mesh, k) => { const g = blocks[k], w = walls[k - blocks.length]; if (w) { w.mesh = mesh; w.v = new Float32Array(w.v); return { mesh }; } return { mesh, noShadow: g.soil, careful: g.careful, hard: g.hard }; });
+  const { items, guns, kit, bits, spin, disc } = everyModel((far, shape, pieces) => render.later(render.geo(far()), shape, pieces), g => render.geo(g)); meshes_ = { kit: {}, bits, ready: {} };
+  for (const name in kit) { const m = kit[name]; Object.defineProperty(meshes_.kit, name, { enumerable: true, get() { if (!m.pieces) render.finish_(m); return m.pieces; } }); meshes_.ready[name] = () => !!m.pieces || (render.hurry(m), false); } // the moving pieces come with the best version
   // The wobbler: smooth normals, worked out the way Unity's RecalculateNormals does it.
   const smooth = w => {
   const p = unpack(w.p, Float32Array), t = unpack(w.t, Uint16Array), col = unpack(w.c, Uint8Array), n = new Float32Array(p.length), at = k => [p[k * 3], p[k * 3 + 1], p[k * 3 + 2]], kind = new Uint8Array(p.length / 3).fill(2), index = [];
@@ -297,21 +283,20 @@ function loadMeshes() {
   };
   const clothes = Object.fromEntries(Object.entries(CLOTHES).map(([k, w]) => [k, sewn(w)]));
   const wobbler = smooth(MODELS.wobbler), wobblerFar = MODELS.wobbler.far ? smooth(MODELS.wobbler.far) : wobbler; // from far away you'd never see the difference
-  CLOUD_ART.forEach((list, k) => { items['cloud' + k] = model(list); }); { const W_ = {}, W = q => W_[q] || (W_[q] = whaleArt(q)); for (const [k, n] of [['whaleBody', 'body'], ['whaleTail', 'tail'], ['whaleFinL', 'finL'], ['whaleFinR', 'finR'], ['whaleEye', 'eye']]) { items[k] = render.later(render.geo(W(2)[n]), q => W(q)[n]); } } Object.assign(items, { goldCrate: model(CRATE_ART, 'goldCrate'), chute: model(CHUTE_ART, 'chute'), mirrorBall: model(MIRROR_ART, 'mirrorBall') });
   { // how deep the sea is, as a little picture, so the shore can have foam
     const n = 420, span = 568, gl = render.gl, d = new Uint8Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d[j * n + i] = clamp((height((i + .5) / n * span - span / 2, (j + .5) / n * span - span / 2) + 6) / 8, 0, 1) * 255;
     const t = render.shoreTex = gl.createTexture(); render.shoreSpan = span; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, n, n, 0, gl.RED, gl.UNSIGNED_BYTE, d); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.activeTexture(gl.TEXTURE0);
   }
   const sea = new Geo(); { const S = 1500; sea.face([[-S, SEA, -S], [-S, SEA, S], [S, SEA, S], [S, SEA, -S]], PAINT.sea); }
-  const spinning = movers.map(m => ({ ...m, mesh: model(m.pieces.map(p => [p.kind, p.p, p.s, p.col, p.e])) }));
+  const string = new Geo(); string.shape('cyl', [0, 0, 0], [0, 0, 0, 1], [1, 1, 1], [.93, .91, .84]);
+  const spinning = movers.map((m, k) => ({ ...m, mesh: spin[k] }));
   const wall = new Geo(); for (let k = 0; k <= 96; k++) { const a = k / 96 * TAU; for (const [y, u] of [[-8, 0], [60, 1]]) wall.vert([Math.cos(a), y, Math.sin(a)], [k / 96, u, 0], [0, 0, 0]); if (k < 96) { const j = k * 2; wall.tri(j, j + 1, j + 2); wall.tri(j + 2, j + 1, j + 3); } }
   render.zoneMesh = render.geo(wall);
-  const disc = model([['cyl', [0, .03, 0], [1.1, .06, 1.1], 'white'], ['cyl', [0, .02, 0], [1.24, .04, 1.24], 'gold']]);
   const c = document.createElement('canvas'); c.width = 512; c.height = 104; const g2 = c.getContext('2d'), sign = () => { g2.fillStyle = '#ffd42e'; g2.fillRect(0, 0, 512, 104); g2.fillStyle = '#141c3a'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.font = "400 84px 'Bagel Fat One','Arial Black','Fira Sans Black',system-ui,sans-serif"; g2.fillText('STORE', 256, 57); };
   const f = document.createElement('canvas'); f.width = f.height = 256; { const g = f.getContext('2d'); g.fillStyle = '#141c3a'; g.beginPath(); g.roundRect(0, 0, 256, 256, 60); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(128, 128, 108, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; g.lineWidth = 7; g.strokeStyle = '#ffd42e'; g.beginPath(); g.arc(128, 128, 110, 0, TAU); g.stroke(); g.lineWidth = 3; g.strokeStyle = 'rgb(255 255 255 / .85)'; g.beginPath(); for (const [a, b, c, d] of [[128, 96, 128, 118], [128, 138, 128, 160], [96, 128, 118, 128], [138, 128, 160, 128]]) { g.moveTo(a, b); g.lineTo(c, d); } g.stroke(); } // the periscope's round window
   sign(); const sq = SHOP.yaw * DEG, face = [Math.sin(sq), 0, Math.cos(sq)], signAt = add(add(SHOP.p, mul(face, 1.585)), [0, 3.23, 0]); // painted on the board over the awning
   const board = m4(signAt, qlook(mul(face, -1))); for (let k = 0; k < 3; k++) { board[k] *= 2.3; board[4 + k] *= .46; }
-  meshes = { world, guns, clothes, wobbler, wobblerFar, sea: render.geo(sea), items, spinning, disc, sign: { tex: render.texture(c), m: board }, window: render.texture(f) };
+  meshes = { world, guns, clothes, wobbler, wobblerFar, sea: render.geo(sea), items, spinning, disc, cord: render.geo(string), sign: { tex: render.texture(c), m: board }, window: render.texture(f) };
   if (document.fonts && document.fonts.load) document.fonts.load("84px 'Bagel Fat One'").then(f => { if (f.length) { sign(); render.texture(c, meshes.sign.tex); } }).catch(() => {});
 }
 
@@ -324,9 +309,9 @@ const looks = {
   ready() { if (render.kind.n && !render.maps) render.maps = new Maps(render, meshes.world); this.label(); },
   pick(key) { if (!LOOK_NAMES.includes(key)) return; this.key = key; try { localStorage.setItem('wobbly-shaders', key); } catch { /* private window */ } render.setLook(key); this.ready(); if (!vr.on) pace_.begin(); },
   /* In a headset nothing may stand still: the new look gets ready while you play, and swaps in when it is. */
-  tend() { if (!this.wants) return; if (!render.done(this.wants, 2) && performance.now() < this.till) return; this.key = this.wants; this.wants = null; this.busy = false; if (vr.on) render.vr = vr.step(); this.pick(this.key); vr.fit(); },
+  tend() { if (!this.wants) return; if (!render.done(this.wants, render.eyeSet) && performance.now() < this.till) return; this.key = this.wants; this.wants = null; this.busy = false; if (vr.on) { render.vr = vr.step(); vr.begin(); } this.pick(this.key); vr.fit(); },
   /* The next one round. The first time takes the phone a moment, so say so before it starts. */
-  next() { if (this.busy) return; if (vr.on) { const list = LOOK_NAMES, key = list[(list.indexOf(this.key) + 1) % list.length]; render.begin(key, 2); this.busy = true; this.wants = key; this.till = performance.now() + 5000; this.label('one moment'); return; } const list = LOOK_NAMES, key = list[(list.indexOf(this.key) + 1) % list.length]; if (render.sets[key]) return this.pick(key); this.busy = true; this.label('one moment'); setTimeout(() => { this.busy = false; this.pick(key); }, 60); },
+  next() { if (this.busy) return; if (vr.on) { const list = LOOK_NAMES, key = list[(list.indexOf(this.key) + 1) % list.length]; render.begin(key, render.eyeSet); this.busy = true; this.wants = key; this.till = performance.now() + 5000; this.label('one moment'); return; } const list = LOOK_NAMES, key = list[(list.indexOf(this.key) + 1) % list.length]; if (render.sets[key]) return this.pick(key); this.busy = true; this.label('one moment'); setTimeout(() => { this.busy = false; this.pick(key); }, 60); },
   label(say = render.look === 'off' ? LOOKS.off.name : LOOKS[this.key].name) { this.said = say === LOOKS[this.key].name ? '' : say === 'one moment' ? 'One moment...' : 'Shaders: ' + say; for (const id of ['shader0', 'shader2']) $(id).textContent = 'Shaders: ' + say; $('shader').lastElementChild.textContent = say; },
   bind() { for (const id of ['shader0', 'shader', 'shader2']) $(id).addEventListener('click', () => { startAudio(); sound('click', null, 1.2, .6); this.next(); }); }
 };
@@ -335,7 +320,7 @@ const looks = {
 const bulbs = []; let bulbsFor = null;
 function lamplight(out, at) {
   const n = render.day.night; if (n < .05) return; if (bulbsFor !== pieces) { bulbsFor = pieces; bulbs.length = 0; for (const p of pieces) if ((p.col === 'glowWarm' && p.kind === 'ball') || p.col.startsWith('neon') && Math.max(...p.s) > 1.5) bulbs.push({ p: p.p, c: p.col === 'glowWarm' ? [1, .72, .34] : PAINT[p.col].map(v => v / 2.8), warm: p.col === 'glowWarm' }); }
-  let near = []; for (const b of bulbs) { const d = Math.hypot(b.p[0] - at[0], b.p[2] - at[2]); if (d > 120) continue; if (b.warm) out.dots.push({ p: b.p, size: 3.4, c: b.c, a: .42 * n, glow: 1 }); if (d < 26) near.push({ d, b }); }
+  let near = []; for (const b of bulbs) { const d = hyp(b.p[0] - at[0], b.p[2] - at[2]); if (d > 120) continue; if (b.warm) out.dots.push({ p: b.p, size: 3.4, c: b.c, a: .42 * n, glow: 1 }); if (d < 26) near.push({ d, b }); }
   near.sort((a, b) => a.d - b.d); for (const { b } of near.slice(0, 3)) out.lights.push({ p: add(b.p, [0, .2, 0]), r: b.warm ? 13 : 9, c: mul(b.c, (b.warm ? 1.1 : .9) * n) });
 }
 /* Rings of air (or dust) racing out from a bang */
@@ -369,6 +354,10 @@ function clothe(f, team, out, how = 'near') {
   const look = f.look || {}, own = how === 'own'; for (const id of [look.outfit, look.hat]) { const m = id && meshes.clothes[id], mesh = m && m[id === look.hat && look.outfit && how !== 'own' ? 'tucked' : how]; if (mesh && mesh.n) out.skins.push({ mesh, bones: f.bones, shade: own ? f.body.shade : undefined, team, flash: own ? 0 : (f.flash || 0) * .5 }); }
   if (!own && look.hat && meshes.items[look.hat]) out.solids.push({ mesh: meshes.items[look.hat], m: f.hat });
 }
+/* A piece of string from a to b, w thick */
+function cord(a, b, w, out) {
+  const d = sub(b, a), l = len(d) || 1, y = mul(d, 1 / l), x = norm(cross(Math.abs(y[1]) > .9 ? [1, 0, 0] : [0, 1, 0], y)), z = cross(x, y), m = new Float32Array(16); for (let k = 0; k < 3; k++) { m[k] = x[k] * w; m[4 + k] = d[k]; m[8 + k] = z[k] * w; m[12 + k] = (a[k] + b[k]) / 2; } m[15] = 1; out.solids.push({ mesh: meshes.cord, m, noShadow: true });
+}
 /* Adds a fighter to the picture: body, hat, glider and the strings up to it. */
 function dress(f, out) {
   const { solids, skins, lines } = out, look = f.look || {}, you = f.isPlayer, e = out.cam ? out.cam.p : null, far = !!e && !!f.root && len(sub(f.root, e)) > 24;
@@ -376,9 +365,9 @@ function dress(f, out) {
   clothe(f, f.team, out, you ? 'own' : e && f.root && len(sub(f.root, e)) > 15 ? 'far' : 'near');
   if (f.twin && f.alive) f.twin.scene(f, out);
   if (!f.alive || f.rise || f.how === 6 || (you ? f.landed : !f.air)) return;
-  const L_ = you ? f.hands[0].p : f.p[HAND_L], R_ = you ? f.hands[1].p : f.p[HAND_R], mid = add(mix3(L_, R_, .5), [0, .06, 0]), sway = calm ? 0 : Math.sin(app.time * 1.6 + (f.seed || 0)) * 5, v = f.vel, tip = clamp(Math.hypot(v[0], v[2]), 0, 14) * 1.1, yaw = you ? f.body.yaw : f.yaw, q = qmul(qeuler(0, yaw / DEG, 0), qeuler(tip, 0, sway));
-  solids.push({ mesh: meshes.items[look.glider || 'sheet'] || meshes.items.sheet, m: m4(mid, q), tint: look.glider ? undefined : f.team });
-  if (!look.glider) for (const [hand, s] of [[L_, -1], [R_, 1]]) for (const z of [-.55, .55]) lines.push({ a: hand, b: add(mid, qrot(q, [s * 1.15, .66, z])), c: [.95, .96, 1], a0: .8, a1: .8, w: .012 });
+  const L_ = you ? f.hands[0].p : f.p[HAND_L], R_ = you ? f.hands[1].p : f.p[HAND_R], mid = add(mix3(L_, R_, .5), [0, .06, 0]), sway = calm ? 0 : Math.sin(app.time * 1.6 + (f.seed || 0)) * 5, v = f.vel, tip = clamp(hyp(v[0], v[2]), 0, 14) * 1.1, yaw = you ? f.body.yaw : f.yaw, q = qmul(qeuler(0, yaw / DEG, 0), qeuler(tip, 0, sway));
+  const up = you && vr.on && !look.glider ? .5 : 0; solids.push({ mesh: meshes.items[look.glider || 'sheet'] || meshes.items.sheet, m: m4(up ? add(mid, [0, up, 0]) : mid, q), tint: look.glider ? undefined : f.team }); // in a headset it hangs higher, so it isn't in your face
+  if (!look.glider) for (const [hand, s] of [[L_, -1], [R_, 1]]) for (const z of [-.55, .55]) { const top = add(add(mid, qrot(q, [s * 1.15, .66, z])), [0, up, 0]); if (you && vr.on) cord(hand, top, .009, out); else lines.push({ a: hand, b: top, c: [.95, .96, 1], a0: .8, a1: .8, w: .012 }); }
 }
 const tintOf = g => { const p = g.holder && g.holder.look && itemOf('paint', g.holder.look.paint); return p ? p.tint : undefined; };
 /* A gun and whatever is clipped onto it. Finger guns are just your hands, so there's nothing to draw while you hold them. */
@@ -400,7 +389,7 @@ function scope(you, out, m) {
 }
 /* What's pushing the grass over: feet, bangs, and anything a giant treads on. The nearest eight will do. */
 function trample(m, at, out) {
-  if (!render.kind.grass) return; const l = [], put_ = (p, r) => { const d = Math.hypot(p[0] - at[0], p[2] - at[2]); if (d < 40) l.push({ p, r, d: d - r }); }, you = m ? m.player : null;
+  if (!render.kind.grass) return; const l = [], put_ = (p, r) => { const d = hyp(p[0] - at[0], p[2] - at[2]); if (d < 40) l.push({ p, r, d: d - r }); }, you = m ? m.player : null;
   if (you && you.alive && you.landed) put_(you.pos, .6); if (!m && vr.on && vr.me) put_(vr.me.pos, .6);
   for (const f of m ? m.fighters : lobby.cast.values()) if (!f.isPlayer && f.alive !== false && !f.air) for (const k of [FOOT_L, FOOT_R]) put_(f.p[k], .42);
   if (m && m.giant && m.giant.up) for (const k of [FOOT_L, FOOT_R]) { const q = m.giant.at(k); put_([q[0], height(q[0], q[2]), q[2]], 4.2); }
@@ -418,10 +407,12 @@ function courseScene(run, you) {
 /* Shakes the picture after something heavy lands. */
 function quake(cam) { const k = app.quake * app.quake; if (k > .001 && !calm) cam.q = qmul(cam.q, qeuler(Math.sin(app.time * 61) * k * 2.4, Math.sin(app.time * 53 + 1) * k * 2.4, Math.sin(app.time * 47 + 2) * k * 1.6)); }
 
+/* Too far to the side to be in the picture? For a headset, which shows less of the world than it takes to draw it all. d: from your eye to it, r: how big it is */
+const beside = (d, ahead, r) => dot(d, ahead) < .34 * len(d) - r;
 /* Everything there is to see this frame, and where the camera is. The headset uses the same list. */
 function sceneNow() {
   const view = $('view'), tall = view.clientHeight > view.clientWidth, m = app.match, inLobby = ['lobby', 'count', 'store'].includes(app.mode);
-  render.day = render.kind.n === 4 ? NEON_DAY : mood.tend(); const out = { solids: [...meshes.world], sea: meshes.sea, lights: [], skins: [], lines: [], dots: [], panels: inLobby || (m && m.demo) ? [meshes.sign] : [], walls: [], focus: STAGE, shadowRadius: 13, still: meshes.world, push: [] };
+  render.day = render.kind.n === 4 ? NEON_DAY : mood.tend(); const out = { solids: [], sea: meshes.sea, lights: [], skins: [], lines: [], dots: [], panels: inLobby || (m && m.demo) ? [meshes.sign] : [], walls: [], focus: STAGE, shadowRadius: 13, still: meshes.world, push: [] };
   for (const s of meshes.spinning) out.solids.push({ mesh: s.mesh, m: m4(s.p, qmul(qeuler(0, s.yaw, 0), qeuler(0, 0, calm ? 20 : app.time * s.speed % 360))) });
   clouds(out, app.time); lamplight(out, inLobby || !m || m.demo || !m.player ? STAGE : m.player.pos);
   if (inLobby) {
@@ -437,7 +428,7 @@ function sceneNow() {
       app.cam = null; const broad = view.clientWidth > 900, aside = short ? .95 : broad ? 1.05 : 0; // wide screens: squad on the left, buttons on the right
       p = add(add(STAGE, mul(near, tall ? 7 : 6.4)), add(mul(side, sway), [0, 1.75, 0])); look = add(STAGE, add([0, tall ? .1 : short || broad ? .95 : H < 640 ? .4 : .5, 0], mul(side, sway * .4 + aside))); fov = tall ? 51 : short || broad ? 31 : 42;
     }
-    out.cam = { p, q: qlook(sub(look, p)), fov }; return out;
+    out.cam = { p, q: qlook(sub(look, p)), fov, near: .2 }; return out;
   }
   const you = m.player; if (you && you.trying && you.trying.scene) return courseScene(you.trying, you);
   const watching = you && !you.alive && !you.trying && app.watch && !vr.on, behind = you && you.third && !watching && !you.scoped;
@@ -445,28 +436,28 @@ function sceneNow() {
   if (watching) { // behind a friend's shoulder
     const f = app.watch, back = norm([-Math.sin(f.yaw), .38, -Math.cos(f.yaw)]), from = add(f.p[CHEST], [0, .5, 0]), far = f.air ? 7 : 4.4, h = castWorld(from, back, far), goal = mad(from, back, h ? Math.max(1.2, h.t - .3) : far);
     app.eye = app.eye && len(sub(app.eye, goal)) < 25 ? mix3(app.eye, goal, .12) : goal;
-    cam = { p: app.eye, q: qlook(sub(from, app.eye)), fov: tall ? 72 : 58 }; out.focus = f.root;
+    cam = { p: app.eye, q: qlook(sub(from, app.eye)), fov: tall ? 72 : 58, near: .16 }; out.focus = f.root;
   } else if (you && m.party === 0 && you.double && you.alive && !vr.on && m.now - m.over.at > .5) { // the party: once round the winners
-    const u = m.now - m.over.at, a = you.yaw + .45 + (calm ? 0 : u * .32), o = [Math.sin(a), .22, Math.cos(a)], from = add(you.double.p[CHEST], [0, .1, 0]), far = tall ? 5.4 : 4.6, h = castWorld(from, norm(o), far), goal = mad(from, norm(o), h ? Math.max(1.6, h.t - .3) : far); app.eye = app.eye ? mix3(app.eye, goal, .07) : you.cam().p; cam = { p: app.eye, q: qlook(sub(add(from, [0, tall ? -.35 : .1, 0]), app.eye)), fov: tall ? 70 : 54 }; out.focus = you.pos; radius = 16; partying(m, out, from);
+    const u = m.now - m.over.at, a = you.yaw + .45 + (calm ? 0 : u * .32), o = [Math.sin(a), .22, Math.cos(a)], from = add(you.double.p[CHEST], [0, .1, 0]), far = tall ? 5.4 : 4.6, h = castWorld(from, norm(o), far), goal = mad(from, norm(o), h ? Math.max(1.6, h.t - .3) : far); app.eye = app.eye ? mix3(app.eye, goal, .07) : you.cam().p; cam = { p: app.eye, q: qlook(sub(add(from, [0, tall ? -.35 : .1, 0]), app.eye)), fov: tall ? 70 : 54, near: .16 }; out.focus = you.pos; radius = 16; partying(m, out, from);
   } else if (you) {
     app.eye = null; const c = you.cam(), q = c.q, eye = you.eye(), f = qrot(q, [0, 0, 1]);
-    const wide = behind ? (tall ? 78 : 62) : tall ? 84 : 68, rush = you.how === 8 && !calm ? sat((Math.hypot(you.vel[0], you.vel[2]) - 8) / 18) * 9 : you.dashing > m.now && !calm ? 10 : 0; app.rush = mix(app.rush || 0, rush, .12); cam = { p: c.p, q, fov: Math.min(150, Math.atan(Math.tan((wide + app.rush) * DEG / 2) / you.zoomed) * 2 / DEG) }; if (behind) cam.p[1] = Math.max(cam.p[1], floorAt(cam.p[0], cam.p[2], cam.p[1] + .3) + .2); quake(cam); out.focus = add([eye[0], floorAt(eye[0], eye[2], eye[1]), eye[2]], mul(norm(flat(f)), 17));
+    const wide = behind ? (tall ? 78 : 62) : tall ? 84 : 68, rush = you.how === 8 && !calm ? sat((hyp(you.vel[0], you.vel[2]) - 8) / 18) * 9 : you.dashing > m.now && !calm ? 10 : 0; app.rush = mix(app.rush || 0, rush, .12); cam = { p: c.p, q, near: behind && you.boomed > .95 ? .16 : .05, fov: Math.min(150, Math.atan(Math.tan((wide + app.rush) * DEG / 2) / you.zoomed) * 2 / DEG) }; if (behind) cam.p[1] = Math.max(cam.p[1], floorAt(cam.p[0], cam.p[2], cam.p[1] + .3) + .2); quake(cam); out.focus = add([eye[0], floorAt(eye[0], eye[2], eye[1]), eye[2]], mul(norm(flat(f)), 17));
     if (!you.landed) radius = you.how === 6 ? 26 : 90; if (you.how === 6) out.focus = [...you.pos];
   } else {
     const o = SUNNY + .12 + Math.sin(app.orbit) * .3, f = app.look, back = norm([Math.sin(o), .1, Math.cos(o)]), from = add(f, [0, .25, 0]);
     let d = tall ? 6.6 : 6.2; const h = castWorld(from, back, d); if (h) d = Math.max(3, h.t - .5);
     for (const l of leaves) { const to = sub(l.p, from), k = dot(to, back), off = dot(to, to) - k * k; if (k > 0 && off < l.r * l.r) d = Math.min(d, Math.max(3, k - Math.sqrt(l.r * l.r - off) - .4)); }
     const p = mad(from, back, d); p[1] = Math.max(p[1], height(p[0], p[2]) + .7, SEA + .8);
-    cam = { p, q: qlook(sub(add(f, [0, tall ? .28 : .3, 0]), p)), fov: tall ? 66 : 48 }; out.focus = f; radius = 22;
+    cam = { p, q: qlook(sub(add(f, [0, tall ? .28 : .3, 0]), p)), fov: tall ? 66 : 48, near: .16 }; out.focus = f; radius = 22;
   }
   out.cam = cam; out.shadowRadius = radius; screen_.tall = tall; screen_.wide = Math.tan(cam.fov * DEG / 2) * view.clientWidth / view.clientHeight;
   const ahead = qrot(cam.q, [0, 0, 1]);
   for (const f of m.fighters) { if (f.slung || f.stowed) wearBack(f); if (f.human && f.alive && (f.isPlayer ? vr.on || (behind && you.boomed > .95) : len(sub(f.root, cam.p)) < 70)) drawPack(f, out); }
-  for (const g of m.guns) { const to = sub(g.pos, cam.p), mine = you && g.holder === you, d2 = dot(to, to); if (mine ? !watching && !you.scoped && (!behind || you.boomed > .95) : dot(to, ahead) > -2 && d2 < (g.holder ? 6400 : 3600)) drawGun(g, out); if (g.lit && d2 < 22500 && dot(to, ahead) > 0) m.toys.beam(out, g.pos, 'gun', 7.5, .36, cam.p); } // skip guns too far away to see
-  for (const f of m.fighters) if (!f.isPlayer && f.deadFor < 12) { const to = sub(f.root, cam.p), d2 = dot(to, to); trail(f, out); if (d2 > 62500 || (d2 > 200 && dot(to, ahead) < -3)) continue; dress(f, out); }
+  for (const g of m.guns) { const to = sub(g.pos, cam.p), mine = you && g.holder === you, d2 = dot(to, to); if (mine ? !watching && !you.scoped && (!behind || you.boomed > .95) : dot(to, ahead) > -2 && d2 < (g.holder ? 6400 : 3600) && !(vr.on && beside(to, ahead, 4))) drawGun(g, out); if (g.lit && d2 < 22500 && dot(to, ahead) > 0) m.toys.beam(out, g.pos, 'gun', 7.5, .36, cam.p); } // skip guns too far away to see
+  for (const f of m.fighters) if (!f.isPlayer && f.deadFor < 12) { const to = sub(f.root, cam.p), d2 = dot(to, to); trail(f, out); if (d2 > 62500 || (d2 > 200 && dot(to, ahead) < -3) || (vr.on && beside(to, ahead, 7))) continue; dress(f, out); }
   if (you && you.alive && has(you, 'hunt')) { const k = .5 + .3 * Math.sin(app.time * 6); out.ghosts = m.fighters.filter(f => f.squad !== you.squad && f.alive && f.health < 72 && !f.isPlayer && len(sub(f.root, you.pos)) < 95).map(f => ({ mesh: meshes.wobbler, bones: f.bones, col: [2.2, .35, .12, k] })); }
   trample(m, cam.p, out); if (behind) { if (you.double && you.boomed > .95) { dress(you.double, out); trail(you.double, out); } } else if (you && !watching && !you.scoped && you.bones && (you.alive || vr.on)) dress(you, out);
-  for (const l of m.loot) { const to = sub(l.pos, cam.p); if (dot(to, ahead) > -2 && dot(to, to) < 3600) l.scene(out, app.time, m.toys, cam.p); }
+  for (const l of m.loot) { const to = sub(l.pos, cam.p); if (dot(to, ahead) > -2 && dot(to, to) < 3600 && !(vr.on && beside(to, ahead, 2))) l.scene(out, app.time, m.toys, cam.p); }
   m.toys.scene(out, cam.p, ahead); m.cars.scene(out, cam.p, ahead); if (m.chests) m.chests.scene(out, cam.p, ahead); m.souls.scene(out, cam.p, ahead); m.tricks.scene(out); m.legends.scene(out, cam.p); if (m.whale) { m.whale.scene(out, m.now, cam.p, 1, Math.ceil(m.fighters.length / 18)); m.drops.scene(out, cam.p); } if (m.giant) m.giant.scene(out); shocks(m, out); ropes(m, out); m.show.scene(out, cam.p, qrot(cam.q, [0, 1, 0]));
   if (!m.demo) { // pillars, and the glow that shows where they'll land or that the gaps have shut
     const beat = .5 + .5 * Math.sin(app.time * 7); for (const r of m.oldRings) r.scene(out, r.sink || 0); for (const r of [m.ring, m.rising]) if (r) r.scene(out);
@@ -533,7 +524,7 @@ function frame(t) {
 {
   const canvas = $('view');
   try {
-    render = new Renderer(canvas, looks.saved()); loadMeshes(); looks.ready(); pace_.begin();
+    render = new Renderer(canvas, looks.saved()); loadMeshes(); shop.open(); looks.ready(); pace_.begin();
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.hold = true; });
     canvas.addEventListener('webglcontextrestored', () => { render = new Renderer(canvas, looks.key); words.forget(); loadMeshes(); looks.ready(); pace_.begin(); store.pictures = {}; app.hold = false; });
     bindControls(); setTouch(matchMedia('(pointer: coarse)').matches);

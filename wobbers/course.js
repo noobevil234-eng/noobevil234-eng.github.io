@@ -34,7 +34,7 @@ class Course {
   update(steer, dt) {
     this.t += dt; if (this.over) { this.over.t += dt; this.v[1] -= 14 * dt; this.p[0] += this.v[0] * dt; this.p[1] += this.v[1] * dt; this.z += this.over.speed * dt; this.over.speed *= Math.exp(-2.5 * dt); return this.over.t > 1.3 ? this.over.end : null; }
     this.z += this.speed * dt; for (const k of [0, 1]) { this.v[k] += (steer[k] * 12.5 - this.v[k]) * (1 - Math.exp(-7 * dt)); this.p[k] += this.v[k] * dt; }
-    const d = Math.hypot(this.p[0], this.p[1]), edge = COURSE.radius - .9; if (d > edge) { this.p[0] *= edge / d; this.p[1] *= edge / d; }
+    const d = hyp(this.p[0], this.p[1]), edge = COURSE.radius - .9; if (d > edge) { this.p[0] *= edge / d; this.p[1] *= edge / d; }
     if (this.z >= COURSE.length) { this.over = { end: 'win', t: 0, speed: 26 }; sound('bless', null, 1.2, .9); return null; }
     for (const b of this.blocks) {
       if (b.drop && !b.thud && b.z - this.z < b.drop - 13) { b.thud = true; if (b.z - this.z < 30) { sound('slam', null, 1.3 + Math.random() * .3, .55); this.rumble = Math.min(1, (this.rumble || 0) + .35); } }
@@ -49,7 +49,7 @@ class Course {
   /* Your wobbler, flat out in the air. You stay put and the tunnel rushes past, which is kinder to the springs (and to your stomach in a headset). */
   act(you, dt) {
     const B = Course.base, at = [B[0] + this.p[0], B[1] + this.p[1], B[2]];
-    if (vr.on) { you.pos = [at[0], at[1] - vr.head.p[1], at[2]]; you.vel = [0, 0, 0]; you.landed = false; you.holdThings(null, 0, dt); return; }
+    if (vr.on) { const o = vr.mid ? vr.sway(you, dt, vr.mid) : [0, 0, 0]; you.pos = [at[0] + o[0], at[1] + o[1] - vr.head.p[1], at[2] + o[2]]; you.vel = [0, 0, 0]; you.landed = false; you.holdThings(null, 0, dt); return; }
     if (!you.double) you.lead(); const D = you.double; if (!this.started) { this.started = true; Object.assign(D, { alive: true, deadFor: 0, air: false, gun: null, off: null, aim: null, target: null, dance: 0, curses: [], gifts: ['', '', ''], hangs: false, ride: null }); D.place([at[0], at[1] - .99, at[2]], 0); }
     if (this.over && this.over.end !== 'win') { if (!this.fell) { this.fell = true; D.dive = false; D.stagger = 4; for (const v of D.v) for (const k of [0, 1, 2]) v[k] += [0, 3, -9][k] + (Math.random() - .5) * 9; } return; }
     D.dive = true; D.yaw = 0; D.lean = [this.v[0] * .03, 0]; D.live = { p: at, yaw: 0, pitch: 0, target: -1, v: [0, 0, 0], age: 0 };

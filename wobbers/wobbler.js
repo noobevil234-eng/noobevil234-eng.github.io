@@ -22,6 +22,8 @@ const RODS = [[HIP, CHEST], [HIP, LEG_L], [HIP, LEG_R], [LEG_L, LEG_R], [CHEST, 
   .map(([a, b]) => [a, b, span(a, b), 1])
   .concat([[HIP, NECK], [SHO_L, LEG_L], [SHO_R, LEG_R], [CROWN, CHEST], [FACE, CHEST], [FACE, SHO_L], [FACE, SHO_R]].map(([a, b]) => [a, b, span(a, b), .16]));
 const KEEP_APART = [[SHO_L, HAND_L, .24], [SHO_R, HAND_R, .24], [LEG_L, FOOT_L, .36], [LEG_R, FOOT_R, .36], [HAND_L, HIP, .17], [HAND_R, HIP, .17], [KNEE_L, KNEE_R, .11], [FOOT_L, FOOT_R, .11], [KNEE_L, CHEST, .34], [KNEE_R, CHEST, .34], [CROWN, HIP, .5]];
+/* The same rods, laid out so that going through all of them five times costs next to nothing: which two points, how long, how much each end gives, and whether it only pushes. */
+const PULL = [...RODS.map(r => [...r, 0]), ...KEEP_APART.map(([a, b, l]) => [a, b, l, .5, 1])], PULL_A = Int32Array.from(PULL, r => r[0]), PULL_B = Int32Array.from(PULL, r => r[1]), PULL_L = Float64Array.from(PULL, r => r[2]), PULL_X = Float64Array.from(PULL, ([a, b, , k]) => k * WEIGHT[b] / (WEIGHT[a] + WEIGHT[b])), PULL_Y = Float64Array.from(PULL, ([a, b, , k]) => k * WEIGHT[a] / (WEIGHT[a] + WEIGHT[b])), PULL_M = Uint8Array.from(PULL, r => r[4]);
 /* Which parts a bullet can hit: [from, to, radius] */
 const PARTS = [[NECK, CROWN, .135], [CHEST, NECK, .175], [HIP, CHEST, .165], [SHO_L, ELB_L, .07], [ELB_L, HAND_L, .06], [SHO_R, ELB_R, .07], [ELB_R, HAND_R, .06], [LEG_L, KNEE_L, .09], [KNEE_L, FOOT_L, .075], [LEG_R, KNEE_R, .09], [KNEE_R, FOOT_R, .075]];
 const rel = (a, b) => sub(REST[b], REST[a]);
@@ -46,7 +48,7 @@ class Wobbler {
     this.stepPhase = Math.random() * TAU; this.seed = Math.random() * 100;
     this.wish = [0, 0, 0]; this.goal = [...at]; this.target = null; this.gun = null;
     this.nextThink = Math.random() * .3; this.nextGoal = 0; this.burstEnd = 0; this.nextBurst = 0;
-    this.goalPose = REST.map(() => [0, 0, 0]);
+    this.goalPose = REST.map(() => [0, 0, 0]); this.before = REST.map(() => [0, 0, 0]); this.glance = 0; this.hillHere = this.beltHere = null; this.far = false;
     this.bones = new Float32Array(BONES * 16); this.hat = this.bones.subarray(BONE.head * 16, BONE.head * 16 + 16);
     this.frames();
   }
@@ -81,8 +83,8 @@ class Wobbler {
   /* The small things: shouting, being cursed, picking things up, and what to do with empty hands. */
   wits(match, now, dt) {
     voice.bot(this, match); if (cursed(this, 'hop') && now > this.hopAt && this.stagger < .7) { this.hopAt = now + .55 + Math.random() * .3; this.vel[1] = 3.6; this.root[1] += .06; this.bounced = 1; } if (match.demo) return;
-    if (!this.gun) { if (!this.unarmed) this.unarmed = now; if (this.stagger < .8) for (const g of match.guns) if (!g.holder && !g.gold && Math.hypot(g.pos[0] - this.root[0], g.pos[2] - this.root[2]) < 1.3 && Math.abs(g.pos[1] - this.root[1] + .9) < 1.2 && now > this.unarmed + .7) { g.take(this); g.vel = [0, 0, 0]; sound('PistolReload', this.root, 1.5, .4); break; } if (!this.gun && now > this.unarmed + 5) match.arm(this, 'Fingers'); }
-    if (this.want && !this.want.gone) { const l = this.want; if (Math.hypot(l.pos[0] - this.root[0], l.pos[2] - this.root[2]) < 1.3 && Math.abs(l.pos[1] - this.root[1] + .8) < 1.6 && l.wanted(this)) { l.give(this, match); this.want = null; } }
+    if (!this.gun) { if (!this.unarmed) this.unarmed = now; if (this.stagger < .8) for (const g of match.guns) if (!g.holder && !g.gold && hyp(g.pos[0] - this.root[0], g.pos[2] - this.root[2]) < 1.3 && Math.abs(g.pos[1] - this.root[1] + .9) < 1.2 && now > this.unarmed + .7) { g.take(this); g.vel = [0, 0, 0]; sound('PistolReload', this.root, 1.5, .4); break; } if (!this.gun && now > this.unarmed + 5) match.arm(this, 'Fingers'); }
+    if (this.want && !this.want.gone) { const l = this.want; if (hyp(l.pos[0] - this.root[0], l.pos[2] - this.root[2]) < 1.3 && Math.abs(l.pos[1] - this.root[1] + .8) < 1.6 && l.wanted(this)) { l.give(this, match); this.want = null; } }
   }
   /* Who can I see? Gives back how far away they are. */
   seek(match, now) {
@@ -102,11 +104,11 @@ class Wobbler {
     this.pace = away > 7 ? 5.2 : 3;
     if (this.after && this.short && !this.target) { // on the way to a pad, a cannon or a car
       if (this.short.car) { const c = this.short.car; if (c.gone || c.driver) { this.goal = this.after; this.after = this.short = null; } else { this.goal = [...c.p]; if (match.cars.near([here[0], here[1] - .99, here[2]], 1.7) === c && c.board(this, 0)) { this.short = null; return; } } } else {
-      const d = Math.hypot(this.short.p[0] - here[0], this.short.p[2] - here[2]); if (this.short.cannon && d < 1.9 && Math.abs(here[1] - .99 - this.short.p[1]) < 1.2 && !match.toys.barrels[this.short.k].rider) { this.ride = { cannon: this.short.cannon, k: this.short.k, at: now }; this.short = null; return; } if (d < 1.2 && this.short.pad) this.short = null; }
+      const d = hyp(this.short.p[0] - here[0], this.short.p[2] - here[2]); if (this.short.cannon && d < 1.9 && Math.abs(here[1] - .99 - this.short.p[1]) < 1.2 && !match.toys.barrels[this.short.k].rider) { this.ride = { cannon: this.short.cannon, k: this.short.k, at: now }; this.short = null; return; } if (d < 1.2 && this.short.pad) this.short = null; }
     }
-    const scared = G && G.up && !this.air && len(flat(sub(G.where, here))) < 15, gold = !this.target && !scared && !match.demo && (!boss || !boss.human || away < 12) && match.drops ? match.drops.up.find(d => Math.hypot(d.p[0] - here[0], d.p[2] - here[2]) < (d.landed ? 70 : 45) && Math.hypot(d.p[0] - match.safe.c[0], d.p[2] - match.safe.c[2]) < match.safe.r) : null;
+    const scared = G && G.up && !this.air && len(flat(sub(G.where, here))) < 15, gold = !this.target && !scared && !match.demo && (!boss || !boss.human || away < 12) && match.drops ? match.drops.up.find(d => hyp(d.p[0] - here[0], d.p[2] - here[2]) < (d.landed ? 70 : 45) && hyp(d.p[0] - match.safe.c[0], d.p[2] - match.safe.c[2]) < match.safe.r) : null;
     const car = boss && boss.ride && boss.ride.car, gun = !this.gun && !scared ? this.closest(match.guns, 18, g => !g.holder && !g.gold) || (match.chests && this.closest(match.chests.list, 24, c => !c.opened)) || null : null, stone = this.curses.length && this.souls && !this.target && !match.demo ? match.souls.nearest(here, match.safe) : null; if (!this.want && !this.target && !match.demo && Math.random() < .5) { this.want = this.closest(match.loot, 13, l => (l.kind === 'blessing' || l.kind === 'heal' || l.kind === 'soul') && l.wanted(this)) || (match.chests && Math.random() < .3 ? this.closest(match.chests.list, 14, c => !c.opened) : null); this.wantTill = now + 5; }
-    if (car && !car.gone && car.riders.includes(null) && Math.hypot(car.p[0] - here[0], car.p[2] - here[2]) < 26) { this.goal = [...car.p]; this.sign = this.after = null; this.pace = 5.6; if (match.cars.near([here[0], here[1] - .99, here[2]], 2.6) === car) { car.board(this); return; } } // room for one more?
+    if (car && !car.gone && car.riders.includes(null) && hyp(car.p[0] - here[0], car.p[2] - here[2]) < 26) { this.goal = [...car.p]; this.sign = this.after = null; this.pace = 5.6; if (match.cars.near([here[0], here[1] - .99, here[2]], 2.6) === car) { car.board(this); return; } } // room for one more?
     else if (gun) { this.goal = [...gun.pos]; this.sign = this.after = null; this.pace = 5.2; }
     else if (smelly) { this.goal = add(here, mul(norm(flat(sub(here, this.stinkAt))), 14)); this.sign = this.after = null; this.pace = 5.6; } // that smell!
     else if (scared) { this.goal = add(here, mul(norm(flat(sub(here, G.where))), 14)); this.sign = this.after = null; this.pace = 5.2; } // run!
@@ -126,18 +128,18 @@ class Wobbler {
       this.sign = away > 14 && boss.sign && !boss.isPlayer ? boss.sign : null; this.goal = away > 4 ? add(at, [Math.sin(a) * 3, 0, Math.cos(a) * 3]) : ahead > .88 ? add(here, mul(norm(cross([0, 1, 0], d)), this.slot & 1 ? 2 : -2)) : here; // keep out of your way
     } else if (now > this.nextGoal || len(flat(sub(this.goal, here))) < 3 || this.idle > 10 || (match.noise && match.noise.at > now - .5 && match.noise.at > (this.heard || 0) + 6)) this.roam(match, now, here);
     if (this.target && this.nades.length && this.stagger < .5 && match.fighting) { const type = this.nades[0]; if (type === 'wall' || type === 'back' || type === 'tower' ? this.quiet < 1 && this.health < 65 : best > (match.demo ? 2 : 7) && best < 27 && Math.random() < .16) this.lob(match, best); }
-    this.idle = Math.hypot(this.vel[0], this.vel[2]) < .4 ? (this.idle || 0) + 1 : 0; this.wish = this.route(match, now, here);
+    this.idle = hyp(this.vel[0], this.vel[2]) < .4 ? (this.idle || 0) + 1 : 0; this.wish = this.route(match, now, here);
   }
   /* Which way to walk. To somewhere bots often go, follow the signs. To anywhere else that's not close by, work out a path. Otherwise straight there, round whatever's in the way. */
   route(match, now, here) {
     const to = flat(sub(this.goal, here)), far = len(to), feet = [here[0], here[1] - .99, here[2]]; if (far < .5) { this.path = null; return [0, 0, 0]; }
-    const was = this.been, took = was ? now - was[2] : 9; this.been = [here[0], here[2], now]; const nowhere = took < 1 && took > .1 && this.stagger < .5 && !this.air && !this.heave && Math.hypot(here[0] - was[0], here[2] - was[1]) < took * 1.1, pushing = len(this.wish) > .5 && !this.slide && (nowhere || Math.hypot(this.vel[0], this.vel[2]) < .7); this.stuck = pushing ? this.stuck + 1 : Math.max(0, this.stuck - 1);
+    const was = this.been, took = was ? now - was[2] : 9; this.been = [here[0], here[2], now]; const nowhere = took < 1 && took > .1 && this.stagger < .5 && !this.air && !this.heave && hyp(here[0] - was[0], here[2] - was[1]) < took * 1.1, pushing = len(this.wish) > .5 && !this.slide && (nowhere || hyp(this.vel[0], this.vel[2]) < .7); this.stuck = pushing ? this.stuck + 1 : Math.max(0, this.stuck - 1);
     if (!match.demo && now > this.free && far > 5) {
       let next = null; const s = this.sign && far > 10 ? signTo(...this.sign) : null;
       if (s) { if (s.done) { next = followSign(s, feet); if (!next) this.free = now + 7; } }                        // no way on foot from here? Then just jump
       else {
-        const p = this.path; if ((!p || now > this.pathAt || len(flat(sub(p.goal, this.goal))) > Math.max(4, far * .25)) && match.routes > 0) { match.routes--; const list = findPath(feet, this.goal, this.seed); this.path = list ? { list, goal: [...this.goal] } : null; this.leg = 0; this.pathAt = now + 5 + Math.random() * 3; }
-        if (this.path) { const l = this.path.list; for (let k = Math.min(l.length - 1, this.leg + 5); k >= this.leg; k--) if (Math.hypot(l[k][0] - here[0], l[k][2] - here[2]) < 1.5 && Math.abs(l[k][1] - feet[1]) < 2.2) { this.leg = k + 1; break; } next = l[this.leg] || null; if (!next) { this.path = null; if (far > 9) this.free = now + 5; } }
+        const p = this.path; if ((!p || now > this.pathAt || len(flat(sub(p.goal, this.goal))) > Math.max(4, far * .25)) ) { const goal = [...this.goal]; this.pathAt = now + 2; if (p && len(flat(sub(p.goal, goal))) > Math.max(4, far * .25)) this.path = null; guide.ask(this, feet, goal, list => { this.path = list ? { list, goal } : null; this.leg = 0; this.pathAt = match.now + 5 + Math.random() * 3; }); }
+        if (this.path) { const l = this.path.list; for (let k = Math.min(l.length - 1, this.leg + 5); k >= this.leg; k--) if (hyp(l[k][0] - here[0], l[k][2] - here[2]) < 1.5 && Math.abs(l[k][1] - feet[1]) < 2.2) { this.leg = k + 1; break; } next = l[this.leg] || null; if (!next) { this.path = null; if (far > 9) this.free = now + 5; } }
       }
       if (next && this.stuck < 6) { if (next[3]) this.pace = 5.2; const d = flat(sub(next, here)); if (len(d) < 12) return len(d) > .3 ? norm(d) : norm(to); this.path = null; } // [3]: there's a wall in the way, so take a run at it
     }
@@ -150,11 +152,11 @@ class Wobbler {
   }
   /* A long way to go? See if there's a launch pad or a cannon nearby. */
   shortcut(match, here) {
-    let best = null, near = 30; const feet = here[1] - .99, try_ = (p, o) => { const d = Math.hypot(p[0] - here[0], p[2] - here[2]); if (d < near && Math.abs(p[1] - feet) < 4) { near = d; best = { p, ...o }; } };
+    let best = null, near = 30; const feet = here[1] - .99, try_ = (p, o) => { const d = hyp(p[0] - here[0], p[2] - here[2]); if (d < near && Math.abs(p[1] - feet) < 4) { near = d; best = { p, ...o }; } };
     for (const q of pads) if (!q.bounce || q.up > 12) try_(q.p, { pad: q }); cannons.forEach((c, k) => { if (!match.toys.barrels[k].rider) try_(c.p, { cannon: c, k }); }); return best;
   }
   /* The nearest thing on a list that will do */
-  closest(list, far, ok) { let best = null, near = far; const h = this.root; for (const o of list) { const p = o.pos; if (Math.abs(p[0] - h[0]) > near || Math.abs(p[2] - h[2]) > near || Math.abs(p[1] - h[1] + .8) > 2) continue; const d = Math.hypot(p[0] - h[0], p[2] - h[2]); if (d < near && ok(o)) { near = d; best = o; } } return best; }
+  closest(list, far, ok) { let best = null, near = far; const h = this.root; for (const o of list) { const p = o.pos; if (Math.abs(p[0] - h[0]) > near || Math.abs(p[2] - h[2]) > near || Math.abs(p[1] - h[1] + .8) > 2) continue; const d = hyp(p[0] - h[0], p[2] - h[2]); if (d < near && ok(o)) { near = d; best = o; } } return best; }
   /* In a cannon: aim at where we're going, take a breath, and fire. */
   riding(match, now, dt) {
     if (this.ride.whale) { // dancing on the whale's back until it's time to go
@@ -167,11 +169,11 @@ class Wobbler {
   /* Nobody to shoot: head for the last gunfire if it was close, or for the next place on the map. */
   roam(match, now, here) {
     this.idle = 0; const reach = g => { const k = standAt(g, 4); return k < 0 ? g : [nav.x[k], nav.y[k], nav.z[k]]; }; // somewhere you can actually stand
-    const { c, r } = match.safe, shots = match.noise, inside = (x, z) => Math.hypot(x - c[0], z - c[2]) < r * .82; this.nextGoal = now + 26 + Math.random() * 14; this.heard = now; this.after = null; this.path = null;
+    const { c, r } = match.safe, shots = match.noise, inside = (x, z) => hyp(x - c[0], z - c[2]) < r * .82; this.nextGoal = now + 26 + Math.random() * 14; this.heard = now; this.after = null; this.path = null;
     const head = p => { const a = Math.random() * TAU, d = Math.random() * p.r * .7; this.goal = reach([p.x + Math.cos(a) * d, height(p.x, p.z), p.z + Math.sin(a) * d]); this.sign = [p.name, [p.x, height(p.x, p.z), p.z]]; };
-    if (shots && now - shots.at < 9 && len(flat(sub(shots.p, here))) < 80 && Math.random() < BOTS.nosy && inside(shots.p[0], shots.p[2])) { const d = q => Math.hypot(q.x - shots.p[0], q.z - shots.p[2]), p = SPOTS.reduce((a, b) => d(a) < d(b) ? a : b); if (d(p) < 40 && Math.hypot(p.x - here[0], p.z - here[2]) > 14) head(p); this.goal = reach(add(shots.p, [(Math.random() - .5) * 8, 0, (Math.random() - .5) * 8])); if (d(p) >= 40) this.sign = null; return; }
-    const open = SPOTS.filter(p => inside(p.x, p.z) && Math.hypot(p.x - here[0], p.z - here[2]) > 14);
-    if (open.length && Math.random() < .85) head([pick(open), pick(open)].sort((a, b) => Math.hypot(a.x - here[0], a.z - here[2]) - Math.hypot(b.x - here[0], b.z - here[2]))[0]);
+    if (shots && now - shots.at < 9 && len(flat(sub(shots.p, here))) < 80 && Math.random() < BOTS.nosy && inside(shots.p[0], shots.p[2])) { const d = q => hyp(q.x - shots.p[0], q.z - shots.p[2]), p = SPOTS.reduce((a, b) => d(a) < d(b) ? a : b); if (d(p) < 40 && hyp(p.x - here[0], p.z - here[2]) > 14) head(p); this.goal = reach(add(shots.p, [(Math.random() - .5) * 8, 0, (Math.random() - .5) * 8])); if (d(p) >= 40) this.sign = null; return; }
+    const open = SPOTS.filter(p => inside(p.x, p.z) && hyp(p.x - here[0], p.z - here[2]) > 14);
+    if (open.length && Math.random() < .85) head([pick(open), pick(open)].sort((a, b) => hyp(a.x - here[0], a.z - here[2]) - hyp(b.x - here[0], b.z - here[2]))[0]);
     else { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * r * .7; this.goal = reach(add(c, [Math.cos(a) * d, 0, Math.sin(a) * d])); this.sign = null; if (this.goal[1] < 0) this.goal = [...c]; }
     if (len(flat(sub(this.goal, here))) > 55 && match.cars && Math.random() < BOTS.drives) { const c = match.cars.near([here[0], here[1] - .99, here[2]], 32); if (c && !c.driver && c.riders.every(r => !r)) { this.after = this.goal; this.goal = [...c.p]; this.short = { p: c.p, car: c }; return; } }
     if (len(flat(sub(this.goal, here))) > 75 && Math.random() < BOTS.jumpy) { const s = this.shortcut(match, here); if (s) { this.after = this.goal; this.goal = [...s.p]; this.sign = null; this.short = s; } }
@@ -257,54 +259,53 @@ class Wobbler {
 
   step(dt) {
     if (this.alive) this.steer(dt); if (this.real) return; // somebody's own head and hands are in charge (moves.js)
-    const limp = !this.alive || this.stagger >= 1, strong = limp ? 0 : 1 - this.stagger, drag = limp ? Math.exp(-dt * .5) : 1;
+    const limp = !this.alive || this.stagger >= 1, strong = limp ? 0 : 1 - this.stagger, drag = limp ? Math.exp(-dt * .5) : 1, P = this.p, V = this.v, G = this.goalPose, B = this.before, W = this.vel;
     if (strong) { // a head that has been spun back to front turns round again
-      const P = this.p, G = this.goalPose, up = norm(sub(P[CROWN], P[NECK])), f = sub(P[FACE], P[NECK]), z = mad(f, up, -dot(f, up)), want = sub(G[FACE], G[NECK]); if (dot(z, want) < 0) { const s = norm(cross(up, z)); this.v[FACE] = mad(this.v[FACE], s, 90 * dt * (dot(s, want) < 0 ? -1 : 1)); }
+      const n = P[NECK], c = P[CROWN], f = P[FACE], a = G[FACE], b = G[NECK]; let ux = c[0] - n[0], uy = c[1] - n[1], uz = c[2] - n[2]; const l = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1; ux /= l; uy /= l; uz /= l; const fx = f[0] - n[0], fy = f[1] - n[1], fz = f[2] - n[2], d = fx * ux + fy * uy + fz * uz, zx = fx - ux * d, zy = fy - uy * d, zz = fz - uz * d;
+      if (zx * (a[0] - b[0]) + zy * (a[1] - b[1]) + zz * (a[2] - b[2]) < 0) { const s = norm(cross([ux, uy, uz], [zx, zy, zz])); V[FACE] = mad(V[FACE], s, 90 * dt * (dot(s, sub(a, b)) < 0 ? -1 : 1)); }
     }
-    const before = this.p.map(q => [...q]);
     for (let k = 0; k < 17; k++) {
-      const p = this.p[k], v = this.v[k];
+      const p = P[k], v = V[k], w = B[k]; w[0] = p[0]; w[1] = p[1]; w[2] = p[2];
       let ax = 0, ay = -9.81, az = 0; const j = this.jab && this.jab.t < FIST.time && strong > 0 && k === (this.jab.k ? HAND_R : HAND_L) ? this.jab : null;
       if (strong > 0) {
-        const g = this.goalPose[k], K = MUSCLE[k] * strong, D = 2 * BOUNCE[k] * Math.sqrt(MUSCLE[k]) * (.35 + .65 * strong);
-        ax = (g[0] - p[0]) * K - (v[0] - this.vel[0]) * D;
-        ay += (g[1] - p[1]) * K - (v[1] - this.vel[1]) * D + 9.81 * strong;
-        az = (g[2] - p[2]) * K - (v[2] - this.vel[2]) * D;
+        const g = G[k], K = MUSCLE[k] * strong, D = 2 * BOUNCE[k] * Math.sqrt(MUSCLE[k]) * (.35 + .65 * strong);
+        ax = (g[0] - p[0]) * K - (v[0] - W[0]) * D;
+        ay += (g[1] - p[1]) * K - (v[1] - W[1]) * D + 9.81 * strong;
+        az = (g[2] - p[2]) * K - (v[2] - W[2]) * D;
       }
-      if (j) { const S = this.p[j.k ? SHO_R : SHO_L], u = j.t < .05 ? -.12 : .64; ax = (S[0] + j.dir[0] * u - p[0]) * 1500 - (v[0] - this.vel[0]) * 42; ay = (S[1] + j.dir[1] * u - p[1]) * 1500 - (v[1] - this.vel[1]) * 42; az = (S[2] + j.dir[2] * u - p[2]) * 1500 - (v[2] - this.vel[2]) * 42; } // a punch
+      if (j) { const S = P[j.k ? SHO_R : SHO_L], u = j.t < .05 ? -.12 : .64; ax = (S[0] + j.dir[0] * u - p[0]) * 1500 - (v[0] - W[0]) * 42; ay = (S[1] + j.dir[1] * u - p[1]) * 1500 - (v[1] - W[1]) * 42; az = (S[2] + j.dir[2] * u - p[2]) * 1500 - (v[2] - W[2]) * 42; } // a punch
       v[0] = (v[0] + ax * dt) * drag; v[1] = (v[1] + ay * dt) * drag; v[2] = (v[2] + az * dt) * drag;
-      const s = Math.hypot(v[0], v[1], v[2]); if (s > 24) { const c = 24 / s; v[0] *= c; v[1] *= c; v[2] *= c; }
+      const s = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (s > 24) { const c = 24 / s; v[0] *= c; v[1] *= c; v[2] *= c; }
       p[0] += v[0] * dt; p[1] += v[1] * dt; p[2] += v[2] * dt;
     }
-    for (let it = 0; it < 5; it++) {
-      for (const [a, b, l, k] of RODS) this.rod(a, b, l, k, false);
-      for (const [a, b, l] of KEEP_APART) this.rod(a, b, l, .5, true);
+    for (let it = 0; it < 5; it++) for (let i = 0; i < PULL_A.length; i++) {
+      const p = P[PULL_A[i]], q = P[PULL_B[i]], l = PULL_L[i], dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6; if (PULL_M[i] && d >= l) continue;
+      const e = (d - l) / d, x = e * PULL_X[i], y = e * PULL_Y[i]; p[0] += dx * x; p[1] += dy * x; p[2] += dz * x; q[0] -= dx * y; q[1] -= dy * y; q[2] -= dz * y;
     }
+    const low = limp || this.big ? 1e9 : this.root[1] - .4; // still standing? Then only what's below the hips can touch the floor
     for (let k = 0; k < 17; k++) {
-      const p = this.p[k], thick = k === CROWN || k === CHEST || k === HIP ? .1 : .05;
-      if (limp) { this.keepOut(p, .06, p[1] - .04, p[1] + .04); if (bumped.panel && k <= CROWN && this.match && this.match.toys && !this.puppet) this.match.toys.crash(this, bumped.panel, this.v[k], 1.7); } // thrown bodies go through things
-      const g = this.under(p[0], p[2], before[k][1] + .25) + thick;
-      const v = this.v[k], b = before[k];
-      const under = p[1] < g, fell = v[1]; if (under) p[1] = g;
+      const p = P[k], thick = k === CROWN || k === CHEST || k === HIP ? .1 : .05;
+      if (limp) { this.keepOut(p, .06, p[1] - .04, p[1] + .04); if (bumped.panel && k <= CROWN && this.match && this.match.toys && !this.puppet) this.match.toys.crash(this, bumped.panel, V[k], 1.7); } // thrown bodies go through things
+      const v = V[k], b = B[k], g = p[1] < low ? this.under(p[0], p[2], b[1] + .25) + thick : -1e9, under = p[1] < g, fell = v[1]; if (under) p[1] = g;
       v[0] = (p[0] - b[0]) / dt; v[1] = (p[1] - b[1]) / dt; v[2] = (p[2] - b[2]) / dt;
       if (under && limp) { v[0] *= .86; v[2] *= .86; v[1] = fell < -1.6 ? -fell * .36 : Math.min(0, v[1]); } // limbs bounce when they hit the floor
     }
-    this.stiffNeck(); if (!this.alive) this.root = [...this.p[HIP]];
+    this.stiffNeck(); if (!this.alive) this.root = [...P[HIP]];
   }
   /* Necks only turn and bend so far, however hard you've been hit. */
   stiffNeck() {
-    const p = this.p, up = norm(sub(p[CROWN], p[NECK])), spine = norm(sub(p[NECK], p[CHEST])); let x = norm(sub(p[SHO_R], p[SHO_L])); x = norm(mad(x, spine, -dot(x, spine))); const front = cross(x, spine); let z = sub(p[FACE], p[NECK]); z = norm(mad(z, up, -dot(z, up)));
+    if (this.headFits()) return; const p = this.p, up = norm(sub(p[CROWN], p[NECK])), spine = norm(sub(p[NECK], p[CHEST])); let x = norm(sub(p[SHO_R], p[SHO_L])); x = norm(mad(x, spine, -dot(x, spine))); const front = cross(x, spine); let z = sub(p[FACE], p[NECK]); z = norm(mad(z, up, -dot(z, up)));
     if (dot(z, front) > .72 && dot(up, spine) > .78) return; const chest = qbasis(x, spine, front); let r = qmul(qinv(chest), qbasis(cross(up, z), up, z)); if (r[3] < 0) r = r.map(v => -v);
     let turn = 2 * Math.atan2(r[1], r[3]); if (turn > Math.PI) turn -= TAU; else if (turn < -Math.PI) turn += TAU; let bend = qmul(r, qaxis([0, 1, 0], -turn)); if (bend[3] < 0) bend = bend.map(v => -v); const far = 2 * Math.acos(clamp(bend[3], -1, 1)), side = Math.abs(turn); if (side < NECK_TURN && far < NECK_BEND) return;
     if (far > NECK_BEND) bend = qaxis(norm([bend[0], bend[1], bend[2]]), NECK_BEND); const head = qmul(chest, qmul(bend, qaxis([0, 1, 0], clamp(turn, -NECK_TURN, NECK_TURN))));
     for (const [k, l] of [[CROWN, L.nc], [FACE, L.nf]]) { p[k] = add(p[NECK], qrot(head, l)); this.v[k] = mix3(this.v[k], this.v[NECK], .5); }
   }
-  rod(a, b, l, k, minOnly) {
-    const p = this.p[a], q = this.p[b], dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], d = Math.hypot(dx, dy, dz) || 1e-6;
-    if (minOnly && d >= l) return;
-    const wa = 1 / WEIGHT[a], wb = 1 / WEIGHT[b], e = (d - l) / d * k / (wa + wb);
-    p[0] += dx * e * wa; p[1] += dy * e * wa; p[2] += dz * e * wa;
-    q[0] -= dx * e * wb; q[1] -= dy * e * wb; q[2] -= dz * e * wb;
+  /* Is the head on straight enough? Nearly always, so this makes sure of that without any fuss. */
+  headFits() {
+    const p = this.p, n = p[NECK], c = p[CROWN], h = p[CHEST], l = p[SHO_L], r = p[SHO_R], f = p[FACE]; let ux = c[0] - n[0], uy = c[1] - n[1], uz = c[2] - n[2], sx = n[0] - h[0], sy = n[1] - h[1], sz = n[2] - h[2], x = r[0] - l[0], y = r[1] - l[1], z = r[2] - l[2];
+    let k = 1 / (Math.sqrt(ux * ux + uy * uy + uz * uz) || 1); ux *= k; uy *= k; uz *= k; k = 1 / (Math.sqrt(sx * sx + sy * sy + sz * sz) || 1); sx *= k; sy *= k; sz *= k; if (ux * sx + uy * sy + uz * sz <= .78) return false;
+    k = x * sx + y * sy + z * sz; x -= sx * k; y -= sy * k; z -= sz * k; k = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); x *= k; y *= k; z *= k; let a = f[0] - n[0], b = f[1] - n[1], d = f[2] - n[2]; k = a * ux + b * uy + d * uz; a -= ux * k; b -= uy * k; d -= uz * k; k = 1 / (Math.sqrt(a * a + b * b + d * d) || 1);
+    return (a * (y * sz - z * sy) + b * (z * sx - x * sz) + d * (x * sy - y * sx)) * k > .72;
   }
 
   /* Riding on something that moves: everything comes along with it. */
@@ -342,15 +343,16 @@ class Wobbler {
       const feet = [r[0], g, r[2]], pad = this.match && this.match.toys && !this.big && r[1] - g < 1.2 && v[1] < 1 ? padAt(feet) : null; if (pad) return this.launch(pad, this.match);
       if (this.bounced) { this.bounced = 0; if (v[1] < -12.5) this.flop(.7, [v[0] * 14, 20, v[2] * 14]); }
       const lift = clamp(9.81 + (g + .99 - r[1]) * 90 * s - v[1] * 11, 0, 45); v[1] += (lift - 9.81) * dt;
-      const hill = this.big ? null : hillAt(feet), pace = this.pace * (g < SEA - .3 && !this.big ? .6 : 1) * (has(this, 'speed') ? 1.35 : 1) * (cursed(this, 'heavy') ? .68 : 1), quick = Math.hypot(v[0], v[2]), dash = this.dashing > now; this.slide = !dash && !!hill && hill.ice && (hill.s > SNOW.slip || (this.slide && quick > 3)); const hold = this.slide ? .8 : cursed(this, 'slip') ? 1.6 : 6; if (dash) { v[0] = this.dashTo[0] * DASH.speed * .8; v[2] = this.dashTo[2] * DASH.speed * .8; this.match && dashHits(this, this.match); }
-      let ax = dash ? 0 : (this.wish[0] * pace - v[0]) * hold, az = dash ? 0 : (this.wish[2] * pace - v[2]) * hold; const a = Math.hypot(ax, az); if (a > 22) { ax *= 22 / a; az *= 22 / a; }
+      if (!this.big && (this.glance = this.glance + 1 & 3) === 0) { this.hillHere = hillAt(feet); this.beltHere = beltAt(feet); } // the ground doesn't change that quickly
+      const hill = this.hillHere, pace = this.pace * (g < SEA - .3 && !this.big ? .6 : 1) * (has(this, 'speed') ? 1.35 : 1) * (cursed(this, 'heavy') ? .68 : 1), quick = hyp(v[0], v[2]), dash = this.dashing > now; this.slide = !dash && !!hill && hill.ice && (hill.s > SNOW.slip || (this.slide && quick > 3)); const hold = this.slide ? .8 : cursed(this, 'slip') ? 1.6 : 6; if (dash) { v[0] = this.dashTo[0] * DASH.speed * .8; v[2] = this.dashTo[2] * DASH.speed * .8; this.match && dashHits(this, this.match); }
+      let ax = dash ? 0 : (this.wish[0] * pace - v[0]) * hold, az = dash ? 0 : (this.wish[2] * pace - v[2]) * hold; const a = hyp(ax, az); if (a > 22) { ax *= 22 / a; az *= 22 / a; }
       if (hill && hill.ice) { const k = 9.81 * hill.s / (1 + hill.s * hill.s) * (this.slide ? 1.6 : .5); ax -= hill.x * k; az -= hill.z * k; } else if (hill && hill.s > CLIFF) { const up = v[0] * hill.x + v[2] * hill.z, k = (Math.max(0, up) + 1.5 + (hill.s - CLIFF) * 4) * 14; ax -= hill.x * k; az -= hill.z * k; }
       v[0] += ax * s * dt; v[2] += az * s * dt; if (quick > FLY.slide) { v[0] *= FLY.slide / quick; v[2] *= FLY.slide / quick; }
-      const belt = this.big ? null : beltAt(feet); if (belt) { r[0] += belt[0] * dt; r[2] += belt[2] * dt; }
+      const belt = this.beltHere; if (belt) { r[0] += belt[0] * dt; r[2] += belt[2] * dt; }
     } else { v[1] -= 9.81 * dt; if (v[1] < -4.5 && !this.big && r[1] - g > FLY.fallsOpen + 1) { this.air = true; this.rise = false; this.slide = false; this.landed = false; if (this.goal) this.landing = [...this.goal]; } }
     if (!n && !this.air && !this.hang && !this.ride && !this.deck) {
       r[0] += v[0] * dt; r[1] += v[1] * dt; r[2] += v[2] * dt; const px = r[0], pz = r[2]; this.keepOut(r, .3, r[1] - .55, r[1] + .7); if (bumped.deep) { if ((this.sunk = (this.sunk || 0) + dt) > .35) { this.sunk = 0; r[1] = floorAt(r[0], r[2], r[1] + 4) + 1; for (const q of this.p) q[1] = Math.max(q[1], r[1] - .9); } } else this.sunk = 0; // ended up inside a wall: pop out on top
-      if (bumped.panel && this.match && this.match.toys && Math.hypot(r[0] - px, r[2] - pz) > Math.hypot(v[0], v[2]) * dt * .4 && this.match.toys.crash(this, bumped.panel, v, .78)) { r[0] = px; r[2] = pz; } if (this.match && !this.big) this.match.tricks.hold(this, r);
+      if (bumped.panel && this.match && this.match.toys && hyp(r[0] - px, r[2] - pz) > hyp(v[0], v[2]) * dt * .4 && this.match.toys.crash(this, bumped.panel, v, .78)) { r[0] = px; r[2] = pz; } if (this.match && !this.big) this.match.tricks.hold(this, r);
     }
 
     const face = n ? [Math.sin(n.yaw), 0, Math.cos(n.yaw)] : this.target ? flat(sub(this.target.aimPoint(), r)) : this.wish;
@@ -358,7 +360,7 @@ class Wobbler {
     this.turn *= Math.exp(-14 * dt); this.yaw += this.turn * dt;
 
     // The upper body lags when it speeds up or stops, then swings back.
-    const speed = this.air ? 0 : Math.hypot(v[0], v[2]), stride = sat(speed / 3); this.dance = Math.max(0, this.dance - dt);
+    const speed = this.air ? 0 : hyp(v[0], v[2]), stride = sat(speed / 3); this.dance = Math.max(0, this.dance - dt);
     const foot = Math.floor(this.stepPhase / Math.PI); this.stepPhase += dt * (3 + speed * 2.6);
     if (stride > .5 && Math.floor(this.stepPhase / Math.PI) !== foot) { // every step sends a shudder up the body, and now and then a foot catches
       const e = () => (Math.random() - .5) * stride; this.v[CROWN] = add(this.v[CROWN], [e() * 1.5, stride * .5, e() * 1.5]); this.v[HAND_L] = add(this.v[HAND_L], [e() * 3, e() * 3 + .6, e() * 3]); this.v[ELB_R] = add(this.v[ELB_R], [e() * 1.6, e() * 1.6, e() * 1.6]); this.leanV[0] += e() * .9; this.leanV[1] += e() * .9;
@@ -457,7 +459,7 @@ class Wobbler {
     const aL = limb(chest, SHO_L, ELB_L, L.sel), aR = limb(chest, SHO_R, ELB_R, L.ser), lL = limb(hips, LEG_L, KNEE_L, L.lkl), lR = limb(hips, LEG_R, KNEE_R, L.lkr);
     this.fore = limb(aR, ELB_R, HAND_R, L.ehr);
     const Q = [hips, chest, qbasis(cross(y, z), y, z), aL, limb(aL, ELB_L, HAND_L, L.ehl), aR, this.fore, lL, limb(lL, KNEE_L, FOOT_L, L.kfl), lR, limb(lR, KNEE_R, FOOT_R, L.kfr)];
-    const big = cursed(this, 'head') ? 2.1 : 1; this.eyes.step(p[NECK], Q[2], dt);
+    const big = cursed(this, 'head') ? 2.1 : 1; if (!this.far) this.eyes.step(p[NECK], Q[2], dt); // nobody sees eyes roll from thirty metres
     Q.forEach((q, k) => { const j = LIMB_PIVOTS[k]; setBone(this.bones, k, p[j], q, k === 2 ? big : 1, k === 2 ? big : 1); }); this.eyes.put(this.bones, p[NECK], Q[2], big); this.headTurn = Q[2];
     const wristR = add(p[ELB_R], qrot(this.fore, sub(PIVOT[BONE.handR], PIVOT[BONE.foreR]))), wristL = add(p[ELB_L], qrot(Q[4], sub(PIVOT[BONE.handL], PIVOT[BONE.foreL]))), g = this.gun;
     if (g) {
@@ -500,6 +502,6 @@ class Wobbler {
 
 /* A dash goes straight through people. */
 function dashHits(f, m) {
-  const at = f.root || add(f.pos, [0, 1, 0]); if (!f.dashed) f.dashed = new Set(); for (const o of foes(m, f.squad)) { if (!o.alive || !o.landed || o.big || f.dashed.has(o)) continue; const q = o.aimPoint(), d = sub(q, at); if (Math.hypot(d[0], d[2]) > 1.25 || Math.abs(d[1]) > 1.5) continue; f.dashed.add(o); const v = add(mul(f.dashTo, 9), [0, 5, 0]); if (!f.puppet) m.land(new Map([[o, { amount: DASH.hit, push: mul(f.dashTo, 20), part: 1, along: .5, at: q }]]), { trips: 0, takes: .35 }, f); if (o.alive) hurl(o, v); sound('knock', q, .7, 1); m.show.word('bonk', q, 1.2); }
+  const at = f.root || add(f.pos, [0, 1, 0]); if (!f.dashed) f.dashed = new Set(); for (const o of foes(m, f.squad)) { if (!o.alive || !o.landed || o.big || f.dashed.has(o)) continue; const q = o.aimPoint(), d = sub(q, at); if (hyp(d[0], d[2]) > 1.25 || Math.abs(d[1]) > 1.5) continue; f.dashed.add(o); const v = add(mul(f.dashTo, 9), [0, 5, 0]); if (!f.puppet) m.land(new Map([[o, { amount: DASH.hit, push: mul(f.dashTo, 20), part: 1, along: .5, at: q }]]), { trips: 0, takes: .35 }, f); if (o.alive) hurl(o, v); sound('knock', q, .7, 1); m.show.word('bonk', q, 1.2); }
   if (!calm && Math.random() < .8) m.dots.push({ p: add(at, [(Math.random() - .5) * .6, (Math.random() - .5) * 1.2, (Math.random() - .5) * .6]), v: mul(f.dashTo, -3), life: .35, age: 0, size: .3, c: [.7, 1, .35], glow: 1 });
 }

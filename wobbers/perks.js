@@ -70,7 +70,7 @@ const runeColor = id => { const t = BLESSINGS[id].tint, m = Math.max(...t); retu
 function drawRune(g, id, x, y, s, col) { g.save(); g.translate(x, y); g.scale(s / 11, s / 11); g.lineWidth = 1.25; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = col || runeColor(id); g.beginPath(); for (const [a, b, c, d] of RUNE_LINES[id]) { g.moveTo(a, -b); g.lineTo(c, -d); } g.stroke(); g.restore(); }
 Object.assign(PAINT, { orb: [1, 1, 1], orbRing: [1.25, 1.2, 1.1], runeStone: [.2, .19, .27], runeEdge: [.92, .72, .28], juice: [1, .42, .5], juiceTop: [1, .93, .72] });
 const RUNE_ART = [['cyl', [0, 0, 0], [.5, .07, .5], 'runeStone', [90, 0, 0]], ['cyl', [0, 0, 0], [.56, .035, .56], 'runeEdge', [90, 0, 0]]]; // the stone tablet, facing along Z
-const RUNE_SIGNS = Object.fromEntries(BLESSING_NAMES.map(n => [n, RUNE_LINES[n].map(([a, b, c, d]) => { const k = .041, l = Math.hypot(c - a, d - b) * k; return ['box', [(a + c) / 2 * k, (b + d) / 2 * k, 0], [l + .034, .036, .1], 'orb', [0, 0, Math.atan2(d - b, c - a) / DEG]]; })]));
+const RUNE_SIGNS = Object.fromEntries(BLESSING_NAMES.map(n => [n, RUNE_LINES[n].map(([a, b, c, d]) => { const k = .041, l = hyp(c - a, d - b) * k; return ['box', [(a + c) / 2 * k, (b + d) / 2 * k, 0], [l + .034, .036, .1], 'orb', [0, 0, Math.atan2(d - b, c - a) / DEG]]; })]));
 /* A tablet anywhere in the world: p, q, and how big (1 = half a metre). */
 function runeScene(out, id, p, q, s = 1, pulse = 1) { out.solids.push({ mesh: meshes.items.runeStone, m: m4(p, q, s), noShadow: s < .5 }, { mesh: meshes.items['rune_' + id], m: m4(p, q, s), tint: mul(BLESSINGS[id].tint, pulse), noShadow: true }); }
 
@@ -154,9 +154,10 @@ class Loot {
     if (you && you.alive && you.souls < SOUL.most && you.landed && this.free <= 0) { const d = sub(add(you.pos, [0, .6, 0]), this.pos), l = len(d); if (l < SOUL.pull) { this.v = null; for (let a = 0; a < 3; a++) this.pos[a] += d[a] / l * (7 - l * 1.4) * dt; } } // souls come to you
   }
   scene(out, time, toys, eye) {
-    const y = Math.sin(time * 2 + this.spin) * .06, p = add(this.pos, [0, .28 + y, 0]), q = qeuler(0, this.spin + time * 60, 0), M = meshes.items; if (this.kind === 'soul') return match_souls(out, this, time, eye); toys.beam(out, this.pos, this.kind, this.kind === 'blessing' ? 9 : 6.5, .3, eye);
-    if (this.kind === 'blessing') { runeScene(out, this.id, add(p, [0, .42, 0]), q, 1.15, .85 + .25 * Math.sin(time * 4 + this.spin)); if (render.kind.n) out.dots.push({ p: add(p, [0, .42, 0]), size: 1.5, c: mul(BLESSINGS[this.id].tint, .4), a: .5, glow: 1 }); }
-    else if (this.kind === 'ammo') out.solids.push({ mesh: M.ammoBox, m: m4(add(this.pos, [0, .02, 0]), qeuler(0, this.spin, 0), 1.25) }); else if (this.kind === 'heal') out.solids.push({ mesh: M.juice, m: m4(add(this.pos, [0, .12 + y, 0]), q, 1.5) });
-    else { const s = this.kind === 'nade' ? 1.9 : 1.6, m = m4(p, this.kind === 'part' ? qmul(q, qeuler(0, 0, 18)) : q); for (let k = 0; k < 12; k++) m[k] *= k % 4 < 3 ? s : 1; out.solids.push({ mesh: M[this.id], m }); }
+    if (this.kind === 'soul') return match_souls(out, this, time, eye); const M = meshes.items, P = this.pos, y = Math.sin(time * 2 + this.spin) * .06, turn = (this.spin + time * 60) * DEG; toys.beam(out, P, this.kind, this.kind === 'blessing' ? 9 : 6.5, .3, eye, this);
+    if (this.kind === 'blessing') { const p = add(P, [0, .28 + y, 0]), q = qaxis([0, 1, 0], turn); runeScene(out, this.id, add(p, [0, .42, 0]), q, 1.15, .85 + .25 * Math.sin(time * 4 + this.spin)); if (render.kind.n) out.dots.push({ p: add(p, [0, .42, 0]), size: 1.5, c: mul(BLESSINGS[this.id].tint, .4), a: .5, glow: 1 }); }
+    else { // always the same thing to draw, only turned a little further
+      const o = this.shown || (this.shown = { mesh: null, m: new Float32Array(16) }); if (this.kind === 'ammo') { o.mesh = M.ammoBox; upright(o.m, P[0], P[1] + .02, P[2], this.spin * DEG, 1.25); } else if (this.kind === 'heal') { o.mesh = M.juice; upright(o.m, P[0], P[1] + .12 + y, P[2], turn, 1.5); } else { o.mesh = M[this.id]; upright(o.m, P[0], P[1] + .28 + y, P[2], turn, this.kind === 'nade' ? 1.9 : 1.6, this.kind === 'part' ? 18 * DEG : 0); } out.solids.push(o);
+    }
   }
 }

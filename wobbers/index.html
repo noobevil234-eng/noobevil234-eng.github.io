@@ -297,52 +297,55 @@ body:not(.touch) #grab:not(.low){bottom:max(25vh,150px)}
 [data-paused] #say,[data-paused] #boss{visibility:hidden}
 #broken{display:none;position:fixed;inset:0;margin:auto;height:max-content;padding:24px;max-width:360px;text-align:center;font-size:18px}
 [data-mode=broken] #broken{display:block}
+  /* In the headset nobody sees the page, so it needn't be laid out either. The radio's screen has to stay. */
+  body[data-vr] > .screen, body[data-vr] > .hud, body[data-vr] > .panel, body[data-vr] > #glow { display: none !important; }
 </style>
 <section class="screen" id="over"><div class="box"><h2 id="result"></h2><p id="why"></p><p id="pay"></p><button class="big" id="again" type="button">Back to lobby</button></div></section>
 <section class="screen" id="paused"><div class="box"><h2 id="pausedTitle">Paused</h2><p><span class="t">Hold Shoot and slide your thumb to aim while firing.</span><span class="k">WASD move, Shift run, Space jump and climb. Click shoots, right click aims, R reloads, B fire mode. E grab, N car radio, T gun on your back, X fists, Q orb, 1 2 3 runes. V view, Tab backpack and map.</span></p><button class="big" id="resume" type="button">Keep playing</button><button class="plain" id="shader2" type="button">Shaders: Epic</button><button class="plain" id="look" type="button">Look through my eyes</button><div class="pair"><button class="plain" id="mute" type="button">Sound off</button><button class="plain" id="radio2" type="button">Radio</button></div><button class="plain" id="quit" type="button">Leave match</button></div></section>
 <p id="broken" role="alert"></p>
 
-<script src="models.js?v=85f13899"></script>
-<script src="clothes.js?v=85f13899"></script>
-<script src="sounds.js?v=85f13899"></script>
-<script src="shaders.js?v=85f13899"></script>
-<script src="engine.js?v=85f13899"></script>
-<script src="eyes.js?v=85f13899"></script>
-<script src="maps.js?v=85f13899"></script>
-<script src="world.js?v=85f13899"></script>
-<script src="fine.js?v=85f13899"></script>
-<script src="toys.js?v=85f13899"></script>
-<script src="arsenal.js?v=85f13899"></script>
-<script src="legend.js?v=85f13899"></script>
-<script src="guns.js?v=85f13899"></script>
-<script src="funny.js?v=85f13899"></script>
-<script src="mood.js?v=85f13899"></script>
-<script src="radio.js?v=85f13899"></script>
-<script src="perks.js?v=85f13899"></script>
-<script src="pack.js?v=85f13899"></script>
-<script src="souls.js?v=85f13899"></script>
-<script src="voice.js?v=85f13899"></script>
-<script src="ring.js?v=85f13899"></script>
-<script src="course.js?v=85f13899"></script>
-<script src="body.js?v=85f13899"></script>
-<script src="moves.js?v=85f13899"></script>
-<script src="nav.js?v=85f13899"></script>
-<script src="wobbler.js?v=85f13899"></script>
-<script src="giant.js?v=85f13899"></script>
-<script src="climb.js?v=85f13899"></script>
-<script src="cars.js?v=85f13899"></script>
-<script src="whale.js?v=85f13899"></script>
-<script src="craft.js?v=85f13899"></script>
-<script src="scenery.js?v=85f13899"></script>
-<script src="map.js?v=85f13899"></script>
-<script src="store.js?v=85f13899"></script>
-<script src="vr.js?v=85f13899"></script>
-<script src="net.js?v=85f13899"></script>
-<script src="lobby.js?v=85f13899"></script>
-<script src="player.js?v=85f13899"></script>
-<script src="match.js?v=85f13899"></script>
-<script src="rooms.js?v=85f13899"></script>
-<script src="game.js?v=85f13899"></script>
-<script src="app.js?v=85f13899"></script>
+<script src="models.js?v=0e1d4cd6"></script>
+<script src="clothes.js?v=0e1d4cd6"></script>
+<script src="sounds.js?v=0e1d4cd6"></script>
+<script src="shaders.js?v=0e1d4cd6"></script>
+<script src="engine.js?v=0e1d4cd6"></script>
+<script src="eyes.js?v=0e1d4cd6"></script>
+<script src="maps.js?v=0e1d4cd6"></script>
+<script src="world.js?v=0e1d4cd6"></script>
+<script src="fine.js?v=0e1d4cd6"></script>
+<script src="toys.js?v=0e1d4cd6"></script>
+<script src="arsenal.js?v=0e1d4cd6"></script>
+<script src="legend.js?v=0e1d4cd6"></script>
+<script src="guns.js?v=0e1d4cd6"></script>
+<script src="funny.js?v=0e1d4cd6"></script>
+<script src="mood.js?v=0e1d4cd6"></script>
+<script src="radio.js?v=0e1d4cd6"></script>
+<script src="perks.js?v=0e1d4cd6"></script>
+<script src="pack.js?v=0e1d4cd6"></script>
+<script src="souls.js?v=0e1d4cd6"></script>
+<script src="voice.js?v=0e1d4cd6"></script>
+<script src="ring.js?v=0e1d4cd6"></script>
+<script src="course.js?v=0e1d4cd6"></script>
+<script src="body.js?v=0e1d4cd6"></script>
+<script src="moves.js?v=0e1d4cd6"></script>
+<script src="nav.js?v=0e1d4cd6"></script>
+<script src="wobbler.js?v=0e1d4cd6"></script>
+<script src="giant.js?v=0e1d4cd6"></script>
+<script src="climb.js?v=0e1d4cd6"></script>
+<script src="cars.js?v=0e1d4cd6"></script>
+<script src="whale.js?v=0e1d4cd6"></script>
+<script src="craft.js?v=0e1d4cd6"></script>
+<script src="scenery.js?v=0e1d4cd6"></script>
+<script src="map.js?v=0e1d4cd6"></script>
+<script src="store.js?v=0e1d4cd6"></script>
+<script src="vr.js?v=0e1d4cd6"></script>
+<script src="net.js?v=0e1d4cd6"></script>
+<script src="lobby.js?v=0e1d4cd6"></script>
+<script src="player.js?v=0e1d4cd6"></script>
+<script src="match.js?v=0e1d4cd6"></script>
+<script src="shop.js?v=0e1d4cd6"></script>
+<script src="rooms.js?v=0e1d4cd6"></script>
+<script src="game.js?v=0e1d4cd6"></script>
+<script src="app.js?v=0e1d4cd6"></script>
 </body>
 </html>

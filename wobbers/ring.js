@@ -24,9 +24,9 @@ class PillarRing {
   /* t: seconds since they were let go. Below zero they're still on their way up. */
   update(t, match, dt) {
     const eye = match.player ? match.player.pos : this.c; let near = null;
-    if (t < 0 && !this.told) { this.told = true; const q = this.list.reduce((a, b) => Math.hypot(a.p[0] - eye[0], a.p[2] - eye[2]) < Math.hypot(b.p[0] - eye[0], b.p[2] - eye[2]) ? a : b); sound('slam', q.p, .42, 1.2); match.shake(q.p, .5); }
+    if (t < 0 && !this.told) { this.told = true; const q = this.list.reduce((a, b) => hyp(a.p[0] - eye[0], a.p[2] - eye[2]) < hyp(b.p[0] - eye[0], b.p[2] - eye[2]) ? a : b); sound('slam', q.p, .42, 1.2); match.shake(q.p, .5); }
     for (const q of this.list) {
-      if (q.down) continue; const s = t - q.late, up = smoothStep(0, 1, (PILLAR.warn + t - q.late * 2.4) / 13), d = Math.hypot(q.p[0] - eye[0], q.p[2] - eye[2]);
+      if (q.down) continue; const s = t - q.late, up = smoothStep(0, 1, (PILLAR.warn + t - q.late * 2.4) / 13), d = hyp(q.p[0] - eye[0], q.p[2] - eye[2]);
       q.y = s < 0 ? mix(-PILLAR.h - 1.5, PILLAR.hover, up) + (up >= 1 && !calm ? Math.sin(t * 2 + q.late * 9) * .3 : 0) : Math.max(0, PILLAR.hover - 20 * s - 120 * s * s); q.solid.p[1] = q.p[1] + q.y + PILLAR.h / 2;
       if (s < 0) { if (d < 45 && up > .02 && q.y < 1.5 && Math.random() < dt * 14) { const a = Math.random() * TAU; match.dots.push({ p: [q.p[0] + Math.cos(a) * 2.8, q.p[1] + 1, q.p[2] + Math.sin(a) * 2.8], v: [Math.cos(a) * 1.6, 1 + Math.random() * 1.5, Math.sin(a) * 1.6], life: .7, age: 0, size: .4 + Math.random() * .4, c: [.72, .68, .62], g: 1.5 }); } continue; }
       if (!q.hit && q.y < 3.2) { q.hit = true; this.under(q, match, true); } if (q.y > 0) continue; q.down = true; if (d < 80) for (let k = 0; k < (d < 40 ? 14 : 4); k++) { const a = Math.random() * TAU; match.dots.push({ p: [q.p[0] + Math.cos(a) * 2.8, q.p[1] + 1.1, q.p[2] + Math.sin(a) * 2.8], v: [Math.cos(a) * 7, 1.5 + Math.random() * 4, Math.sin(a) * 7], life: .6 + Math.random() * .6, age: 0, size: .7 + Math.random() * .8, c: [.72, .68, .62], g: 3 }); }

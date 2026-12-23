@@ -7,7 +7,7 @@ const DASH = { speed: 25, lasts: .24, hit: 14 }, RAID = { wait: 1.2, bombs: 9, r
 const ABILITY = {
   airstrike(f, m) { const p = f.isPlayer ? pointAt(f, m) : f.target && f.target.aimPoint(); if (!p) return false; p[1] = floorAt(p[0], p[2], p[1] + 1.2) + .1; m.tricks.toss('strike', p, [0, 0, 0], f); return true; },
   dash(f, m) {
-    let d; if (f.isPlayer) { const l = qrot(f.view(), [0, 0, 1]); d = f.landed ? norm([l[0], clamp(l[1], 0, .5), l[2]]) : norm(l); const push = Math.hypot(input.moveX, input.moveY); if (!vr.on && f.landed && push > .5) { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); d = norm([input.moveY * s + input.moveX * c, 0, input.moveY * c - input.moveX * s]); } } // go the way you're running
+    let d; if (f.isPlayer) { const l = qrot(f.view(), [0, 0, 1]); d = f.landed ? norm([l[0], clamp(l[1], 0, .5), l[2]]) : norm(l); const push = hyp(input.moveX, input.moveY); if (!vr.on && f.landed && push > .5) { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); d = norm([input.moveY * s + input.moveX * c, 0, input.moveY * c - input.moveX * s]); } } // go the way you're running
     else { const to = f.target ? sub(f.target.aimPoint(), f.root) : f.wish; d = norm(flat(to)); if (len(d) < .5 || f.air) return false; }
     if (f.ride && f.ride.car) { const c = f.ride.car, s = Math.sin(c.yaw), k = Math.cos(c.yaw); c.v = add(c.v, [s * 13, 1.5, k * 13]); } // in a car the whole car goes
     f.dashing = m.now + DASH.lasts; f.dashTo = d; f.dashed = null; f.slide = f.isPlayer ? 0 : false; f.climb = null; sound('dash', f.isPlayer ? null : f.root, 1, 1); if (f.isPlayer) { buzz(90, .9); if (!calm && !vr.on) app.quake = Math.max(app.quake, .3); if (f.double) { f.double.down = 0; f.down = 0; } } return true;

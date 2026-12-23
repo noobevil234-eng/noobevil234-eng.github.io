@@ -18,8 +18,9 @@ const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
 const mad = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const len = a => Math.hypot(a[0], a[1], a[2]);
-const norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const len = a => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+const norm = a => { const l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const hyp = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c); // Math.hypot is careful with enormous numbers, and slow. Nothing here is enormous.
 const mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 const flat = a => [a[0], 0, a[2]];
 
@@ -36,7 +37,7 @@ const qinv = q => [-q[0], -q[1], -q[2], q[3]];
 const qaxis = (ax, rad) => { const s = Math.sin(rad / 2); return [ax[0] * s, ax[1] * s, ax[2] * s, Math.cos(rad / 2)]; };
 /* Same order as Unity's Quaternion.Euler, in degrees. */
 const qeuler = (x, y, z) => qmul(qmul(qaxis([0, 1, 0], y * DEG), qaxis([1, 0, 0], x * DEG)), qaxis([0, 0, 1], z * DEG));
-const qnorm = q => { const l = Math.hypot(...q) || 1; return [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; };
+const qnorm = q => { const l = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]) || 1; return [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; };
 const qmix = (a, b, t) => {
   const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1;
   return qnorm([mix(a[0], b[0] * s, t), mix(a[1], b[1] * s, t), mix(a[2], b[2] * s, t), mix(a[3], b[3] * s, t)]);
@@ -74,6 +75,8 @@ const m4 = (p, q, s = 1, out = new Float32Array(16)) => {
   out[12] = p[0]; out[13] = p[1]; out[14] = p[2]; out[15] = 1;
   return out;
 };
+/* The same for something that stands up straight: only turned round, and perhaps tipped sideways. */
+const upright = (out, x, y, z, turn, s = 1, tip = 0) => { const c = Math.cos(turn) * s, n = Math.sin(turn) * s, a = Math.cos(tip), b = Math.sin(tip); out[0] = c * a; out[1] = b * s; out[2] = -n * a; out[3] = 0; out[4] = -c * b; out[5] = a * s; out[6] = n * b; out[7] = 0; out[8] = n; out[9] = 0; out[10] = c; out[11] = 0; out[12] = x; out[13] = y; out[14] = z; out[15] = 1; return out; };
 const m4mul = (a, b) => {
   const o = new Float32Array(16);
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
@@ -166,6 +169,21 @@ class Geo {
   ball(o, rad, yaw, col) { this.shape('ball', o, qeuler(0, yaw, 0), mul(rad, 2), col); }
 }
 
+/* ---------------- models, packed small ----------------
+   20 bytes a corner instead of 36. None of this needs the graphics chip, so it can be done on the side (shop.js). */
+/* v: 9 numbers a corner. The fourth number of a normal says whether it's a leaf (-1), and the fourth of a colour, 0, that it's packed. Colours go up to 3, for things that glow. */
+const tight = (v, to = new ArrayBuffer(v.length / 9 * 20), base = 0) => {
+    const n = v.length / 9, F = new Float32Array(to), B = new Int8Array(to), U = new Uint32Array(to), q = c => { const x = Math.round(c * 341); return x < 0 ? 0 : x > 1023 ? 1023 : x; };
+    for (let k = 0; k < n; k++) { const o = k * 9, w = (base + k) * 5, b = w * 4 + 12, x = v[o + 3], y = v[o + 4], z = v[o + 5], l = Math.sqrt(x * x + y * y + z * z), s = l > 1.05 || l < .8 ? 127 / l : 127; F[w] = v[o]; F[w + 1] = v[o + 1]; F[w + 2] = v[o + 2]; B[b] = Math.round(x * s); B[b + 1] = Math.round(y * s); B[b + 2] = Math.round(z * s); B[b + 3] = l > 1.2 ? -127 : l < .8 ? 64 : 0; U[w + 4] = (q(v[o + 6]) | q(v[o + 7]) << 10 | q(v[o + 8]) << 20) >>> 0; } return to;
+  };
+/* The ball round it, to skip what can't be seen */
+const roundIt = v => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let k = 0; k < v.length; k += 9) for (let a = 0; a < 3; a++) { const x = v[k + a]; if (x < lo[a]) lo[a] = x; if (x > hi[a]) hi[a] = x; } return { c: mix3(lo, hi, .5), r: len(sub(hi, lo)) / 2, top: hi[1] }; };
+/* A model from the workshop (the length of a normal says what it's made of), or something that grows on the island */
+const packed = g => {
+  const v = g.v, n = v.length / 9, small = n < 65536; let data; if (!g.fine) data = tight(v); else { data = new ArrayBuffer(n * 20); const F = new Float32Array(data), I = new Int8Array(data), U = new Uint32Array(data), q = c => Math.max(0, Math.min(1023, Math.round(c * 341))); for (let k = 0; k < n; k++) { const o = k * 9; F[k * 5] = v[o]; F[k * 5 + 1] = v[o + 1]; F[k * 5 + 2] = v[o + 2]; for (let a = 0; a < 3; a++) I[k * 20 + 12 + a] = Math.round(v[o + 3 + a] * 127); U[k * 5 + 4] = (q(v[o + 6]) | q(v[o + 7]) << 10 | q(v[o + 8]) << 20) >>> 0; } }
+  return { data, index: small ? new Uint16Array(g.i) : new Uint32Array(g.i), fine: !!g.fine, triangles: g.i.length / 3, ...roundIt(v) };
+};
+
 /* ---------------- drawing (WebGL 2) ----------------
    The programs themselves are in shaders.js. */
 const SUN = norm([0.384, 0.743, -0.548]);         // the project's light: rotation 48, -35, 0
@@ -176,6 +194,7 @@ const DAYLIGHT = { sun: SUN, light: [1.12, 1.04, .88], up: [.3, .36, .47], down:
 
 /* The colour round the edge of a wobbler: a brighter version of its team's */
 const EDGE = new Map();
+const WHITE = [1, 1, 1];
 const CLEAR = { start: 110, range: 430, max: .88, sky: 0 }; // an ordinary day: how the haze builds up with distance
 /* Which of the graphics chip's sockets each picture is plugged into. From 9 up they're for the finishing touches. */
 const SLOT = { uShadow: 0, uTex: 1, uShore: 1, uHigh: 2, uFar: 3, uNoise: 4, uPaint: 5, uMirror: 6, uLand: 7, uRipple: 8, uVol: 15 };
@@ -185,6 +204,7 @@ class Renderer {
   constructor(canvas, look = 'epic') {
     const gl = this.gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('This browser has no WebGL 2.');
+    this.thrifty(gl); this.multi = gl.getExtension('WEBGL_multi_draw'); this.pile = { count: new Int32Array(512), from: new Int32Array(512), n: 0 };
     this.canvas = canvas; this.quality = 1; this.level = 3; this.sets = {}; this.setLook(look);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); // Unity's winding
     this.day = DAYLIGHT; this.bloom = true; this.punch = 0; this.grey = 1;
@@ -195,13 +215,22 @@ class Renderer {
     this.IDENT = m4([0, 0, 0], [0, 0, 0, 1]); this.shades = []; this.chores = []; { const t = this.noShade = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + SLOT.uVol); gl.bindTexture(gl.TEXTURE_3D, t); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.activeTexture(gl.TEXTURE0); } [this.noiseTex, this.rippleTex] = Maps.noise(this);
   }
 
+  /* The graphics chip remembers what it was told last. Every call costs time, and a headset hasn't any to spare, so it never gets told the same thing twice. */
+  thrifty(gl) {
+    let vao = null, unit = gl.TEXTURE0; const bind = gl.bindVertexArray.bind(gl), drop = gl.deleteVertexArray.bind(gl), active = gl.activeTexture.bind(gl), f1 = gl.uniform1f.bind(gl), i1 = gl.uniform1i.bind(gl), f2 = gl.uniform2f.bind(gl), f3 = gl.uniform3f.bind(gl), f4 = gl.uniform4f.bind(gl), v3 = gl.uniform3fv.bind(gl);
+    gl.bindVertexArray = v => { if (v !== vao) { vao = v; bind(v); } }; gl.deleteVertexArray = v => { if (v && v === vao) vao = null; drop(v); }; gl.activeTexture = u => { if (u !== unit) { unit = u; active(u); } };
+    gl.uniform1f = (l, a) => { if (!l || l.a === a) return; l.a = a; f1(l, a); }; gl.uniform1i = (l, a) => { if (!l || l.a === a) return; l.a = a; i1(l, a); }; gl.uniform2f = (l, a, b) => { if (!l || (l.a === a && l.b === b)) return; l.a = a; l.b = b; f2(l, a, b); };
+    gl.uniform3f = (l, a, b, c) => { if (!l || (l.a === a && l.b === b && l.c === c)) return; l.a = a; l.b = b; l.c = c; f3(l, a, b, c); }; gl.uniform4f = (l, a, b, c, d) => { if (!l || (l.a === a && l.b === b && l.c === c && l.d === d)) return; l.a = a; l.b = b; l.c = c; l.d = d; f4(l, a, b, c, d); };
+    gl.uniform3fv = (l, v) => { if (!l) return; if (v.length === 3) { if (l.a === v[0] && l.b === v[1] && l.c === v[2]) return; l.a = v[0]; l.b = v[1]; l.c = v[2]; } v3(l, v); };
+  }
+
   /* ---------------- programs ---------------- */
   /* Makes every program for one look, all at once so the phone can work on them side by side. Kept, so changing back is instant. */
-  id_(key, lite) { return key + (LOOKS[key].n ? ['', '-', '='][+lite] : ''); }
+  id_(key, lite) { return key + (LOOKS[key].n || +lite === 3 ? ['', '-', '=', '#'][+lite] : ''); }
   /* Gets a look's programs going without waiting for them, so changing to it later is quick. */
   begin(key, lite) {
     const id = this.id_(key, lite); this.soon = this.soon || {}; if (this.sets[id] || this.soon[id]) return; const gl = this.gl, src = shadersFor(key, lite), made = this.soon[id] = [];
-    for (const name in src) { const p = gl.createProgram(), parts = [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map((type, k) => { const s = gl.createShader(type); gl.shaderSource(s, HEAD + src[name][k]); gl.compileShader(s); gl.attachShader(p, s); return s; }); ['aP', 'aN', 'aC', 'aI', 'aW'].forEach((a, k) => gl.bindAttribLocation(p, k, a)); gl.linkProgram(p); made.push([name, p, parts]); }
+    for (const name in src) { const p = gl.createProgram(), parts = [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map((type, k) => { const s = gl.createShader(type); gl.shaderSource(s, (src[name][2] && !k ? HEAD_TWO : HEAD) + src[name][k]); gl.compileShader(s); gl.attachShader(p, s); return s; }); ['aP', 'aN', 'aC', 'aI', 'aW'].forEach((a, k) => gl.bindAttribLocation(p, k, a)); gl.linkProgram(p); made.push([name, p, parts]); }
   }
   /* Are they done? (A browser that can't say gets the benefit of the doubt.) */
   done(key, lite) { const id = this.id_(key, lite), made = this.soon && this.soon[id], x = this.along === undefined ? this.along = this.gl.getExtension('KHR_parallel_shader_compile') : this.along; return this.sets[id] ? true : !made ? false : !x || made.every(([, p]) => this.gl.getProgramParameter(p, x.COMPLETION_STATUS_KHR)); }
@@ -209,16 +238,18 @@ class Renderer {
     const id = this.id_(key, lite); if (this.sets[id]) return this.sets[id]; this.begin(key, lite); const gl = this.gl, made = this.soon[id], set = this.sets[id] = {}; delete this.soon[id];
     for (const [name, p, parts] of made) {
       if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`${key} ${name}: ${parts.map(s => gl.getShaderInfoLog(s) || '').join('\n')} ${gl.getProgramInfoLog(p)}`);
-      const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let k = 0; k < n; k++) { const nm = gl.getActiveUniform(p, k).name.replace('[0]', ''); u[nm] = gl.getUniformLocation(p, nm); }
+      const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let k = 0; k < n; k++) { const nm = gl.getActiveUniform(p, k).name.replace('[0]', ''); u[nm.replace(/_2$/, '')] = gl.getUniformLocation(p, nm); }
       gl.useProgram(p); for (const nm in SLOT) if (u[nm]) gl.uniform1i(u[nm], SLOT[nm]); set[name] = { p, u };
     }
     this.cur = null; return set;
   }
-  setLook(key = this.look) { this.look = LOOKS[key] ? key : 'epic'; this.kind = LOOKS[this.look]; this.progs = this.programs(this.look, this.vr ? 2 : this.level < 2 ? 1 : 0); this.cur = null; }
+  setLook(key = this.look) { this.look = LOOKS[key] ? key : 'epic'; this.kind = LOOKS[this.look]; this.progs = this.programs(this.look, this.flat_ ? 0 : this.vr ? this.eyeSet : this.level < 2 ? 1 : 0); this.cur = null; }
+  /* Which programs a headset gets */
+  get eyeSet() { return this.both ? 3 : 2; }
   /* How many extras: 3 is everything, 1 is the least. */
   setLevel(n) { const lite = this.level < 2; this.level = n; if (lite !== (n < 2)) this.setLook(); }
   /* Does something in the plain look, for the map and the pictures in the store. */
-  plainly(f) { const was = this.look; this.setLook('off'); try { return f(); } finally { this.setLook(was); } }
+  plainly(f) { const was = this.look; this.flat_ = true; this.setLook('off'); try { return f(); } finally { this.flat_ = false; this.setLook(was); } }
   use(name) { const s = this.progs[name]; if (this.cur !== s) { this.gl.useProgram(s.p); this.cur = s; } return s.u; }
 
   /* ---------------- meshes and pictures ---------------- */
@@ -238,39 +269,64 @@ class Renderer {
     return { vao, vbo, ibo, n: index ? index.length : 0 };
   }
   geo(g) {
-    const m = g.fine ? this.squeeze(g) : this.mesh(new Float32Array(g.v), g.i), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-    for (let k = 0; k < g.v.length; k += 9) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], g.v[k + a]); hi[a] = Math.max(hi[a], g.v[k + a]); }
-    m.c = mix3(lo, hi, .5); m.r = len(sub(hi, lo)) / 2; m.top = hi[1]; if (g.parts) m.parts = g.parts; if (g.fine) { m.fine = true; m.triangles = g.i.length / 3; } return m; // a ball around it, to skip what can't be seen
+    if (g.fine) return this.put(packed(g)); const m = Object.assign(this.mesh(new Float32Array(g.v), g.i), roundIt(g.v)); if (g.parts) m.parts = g.parts; return m;
   }
-  /* Things from the workshop have a lot of corners, so each one is squeezed: 20 bytes instead of 36. Colours go up to 3, for things that glow. */
-  squeeze(g) {
-    const gl = this.gl, v = g.v, n = v.length / 9, b = new ArrayBuffer(n * 20), F = new Float32Array(b), I = new Int8Array(b), U = new Uint32Array(b), q = c => Math.max(0, Math.min(1023, Math.round(c * 341))); for (let k = 0; k < n; k++) { const o = k * 9; F[k * 5] = v[o]; F[k * 5 + 1] = v[o + 1]; F[k * 5 + 2] = v[o + 2]; for (let a = 0; a < 3; a++) I[k * 20 + 12 + a] = Math.round(v[o + 3 + a] * 127); U[k * 5 + 4] = (q(v[o + 6]) | q(v[o + 7]) << 10 | q(v[o + 8]) << 20) >>> 0; }
-    const vao = gl.createVertexArray(), vbo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, b, gl.STATIC_DRAW); for (let k = 0; k < 3; k++) gl.enableVertexAttribArray(k); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 20, 12); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_INT_2_10_10_10_REV, true, 20, 16);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); const tiny = n < 65536; gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tiny ? new Uint16Array(g.i) : new Uint32Array(g.i), gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, vbo, n: g.i.length, kind: tiny ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT };
+  /* The whole island in one pair of buffers, so that everything you can see of it goes to the graphics chip in one go (lay). 20 bytes a corner instead of 36.
+     The fourth number of a normal and of a colour say that it's packed like this: 0, or -1 for a leaf, which sways, or a half for a cable. Everything else has a 1 there. */
+  island(geos) {
+    const gl = this.gl, V = geos.reduce((a, g) => a + g.v.length / 9, 0), N = geos.reduce((a, g) => a + g.i.length, 0), all = new ArrayBuffer(V * 20), I = new Uint32Array(N), vao = gl.createVertexArray(), vbo = gl.createBuffer(); let base = 0, from = 0;
+    const out = geos.map(g => {
+      const v = g.v, n = v.length / 9, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; tight(v, all, base); for (let k = 0; k < v.length; k += 9) for (let a = 0; a < 3; a++) { const x = v[k + a]; if (x < lo[a]) lo[a] = x; if (x > hi[a]) hi[a] = x; } for (let k = 0; k < g.i.length; k++) I[from + k] = g.i[k] + base;
+      const m = { vao, vbo, base, from: from * 4, n: g.i.length, c: mix3(lo, hi, .5), r: len(sub(hi, lo)) / 2, top: hi[1], parts: g.parts }; base += n; from += g.i.length; return m;
+    });
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, all, gl.STATIC_DRAW); for (let k = 0; k < 3; k++) gl.enableVertexAttribArray(k); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 20, 12); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_INT_2_10_10_10_REV, true, 20, 16);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); gl.bindVertexArray(null); return out;
   }
-  /* The good versions of a model get made when there's a moment, one at a time, so nothing has to wait for them. m: the far-off one. shape(rough) makes the others. */
-  later(m, shape, more) { m.jobs = [() => { m.mid = this.geo(shape(1)); m.mid.shade = m.shade; }, () => { const g = shape(0); m.full = this.geo(g); m.shade = m.mid.shade = m.full.shade = g.shade || (g.solids.length ? new ShadeMap(g.solids) : null); if (more) more(g, m); }]; this.chores.push(m); return m; }
+  /* A pile of the island's blocks, all in one go */
+  lay(world) {
+    const P = this.pile, gl = this.gl, n = P.n; if (!n) return; P.n = 0; gl.bindVertexArray(world[0].mesh.vao); if (this.multi) this.multi.multiDrawElementsWEBGL(gl.TRIANGLES, P.count, 0, gl.UNSIGNED_INT, P.from, 0, n); else for (let k = 0; k < n; k++) gl.drawElements(gl.TRIANGLES, P.count[k], gl.UNSIGNED_INT, P.from[k]);
+  }
+  heap_(mesh, n) { if (!n) return; const P = this.pile; P.count[P.n] = n; P.from[P.n++] = mesh.from; }
+  /* A packed model, handed to the graphics chip */
+  put(p) {
+    const gl = this.gl, vao = gl.createVertexArray(), vbo = gl.createBuffer(), ibo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, p.data, gl.STATIC_DRAW); for (let k = 0; k < 3; k++) gl.enableVertexAttribArray(k);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(1, p.fine ? 3 : 4, gl.BYTE, true, 20, 12); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_INT_2_10_10_10_REV, true, 20, 16); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, p.index, gl.STATIC_DRAW); gl.bindVertexArray(null);
+    return { vao, vbo, ibo, n: p.index.length, kind: p.index.BYTES_PER_ELEMENT === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, c: p.c, r: p.r, top: p.top, fine: p.fine, triangles: p.triangles };
+  }
+  /* The good versions of a model get made while you play. m: the far-off one. shape(rough) makes the others, and pieces makes the loose parts of a gun. Everything waits in line here: "todo" still has to be done, "away" is with the shop (shop.js). */
+  later(m, shape, pieces) { m.number = this.count_ = (this.count_ || 0) + 1; m.shape = shape; m.loose = pieces; m.todo = ['mid', 'full']; m.away = []; this.chores.push(m); return m; }
+  /* Somebody's looking right at it */
+  hurry(m) { if (m.soon || !m.todo || !m.todo.length) return; m.soon = true; const k = this.chores.indexOf(m); if (k > 0) { this.chores.splice(k, 1); this.chores.unshift(m); } }
+  /* It's done: hand it to the graphics chip */
+  made(m, what, x) {
+    if (what === 'trees') return m.done(this.put(x.mesh)); if (m[what]) return; const mesh = m[what] = this.put(x.mesh); if (what === 'mid') { mesh.shade = m.shade; return; }
+    m.shade = mesh.shade = x.shade || null; if (m.shade) m.shade.of = m; if (m.mid) m.mid.shade = m.shade; if (x.body) { const piece = p => Object.assign(this.put(p), { size: m.loose.size, shade: m.shade }); m.pieces = { body: piece(x.body), parts: Object.fromEntries(Object.entries(x.parts).map(([k, p]) => [k, piece(p)])) }; }
+  }
+  /* The next bit of it, done right here */
+  step_(m) {
+    const what = m.todo[0]; if (what === 'trees') { const g = m.g || (m.g = new Geo()), k = m.at_ = (m.at_ || 0) + 1; if (k <= m.trees.length) return growOne(g, m.trees[k - 1]); m.todo.shift(); return this.made(m, what, { mesh: packed(g) }); }
+    m.todo.shift(); this.made(m, what, shop.build(m, what));
+  }
+  finish_(m) { if (!m.shape && !m.trees) return; m.todo.unshift(...m.away); m.away = []; while (m.todo.length) this.step_(m); const k = this.chores.indexOf(m); if (k >= 0) this.chores.splice(k, 1); }
+  /* Called every frame. The shop gets the next thing to do; without a shop it's done here, a few milliseconds at a time. */
+  tend(ms) {
+    const near = this.chores[0] && (this.chores[0].little || this.chores[0].soon); if (shop.up) { while (shop.busy < 5 && (this.chores.length || this.shades.length)) { if (this.shades.length && !near) { const s = this.shades.shift(); if (!s.tex) shop.ask({ shade: s.number }, x => { if (!s.tex) { s.out = x.out; s.load(this.gl); } }, () => this.shades.push(s)); continue; } const m = this.chores[0]; if (!m) break; const what = m.todo.shift(); if (!m.todo.length) this.chores.shift(); if (!what) continue; m.away.push(what); shop.ask(what === 'trees' ? { trees: m.trees.map(s => [s, scenery.indexOf(s)]) } : { number: m.number, what }, x => { const k = m.away.indexOf(what); if (k < 0) return; m.away.splice(k, 1); this.made(m, what, x); }, () => { m.todo.unshift(what); m.away = []; if (!this.chores.includes(m)) this.chores.push(m); }); } return; }
+    if (!this.chores.length && !this.shades.length) return; const t0 = performance.now(), end = t0 + ms; if (this.chores.length && (this.chores[0].little || (this.odd_ = !this.odd_))) do { const m = this.chores[0]; if (m.todo.length) this.step_(m); if (!m.todo.length) this.chores.shift(); } while (this.chores.length && this.chores[0].little && performance.now() - t0 < ms * .5);
+    while (this.shades.length && performance.now() < end) { const s = this.shades[0]; if (!s.tex) { if (!s.solids && !s.out) s.solids = s.of.shape(0).solids; s.job = s.job || s.work(this.gl); s.job.next(); } if (s.tex) { s.job = null; this.shades.shift(); } }
+  }
+  /* One that can't wait, for the small pictures */
+  now_(m) { this.finish_(m); const s = m.shade; if (!s || s.tex) return; if (!s.solids && !s.out) s.solids = m.shape(0).solids; s.job = s.job || s.work(this.gl); while (!s.tex) s.job.next(); s.job = null; }
   /* Trees and rocks near you get swapped for careful ones, made one at a time while you walk up to them, and thrown away again once you've left. */
   garden(scene, e) {
-    const D = this.gardenD = this.vr ? 22 : this.level < 2 ? 26 : 38, gl = this.gl; let next = null; for (const o of scene.solids) { if (!o.careful) continue;
+    const D = this.gardenD = this.vr ? 22 : this.level < 2 ? 26 : 38, gl = this.gl; let next = null; for (const o of scene.still || []) { if (!o.careful) continue;
       if (!o.lo) { o.lo = [1e9, 1e9]; o.hi = [-1e9, -1e9]; for (const s of o.careful) for (const k of [0, 1]) { o.lo[k] = Math.min(o.lo[k], s.p[k * 2] - 1.5); o.hi[k] = Math.max(o.hi[k], s.p[k * 2] + 1.5); } }
-      o.d = Math.hypot(Math.max(o.lo[0] - e[0], 0, e[0] - o.hi[0]), Math.max(o.lo[1] - e[2], 0, e[2] - o.hi[1]), Math.max(0, e[1] - o.mesh.top - 6));
-      if (o.near) { if (o.d > D + 45) { gl.deleteVertexArray(o.near.vao); gl.deleteBuffer(o.near.vbo); gl.deleteBuffer(o.near.ibo); o.near = null; } } else if (o.d < D + 28) { if (!o.work) { const g = new Geo(), W = o.work = { little: true, jobs: o.careful.map(s => () => growOne(g, s)) }; W.jobs.push(() => { o.near = this.geo(g); o.work = null; }); this.chores.push(W); } if (!next || o.d < next.d) next = o; }
+      o.d = hyp(Math.max(o.lo[0] - e[0], 0, e[0] - o.hi[0]), Math.max(o.lo[1] - e[2], 0, e[2] - o.hi[1]), Math.max(0, e[1] - o.mesh.top - 6));
+      if (o.near) { if (o.d > D + 45) { gl.deleteVertexArray(o.near.vao); gl.deleteBuffer(o.near.vbo); gl.deleteBuffer(o.near.ibo); o.near = null; } } else if (o.d < D + 28) { if (!o.work) { o.work = { little: true, trees: o.careful, todo: ['trees'], away: [], done: m => { o.near = m; o.work = null; } }; this.chores.push(o.work); } if (!next || o.d < next.d) next = o; }
     }
     if (next) this.hurry(next.work); // the closest one first
   }
-  /* Somebody's looking right at it */
-  hurry(m) { const k = this.chores.indexOf(m); if (k > 0) { this.chores.splice(k, 1); this.chores.unshift(m); } }
-  finish_(m) { if (!m.jobs) return; while (m.jobs.length) m.jobs.shift()(); m.jobs = null; const k = this.chores.indexOf(m); if (k >= 0) this.chores.splice(k, 1); }
-  /* A few milliseconds of that work: one model, then shade maps with whatever time is left */
-  tend(ms) {
-    const t0 = performance.now(), end = t0 + ms; if (this.chores.length && (this.chores[0].little || (this.odd_ = !this.odd_))) do { const m = this.chores[0]; m.jobs.shift()(); if (!m.jobs.length) { m.jobs = null; this.chores.shift(); } } while (this.chores.length && this.chores[0].little && performance.now() - t0 < ms * .5);
-    while (this.shades.length && performance.now() < end) { const s = this.shades[0]; if (!s.tex) { s.job = s.job || s.work(this.gl); s.job.next(); } if (s.tex) { s.job = null; this.shades.shift(); } }
-  }
-  /* One that can't wait, for the small pictures */
-  now_(m) { this.finish_(m); const s = m.shade; if (!s || s.tex) return; s.job = s.job || s.work(this.gl); while (!s.tex) s.job.next(); s.job = null; }
   /* Changes part of a mesh that's already with the graphics chip. from: which number to start at. */
-  patch(mesh, from, data) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, from * 4, data); }
+  patch(mesh, from, data) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo); if (mesh.base === undefined) gl.bufferSubData(gl.ARRAY_BUFFER, from * 4, data); else gl.bufferSubData(gl.ARRAY_BUFFER, (mesh.base + from / 9) * 20, tight(data)); }
   /* Lots of loose boxes in one go: { p, q, s: size, c }. Used for flying bits of wall. */
   boxes(list) {
     const most = 160, d = this.heapData || (this.heapData = new Float32Array(most * 216)); let o = 0; list = list.slice(-most);
@@ -281,7 +337,7 @@ class Renderer {
   /* A picture made with 2D drawing, used for signs and buttons in the headset. */
   texture(canvas, tex) {
     const gl = this.gl, t = tex || gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas); gl.generateMipmap(gl.TEXTURE_2D);
+    if (tex) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas); gl.generateMipmap(gl.TEXTURE_2D); if (tex) { gl.activeTexture(gl.TEXTURE0); return t; }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.activeTexture(gl.TEXTURE0); return t;
   }
@@ -300,8 +356,8 @@ class Renderer {
   lens(scene, time, p, q, fov = 34, size = 256) {
     const gl = this.gl; if (!this.lensFb) { this.lensTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lensTex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, size, size); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); gl.activeTexture(gl.TEXTURE0);
       this.lensFb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.lensFb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.lensTex, 0); const d = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, size, size); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); }
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.lensFb); gl.viewport(0, 0, size, size); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); const near = .08, far = 500, f = 1 / Math.tan(fov * DEG / 2), kept = this.vp;
-    this.view({ ...scene, panels: [], simple: true, lines: scene.lines.filter(l => !l.beam) }, time, p, q, new Float32Array([f, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (far - near), 1, 0, 0, -2 * far * near / (far - near), 0]), 0, 0, size, size); this.vp = kept; this.solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return this.lensTex;
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.lensFb); gl.viewport(0, 0, size, size); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); const near = .08, far = 500, f = 1 / Math.tan(fov * DEG / 2), kept = this.vp, set = this.progs; if (this.vr && this.both) { this.progs = this.programs(this.look, 2); this.cur = null; } // one eye's worth
+    this.view({ ...scene, panels: [], simple: true, lines: scene.lines.filter(l => !l.beam) }, time, p, q, new Float32Array([f, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (far - near), 1, 0, 0, -2 * far * near / (far - near), 0]), 0, 0, size, size); this.vp = kept; if (this.progs !== set) { this.progs = set; this.cur = null; } this.solid(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return this.lensTex;
   }
 
   /* Every picture's fourth channel holds what shines. Before a picture is used as a picture, fill that back in. */
@@ -316,14 +372,17 @@ class Renderer {
   /* ---------------- the finishing touches ---------------- */
   /* Somewhere to draw before them: the picture itself, small copies for the glow and the rays, and what the sea reflects. */
   stage(W, H) {
-    const gl = this.gl, ink = !!this.kind.edges; let S = this.post; if (S && S.W === W && S.H === H && S.ink === ink) return S; if (S) S.free();
+    const gl = this.gl, ink = !!this.kind.edges, dots = this.kind.n === 5; let S = this.post; if (S && S.W === W && S.H === H && S.ink === ink && !S.deep === !dots) return S; if (S) S.free();
     const made = [], keep = (kind, x) => { made.push([kind, x]); return x; }, target = (w, h, deep) => {
       const tex = keep('Texture', gl.createTexture()), fb = keep('Framebuffer', gl.createFramebuffer()); w = Math.max(1, w | 0); h = Math.max(1, h | 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); if (deep) { const d = keep('Renderbuffer', gl.createRenderbuffer()); gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); } return { tex, fb, w, h }; };
     const many = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), fb = keep('Framebuffer', gl.createFramebuffer()), part = (format, spot) => { const r = keep('Renderbuffer', gl.createRenderbuffer()); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, many, format, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, spot, gl.RENDERBUFFER, r); };
     part(gl.RGBA8, gl.COLOR_ATTACHMENT0); if (ink) part(gl.RGBA8, gl.COLOR_ATTACHMENT1); part(gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT); const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-    S = this.post = { W, H, fb, ink, whole: target(W, H), face: ink ? target(W, H) : null, near: [target(W / 4, H / 4), target(W / 4, H / 4)], wide: [target(W / 10, H / 10), target(W / 10, H / 10)], ray: this.progs.rays ? [target(W / 4, H / 4), target(W / 4, H / 4)] : null, glass: null, target, free() { for (const [k, x] of made) gl['delete' + k](x); } };
+    const whole = target(W, H); let deep = null; if (dots) { // the Pixels look has to know how far off everything is
+      deep = keep('Texture', gl.createTexture()); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, deep); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, W, H); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, whole.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, deep, 0); }
+    S = this.post = { W, H, fb, ink, deep, whole, face: ink ? target(W, H) : null, near: [target(W / 4, H / 4), target(W / 4, H / 4)], wide: [target(W / 10, H / 10), target(W / 10, H / 10)], ray: this.progs.rays ? [target(W / 4, H / 4), target(W / 4, H / 4)] : null, glass: null, target, free() { for (const [k, x] of made) gl['delete' + k](x); } };
     gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (!ok) { S.free(); this.post = null; this.bloom = false; } return this.post;
   }
   /* Draws one full rectangle with a program. to: where, or null for the screen. textures: name -> texture. */
@@ -332,13 +391,13 @@ class Renderer {
     for (const n in textures) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, textures[n]); gl.uniform1i(u[n], k++); } if (set) set(u); gl.bindVertexArray(this.bare); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   finish(S, time) {
-    const gl = this.gl, copy = (spot, to) => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.fb); gl.readBuffer(spot); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fb); gl.blitFramebuffer(0, 0, S.W, S.H, 0, 0, S.W, S.H, gl.COLOR_BUFFER_BIT, gl.NEAREST); };
+    const gl = this.gl, copy = (spot, to) => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.fb); gl.readBuffer(spot); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fb); gl.blitFramebuffer(0, 0, S.W, S.H, 0, 0, S.W, S.H, gl.COLOR_BUFFER_BIT | (S.deep && to === S.whole ? gl.DEPTH_BUFFER_BIT : 0), gl.NEAREST); };
     copy(gl.COLOR_ATTACHMENT0, S.whole); if (S.ink) copy(gl.COLOR_ATTACHMENT1, S.face); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.fb); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, S.ink ? [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.DEPTH_ATTACHMENT] : [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); const [a, b] = S.near, [c, d] = S.wide, blur = (from, to, x, y) => this.pass('blur', to, { uTex: from.tex }, u => gl.uniform2f(u.uOne, x / from.w, y / from.h));
     this.pass('bright', a, { uTex: S.whole.tex }, u => gl.uniform2f(u.uOne, 2 / S.W, 2 / S.H)); blur(a, b, 1, 0); blur(b, a, 0, 1); blur(a, c, 1.5, 0); blur(c, d, 0, 1); blur(d, c, 1.6, 0); blur(c, d, 0, 1.6);
-    const ray = S.ray && this.level > 1 ? this.rays(S) : [0, 0, 0, 0], pics = { uTex: S.whole.tex, uA: a.tex, uB: d.tex }; if (S.ink) pics.uN = S.face.tex; if (S.ray) pics.uR = S.ray[1].tex;
-    this.pass('finish', null, pics, u => { gl.uniform1f(u.uPunch, this.punch); gl.uniform1f(u.uGrey, this.grey); const k = S.W / S.H; gl.uniform2f(u.uShape, k > 1 ? 1 : k * 1.25, k > 1 ? 1 / Math.min(k, 1.6) : 1); gl.uniform2f(u.uOne, 1 / S.W, 1 / S.H); gl.uniform4fv(u.uRay, ray); gl.uniform1f(u.uT, time); });
-    gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.bindVertexArray(null);
+    const ray = S.ray && this.level > 1 ? this.rays(S) : [0, 0, 0, 0], pics = { uTex: S.whole.tex, uA: a.tex, uB: d.tex }; if (S.ink) pics.uN = S.face.tex; if (S.ray) pics.uR = S.ray[1].tex; if (S.deep) pics.uDeep = S.deep; const big = bigDot(S.H, 200);
+    this.pass('finish', null, pics, u => { gl.uniform1f(u.uPunch, this.punch); gl.uniform1f(u.uGrey, this.grey); const k = S.W / S.H; gl.uniform2f(u.uShape, k > 1 ? 1 : k * 1.25, k > 1 ? 1 / Math.min(k, 1.6) : 1); gl.uniform2f(u.uOne, 1 / S.W, 1 / S.H); gl.uniform4fv(u.uRay, ray); gl.uniform1f(u.uT, time); if (S.deep) { gl.uniform4f(u.uDot, S.W / big, S.H / big, 5, halves(big)); gl.uniform2f(u.uZ, this.zed[0], this.zed[1]); } });
+    if (S.deep) for (let k = 9; k < 14; k++) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.bindVertexArray(null);
   }
   /* Rays of light: whatever is bright round the sun gets smeared away from it, and anything in front leaves a gap. */
   rays(S) {
@@ -353,16 +412,16 @@ class Renderer {
     const gl = this.gl, { cam } = scene;
     if (gl.isContextLost()) return;
     this.resize();
-    const W = this.canvas.width, H = this.canvas.height, near = .05, far = 1100, fy = 1 / Math.tan(cam.fov * DEG / 2), fx = fy * H / W, proj = new Float32Array([fx, 0, 0, 0, 0, fy, 0, 0, 0, 0, (far + near) / (far - near), 1, 0, 0, -2 * far * near / (far - near), 0]);
+    const W = this.canvas.width, H = this.canvas.height, near = cam.near || .05, far = 1100, fy = 1 / Math.tan(cam.fov * DEG / 2), fx = fy * H / W, proj = new Float32Array([fx, 0, 0, 0, 0, fy, 0, 0, 0, 0, (far + near) / (far - near), 1, 0, 0, -2 * far * near / (far - near), 0]);
     this.shadows(scene, time); if (scene.lens) scene.lens(); const S = this.bloom ? this.stage(W, H) : null; if (S) this.mirror(scene, time, cam.p, cam.q, proj, S);
     gl.bindFramebuffer(gl.FRAMEBUFFER, S ? S.fb : null); this.inked = !!(S && S.ink); if (this.inked) gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
-    this.view(scene, time, cam.p, cam.q, proj, 0, 0, W, H); this.inked = false; if (S) this.finish(S, time);
+    this.zed = [proj[10], proj[14]]; this.view(scene, time, cam.p, cam.q, proj, 0, 0, W, H); this.inked = false; if (S) this.finish(S, time);
   }
 
   /* The island photographed from straight above, as a 2D canvas. span: how many metres across. */
-  aerial(solids, span, size) { return this.plainly(() => {
+  aerial(still, solids, span, size) { return this.plainly(() => {
     const gl = this.gl, was = this.vp, tex = gl.createTexture(), fb = gl.createFramebuffer(), depth = gl.createRenderbuffer(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, size, size); gl.activeTexture(gl.TEXTURE0);
-    const scene = { solids, skins: [], lines: [], dots: [], focus: [0, 0, 0], shadowRadius: span * .56, plain: true, day: DAYLIGHT, fog: { ...CLEAR, start: 5000 } }, near = 20, far = 420, k = 2 / span; this.shadows(scene, 0);
+    const scene = { still, solids, skins: [], lines: [], dots: [], focus: [0, 0, 0], shadowRadius: span * .56, plain: true, day: DAYLIGHT, fog: { ...CLEAR, start: 5000 } }, near = 20, far = 420, k = 2 / span; this.shadows(scene, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, size, size); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
     gl.viewport(0, 0, size, size); gl.clearColor(.2, .5, .74, 1); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); this.view(scene, 0, [0, 300, 0], qlook([0, -1, 0], [0, 0, 1]), new Float32Array([k, 0, 0, 0, 0, k, 0, 0, 0, 0, 2 / (far - near), 0, 0, 0, -(far + near) / (far - near), 1]), 0, 0, size, size);
     this.solid(); const px = new Uint8Array(size * size * 4), c = document.createElement('canvas'); gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteRenderbuffer(depth); gl.deleteTexture(tex); this.vp = was;
@@ -383,20 +442,20 @@ class Renderer {
     const c = add(add(mul(lx, snap(dot(focus, lx))), mul(ly, snap(dot(focus, ly)))), mul(lz, dot(focus, lz))), svp = m4mul(new Float32Array([1 / R, 0, 0, 0, 0, 1 / R, 0, 0, 0, 0, 1 / D, 0, 0, 0, 0, 1]), viewMatrix(c, lx, ly, lz));
     return { c, lx, ly, svp, sh: m4mul(new Float32Array([.5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, .5, .5, .5, 1]), svp) };
   }
-  /* scene: { solids:[{mesh,m,tint,flash,noShadow}], skins:[{mesh,bones,team,flash,shade}], still: the part of solids that never moves, sea, zone:{c,r}, dots:[], lines:[], panels:[], lights:[{p,r,c}], push:[{p,r}], day, focus, shadowRadius } */
+  /* scene: { solids:[{mesh,m,tint,flash,noShadow}], skins:[{mesh,bones,team,flash,shade}], still: the island, all in one piece, sea, zone:{c,r}, dots:[], lines:[], panels:[], lights:[{p,r,c}], push:[{p,r}], day, focus, shadowRadius } */
   shadows(scene, time) {
-    if (!scene.plain) { this.garden(scene, scene.head || (scene.cam ? scene.cam.p : scene.focus)); if (this.shades.length || this.chores.length) this.tend(this.vr ? 1.3 : 3); } const gl = this.gl, R = scene.shadowRadius || 30, day = scene.day || this.day, { c, lx, ly, svp, sh } = this.fromSun(day.sun, scene.focus, R, 110); this.sh = sh;
+    if (!scene.plain) { this.garden(scene, scene.head || (scene.cam ? scene.cam.p : scene.focus)); this.tend(this.vr ? 1.3 : 3); } const gl = this.gl, R = scene.shadowRadius || 30, day = scene.day || this.day, { c, lx, ly, svp, sh } = this.fromSun(day.sun, scene.focus, R, 110); this.sh = sh;
     const start = fb => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, this.shadowSize, this.shadowSize); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.activeTexture(gl.TEXTURE0 + SLOT.uNoise); gl.bindTexture(gl.TEXTURE_2D, this.noiseTex); gl.activeTexture(gl.TEXTURE0); };
     start(this.near.fb); gl.clear(gl.DEPTH_BUFFER_BIT);
     let u = this.use('solidDepth'); gl.uniformMatrix4fv(u.uVP, false, svp); gl.uniform1f(u.uT, time);
+    if (scene.still) { gl.uniformMatrix4fv(u.uM, false, this.IDENT); const close = []; for (const o of scene.still) { if (o.noShadow) continue; const m = o.mesh, x = m.c[0] - c[0], y = m.c[1] - c[1], z = m.c[2] - c[2], far = R + m.r; if (Math.abs(x * lx[0] + y * lx[1] + z * lx[2]) > far || Math.abs(x * ly[0] + y * ly[1] + z * ly[2]) > far) continue; if (o.near && !o.hard && o.d < 12) close.push(o.near); else this.heap_(m, m.parts ? m.parts[this.vr ? 5 : 6] : m.n); } this.lay(scene.still); for (const m of close) this.go(m); } // the tiniest bits don't need a shadow
     for (const o of scene.solids) {
-      if (o.noShadow) continue;
-      if (o.m && o.mesh.c) { const d = [o.m[12] - c[0], o.m[13] - c[1], o.m[14] - c[2]], far = R + (len(o.mesh.c) + o.mesh.r) * 2; if (Math.abs(dot(d, lx)) > far || Math.abs(dot(d, ly)) > far) continue; }
-      if (!o.m && o.mesh.c) { const d = sub(o.mesh.c, c); if (Math.abs(dot(d, lx)) > R + o.mesh.r || Math.abs(dot(d, ly)) > R + o.mesh.r) continue; }
-      gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); if (o.mesh.parts && !(o.near && !o.hard && o.d < 12)) this.go(o.mesh, o.mesh.parts[this.vr ? 5 : 6]); else this.go(o.near && !o.hard && o.d < 12 ? o.near : o.mesh.r > .8 && o.mesh.r < 2.2 && o.mesh.mid || o.mesh); // the tiniest bits don't need a shadow
+      if (o.noShadow) continue; const m = o.mesh, M = o.m;
+      if (M && m.c) { const x = M[12] - c[0], y = M[13] - c[1], z = M[14] - c[2], far = R + (len(m.c) + m.r) * 2; if (Math.abs(x * lx[0] + y * lx[1] + z * lx[2]) > far || Math.abs(x * ly[0] + y * ly[1] + z * ly[2]) > far) continue; }
+      gl.uniformMatrix4fv(u.uM, false, M || this.IDENT); this.go(m.r > .8 && m.r < 2.2 && m.mid || m);
     }
     u = this.use('skinDepth'); gl.uniformMatrix4fv(u.uVP, false, svp);
-    for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.shade || o.bones); this.go(o.mesh); }
+    let was = null; for (const o of scene.skins) { const B = o.shade || o.bones, x = B[4] + B[12] - c[0], y = B[5] + B[13] - c[1], z = B[6] + B[14] - c[2]; if (Math.abs(x * lx[0] + y * lx[1] + z * lx[2]) > R + 2.5 || Math.abs(x * ly[0] + y * ly[1] + z * ly[2]) > R + 2.5) continue; if (B !== was) { was = B; gl.uniformMatrix4fv(u.uB, false, B); } this.go(o.mesh); }
 
     /* And the whole island's, for everything further off. It's drawn a few meshes at a time into a spare picture and swapped in when that's done, so it never holds a frame up. */
     const F = this.far; if (scene.still && this.kind.n) {
@@ -411,34 +470,44 @@ class Renderer {
     gl.enable(gl.CULL_FACE);
   }
 
-  /* ---------------- one eye ---------------- */
-  /* Which things are in the picture at all? */
-  frustum(vp) {
-    const planes = [[0, 1], [0, -1], [1, 1], [1, -1]].map(([r, e]) => { const q = [0, 1, 2, 3].map(k => vp[k * 4 + 3] + e * vp[k * 4 + r]), l = Math.hypot(q[0], q[1], q[2]); return q.map(v => v / l); });
-    return (m, M) => {
-      let c = m.c, r = m.r; if (M) { c = [0, 1, 2].map(a => M[a] * m.c[0] + M[4 + a] * m.c[1] + M[8 + a] * m.c[2] + M[12 + a]); r *= Math.max(Math.hypot(M[0], M[1], M[2]), Math.hypot(M[4], M[5], M[6]), Math.hypot(M[8], M[9], M[10])); }
-      for (const q of planes) if (q[0] * c[0] + q[1] * c[1] + q[2] * c[2] + q[3] < -r) return false; return true; };
+  /* ---------------- one eye, or both in one go ---------------- */
+  /* Which things are in the picture at all? Given what both eyes see: anything that either of them does. */
+  frustum(vps) {
+    const P = []; for (let o = 0; o < vps.length; o += 16) for (const [r, e] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { const a = vps[o + 3] + e * vps[o + r], b = vps[o + 7] + e * vps[o + 4 + r], c = vps[o + 11] + e * vps[o + 8 + r], l = hyp(a, b, c); P.push(a / l, b / l, c / l, (vps[o + 15] + e * vps[o + 12 + r]) / l); }
+    const n = P.length, sees = (x, y, z, r) => { for (let v = 0; v < n; v += 16) { let k = v; for (; k < v + 16; k += 4) if (P[k] * x + P[k + 1] * y + P[k + 2] * z + P[k + 3] < -r) break; if (k === v + 16) return true; } return false; };
+    const seen = (m, M) => { const c = m.c; if (!M) return sees(c[0], c[1], c[2], m.r); return sees(M[0] * c[0] + M[4] * c[1] + M[8] * c[2] + M[12], M[1] * c[0] + M[5] * c[1] + M[9] * c[2] + M[13], M[2] * c[0] + M[6] * c[1] + M[10] * c[2] + M[14], m.r * Math.sqrt(Math.max(M[0] * M[0] + M[1] * M[1] + M[2] * M[2], M[4] * M[4] + M[5] * M[5] + M[6] * M[6], M[8] * M[8] + M[9] * M[9] + M[10] * M[10]))); };
+    seen.at = sees; return seen;
   }
-  /* Everything about the light that the programs need to know, for one eye. */
-  light(scene, time, eye, vp) {
+  /* Everything about the light that the programs need to know. eyes: where the eye is, or where both are. mid: the middle. */
+  light(scene, time, eyes, mid, vp) {
     const gl = this.gl, haze = scene.fog || CLEAR, day = scene.day || this.day, far_ = haze.c || day.far, warm = haze.c || day.warm, isle = !!(scene.sea && this.maps), F = this.far, on = isle && F.sh ? 1 : 0;
     // The four lights that matter most from here
-    const lamps = (scene.lights || []).map(l => { const d = sub(l.p, eye); return { l, k: Math.max(...l.c) * l.r * l.r / (dot(d, d) + 30) }; }).sort((a, b) => b.k - a.k).slice(0, 4).filter(q => q.k > .02), lp = new Float32Array(16), lc = new Float32Array(12); lamps.forEach(({ l }, k) => { lp.set([...l.p, l.r], k * 4); lc.set(l.c, k * 3); });
-    const west = Math.hypot(day.west[0], day.west[1]) || 1, skyward = k => { gl.uniform3fv(k.uFogC, far_); gl.uniform3fv(k.uFogW, warm); gl.uniform3fv(k.uTop, day.top); gl.uniform2f(k.uWest, day.west[0] / west, day.west[1] / west); gl.uniform3fv(k.uDisc, day.disc); gl.uniform1f(k.uNight, day.night); gl.uniform1f(k.uT, time); };
+    const best = []; for (const l of scene.lights || []) { const x = l.p[0] - mid[0], y = l.p[1] - mid[1], z = l.p[2] - mid[2], k = Math.max(l.c[0], l.c[1], l.c[2]) * l.r * l.r / (x * x + y * y + z * z + 30); if (k <= .02 || (best.length === 4 && best[3].k >= k)) continue; let i = best.length < 4 ? best.length : 3; for (; i > 0 && best[i - 1].k < k; i--) best[i] = best[i - 1]; best[i] = { l, k }; }
+    const lp = this.lp_ || (this.lp_ = new Float32Array(16)), lc = this.lc_ || (this.lc_ = new Float32Array(12)); best.forEach(({ l }, k) => { lp.set(l.p, k * 4); lp[k * 4 + 3] = l.r; lc.set(l.c, k * 3); });
+    const west = hyp(day.west[0], day.west[1]) || 1, skyward = k => { gl.uniform3fv(k.uFogC, far_); gl.uniform3fv(k.uFogW, warm); gl.uniform3fv(k.uTop, day.top); gl.uniform2f(k.uWest, day.west[0] / west, day.west[1] / west); gl.uniform3fv(k.uDisc, day.disc); gl.uniform1f(k.uNight, day.night); gl.uniform1f(k.uT, time); };
     const plug = (slot, tex) => { gl.activeTexture(gl.TEXTURE0 + SLOT[slot]); gl.bindTexture(gl.TEXTURE_2D, tex); }; plug('uShadow', this.near.tex); plug('uNoise', this.noiseTex); plug('uRipple', this.rippleTex); if (this.maps) { plug('uHigh', this.maps.high); plug('uPaint', this.maps.paint); } if (F.maps) plug('uFar', F.maps[F.now].tex); else plug('uFar', this.near.tex); gl.activeTexture(gl.TEXTURE0);
-    const common = k => { gl.uniformMatrix4fv(k.uVP, false, vp); gl.uniformMatrix4fv(k.uSh, false, this.sh); gl.uniform3fv(k.uEye, eye); skyward(k); gl.uniform3f(k.uFog, haze.start, haze.range, haze.max); gl.uniform1f(k.uShadowOn, 1);
-      gl.uniform3fv(k.uSun, day.sun); gl.uniform3fv(k.uSunC, day.light); gl.uniform3fv(k.uUp, day.up); gl.uniform3fv(k.uDown, day.down); gl.uniform1f(k.uGlow, day.glow); gl.uniform1i(k.uLn, lamps.length); gl.uniform4fv(k.uLp, lp); gl.uniform3fv(k.uLc, lc);
-      gl.uniform1f(k.uFarOn, on); if (on) gl.uniformMatrix4fv(k.uFh, false, F.sh); gl.uniform1f(k.uIsle, isle ? 1 : 0); gl.uniform1f(k.uHaze_, isle && !haze.c ? day.haze || 0 : 0); if (this.maps) gl.uniform3fv(k.uMap, this.maps.at); };
+    const common = k => { gl.uniformMatrix4fv(k.uVP, false, vp); gl.uniformMatrix4fv(k.uSh, false, this.sh); gl.uniform3fv(k.uEye, eyes); skyward(k); gl.uniform3f(k.uFog, haze.start, haze.range, haze.max); gl.uniform1f(k.uShadowOn, 1);
+      gl.uniform3fv(k.uSun, day.sun); gl.uniform3fv(k.uSunC, day.light); gl.uniform3fv(k.uUp, day.up); gl.uniform3fv(k.uDown, day.down); gl.uniform1f(k.uGlow, day.glow); gl.uniform1i(k.uLn, best.length); if (best.length) { gl.uniform4fv(k.uLp, lp); gl.uniform3fv(k.uLc, lc); }
+      gl.uniform1f(k.uFarOn, on); if (on && k.uFh && k.far_ !== F.sh) { k.far_ = F.sh; gl.uniformMatrix4fv(k.uFh, false, F.sh); } gl.uniform1f(k.uIsle, isle ? 1 : 0); gl.uniform1f(k.uHaze_, isle && !haze.c ? day.haze || 0 : 0); if (this.maps) gl.uniform3fv(k.uMap, this.maps.at); };
     return { day, haze, far_, common, skyward };
   }
-  /* Things from the workshop. The further off they are (the fewer dots they cover), the simpler they get. */
+  /* The part of the island you can see from here, nearest first, so that what's hidden behind something costs next to nothing. */
+  land(scene, seen, eye, px, mirrored) {
+    const gl = this.gl, L = this.land_ || (this.land_ = { d: new Float32Array(512), o: [], at: [...Array(512).keys()] }), near = !mirrored && !scene.plain, D = this.gardenD; let n = 0, close = null; L.o.length = 0;
+    for (const o of scene.still) { const m = o.mesh; if ((mirrored && m.top < SEA + .2) || !seen(m)) continue; if (near && o.near && o.d < D * (o.hard ? .75 : 1)) { (close || (close = [])).push(o.near); continue; } L.o.push(m); L.d[n++] = hyp(m.c[0] - eye[0], m.c[1] - eye[1], m.c[2] - eye[2]) - m.r; }
+    const at = L.at; for (let k = 0; k < n; k++) at[k] = k; for (let k = 1; k < n; k++) { const v = at[k], d = L.d[v]; let i = k - 1; for (; i >= 0 && L.d[at[i]] > d; i--) at[i + 1] = at[i]; at[i + 1] = v; } // they hardly change places from one frame to the next
+    if (close) for (const m of close) this.go(m); for (let k = 0; k < n; k++) { const m = L.o[at[k]]; this.heap_(m, scene.plain ? m.n : mirrored && this.vr && m.parts ? m.parts[2] : this.part(m, eye, px)); } this.lay(scene.still);
+  }
+  /* Things from the workshop. The further off they are (the fewer dots they cover), the simpler they get, until they're too small to see. */
   crafted(list, common, seen, eye, px) {
-    const gl = this.gl, u = this.use('fine'), [low, high] = this.vr ? [60, 210] : [36, 130]; common(u); gl.activeTexture(gl.TEXTURE0 + SLOT.uVol); let bound = null;
+    const gl = this.gl, u = this.use('fine'), [low, high] = this.vr ? [60, 210] : [36, 130], least = this.vr ? 1.6 : 1; common(u); gl.activeTexture(gl.TEXTURE0 + SLOT.uVol); let bound = null;
     for (const o of list) {
-      if (!seen(o.mesh, o.m)) continue; const M = o.m || this.IDENT, c = o.mesh.c, s = Math.max(Math.hypot(M[0], M[1], M[2]), Math.hypot(M[4], M[5], M[6])), d = Math.max(.05, Math.hypot(M[0] * c[0] + M[4] * c[1] + M[8] * c[2] + M[12] - eye[0], M[1] * c[0] + M[5] * c[1] + M[9] * c[2] + M[13] - eye[1], M[2] * c[0] + M[6] * c[1] + M[10] * c[2] + M[14] - eye[2])), size = (o.mesh.size || o.mesh.r) * s / d * px;
-      const F = o.mesh, mesh = size < low ? F : size < high ? F.mid || F : F.full || F.mid || F, hurry = size > low && F.jobs && !F.soon && (F.soon = true, this.hurry(F)), S = o.mesh.shade, on = S && S.tex && size > 26, ask = S && !S.asked && size > 60 && (S.asked = this.shades.push(S)), T = on ? S.tex : this.noShade; if (T !== bound) { gl.bindTexture(gl.TEXTURE_3D, T); bound = T; }
-      if (on) { gl.uniform3fv(u.uVolO, S.lo); gl.uniform3f(u.uVolS, 1 / (S.n[0] * S.h), 1 / (S.n[1] * S.h), 1 / (S.n[2] * S.h)); } gl.uniform4f(u.uFine, on ? 1 : 0, sat((size - 24) / 90), S ? S.h : .005, S ? S.scale : 1); gl.uniform1f(u.uGrain, S ? S.grain === 1 ? 1 : S.grain === 0 ? 2 : 0 : 0);
-      gl.uniformMatrix4fv(u.uM, false, M); gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); this.go(mesh);
+      const F = o.mesh, M = o.m || this.IDENT, c = F.c, x = M[0] * c[0] + M[4] * c[1] + M[8] * c[2] + M[12], y = M[1] * c[0] + M[5] * c[1] + M[9] * c[2] + M[13], z = M[2] * c[0] + M[6] * c[1] + M[10] * c[2] + M[14], s = Math.sqrt(Math.max(M[0] * M[0] + M[1] * M[1] + M[2] * M[2], M[4] * M[4] + M[5] * M[5] + M[6] * M[6], M[8] * M[8] + M[9] * M[9] + M[10] * M[10])), d = Math.max(.05, hyp(x - eye[0], y - eye[1], z - eye[2])), size = (F.size || F.r) * s / d * px;
+      if (size < least || !seen.at(x, y, z, F.r * s)) continue;
+      const mesh = size < low ? F : size < high ? F.mid || F : F.full || F.mid || F, S = F.shade, on = !!(S && S.tex && size > 26); if (size > low && F.todo && F.todo.length && !F.soon) this.hurry(F); if (S && !S.asked && size > 60) S.asked = this.shades.push(S);
+      if (on) { if (S.tex !== bound) { gl.bindTexture(gl.TEXTURE_3D, S.tex); bound = S.tex; } gl.uniform3fv(u.uVolO, S.lo); gl.uniform3f(u.uVolS, 1 / (S.n[0] * S.h), 1 / (S.n[1] * S.h), 1 / (S.n[2] * S.h)); } else if (!bound) { bound = this.noShade; gl.bindTexture(gl.TEXTURE_3D, bound); }
+      gl.uniform4f(u.uFine, on ? 1 : 0, sat((size - 24) / 90), S ? S.h : .005, S ? S.scale : 1); gl.uniform1f(u.uGrain, S ? S.grain === 1 ? 1 : S.grain === 0 ? 2 : 0 : 0);
+      gl.uniformMatrix4fv(u.uM, false, M); gl.uniform3fv(u.uTint, o.tint || WHITE); gl.uniform1f(u.uFlash, o.flash || 0); this.go(mesh);
     }
     gl.activeTexture(gl.TEXTURE0);
   }
@@ -450,26 +519,29 @@ class Renderer {
     const vp = m4mul(m4mul(proj, viewMatrix(eye, X, Y, Z)), new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 2 * SEA, 0, 1])), seen = this.frustum(vp); // the world flipped over at the water line
     const a = .05; vp[2] = -vp[3]; vp[6] = a - vp[7]; vp[10] = -vp[11]; vp[14] = -a * (SEA - .04) - vp[15]; // and nothing that's under water
     gl.activeTexture(gl.TEXTURE0 + SLOT.uMirror); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, S.glass.fb); gl.viewport(0, 0, S.glass.w, S.glass.h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); gl.frontFace(gl.CCW);
-    const px = proj[5] * S.glass.h / 2, { common } = this.light(scene, time, E, vp); let u = this.use('mirror'); common(u);
-    const away = (x, z) => Math.hypot(x - E[0], z - E[2]); for (const o of scene.solids) { if (this.vr && o.m && (o.mesh.r < 1.4 || away(o.m[12], o.m[14]) > 70)) continue; if (o.mesh.top !== undefined && !o.m && o.mesh.top < SEA + .2 || (o.mesh.c && !seen(o.mesh, o.m))) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.mesh.fine ? mul(o.tint || [1, 1, 1], 3) : o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh, this.vr && o.mesh.parts ? o.mesh.parts[2] : this.part(o.mesh, E, px)); } // a headset mirrors the big shapes only: the waves hide the rest
-    u = this.use('mirrorSkin'); common(u); for (const o of scene.skins) { if (this.vr && away(o.bones[4] + o.bones[12], o.bones[6] + o.bones[14]) > 25) continue; gl.uniformMatrix4fv(u.uB, false, o.bones); gl.uniform3fv(u.uTeam, o.team); this.go(o.mesh); }
+    const px = proj[5] * S.glass.h / 2, { common } = this.light(scene, time, E, E, vp); let u = this.use('mirror'); common(u);
+    const away = (x, z) => hyp(x - E[0], z - E[2]); if (scene.still) { gl.uniformMatrix4fv(u.uM, false, this.IDENT); gl.uniform3fv(u.uTint, WHITE); gl.uniform1f(u.uFlash, 0); this.land(scene, seen, E, px, true); }
+    for (const o of scene.solids) { if (this.vr && o.m && (o.mesh.r < 1.4 || away(o.m[12], o.m[14]) > 70)) continue; if (o.mesh.c && !seen(o.mesh, o.m)) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.tint || WHITE); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh); } // a headset mirrors the big shapes only: the waves hide the rest
+    u = this.use('mirrorSkin'); common(u); let was = null; for (const o of scene.skins) { if (this.vr && away(o.bones[4] + o.bones[12], o.bones[6] + o.bones[14]) > 25) continue; if (o.bones !== was) { was = o.bones; gl.uniformMatrix4fv(u.uB, false, was); } gl.uniform3fv(u.uTeam, o.team); this.go(o.mesh); }
     gl.frontFace(gl.CW); gl.bindFramebuffer(gl.FRAMEBUFFER, null); S.shown = true;
   }
-  /* One eye: where it is, how it's turned, and its lens. */
-  view(scene, time, eye, turn, proj, x, y, W, H) {
-    const gl = this.gl, X = qrot(turn, [1, 0, 0]), Y = qrot(turn, [0, 1, 0]), Z = qrot(turn, [0, 0, 1]), vp = this.vp = m4mul(proj, viewMatrix(eye, X, Y, Z)), seen = this.frustum(vp), { day, haze, far_, common, skyward } = this.light(scene, time, eye, vp), px = proj[5] * H / 2, full = this.kind.n > 0; gl.viewport(x, y, W, H);
-    let u = this.use('skin'); common(u); gl.uniform3f(u.uTint, 1, 1, 1); gl.uniform1f(u.uRim, day.rim);
-    for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.bones); gl.uniform3fv(u.uTeam, o.team); gl.uniform3fv(u.uEdge, o.edge || EDGE.get(o.team) || o.team); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh); }
-    if (this.progs.hull && !this.inked && !scene.simple && this.kind.n !== 4) { u = this.use('hull'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uEye, eye); gl.cullFace(gl.FRONT); for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.bones); this.go(o.mesh); } gl.cullFace(gl.BACK); }
-    u = this.use('solid'); common(u);
-    const made = []; for (const o of scene.solids) { if (o.mesh.fine) { made.push(o); continue; } if (o.mesh.c && !seen(o.mesh, o.m)) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); gl.uniform1f(u.uStill, o.m || !o.mesh.c ? 0 : 1); if (o.near && o.d < this.gardenD * (o.hard ? .75 : 1)) this.go(o.near); else this.go(o.mesh, scene.plain ? o.mesh.n : this.part(o.mesh, eye, px)); }
-    if (made.length) this.crafted(made, common, seen, eye, px);
+  /* What an eye sees: where it is, how it's turned, and its lens. pair: both eyes, when they're drawn in one go (eyes.js). Then eye, turn and proj are only used for things that are the same for the two of them. */
+  view(scene, time, eye, turn, proj, x, y, W, H, pair) {
+    const gl = this.gl, all = pair || [{ eye, turn, proj }], n = all.length, vp = new Float32Array(16 * n), eyes = new Float32Array(3 * n), axes = [0, 1, 2].map(() => new Float32Array(3 * n)), lens = new Float32Array(16 * n);
+    all.forEach((e, k) => { const A = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v, a) => { const w = qrot(e.turn, v); axes[a].set(w, k * 3); return w; }); vp.set(m4mul(e.proj, viewMatrix(e.eye, ...A)), k * 16); eyes.set(e.eye, k * 3); lens.set(e.proj, k * 16); }); this.vp = vp.subarray(0, 16); this.vps = vp;
+    const seen = this.frustum(vp), Z = axes[2], { day, haze, far_, common, skyward } = this.light(scene, time, eyes, eye, vp), px = proj[5] * H / 2, full = this.kind.n > 0; gl.viewport(x, y, W, H);
+    let u = this.use('skin'), was = null; common(u); gl.uniform3f(u.uTint, 1, 1, 1); gl.uniform1f(u.uRim, day.rim); const there = o => { const B = o.bones; return seen.at(B[4] + B[12], B[5] + B[13], B[6] + B[14], 2.6 * Math.max(1, hyp(B[4], B[5], B[6]))); }; // near enough the middle of the body
+    for (const o of scene.skins) { if (o.big !== true && !there(o)) continue; if (o.bones !== was) { was = o.bones; gl.uniformMatrix4fv(u.uB, false, was); } gl.uniform3fv(u.uTeam, o.team); gl.uniform3fv(u.uEdge, o.edge || EDGE.get(o.team) || o.team); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh); }
+    if (this.progs.hull && !this.inked && !scene.simple && this.kind.n !== 4) { u = this.use('hull'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uEye, eyes); gl.cullFace(gl.FRONT); for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.bones); this.go(o.mesh); } gl.cullFace(gl.BACK); }
+    const made = [], plain_ = []; for (const o of scene.solids) if (o.mesh.fine) made.push(o); else if (!o.mesh.c || seen(o.mesh, o.m)) plain_.push(o); if (made.length) this.crafted(made, common, seen, eye, px);
+    u = this.use('solid'); common(u); for (const o of plain_) { gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.tint || WHITE); gl.uniform1f(u.uFlash, o.flash || 0); gl.uniform1f(u.uStill, o.m || !o.mesh.c ? 0 : 1); this.go(o.mesh); }
+    if (scene.still) { gl.uniformMatrix4fv(u.uM, false, this.IDENT); gl.uniform3fv(u.uTint, WHITE); gl.uniform1f(u.uFlash, 0); gl.uniform1f(u.uStill, 1); this.land(scene, seen, eye, px); }
     if (scene.sea && full && this.maps && !scene.simple && this.level > 0) this.grass(scene, common, scene.head || eye, Z);
     if (scene.sea) { u = this.use('sea'); common(u); gl.uniform1f(u.uSpan, this.shoreSpan || 1); const S = this.vr ? this.pair : this.post, glass = !scene.simple && S && S.shown && (this.vr || W === S.W); gl.uniform3f(u.uGlass, 1 / W, 1 / H, glass ? 1 : 0); if (glass) { if (u.uGlassM) gl.uniformMatrix4fv(u.uGlassM, false, S.glassM); gl.activeTexture(gl.TEXTURE0 + SLOT.uMirror); gl.bindTexture(gl.TEXTURE_2D, S.glass.tex); }
-      if (!full) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.shoreTex || null); } gl.activeTexture(gl.TEXTURE0); const ask = full && !scene.simple && !this.asked && (this.vr ? !this.eyeNo : W === this.canvas.width); if (ask) { this.query = this.query || gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, this.query); } this.go(scene.sea); if (ask) { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); this.asked = this.query; } }
+      if (!full) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.shoreTex || null); } gl.activeTexture(gl.TEXTURE0); const ask = full && !scene.simple && !this.asked && (this.vr ? !this.eyeNo && this.extras().glass : W === this.canvas.width); if (ask) { this.query = this.query || gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, this.query); } this.go(scene.sea); if (ask) { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); this.asked = this.query; } }
     gl.depthMask(false); gl.disable(gl.CULL_FACE);
     if (!scene.plain) { u = this.use('sky'); gl.depthFunc(gl.LEQUAL);
-    gl.uniformMatrix4fv(u.uP, false, proj); gl.uniform3fv(u.uX, X); gl.uniform3fv(u.uY, Y); gl.uniform3fv(u.uZ, Z); skyward(u); gl.uniform4f(u.uHaze, ...far_, haze.sky); gl.uniform3fv(u.uMoon, day.moon);
+    gl.uniformMatrix4fv(u.uP, false, lens); gl.uniform3fv(u.uX, axes[0]); gl.uniform3fv(u.uY, axes[1]); gl.uniform3fv(u.uZ, Z); skyward(u); gl.uniform4f(u.uHaze, ...far_, haze.sky); gl.uniform3fv(u.uMoon, day.moon);
     gl.bindVertexArray(this.bare); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS); }
     const plain = () => gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE), shining = () => gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); shining();
     gl.enable(gl.BLEND);
@@ -477,15 +549,10 @@ class Renderer {
       u = this.use('zone'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform4f(u.uZone, w.c[0], 0, w.c[2], w.r); gl.uniform2f(u.uTall, w.low, w.high); gl.uniform4f(u.uCol, ...w.col); gl.uniform1f(u.uT, time);
       this.go(this.zoneMesh);
     }
-    if (scene.ghosts && scene.ghosts.length && !scene.simple) { u = this.use('ghost'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uEye, eye); gl.depthFunc(gl.GREATER); gl.enable(gl.CULL_FACE); for (const o of scene.ghosts) { gl.uniformMatrix4fv(u.uB, false, o.bones); gl.uniform4f(u.uCol, ...o.col); this.go(o.mesh); } gl.disable(gl.CULL_FACE); gl.depthFunc(gl.LESS); } // hurt enemies, for the Hunt rune
-    if (scene.sea && full && this.maps && !scene.simple && !scene.fog && this.level > 1) { plain(); u = this.use('motes'); common(u); gl.uniform1f(u.uPx, px); gl.bindVertexArray(this.bare); gl.drawArrays(gl.POINTS, 0, 700); shining(); }
-    if (scene.lines.length) this.ribbons(scene.lines, eye, vp, px);
-    if (scene.dots.length) {
-      const some = scene.dots.length > 1800 ? scene.dots.slice(-1800) : scene.dots, list = [...some.filter(s => !s.glow), ...some.filter(s => s.glow)], n = list.length, dull = n - some.reduce((a, s) => a + (s.glow ? 1 : 0), 0), d = new Float32Array(n * 9);
-      for (let k = 0; k < n; k++) { const s = list[k]; d.set([s.p[0], s.p[1], s.p[2], s.size, s.a, s.glow || 0, s.c[0], s.c[1], s.c[2]], k * 9); }
-      u = this.use('dots'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform1f(u.uPx, px);
-      gl.bindVertexArray(this.dyn.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.dyn.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); if (dull) { plain(); gl.drawArrays(gl.POINTS, 0, dull); } if (n > dull) { shining(); gl.drawArrays(gl.POINTS, dull, n - dull); }
-    }
+    if (scene.ghosts && scene.ghosts.length && !scene.simple) { u = this.use('ghost'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uEye, eyes); gl.depthFunc(gl.GREATER); gl.enable(gl.CULL_FACE); for (const o of scene.ghosts) { gl.uniformMatrix4fv(u.uB, false, o.bones); gl.uniform4f(u.uCol, ...o.col); this.go(o.mesh); } gl.disable(gl.CULL_FACE); gl.depthFunc(gl.LESS); } // hurt enemies, for the Hunt rune
+    if (scene.sea && full && this.maps && !scene.simple && !scene.fog && this.level > 1) { plain(); u = this.use('motes'); common(u); gl.uniform1f(u.uPx, px); gl.bindVertexArray(this.bare); gl.drawArrays(gl.POINTS, 0, this.vr ? 340 : 700); shining(); }
+    const K = this.flecks(scene, scene.mid || eye, px); if (K.lines) { u = this.use('lines'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.bindVertexArray(this.dyn.vao); gl.drawArrays(gl.TRIANGLES, 0, K.lines); }
+    if (K.dots) { u = this.use('dots'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform1f(u.uPx, px); gl.bindVertexArray(this.dyn.vao); if (K.dull) { plain(); gl.drawArrays(gl.POINTS, K.lines, K.dull); } if (K.dots > K.dull) { shining(); gl.drawArrays(gl.POINTS, K.lines + K.dull, K.dots - K.dull); } }
     if (scene.panels && scene.panels.length && !this.crisp) { plain();
       u = this.use('panel'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform1i(u.uTex, 1); gl.activeTexture(gl.TEXTURE1);
       for (const o of scene.panels) { if (o.top) gl.disable(gl.DEPTH_TEST); gl.bindTexture(gl.TEXTURE_2D, o.tex); gl.uniformMatrix4fv(u.uM, false, o.m); gl.uniform1f(u.uA, o.a === undefined ? 1 : o.a); this.go(this.quad); if (o.top) gl.enable(gl.DEPTH_TEST); }
@@ -500,22 +567,22 @@ class Renderer {
     gl.activeTexture(gl.TEXTURE0 + SLOT.uLand); gl.bindTexture(gl.TEXTURE_2D, land.tex); gl.activeTexture(gl.TEXTURE0); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.bare);
     sides.forEach((side, k) => { const gap = k ? .2 : .4, R = side * gap / 2; gl.uniform4f(u.uPlot, side, gap, head[0] + f[0] * R * .55, head[2] + f[2] * R * .55); gl.uniform1f(u.uSeed, k); gl.drawArrays(gl.TRIANGLES, 0, side * side * 12); }); gl.enable(gl.CULL_FACE); // thinner far away, and twice as thick round your feet
   }
-  go(mesh, n = mesh.n) { if (!n) return; const gl = this.gl; gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, n, mesh.kind || gl.UNSIGNED_INT, 0); }
+  go(mesh, n = mesh.n) { if (!n) return; const gl = this.gl; gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, n, mesh.kind || gl.UNSIGNED_INT, mesh.from || 0); }
   /* How much of a block of the island is worth drawing from here: leaves out pieces that would be smaller than a few dots. px: how many dots a metre is, a metre away */
-  part(m, eye, px, dots = !this.vr ? 4.5 : this.crisp ? 1.6 : 9) { if (!m.parts) return m.n; const least = Math.max(0, Math.hypot(m.c[0] - eye[0], m.c[1] - eye[1], m.c[2] - eye[2]) - m.r) * dots / px; let n = m.n; for (let k = PART_SIZES.length - 1; k >= 0 && PART_SIZES[k] <= least; k--) n = m.parts[k]; return n; }
+  part(m, eye, px, dots = this.vr ? 9 : 4.5) { if (!m.parts) return m.n; const least = Math.max(0, hyp(m.c[0] - eye[0], m.c[1] - eye[1], m.c[2] - eye[2]) - m.r) * dots / px; let n = m.n; for (let k = PART_SIZES.length - 1; k >= 0 && PART_SIZES[k] <= least; k--) n = m.parts[k]; return n; }
 
-  /* Tracer lines: thin strips that turn to face you and never get thinner than a pixel and a half. A "tube" is a beam of light: as wide at the end, with soft edges. */
-  ribbons(lines, eye, vp, px) {
-    const gl = this.gl, d = [];
-    for (const l of lines) {
-      const dir = sub(l.b, l.a), side = norm(cross(dir, sub(mix3(l.a, l.b, .5), eye)));
-      const wide = (p, w) => Math.max(w, 1.6 * len(sub(p, eye)) / px) / 2;
-      const a1 = mad(l.a, side, wide(l.a, l.w || .03)), a2 = mad(l.a, side, -wide(l.a, l.w || .03)), end = l.tube ? l.w : .01, b1 = mad(l.b, side, wide(l.b, end)), b2 = mad(l.b, side, -wide(l.b, end)), t = l.tube ? 1 : 0;
-      for (const [p, a, e] of [[a1, l.a0, 1], [a2, l.a0, -1], [b1, l.a1, 1], [b1, l.a1, 1], [a2, l.a0, -1], [b2, l.a1, -1]]) d.push(p[0], p[1], p[2], a, e, t, l.c[0], l.c[1], l.c[2]);
-      if (d.length > 9 * 6000) break;
+  /* Lines and dots, both put together once a frame, even when two eyes look at them.
+     Tracer lines are thin strips that turn to face you and never get thinner than a pixel and a half. A "tube" is a beam of light: as wide at the end, with soft edges. Dull dots come first, then the ones that glow. */
+  flecks(scene, eye, px) {
+    const K = this.flecks_ || (this.flecks_ = { d: new Float32Array(9 * 6144), lines: 0, dots: 0, dull: 0, of: null }); if (K.of === scene.dots && K.px === px && !scene.simple && K.eye === eye) return K; K.of = scene.dots; K.px = px; K.eye = eye; const d = K.d, most = 9 * 6144; let o = 0;
+    for (const l of scene.lines) {
+      if (o > 9 * 4300) break; const [ax, ay, az] = l.a, [bx, by, bz] = l.b, dx = bx - ax, dy = by - ay, dz = bz - az, mx = (ax + bx) / 2 - eye[0], my = (ay + by) / 2 - eye[1], mz = (az + bz) / 2 - eye[2]; let sx = dy * mz - dz * my, sy = dz * mx - dx * mz, sz = dx * my - dy * mx; const s = Math.sqrt(sx * sx + sy * sy + sz * sz) || 1; sx /= s; sy /= s; sz /= s;
+      const w = l.w || .03, e = l.tube ? l.w : .01, thin = .8 / px, wa = Math.max(w / 2, thin * hyp(ax - eye[0], ay - eye[1], az - eye[2])), wb = Math.max(e / 2, thin * hyp(bx - eye[0], by - eye[1], bz - eye[2])), t = l.tube ? 1 : 0, c = l.c;
+      for (let k = 0; k < 6; k++) { const end = k > 1 && k !== 4, up = k === 0 || k === 2 || k === 3 ? 1 : -1, g = up * (end ? wb : wa); d[o] = (end ? bx : ax) + sx * g; d[o + 1] = (end ? by : ay) + sy * g; d[o + 2] = (end ? bz : az) + sz * g; d[o + 3] = end ? l.a1 : l.a0; d[o + 4] = up; d[o + 5] = t; d[o + 6] = c[0]; d[o + 7] = c[1]; d[o + 8] = c[2]; o += 9; }
     }
-    const u = this.use('lines'); gl.uniformMatrix4fv(u.uVP, false, vp);
-    gl.bindVertexArray(this.dyn.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.dyn.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array(d)); gl.drawArrays(gl.TRIANGLES, 0, d.length / 9);
+    K.lines = o / 9; const L = scene.dots, from = Math.max(0, L.length - 1800); K.dull = 0;
+    for (const glow of [0, 1]) { for (let k = from; k < L.length && o < most; k++) { const q = L[k]; if ((q.glow ? 1 : 0) !== glow) continue; d[o] = q.p[0]; d[o + 1] = q.p[1]; d[o + 2] = q.p[2]; d[o + 3] = q.size; d[o + 4] = q.a; d[o + 5] = q.glow || 0; d[o + 6] = q.c[0]; d[o + 7] = q.c[1]; d[o + 8] = q.c[2]; o += 9; } if (!glow) K.dull = o / 9 - K.lines; }
+    K.dots = o / 9 - K.lines; if (o) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.dyn.vbo); gl.bufferData(gl.ARRAY_BUFFER, most * 4, gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d, 0, o); } return K; // a fresh buffer, so the chip needn't wait for last frame's
   }
 }
 

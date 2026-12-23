@@ -137,13 +137,13 @@ class Chests {
   /* Which loot spots get one: all the best, and some more, well spread out. The rest keep their loose loot. */
   static choose(spots, random) {
     const out = spots.filter(l => l.best), rest = spots.filter(l => !l.best && l.n > 1); for (let k = rest.length - 1; k > 0; k--) { const j = Math.floor(random() * (k + 1)); [rest[k], rest[j]] = [rest[j], rest[k]]; }
-    for (const l of rest) { if (out.length >= COFFER.many) break; if (out.every(o => Math.hypot(o.p[0] - l.p[0], o.p[2] - l.p[2]) > COFFER.apart)) out.push(l); } return new Set(out);
+    for (const l of rest) { if (out.length >= COFFER.many) break; if (out.every(o => hyp(o.p[0] - l.p[0], o.p[2] - l.p[2]) > COFFER.apart)) out.push(l); } return new Set(out);
   }
   place(l, random) {
     const c = new Chest(l.p, Math.floor(random() * 4) * 90 + 20, this.list.length, l.best), a = random(), b = random(), d = random(), e = random(), w = random(); pushOut(c.pos, .55, c.pos[1] + .2, c.pos[1] + 1); c.pos[1] = floorAt(c.pos[0], c.pos[2], l.p[1] + .5);
     c.things.push(['gun', l.best || a < .3 ? FINE_GUNS[Math.floor(b * FINE_GUNS.length)] : pick(LOTTERY, () => b)], ['ammo', 'ammo'], ['part', PART_LOTTERY[Math.floor(d * PART_LOTTERY.length)]], e < .55 ? ['heal', 'heal'] : ['nade', NADE_LOTTERY[Math.floor((e - .55) / .45 * NADE_LOTTERY.length)]]); if (w < (l.best ? .3 : .08)) c.things.push(['blessing', LOOSE_GIFTS[Math.floor(random() * LOOSE_GIFTS.length)]]); this.list.push(c);
   }
-  near(p) { let best = null, d = COFFER.reach; for (const c of this.list) { if (c.opened || Math.abs(c.pos[1] - p[1]) > 1.4) continue; const l = Math.hypot(c.pos[0] - p[0], c.pos[2] - p[2]); if (l < d) { d = l; best = c; } } return best; }
+  near(p) { let best = null, d = COFFER.reach; for (const c of this.list) { if (c.opened || Math.abs(c.pos[1] - p[1]) > 1.4) continue; const l = hyp(c.pos[0] - p[0], c.pos[2] - p[2]); if (l < d) { d = l; best = c; } } return best; }
   /* who: null when a friend opened it */
   open(c, who) {
     if (c.opened) return; const m = this.m, p = c.pos, face = c.yaw * DEG; c.opened = true; c.at = m.now; if (who) this.mine.add(c.id); sound('bless', p, 1.35, 1.2); sound('coin', p, .8, 1); if (who && who.isPlayer) buzz(120, .9);

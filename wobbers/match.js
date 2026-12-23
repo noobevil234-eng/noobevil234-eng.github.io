@@ -71,7 +71,7 @@ class Match {
         for (let k = 0; k < Math.min(size, (o.crowd || CROWD) - s * size); k++) { const f = kit(drop(from[0] + (k % 2 ? 2 : -2) * (k > 1 ? 1.6 : 1), top - 8 + random() * 14, from[2] + (k > 1 ? 2.5 : -1), -b - Math.PI / 2, names.pop() || 'Wobbler ' + this.fighters.length, s)); f.landing = spot; f.leap = k * .35; }
       }
       for (const f of this.fighters) {
-        if (f.isPlayer) { f.ride = { whale: true }; f.pos = this.whale.seat(f.idx, 0).p; continue; } let at = 1e9; if (f.landing) { let near = 1e9; for (let t = 1.4; t < WHALE.ends - .6; t += .25) { const w = this.whale.at(t).p, d = Math.hypot(w[0] - f.landing[0], w[2] - f.landing[2]); if (d < near) { near = d; at = t; } } at = Math.max(1.2, at - 1.2) + f.leap; }
+        if (f.isPlayer) { f.ride = { whale: true }; f.pos = this.whale.seat(f.idx, 0).p; continue; } let at = 1e9; if (f.landing) { let near = 1e9; for (let t = 1.4; t < WHALE.ends - .6; t += .25) { const w = this.whale.at(t).p, d = hyp(w[0] - f.landing[0], w[2] - f.landing[2]); if (d < near) { near = d; at = t; } } at = Math.max(1.2, at - 1.2) + f.leap; }
         const s = this.whale.seat(f.idx, 0); f.place(s.p, s.yaw); f.air = false; f.landed = false; f.vel = [0, 0, 0]; f.ride = f.human ? null : { whale: true, at }; f.deck = { p: s.p }; f.how = 6; f.dance = .3;
       }
       this.mercy = BOTS.damageToYou * { solo: .95, duo: 1, squad: 1.05 }[o.mode] * .92; // more help the fewer friends you have
@@ -113,7 +113,7 @@ class Match {
   /* The day goes faster when people drop out, so the last fight is always under the stars. */
   passTime(dt) { const all = this.squads || (this.squads = new Set(this.fighters.map(f => f.squad)).size), up = new Set(this.fighters.filter(f => f.alive || f.trying).map(f => f.squad)).size, out = sat((all - up) / Math.max(1, all - 1)), goal = Math.max(this.now * 90 / ZONE.every, out ** 1.35 * 290); this.hour += clamp(goal - this.hour, dt * .5, dt * 3.2); }
   update(dt) {
-    this.now += dt; this.step_ = dt; this.fly(dt); if (this.playing && !this.demo) this.passTime(dt); const you = this.player; this.routes = 1; if (!this.demo) tendSigns(slowPhone ? 400 : 900);
+    this.now += dt; this.step_ = dt; this.fly(dt); if (this.playing && !this.demo) this.passTime(dt); const you = this.player; guide.tend(vr.on ? 3 : slowPhone ? 5 : 12); if (!this.demo) tendSigns(vr.on ? 350 : slowPhone ? 400 : 900);
     if (this.playing) {
       if (!this.demo) this.moveRing(dt);
       if (!this.demo && !this.warned && this.fighting) { this.warned = true; }
@@ -121,7 +121,7 @@ class Match {
         if (f.trying && f.trying !== 'soon' && this.now > f.backAt) { if (f.human) { f.trying = null; this.count(); } else { const r = Math.random(); this.wake(f, r < .45 ? 'cursed' : r < .7 ? 'back' : 'win'); } }
         if (!f.alive) continue;
         const p = f.aimPoint();
-        if (f.how !== 6 && Math.hypot(p[0] - this.zone.c[0], p[2] - this.zone.c[2]) > this.zone.r + .6) this.hurt(f, ZONE.damage * (1 + this.step * .5) * dt, p, [0, 0, 0], 1, null);
+        if (f.how !== 6 && hyp(p[0] - this.zone.c[0], p[2] - this.zone.c[2]) > this.zone.r + .6) this.hurt(f, ZONE.damage * (1 + this.step * .5) * dt, p, [0, 0, 0], 1, null);
         if (f.health > maxHealth(f)) f.health = maxHealth(f);
         if (!has(f, 'shield')) f.over = 0; // nothing heals by itself: not your health, and not the shield
       }
@@ -134,11 +134,13 @@ class Match {
     for (const f of this.fighters) f.update(this, this.now, dt);
     // Bodies run at a steady 120 steps a second whatever the screen does.
     this.slack = Math.min(this.slack + dt, .06);
-    const bodies = this.fighters.filter(f => !f.isPlayer && f.deadFor < 12), eye = you && (you.alive || !app.watch ? you.pos : app.watch.root), full = bodies.length > 20 ? 34 : 60, none = bodies.length > 20 ? 78 : 130; this.beat = (this.beat || 0) + 1;
-    for (const f of bodies) { const d = eye ? Math.hypot(f.root[0] - eye[0], f.root[2] - eye[2]) : 0; f.far = f.alive && d > full; const was = f.cheap; f.cheap = f.alive && d > none + (was ? -6 : 0) && f.stagger < .9 && !f.deck && !f.ride && !f.twin; if (was && !f.cheap) f.wake_(); } // far away: half the steps is plenty. Very far: hardly any
+    const bodies = this.fighters.filter(f => !f.isPlayer && f.deadFor < 12), eye = you && (you.alive || !app.watch ? you.pos : app.watch.root), full = vr.on ? 18 - vr.thrift * 5 : bodies.length > 20 ? 34 : 60, none = vr.on ? 72 : bodies.length > 20 ? 78 : 130; this.beat = (this.beat || 0) + 1;
+    for (const f of bodies) { const d = eye ? hyp(f.root[0] - eye[0], f.root[2] - eye[2]) : 0; f.far = f.alive && d > full; const was = f.cheap; f.cheap = f.alive && d > none + (was ? -6 : 0) && f.stagger < .9 && !f.deck && !f.ride && !f.twin; if (was && !f.cheap) f.wake_(); } // far away: half the steps is plenty. Very far: hardly any
     if (you && !vr.on && (you.third || you.trying) && you.double) bodies.push(you.double);
-    const near = bodies.filter(f => !f.cheap), hazy = bodies.filter(f => f.cheap); while (this.slack >= 1 / 120) { this.slack -= 1 / 120; this.odd = !this.odd; for (const f of near) if (!f.far) f.step(1 / 120); else if (this.odd) f.step(1 / 60); }
-    for (const f of hazy) f.drift(dt); for (const f of near) f.frames(dt); boxing(this, dt); ANTICS.gloves(this, dt); for (const f of hazy) if ((this.beat + f.idx) % 5 === 0) f.frames(dt * 5);
+    const near = bodies.filter(f => !f.cheap), hazy = bodies.filter(f => f.cheap); if (vr.on) { // a headset has no time to spare: one step a frame close by, and every other frame further off
+      this.slack = 0; const n = clamp(Math.round(dt * 72), 1, 4); for (const f of near) if (!f.far) { for (let k = 0; k < n; k++) f.step(dt / n); f.late = 0; } else { f.late = Math.min(.1, (f.late || 0) + dt); f.rests = vr.thrift > 1 ? (this.beat + f.idx) % 3 > 0 : (this.beat + f.idx) % 2 === 0; if (f.rests) continue; f.gap = f.late; const k = Math.ceil(f.late * 34), h = f.late / k; f.late = 0; for (let i = 0; i < k; i++) f.step(h); }
+    } while (this.slack >= 1 / 120) { this.slack -= 1 / 120; this.odd = !this.odd; for (const f of near) if (!f.far) f.step(1 / 120); else if (this.odd) f.step(1 / 60); }
+    for (const f of hazy) f.drift(dt); for (const f of near) if (!vr.on || !f.far || !f.rests) f.frames(f.far && vr.on ? f.gap : dt); boxing(this, dt); ANTICS.gloves(this, dt); for (const f of hazy) if ((this.beat + f.idx) % 5 === 0) f.frames(dt * 5);
     this.cars.update(dt); this.souls.update(dt); for (const g of this.guns) g.fall(dt); WORK.tidy(dt); for (const l of this.loot) if (l.kind === 'soul' || l.free > 0) l.update(dt, this); if (this.chests) this.chests.update();
     this.toys.update(dt); this.tricks.update(dt); this.show.update(dt); if (this.loot.some(l => l.gone)) this.loot = this.loot.filter(l => !l.gone);
     for (const l of this.lines) l.age += dt;

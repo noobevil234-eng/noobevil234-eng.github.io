@@ -23,7 +23,7 @@ const moves = {
   },
   /* base: what it's all measured from. In a car that's the seat, tilt and all. In the lobby it's your spot, facing the board. Anywhere else it's the ground under you, and then "at" says where that is. */
   tell(you, base, at) {
-    const o = new Pack(), back = qinv(base.q), from = v => qrot(back, sub(v, base.p)), head = from(you.head.p); if (!at) { const l = Math.hypot(head[0], head[2]), k = l > .01 && !(you.ride && you.ride.car) ? Math.tanh(l / .5) * .5 / l : 1; head[0] *= k; head[2] *= k; } // you can wander off in the lobby, but nobody sees you leave the stage
+    const o = new Pack(), back = qinv(base.q), from = v => qrot(back, sub(v, base.p)), head = from(you.head.p); if (!at) { const l = hyp(head[0], head[2]), k = l > .01 && !(you.ride && you.ride.car) ? Math.tanh(l / .5) * .5 / l : 1; head[0] *= k; head[2] *= k; } // you can wander off in the lobby, but nobody sees you leave the stage
     const shift = sub(head, from(you.head.p));
     o.put(Math.round(performance.now() / 10) & 1023, 10).put((vr.size - .8) * 62, 5).put(vr.gunHand, 1).put(at ? 1 : 0, 1); if (at) o.put((at[0] + 655) * 100, 17).put((at[1] + 100) * 100, 16).put((at[2] + 655) * 100, 17);
     this.spot(o, [head[0], head[1] - 1.3, head[2]], 1.7); this.turn(o, qmul(back, you.head.q));
