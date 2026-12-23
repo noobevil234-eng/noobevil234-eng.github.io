@@ -9,7 +9,7 @@ const ZONE = { every: 120, sizes: [260, 134, 80, 44, 22, 9], damage: 4 };
 const AGAIN = { times: 2, rings: 3, wait: 1.5 }; // second chances: how many you get, and only until this many rings have landed
 /* size = people in a squad. A round has as many enemy squads as it takes to fill it up. */
 const MODES = { solo: { name: 'Solo', size: 1 }, duo: { name: 'Duo', size: 2 }, squad: { name: 'Squad', size: 4 } };
-const CROWD = 30, squadsFor = (mode, crowd) => Math.max(1, Math.round(crowd / MODES[mode].size) - 1);
+const CROWD = 30;
 /* What somebody is holding, squeezed into nine letters: both guns, and everything clipped onto them. */
 function gunCode(f) {
   const p = new Pack(); for (const g of [f.gun, f.off]) { p.put(g ? GUN_NAMES.indexOf(g.type) + 1 : 0, 5).put(g ? SPOT_PARTS.nose.indexOf(g.nose) + 1 : 0, 4).put(g ? SPOT_PARTS.belly.indexOf(g.belly) + 1 : 0, 4); for (let k = 0; k < STACK; k++) p.put(g && g.tops[k] ? SPOT_PARTS.top.indexOf(g.tops[k]) + 1 : 0, 4); } return p.text;
@@ -30,7 +30,8 @@ const tips = {
   learn(key) { if (this.known(key)) return; this.seen.add(key); try { localStorage.setItem('wobbly-tips', JSON.stringify([...this.seen])); } catch { /* private window */ } }
 };
 class Match {
-  /* { demo: true } for the title screen, or { id, seed, mode, crowd, fill, roster: [[peer, name], ...], me } from the lobby. */
+  /* { demo: true } for the title screen, or { id, seed, mode, crowd, fill, teams: [how many each squad has, bots included], roster: [[peer, name, which squad], ...], me } from the lobby.
+     Real people can be in any squad. Everybody's own squad is number 0 to them, so it's always blue: squad 0 and yours change places. */
   constructor(o) {
     Object.assign(this, { demo: !!o.demo, id: o.id, now: 0, playing: true, peace: o.demo ? .4 : 56, mode: o.mode, hour: 0, party: null, giant: null, blasts: [], prize: 0, noise: null, place: null, placeEnd: 0, lines: [], slugs: [], dots: [], fighters: [], guns: [], loot: [], left: 0, over: null, slack: 0, message: '', messageEnd: 0, warned: false, squads: 0, ring: null, rising: null, oldRings: [], since: -1, routes: 1 });
     this.tricks = new Tricks(this); this.toys = new Toys(this); this.show = new Show(this); this.legends = new Legends(this); this.cars = new Cars(this); this.souls = new Souls(this);
@@ -54,28 +55,31 @@ class Match {
         const f = this.arm(join(new Wobbler([x, floorAt(x, z, 2) + .1, z], Math.random() * TAU, names[k], k % 2)), type, k === 6); f.look = store.random(.5);
       });
     } else {
-      this.ff = o.ff !== 0; const { size } = MODES[o.mode], foes = squadsFor(o.mode, o.crowd || CROWD), beside = [[0, 0], [-3.4, 3.6], [3.4, 3.2], [0, 7]].map(([x, z]) => [x + GLIDE.from[0], z + GLIDE.from[1] + 4]), top = GLIDE.height;
+      this.ff = o.ff !== 0; const { size } = MODES[o.mode], beside = [[0, 0], [-3.4, 3.6], [3.4, 3.2], [0, 7]].map(([x, z]) => [x + GLIDE.from[0], z + GLIDE.from[1] + 4]), top = GLIDE.height;
       const drop = (x, y, z, yaw, name, squad) => { const f = new Wobbler([x, y - .99, z], yaw, name, squad); f.air = true; f.landed = false; f.vel = [0, -6, 0]; f.look = store.random(.35, random); return join(f); };
       const kit = f => { const type = pick(LOTTERY, random), g = GUNS[type], a = random(), b = random(), c = random(), d = random(), e = random(); this.arm(f, type, !g.pair && a < BOTS.twoGuns ? (g.small && d < .5 ? type : pick(LOTTERY.filter(n => GUNS[n].small && !GUNS[n].pair), () => d)) : false); if (b < BOTS.grenades) f.nades.push(NADE_LOTTERY[Math.floor(c * NADE_LOTTERY.length)]); if (e < .6) { const id = PART_LOTTERY[Math.floor(e / .6 * PART_LOTTERY.length)]; if (f.gun.can(id) && !PARTS_LIST[id].heals) f.gun.snap(id); } return f; };
-      const mine = Math.max(0, o.roster.findIndex(r => r[0] === o.me));
-      o.roster.forEach(([peer, name], k) => {
-        const p = beside[k];
+      const mine = Math.max(0, o.roster.findIndex(r => r[0] === o.me)), side = r => r[2] | 0, home = side(o.roster[mine]), num = t => t === home ? 0 : t === 0 ? home : t, sides = Math.max(...o.roster.map(side)) + 1;
+      o.roster.forEach((r, k) => {
+        const [peer, name] = r, p = beside[k % 4];
         if (k === mine) { this.player = join(new Player()); this.player.name = name; this.player.pos = [p[0], top, p[1] - 4]; this.player.peer = peer; }
-        else { const f = drop(p[0], top + 1, p[1] - 4, 0, name, 0); Object.assign(f, { human: true, puppet: true, peer, look: store.read((net.find(peer) || { presence: {} }).presence.k) }); }
+        else { const f = drop(p[0], top + 1, p[1] - 4, 0, name, num(side(r))); Object.assign(f, { human: true, puppet: true, peer, look: store.read((net.find(peer) || { presence: {} }).presence.k) }); }
       });
-      if (o.fill) for (let k = o.roster.length; k < size; k++) kit(drop(beside[k][0], top + 1 - k * .5, beside[k][1] - 4, 0, names.pop(), 0));
-      // Every red squad picks its own place on the map to land.
+      let taken = 0; for (let t = 0; t < sides; t++) { // bots fill up the squads that want them
+        const people = o.roster.filter(r => side(r) === t).length, full = Math.max(people, o.teams ? o.teams[t] | 0 : o.fill ? size : 0); taken += full;
+        for (let k = people; k < full; k++) kit(drop(beside[k % 4][0], top + 1 - k * .5, beside[k % 4][1] - 4, 0, names.pop() || 'Wobbler ' + this.fighters.length, num(t)));
+      }
+      // Every squad of bots picks its own place on the map to land.
       const spots = [...SPOTS]; for (let k = spots.length - 1; k > 0; k--) { const j = Math.floor(random() * (k + 1)); [spots[k], spots[j]] = [spots[j], spots[k]]; }
-      for (let s = 1; s <= foes; s++) { // everyone's on the whale. Each red squad jumps when it passes closest to where they're going
-        const p = spots[(s - 1) % spots.length], a = random() * TAU, far = s > spots.length ? 22 : p.r * .3, spot = [p.x + Math.cos(a) * far, 0, p.z + Math.sin(a) * far], b = random() * TAU, from = [spot[0] + Math.cos(b) * 30, 0, spot[2] + Math.sin(b) * 30];
-        for (let k = 0; k < Math.min(size, (o.crowd || CROWD) - s * size); k++) { const f = kit(drop(from[0] + (k % 2 ? 2 : -2) * (k > 1 ? 1.6 : 1), top - 8 + random() * 14, from[2] + (k > 1 ? 2.5 : -1), -b - Math.PI / 2, names.pop() || 'Wobbler ' + this.fighters.length, s)); f.landing = spot; f.leap = k * .35; }
+      for (let left = (o.crowd || CROWD) - taken, s = 0; left > 0; left -= size, s++) { // everyone's on the whale. Each of them jumps when it passes closest to where they're going
+        const p = spots[s % spots.length], a = random() * TAU, far = s >= spots.length ? 22 : p.r * .3, spot = [p.x + Math.cos(a) * far, 0, p.z + Math.sin(a) * far], b = random() * TAU, from = [spot[0] + Math.cos(b) * 30, 0, spot[2] + Math.sin(b) * 30];
+        for (let k = 0; k < Math.min(size, left); k++) { const f = kit(drop(from[0] + (k % 2 ? 2 : -2) * (k > 1 ? 1.6 : 1), top - 8 + random() * 14, from[2] + (k > 1 ? 2.5 : -1), -b - Math.PI / 2, names.pop() || 'Wobbler ' + this.fighters.length, sides + s)); f.landing = spot; f.leap = k * .35; }
       }
       for (const f of this.fighters) {
         if (f.isPlayer) { f.ride = { whale: true }; f.pos = this.whale.seat(f.idx, 0).p; continue; } let at = 1e9; if (f.landing) { let near = 1e9; for (let t = 1.4; t < WHALE.ends - .6; t += .25) { const w = this.whale.at(t).p, d = hyp(w[0] - f.landing[0], w[2] - f.landing[2]); if (d < near) { near = d; at = t; } } at = Math.max(1.2, at - 1.2) + f.leap; }
         const s = this.whale.seat(f.idx, 0); f.place(s.p, s.yaw); f.air = false; f.landed = false; f.vel = [0, 0, 0]; f.ride = f.human ? null : { whale: true, at }; f.deck = { p: s.p }; f.how = 6; f.dance = .3;
       }
       this.mercy = BOTS.damageToYou * { solo: .95, duo: 1, squad: 1.05 }[o.mode] * .92; // more help the fewer friends you have
-      this.online = o.roster.length > 1; this.hosting = mine === 0; this.epoch = 0; this.host = o.roster[0][0]; this.heard = performance.now(); this.hits = []; this.hitCount = 0; this.sent = 0;
+      this.online = o.roster.length > 1; this.hosting = mine === 0; this.epoch = 0; this.host = o.roster[0][0]; this.heard = performance.now(); this.hits = []; this.hitCount = 0; this.sent = 0; this.byes = 0;
       this.say(vr.on ? 'Press A to jump' : input.touch ? 'Tap the arrow to jump' : 'Press Space to jump', 5);
     }
     if (!this.online) this.hosting = true;
@@ -99,14 +103,13 @@ class Match {
     const g = new Gun(type, f.root); g.take(f); this.guns.push(g); if (second) { const o = new Gun(second === true ? type : second, f.root); o.holder = f; f.off = o; this.guns.push(o); } return f;
   }
   shake(pos, k) { const you = this.player; if (!you || calm) return; const d = len(sub(pos, you.pos)); if (d > 60) return; const e = k / (1 + d / 12); if (vr.on) { if (e > .15) vr.buzz(90, e); } else app.quake = Math.min(1, (app.quake || 0) + e); }
-  /* Who a bot should stay near: the closest person in your squad, or the first of its own squad. */
+  /* Is there a real person in their squad? */
+  crewed(f) { return this.fighters.some(g => g.human && g.squad === f.squad); }
+  /* Who a bot should stay near: the closest real person in its squad, or else the first of the squad. */
   bossOf(f) {
     if (this.demo) return null;
-    if (f.squad === 0) {
-      let best = null, near = 1e9;
-      for (const g of this.fighters) if (g.human && g.alive && g !== f) { const d = len(sub(g.root || g.pos, f.root)); if (d < near) { near = d; best = g; } }
-      if (best) return best;
-    }
+    let best = null, near = 1e9; for (const g of this.fighters) if (g.human && g.squad === f.squad && g.alive && g !== f) { const d = len(sub(g.root || g.pos, f.root)); if (d < near) { near = d; best = g; } }
+    if (best) return best;
     const first = this.fighters.find(g => g.squad === f.squad && g.alive && !g.human); return first === f ? null : first || null;
   }
 
@@ -171,7 +174,7 @@ class Match {
      hits: what it runs into straight away. Anything later is found by fly(), below. show: somebody else's shot, so it only has to look right. */
   bullet(from, dir, spread, gun, shooter, show, hits) {
     const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * spread, d = qrot(qmul(qlook(dir), qeuler(Math.sin(a) * r, Math.cos(a) * r, 0)), [0, 0, 1]), v = gun.wet ? 0 : gun.fast || 0;
-    if (shooter.isPlayer && !gun.wet && gun.nose !== 'silencer') this.noise = { p: from, at: this.now };
+    if (shooter.human && !gun.wet && gun.nose !== 'silencer') this.noise = { p: from, at: this.now };
     const b = { p: from, d, v, left: gun.reach || (v ? 260 : RANGE), bounce: gun.nose === 'rubber' ? 2 : 0, back: 0, turned: null, past: [], gun, shooter, show, pull: hits }; if (this.travel(b, v ? v * clamp(this.step_ || 0, .002, .05) : 1e9, hits) && v) { this.slugs.push(b); if (this.slugs.length > 260) this.slugs.shift(); }
   }
   /* Bullets that are still in the air */
@@ -196,7 +199,7 @@ class Match {
         if (E.heals) for (let k = 0; k < 4; k++) this.dots.push({ p: [...end], v: [(Math.random() - .5) * 1.6, 1 + Math.random() * 1.6, (Math.random() - .5) * 1.6], life: .7, age: 0, size: .1, c: [.4, 1, .5], glow: 1, g: -1 }); else if (!who.isPlayer) for (let k = 0; k < (gun.wet ? 2 : 5); k++) this.puff(end, gun.smelly ? [.6, .9, .3] : gun.wet ? [.6, .85, 1] : gun.cheesy ? [1, .76, .16] : gun.salty ? [1, 1, 1] : who.team, .055, 2.6);
         if (!who.alive) who.shove && who.shove(hit.part, hit.along, mul(d, gun.push * 1.6));
         else if (!show) {
-          const amount = gun.perfect ? 150 : gun.damage * (gun.might || 1) * (this.demo ? .45 : shooter.human ? 1 : who.human ? this.mercy : who.squad === 0 ? BOTS.damageToFriends : BOTS.among) * (hit.part === 0 && !who.isPlayer ? 2 : 1) * (gun.salty && who.health < 60 ? 2 : 1), h = hits.get(who) || { amount: 0, push: [0, 0, 0] };
+          const amount = gun.perfect ? 150 : gun.damage * (gun.might || 1) * (this.demo ? .45 : shooter.human ? 1 : who.human ? this.mercy : this.crewed(who) ? BOTS.damageToFriends : BOTS.among) * (hit.part === 0 && !who.isPlayer ? 2 : 1) * (gun.salty && who.health < 60 ? 2 : 1), h = hits.get(who) || { amount: 0, push: [0, 0, 0] };
           hits.set(who, { amount: h.amount + amount, push: add(h.push, mul(d, gun.push)), part: h.part === 0 ? 0 : hit.part, along: hit.along, at: end, pull: b.pull });
         }
         if (horn && !who.big && b.past.length < 5 && b.left - best > 1) { b.past.push(who); b.left -= best; far -= best; b.p = mad(end, d, .02); if (far <= 0) return true; continue; } return false; // a unicorn doesn't stop for anybody
@@ -260,7 +263,7 @@ class Match {
     f.health = 60; f.gifts = f.gifts.map(g => g === 'phoenix' ? '' : g); f.burned = (f.burned || 0) + 1; f.quiet = 0; const at = f.aimPoint(); sound('bless', f.isPlayer ? null : at, .7, 1.2); for (let k = 0; k < 40; k++) this.puff(at, k % 2 ? [1, .55, .15] : [1, .85, .3], .22, 7);
     if (f.isPlayer) { this.say('The Phoenix saved you!', 3); hurtGlow = 0; } for (const g of this.fighters) if (g !== f && g.alive && g.flop) { const d = sub(g.root || g.pos, at); if (len(d) < 5) g.flop(.7, mul(norm(add(d, [0, 2, 0])), 60)); }
   }
-  /* Is it over? Count the squads that still have somebody standing, or on their way back. */
+  /* Is it over for you? Count the squads that still have somebody standing, or on their way back. Every browser does this for its own squad. */
   count() {
     if (!this.playing) return;
     const standing = new Set(this.fighters.filter(g => g.alive || g.trying).map(g => g.squad));
@@ -273,7 +276,7 @@ class Match {
     if (this.demo) return;
     const chance = this.playing && f.lives < AGAIN.times && this.step < AGAIN.rings; // a second chance?
     if (f.isPlayer) { if (chance) { f.lives++; f.trying = 'soon'; f.courseAt = this.now + AGAIN.wait; } else f.gone = true; this.say(from ? (from === f ? 'You got yourself!' : from.name + ' got you!') : f.last === 'squash' ? 'Squashed by a pillar!' : f.last === 'giant' ? 'Big Wobble got you!' : f.pos[1] < SEA ? 'The sea got you!' : 'You got burned outside the ring!', chance ? AGAIN.wait : 3); return; }
-    if (chance && this.hosting && (f.human || (f.lives < 1 && Math.random() < (f.squad ? BOTS.comeBack : .6)))) { f.lives++; f.trying = f.human ? 'friend' : 'bot'; f.backAt = this.now + (f.human ? 36 : 14 + Math.random() * 5); }
+    if (chance && this.hosting && (f.human || (f.lives < 1 && Math.random() < (this.crewed(f) ? .6 : BOTS.comeBack)))) { f.lives++; f.trying = f.human ? 'friend' : 'bot'; f.backAt = this.now + (f.human ? 36 : 14 + Math.random() * 5); }
     if (from && from.isPlayer && from !== f && !f.squad) this.say('Oops, that was a teammate!', 2);
   }
 
@@ -300,32 +303,35 @@ class Match {
 
   end(place) {
     if (this.over) return;
+    if (this.hosting && this.others()) this.bye = true; // your squad is out, but somebody else is still at it: they'll run the match from here
     this.playing = false; this.message = ''; this.over = { place, at: this.now }; this.party = place === 1 ? 0 : null; if (place === 1) this.show.slowly(1.3, .16); if (this.player.trying) this.player.trying = null;
     if (place === 1) for (let k = 0; k < 160; k++) {
       const p = add(this.player.eye(), qrot(this.player.view(), [(Math.random() - .5) * 5, 2 + Math.random() * 2, 2.5 + Math.random() * 2]));
       this.dots.push({ p, v: [(Math.random() - .5) * 2, Math.random() * 2, (Math.random() - .5) * 2], life: 2 + Math.random() * 2, age: 0, size: .07, c: pick(CONFETTI), g: 1.6 });
     }
   }
+  /* Is there a real person in another squad who's still in it? */
+  others() { return !!this.online && this.fighters.some(f => { const p = f.human && !f.isPlayer && f.squad !== 0 && (f.alive || f.trying) && net.find(f.peer); return p && p.presence.g === this.id && !p.presence.d; }); }
   /* Leaving: take the walls and pillars out of the world again. */
   clear() { this.cars.clear(); for (const w of this.tricks.towers) dropSolid(w.solid); this.tricks.towers = []; grips.reset(); for (const r of [this.ring, this.rising, ...this.oldRings]) if (r) r.remove(); for (const w of this.tricks.walls) w.solids.forEach(dropSolid); this.tricks.walls = []; this.ring = this.rising = null; this.oldRings = []; mendAll(); }
 
   /* ---------------- playing with friends ----------------
-     One browser runs the bots and keeps the score: the squad leader's. Everybody sends where they are, what they hit, and where their car is.
-     If the leader's phone goes quiet for three seconds, the next person in the squad takes over.
+     One browser runs the bots and keeps the score. Everybody sends where they are, what they hit, and where their car is.
+     If that browser goes quiet for three seconds, or its squad is out, the next person who's still playing takes over.
      All of it has to fit in 4096 letters, sixty wobblers included, so most numbers travel packed (net.js). */
   talk() {
-    const t = performance.now(), you = this.player;
+    const t = performance.now(), you = this.player; if (t - (this.awake_ || 0) > 2000) this.woke = t; this.awake_ = t;
     for (const f of this.fighters) {
       if (!f.human || f.isPlayer) continue;
       const p = net.find(f.peer), here = p && p.presence.g === this.id, q = here && p.presence.q;
-      if (here) {
-        this.tricks.hear(p.presence.n); this.toys.hear(p.presence.p); if (this.drops) { this.drops.hear(p.presence.x); this.chests.hear(p.presence.o); } this.cars.hear(p.presence.z); f.kit = readKit(f, p.presence.c); moves.hear(f, p.presence.b); if (this.hosting) this.second(f);
+      if (here) try {
+        this.tricks.hear(p.presence.tr); this.toys.hear(p.presence.p); if (this.drops) { this.drops.hear(p.presence.dr); this.chests.hear(p.presence.o); } this.cars.hear(p.presence.z); f.kit = readKit(f, p.presence.c); moves.hear(f, p.presence.b); if (this.hosting) this.second(f);
         const y = p.presence.y; if (Array.isArray(y) && y[0] !== f.criedAt) { const id = BLESSING_NAMES[y[1] | 0]; if (f.criedAt !== undefined && id && BLESSINGS[id].shout) voice.heard(f, id); f.criedAt = y[0]; } else if (f.criedAt === undefined) f.criedAt = 0;
-      }
+      } catch { /* that made no sense: never mind */ }
       if (q) {
         f.seen = t; if (f.live && f.live.tick === q[0]) continue;
-        const n = i => Number(q[i]) || 0;
-        f.live = { tick: q[0], p: [n(1) / 50, n(2) / 50 + .99, n(3) / 50], yaw: n(4) / 100, pitch: n(5) / 100, gun: String(q[6] || ''), shots: n(7) & 63, how: clamp(n(8) | 0, 0, 8), v: [n(9) / 10, 0, n(10) / 10], car: n(11) | 0, target: -1, age: 0 }; f.look = store.read(p.presence.k); if (f.alive) wearSlung(this, f, String(p.presence.u || '').slice(0, 9));
+        const n = i => tidyNum(q[i]), at = (i, most) => clamp(n(i) / 50, -most, most);
+        f.live = { tick: q[0], p: [at(1, 300), clamp(at(2, 300), -20, 260) + .99, at(3, 300)], yaw: n(4) / 100 % TAU, pitch: clamp(n(5) / 100, -1.6, 1.6), gun: String(q[6] || ''), shots: n(7) & 63, how: clamp(n(8) | 0, 0, 8), v: [clamp(n(9) / 10, -60, 60), 0, clamp(n(10) / 10, -60, 60)], car: n(11) | 0, target: -1, age: 0 }; f.look = store.read(p.presence.k); if (f.alive) try { wearSlung(this, f, String(p.presence.u || '').slice(0, 9)); } catch { /* nothing on their back, then */ }
       } else if (this.hosting && t - (f.seen || (f.seen = t)) > 6000 && f.puppet) { // they left, so a bot takes their place
         f.puppet = false; f.human = false; f.aim = f.twin = null; f.peer = null; f.landed = true; f.air = f.climbs = false; if (f.ride && f.ride.car) f.ride.car.leave(f); if (f.trying) f.trying = 'bot';
       }
@@ -333,20 +339,21 @@ class Match {
     if (this.hosting) {
       for (const f of this.fighters) { // friends' hits
         const p = f.human && !f.isPlayer && net.find(f.peer), list = p && p.presence.g === this.id && Array.isArray(p.presence.h) ? p.presence.h : [];
-        for (const h of list) {
-          if (!Array.isArray(h) || !(h[0] > (f.lastHit || 0))) continue;
-          f.lastHit = h[0]; const who = this.fighters[h[1]], push = [4, 5, 6].map(i => clamp((Number(h[i]) || 0) / 10, -60, 60)), flags = h[7] | 0; if (h[1] === 99) { if (this.giant) this.giant.take(clamp(Number(h[2]) || 0, 0, 160), push, clamp(h[3] | 0, 0, 10), .5, f); continue; }
+        for (const h of list.slice(0, 16)) {
+          if (!Array.isArray(h) || typeof h[0] !== 'number' || !(h[0] > (f.lastHit || 0))) continue;
+          f.lastHit = h[0]; const who = this.fighters[h[1]], push = [4, 5, 6].map(i => tidyNum(h[i], -600, 600) / 10), flags = h[7] | 0; if (h[1] === 99) { if (this.giant) this.giant.take(clamp(Number(h[2]) || 0, 0, 160), push, clamp(h[3] | 0, 0, 10), .5, f); continue; }
           if (h[1] === 100) { heal(f, clamp(Number(h[2]) || 0, 0, 100)); continue; } // juice, or an altar
-          if (flags & 16) { if (who && who.alive && f.alive) heal(who, clamp(Number(h[2]) || 0, 0, 160)); continue; } if (who && who !== f && who.alive && f.alive && (who.squad !== 0 || this.ff)) { if (flags & 4) groove(who, this, 1.6); if (flags & 8 && !who.isPlayer) { who.stink = this.now + 4; who.stinkAt = f.aimPoint(); } if (flags & 2 || len(push) > 58) hurl(who, add(mul(norm(flat(push)), 12.5), [0, 9.5, 0])); else if (len(push) > 30) who.flop(.8, mul(norm(push), 85)); this.hurt(who, clamp(Number(h[2]) || 0, 0, 160), who.aimPoint(), push, clamp(h[3] | 0, 0, 10), f); if (flags & 1) disarm(who, this, push); }
+          if (flags & 16) { if (who && who.alive && f.alive) heal(who, clamp(Number(h[2]) || 0, 0, 160)); continue; } if (who && who !== f && who.alive && f.alive && (who.squad !== f.squad || this.ff)) { if (flags & 4) groove(who, this, 1.6); if (flags & 8 && !who.isPlayer) { who.stink = this.now + 4; who.stinkAt = f.aimPoint(); } if (flags & 2 || len(push) > 58) hurl(who, add(mul(norm(flat(push)), 12.5), [0, 9.5, 0])); else if (len(push) > 30) who.flop(.8, mul(norm(push), 85)); this.hurt(who, clamp(Number(h[2]) || 0, 0, 160), who.aimPoint(), push, clamp(h[3] | 0, 0, 10), f); if (flags & 1) disarm(who, this, push); }
         }
       }
-      for (const p of net.peers) { const w = p.presence.w; if (w && w.i === this.id && w.e > this.epoch) this.hosting = false; }  // someone took over while this phone was asleep
+      for (const p of net.peers) { const w = p.presence.w; if (this.sane(w) && w.e > this.epoch && !w.x) this.hosting = false; }  // someone took over while this phone was asleep
     } else this.listen(t);
     if (t - this.sent < 70) return;
     this.sent = t; const r = (v, k) => Math.round(v * k);
     const look = qrot(you.view(), [0, 0, 1]), yaw = vr.on ? Math.atan2(look[0], look[2]) : you.yaw, pitch = vr.on ? -Math.asin(clamp(look[1], -1, 1)) : you.pitch, car = you.ride && you.ride.car ? you.ride.car.idx << 2 | you.ride.seat : -1;
-    const out = { g: this.id, q: [r(this.now, 100), ...you.pos.map(v => r(v, 50)), r(yaw, 100) % 6283, r(pitch, 100), gunCode(you), you.shots & 63, you.how, r(you.vel[0], 10), r(you.vel[2], 10), car], h: this.hits, c: kitCode(you), n: this.tricks.log, p: this.toys.news, x: this.drops.log, o: this.chests.news, z: this.cars.news(), y: you.cried, u: you.slung ? gunCode({ gun: you.slung, off: null }) : '', w: null };
-    if (this.hosting) out.w = { i: this.id, e: this.epoch, t: r(this.now, 100), o: this.over ? this.over.place : 0, s: this.score(), b: this.bots(), G: this.giant ? this.giant.news : 0 };
+    const out = { g: this.id, q: [r(this.now, 100), ...you.pos.map(v => r(v, 50)), r(yaw, 100) % 6283, r(pitch, 100), gunCode(you), you.shots & 63, you.how, r(you.vel[0], 10), r(you.vel[2], 10), car], h: this.hits, c: kitCode(you), tr: this.tricks.log, p: this.toys.news, dr: this.drops.log, o: this.chests.news, z: this.cars.news(), y: you.cried, d: this.over ? 1 : null, u: you.slung ? gunCode({ gun: you.slung, off: null }) : '', w: null };
+    if (this.hosting) out.w = { i: this.id, e: this.epoch, t: r(this.now, 100), o: this.over ? this.over.place : 0, s: this.score(), b: this.bots(), G: this.giant ? this.giant.news : 0, x: this.bye ? 1 : 0 };
+    if (this.bye && this.hosting && ++this.byes > 3) this.hosting = false; // said it often enough
     net.set(out);
   }
   /* Everybody's health, and what became of them */
@@ -367,14 +374,16 @@ class Match {
   }
   back(f) { const n = f.live; f.place(n ? [n.p[0], n.p[1] - .99, n.p[2]] : [0, GLIDE.height * .62, 0], 0); f.air = true; f.landed = false; if (!f.squad) this.say(f.name + ' is back!', 2); }
 
+  /* Can this be news from whoever runs the match? Not if its clock is way off, unless it's yours that stood still. */
+  sane(w) { return !!w && w.i === this.id && Number.isInteger(w.e) && w.e >= 0 && w.e < this.epoch + 5 && Number.isFinite(w.t) && typeof w.s === 'string' && typeof w.b === 'string' && (!this.lastNews && !this.hosting || performance.now() - (this.woke || 0) < 5000 || Math.abs(w.t / 100 - this.now) < 8); }
   /* Catch up with the browser that runs the match. */
   listen(t) {
     let best = null;
-    for (const p of net.peers) { const w = p.presence.w; if (w && w.i === this.id && (!best || w.e > best.e)) best = w; }
+    let boss = ''; for (const p of net.peers) { const w = p.presence.w; if (this.sane(w) && (!best || w.e > best.e)) { best = w; boss = p.peer; } }
     if (best && best !== this.lastNews) {
       if (!this.lastNews || best.t !== this.lastNews.t) this.heard = t;
-      this.lastNews = best; this.epoch = Number(best.e) || 0;
-      const late = (Number(best.t) || 0) / 100 - this.now; if (Math.abs(late) > 1) this.now += late; else this.now += late * .1;
+      this.lastNews = best; this.epoch = tidyNum(best.e, 0, 1e4);
+      const late = tidyNum(best.t, 0, 4e5) / 100 - this.now; if (Math.abs(late) > 1) this.now += late; else this.now += late * .1;
       for (const u = new Unpack(typeof best.b === 'string' ? best.b : ''); u.left > 80;) {
         const f = this.fighters[u.get(6)], p = [u.get(14) / 32 - 255, u.get(12) / 20 - 10, u.get(14) / 32 - 255], yaw = u.get(6) / 64 * TAU, target = u.get(7), shots = u.get(6), how = Math.min(8, u.get(4)), v = [u.get(7) / 4 - 16, 0, u.get(7) / 4 - 16], flop = u.get(1), armed = u.get(1), car = how === 8 ? u.get(7) : -1, gun = armed ? u.letters(9) : f && f.live ? f.live.gun : undefined; if (!f || f.isPlayer) continue;
         f.puppet = true; if (f.human) { f.human = false; f.aim = null; } f.live = { p, yaw, pitch: -.3, target: target === 127 ? 99 : target - 1, shots, how, v, gun, car, age: 0 }; if (flop && f.stagger < .6 && f.alive) f.flop(.6);
@@ -390,12 +399,14 @@ class Match {
         f.health = hp; if (hp <= 0) this.knockOut(f, from);
       } }
       if (best.G && this.giant) this.giant.hear(best.G);
-      if (best.o) this.end(best.o | 0);
+      if (best.o === 1) { const f = this.fighters.find(f => f.peer === boss); this.end(f && f.squad ? 2 : 1); } // they've won
+      this.count(); if (best.x) this.heard = -1e9;
     }
-    if (t - this.heard > (this.lastNews ? 3000 : 8000) && this.playing) {
-      // Quiet for too long. The first person in the squad who is still sending takes over.
-      const awake = this.fighters.filter(f => f.isPlayer || (f.human && f.live && net.find(f.peer) && Date.now() - net.find(f.peer).updatedAt < 2000));
-      if (awake[0] && awake[0].isPlayer) { this.hosting = true; this.epoch++; for (const f of this.fighters) { if (!f.human && !f.isPlayer) { f.puppet = false; f.landed = !f.air; } if (f.trying && !f.isPlayer && !(f.backAt > this.now)) f.backAt = this.now + (f.human ? 30 : 6); } this.count(); }
+    if (t - this.heard > (this.lastNews && this.now > 12 ? 3000 : 8000) && this.playing) { // (everybody's busy in the first few seconds)
+      // Quiet for too long, or they're out. The first person who is still playing takes over.
+      const awake = this.fighters.filter(f => { if (f.isPlayer) return true; const p = f.human && f.live && net.find(f.peer); return p && p.presence.g === this.id && !p.presence.d && Date.now() - p.updatedAt < 2000; });
+      if (awake[0] && awake[0].isPlayer) { this.hosting = true; this.epoch++; for (const f of this.fighters) { if (!f.human && !f.isPlayer) { f.puppet = false; f.landed = !f.air; } if (f.trying && !f.isPlayer && !(f.backAt > this.now)) f.backAt = this.now + (f.human ? 30 : 6); const p = f.human && !f.isPlayer && net.find(f.peer), h = p && p.presence.h; if (Array.isArray(h)) for (const x of h) if (Array.isArray(x) && x[0] > (f.lastHit || 0)) f.lastHit = x[0]; } // the hits they've sent so far were counted by somebody else already
+         this.count(); }
     }
   }
 }

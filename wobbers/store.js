@@ -63,7 +63,7 @@ const store = {
   label(kind, id) { const item = itemOf(kind, id); return this.wear[kind] === id ? 'Wearing it' : this.has(kind, id) ? 'Wear it' : this.coins >= item.price ? `Buy for ${item.price}` : `${item.price - this.coins} more coins`; },
 
   /* ---------------- the page ---------------- */
-  open() { this.picked = { kind: this.tab, id: this.wear[this.tab] }; show('store'); this.draw(); },
+  open() { this.picked = { kind: this.tab, id: this.wear[this.tab] }; if (party.ready) { party.ready = false; party.stop(); party.publish(); } show('store'); this.draw(); },
   tryOn() { const look = this.wearing(); if (this.picked) look[this.picked.kind] = this.picked.id; return look; },
   pick(kind, id) { this.tab = kind; this.picked = { kind, id }; sound('click', null, 1.2, .4); this.draw(); },
   /* Small pictures of each thing, drawn by the game itself the first time you open the store */

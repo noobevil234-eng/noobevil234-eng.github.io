@@ -5,7 +5,7 @@ const LOBBY_NAMES = ['Noodle', 'Biscuit', 'Jelly'];
 
 const lobby = {
   cast: new Map(), outfits: {}, now: 0, tended: 0, cards: [],
-  open() { this.cast.clear(); party.ready = false; show('lobby'); party.publish(); this.refresh(); put('coins', 'text', String(store.coins)); if (vr.on) vr.settle(); },
+  open() { this.cast.clear(); party.stop(); if (party.crowd) party.crowd.leave(); party.ready = false; show('lobby'); party.publish(); this.refresh(); put('coins', 'text', String(store.coins)); if (vr.on) vr.settle(); },
   back() { store.picked = null; show('lobby'); this.refresh(); },
   /* Who stands where: people first, then bots, then empty spots. */
   spots() {
@@ -49,12 +49,12 @@ const lobby = {
   refresh() {
     if (app.mode === 'title') { this.ask(); return; }
     if (app.mode !== 'lobby' && app.mode !== 'count') { $('ask').hidden = true; return; }
-    const { mode, fill } = party.settings(), lead = party.leading, people = party.people(), size = MODES[mode].size;
+    const { mode, fill, mix } = party.settings(), lead = party.leading, people = party.people(), size = MODES[mode].size;
     for (const b of document.querySelectorAll('#modes button')) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = !lead || MODES[b.dataset.mode].size < people.length; }
-    $('fill').setAttribute('aria-checked', String(fill)); $('fill').disabled = !lead; $('fill').hidden = size === 1;
-    put('ready', 'text', party.ready ? 'Not ready' : 'Ready'); $('ready').classList.toggle('off', party.ready);
+    $('fill').setAttribute('aria-checked', String(fill)); $('fill').disabled = !lead; $('fill').hidden = size === 1; $('mix').setAttribute('aria-checked', String(mix)); $('mix').disabled = !lead; $('mix').hidden = !net.room;
+    put('ready', 'text', party.seek ? 'Cancel' : party.ready ? 'Not ready' : 'Ready'); $('ready').classList.toggle('off', party.ready);
     const late = people.filter(p => !p.ready && !p.you), busy = people.filter(p => p.playing);
-    put('status', 'text', app.mode === 'count' ? 'Here we go!' : busy.length ? `${busy[0].name} is still in a match` : party.ready && late.length ? `Waiting for ${late.map(p => p.name).join(' and ')}` : people.length > 1 && !party.ready ? 'The round starts when everyone is ready' : size === 1 ? `You against ${CROWD - 1} others` : fill ? (size === 2 ? 'Tap your teammate to bring a friend' : 'Tap a teammate to bring a friend') : 'Tap + to bring a friend');
+    put('status', 'text', app.mode === 'count' ? 'Here we go!' : party.seek ? party.news() : busy.length ? `${busy[0].name} is still in a match` : party.ready && late.length ? `Waiting for ${late.map(p => p.name).join(' and ')}` : people.length > 1 && !party.ready ? 'The round starts when everyone is ready' : size === 1 ? `You against ${CROWD - 1} others` : fill ? (size === 2 ? 'Tap your teammate to bring a friend' : 'Tap a teammate to bring a friend') : 'Tap + to bring a friend');
     $('leave').hidden = lead && people.length < 2; put('leave', 'text', lead ? 'Leave squad' : `Leave ${net.nameOf(party.leader() || { presence: {} })}'s squad`);
     if (!$('team').hidden) this.list();
     this.ask();
@@ -93,6 +93,7 @@ const lobby = {
   bind() {
     for (const b of document.querySelectorAll('#modes button')) b.addEventListener('click', () => { if (!party.leading) return; party.mode = b.dataset.mode; party.ready = false; party.publish(); this.refresh(); });
     $('fill').addEventListener('click', () => { if (!party.leading) return; party.fill = !party.fill; party.publish(); this.refresh(); });
+    $('mix').addEventListener('click', () => { if (!party.leading) return; party.mix = !party.mix; try { localStorage.setItem('wobbers-mix', party.mix ? '1' : '0'); } catch { /* private window */ } if (!party.mix) party.stop(); party.publish(); this.refresh(); }); try { party.mix = localStorage.getItem('wobbers-mix') !== '0'; } catch { /* private window */ }
     $('ready').addEventListener('click', () => { startAudio(); if (app.mode !== 'lobby') return; party.ready = !party.ready; sound('click', null, 1, .6); party.publish(); this.refresh(); party.start(); });
     $('leave').addEventListener('click', () => { if (party.leading) party.close(); else party.leave(); this.refresh(); });
     for (let k = 0; k < 4; k++) $('tag' + k).addEventListener('click', () => { const s = this.cards[k]; if (!s) return; if (s.kind === 'human') return; this.team(true); });

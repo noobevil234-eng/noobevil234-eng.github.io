@@ -238,7 +238,7 @@ class Tricks {
     id = id || (owner.idx + 1) * 1000 + ++this.count % 1000; this.flying.push({ type, pos: [...pos], vel: [...vel], owner, id, age: 0, down: 0, spin: Math.random() * 360 }); if (type === 'back') { this.flying.pop(); this.back(owner); } else if (type !== 'rocket' && type !== 'glitter' && type !== 'strike') sound('ping', pos, .9 + Math.random() * .2, .6);
     if (!told) { this.log.push([id, NADE_NAMES.indexOf(type), owner.idx, ...pos.map(v => Math.round(v * 20)), ...vel.map(v => Math.round(v * 20))]); if (this.log.length > 4) this.log.shift(); }
   }
-  hear(list) { for (const n of Array.isArray(list) ? list : []) { if (!Array.isArray(n) || this.heard && this.heard.has(n[0])) continue; (this.heard = this.heard || new Set()).add(n[0]); const who = this.m.fighters[n[2]]; if (who && NADE_NAMES[n[1]]) this.toss(NADE_NAMES[n[1]], [n[3] / 20, n[4] / 20, n[5] / 20], [n[6] / 20, n[7] / 20, n[8] / 20], who, n[0], true); } }
+  hear(list) { for (const n of Array.isArray(list) ? list.slice(0, 6) : []) { if (!Array.isArray(n) || typeof n[0] !== 'number' || this.heard && this.heard.has(n[0])) continue; (this.heard = this.heard || new Set()).add(n[0]); const who = this.m.fighters[n[2]], at = k => tidyNum(n[k], -5200, 5200) / 20, go = k => tidyNum(n[k], -900, 900) / 20; if (who && NADE_NAMES[n[1]]) this.toss(NADE_NAMES[n[1]], [at(3), at(4), at(5)], [go(6), go(7), go(8)], who, n[0], true); } }
 
   update(dt) {
     const m = this.m, now = m.now;
@@ -332,7 +332,7 @@ class Tricks {
   }
   scene(out) {
     const M = meshes.items, put_ = (mesh, p, q, extra) => out.solids.push({ mesh, m: m4(p, q), ...extra });
-    for (const n of this.flying) { if (n.type === 'rocket') { put_(M.rocket, n.pos, qmul(qlook(n.vel), qeuler(0, 0, n.spin * .5))); out.lights.push({ p: n.pos, r: 9, c: [2.6, 1.4, .5] }); } else put_(M[n.type], n.pos, qeuler(n.spin, n.spin * .6, 0)); }
+    for (const n of this.flying) { if (n.type === 'rocket') { put_(M.rocket, n.pos, qmul(qlook(n.vel), qeuler(0, 0, n.spin * .5))); out.lights.push({ p: n.pos, r: 9, c: [2.6, 1.4, .5] }); } else if (M[n.type]) put_(M[n.type], n.pos, qeuler(n.spin, n.spin * .6, 0)); }
     for (const w of this.walls) for (const s of w.slabs) { const k = sat((w.age - s.late) * 6), e = k < 1 ? k * (2 - k) * 1.06 : 1, sink = w.age > 18 ? (w.age - 18) / .6 : 0; put_(M.slab, [s.p[0], s.p[1] - 3.2 * (1 - e + sink), s.p[2]], qaxis([0, 1, 0], s.yaw)); }
     for (const w of this.towers) put_(M.towerUp, [w.p[0], w.top - TOWER.h, w.p[2]], [0, 0, 0, 1]);
     const t = app.time, ring = (p, r, c, a, w = .12) => { for (let k = 0; k < 28; k++) { const u = k / 28 * TAU, v = (k + 1) / 28 * TAU; out.lines.push({ a: add(p, [Math.cos(u) * r, 0, Math.sin(u) * r]), b: add(p, [Math.cos(v) * r, 0, Math.sin(v) * r]), c, a0: a, a1: a, w, tube: true }); } };

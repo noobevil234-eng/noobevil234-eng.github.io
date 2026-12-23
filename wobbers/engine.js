@@ -444,6 +444,7 @@ class Renderer {
   }
   /* scene: { solids:[{mesh,m,tint,flash,noShadow}], skins:[{mesh,bones,team,flash,shade}], still: the island, all in one piece, sea, zone:{c,r}, dots:[], lines:[], panels:[], lights:[{p,r,c}], push:[{p,r}], day, focus, shadowRadius } */
   shadows(scene, time) {
+    if (scene.solids.some(o => !o.mesh)) scene.solids = scene.solids.filter(o => o.mesh); // one thing without a shape shouldn't cost you the whole picture
     if (!scene.plain) { this.garden(scene, scene.head || (scene.cam ? scene.cam.p : scene.focus)); this.tend(this.vr ? 1.3 : 3); } const gl = this.gl, R = scene.shadowRadius || 30, day = scene.day || this.day, { c, lx, ly, svp, sh } = this.fromSun(day.sun, scene.focus, R, 110); this.sh = sh;
     const start = fb => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, this.shadowSize, this.shadowSize); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.activeTexture(gl.TEXTURE0 + SLOT.uNoise); gl.bindTexture(gl.TEXTURE_2D, this.noiseTex); gl.activeTexture(gl.TEXTURE0); };
     start(this.near.fb); gl.clear(gl.DEPTH_BUFFER_BIT);

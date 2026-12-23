@@ -365,7 +365,7 @@ const vr = {
 
   act(id) {
     const [what, a, b] = id.split(':'); sound('click', null, 1, .6);
-    if (what === 'ready') $('ready').click(); if (what === 'mode' && party.leading) document.querySelector(`#modes [data-mode=${a}]`).click(); if (what === 'fill') $('fill').click(); if (what === 'join') $('join').click(); if (what === 'nope') $('nope').click(); if (what === 'leave') $('leave').click(); if (what === 'exit') this.session.end(); if (what === 'meta') account.login(); if (what === 'shader') looks.next();
+    if (what === 'ready') $('ready').click(); if (what === 'mode' && party.leading) document.querySelector(`#modes [data-mode=${a}]`).click(); if (what === 'fill') $('fill').click(); if (what === 'mix') $('mix').click(); if (what === 'join') $('join').click(); if (what === 'nope') $('nope').click(); if (what === 'leave') $('leave').click(); if (what === 'exit') this.session.end(); if (what === 'meta') account.login(); if (what === 'shader') looks.next();
     if (what === 'radio') this.page = 'radio'; if (what === 'dial') radio.pressed(a, b);
     if (what === 'shop') { store.open(); this.page = 'store'; } if (what === 'back') { if (app.mode === 'store') lobby.back(); this.page = 'squad'; } if (what === 'online') this.page = 'online'; if (what === 'room') rooms.press(a); if (what === 'tab') store.pick(a, store.wear[a]); if (what === 'item') store.pick(a, b || ''); if (what === 'buy') { const { kind, id } = store.picked; store.buyOrWear(kind, id); store.draw(); }
   },
@@ -385,12 +385,12 @@ const vr = {
       }
       b.text('Wobbers VR', 44, 80, 66, '#fff', 'left', FAT); b.button('radio', 668, 40, 186, 72, 'Radio', { size: 36, on: radio.on }); purse(870);
       ['solo', 'duo', 'squad'].forEach((m, i) => b.button('mode:' + m, 40 + i * 344, 134, 332, 88, MODES[m].name, { on: set.mode === m, off: !party.leading && set.mode !== m }));
-      const online = typeof rooms !== 'undefined'; if (online) b.button('online', 556, 238, 504, 80, rooms.inside ? 'Room ' + rooms.pretty() : 'Play online', { size: 38, fill: '#1c9a5b' }); b.button('fill', 40, 238, online ? 504 : 1020, 80, `Bots: ${set.fill ? 'on' : 'off'}`, { size: 34, on: set.fill, off: !party.leading || size === 1 });
+      const online = typeof rooms !== 'undefined', row = [['fill', `Bots: ${set.fill ? 'on' : 'off'}`, { on: set.fill, off: !party.leading || size === 1 }], ...(net.room ? [['mix', `Other squads: ${set.mix ? 'on' : 'off'}`, { on: set.mix, off: !party.leading }]] : []), ...(online ? [['online', rooms.inside ? 'Room ' + rooms.pretty() : 'Play online', { fill: '#1c9a5b' }]] : [])], wide = (1032 / row.length) - 12; row.forEach(([id, t, o], i) => b.button(id, 40 + i * (wide + 12), 238, wide, 80, t, { size: 34, ...o }));
       for (let k = 0; k < size; k++) { const p = people[k], x = 40 + k * 258; b.plate(x, 334, 246, 92, 24, p ? '#1f5eea' : '#24305a'); b.text(p ? (p.you ? 'You' : p.name) : set.fill ? 'Bot' : 'Empty', x + 123, p ? 366 : 380, 34, '#fff', 'center', TEXT, 700, 220); if (p) b.text(p.ready ? 'Ready' : 'Not ready', x + 123, 402, 24, p.ready ? '#ffd42e' : '#c9d6f7', 'center'); }
       if (asker) { b.text(`${net.nameOf(asker)} wants you in their squad`, 44, 480, 34, '#ffd42e', 'left', TEXT, 700, 600); b.button('join', 728, 444, 160, 72, 'Join', { size: 34, on: true }); b.button('nope', 900, 444, 160, 72, 'Not now', { size: 30 }); }
-      else { b.text(party.ready && late.startsWith('Waiting') ? late : 'Point and pull the trigger. Grip picks up guns.', 44, 480, 30, '#c9d6f7', 'left', TEXT, 500, 650); b.button('shader', 712, 444, 348, 72, looks.said || 'Shaders: ' + LOOKS[looks.key].name, { size: 32, off: looks.busy }); }
+      else { b.text(party.ready && (party.seek || late.startsWith('Waiting')) ? late : 'Point and pull the trigger. Grip picks up guns.', 44, 480, 30, '#c9d6f7', 'left', TEXT, 500, 650); b.button('shader', 712, 444, 348, 72, looks.said || 'Shaders: ' + LOOKS[looks.key].name, { size: 32, off: looks.busy }); }
       const meta = typeof account !== 'undefined' && account.on; b.button('shop', 40, 534, meta ? 375 : 762, 100, 'Store', { size: 50, font: FAT, fill: '#6a35c9' }); if (meta) b.button('meta', 427, 534, 375, 100, account.label(), { size: 36, off: account.busy }); if (people.length > 1 || !party.leading) b.button('leave', 814, 534, 246, 100, 'Leave squad', { size: 34 }); else b.button('exit', 814, 534, 246, 100, 'Leave VR', { size: 34 });
-      b.button('ready', 40, 650, 1020, 114, party.ready ? 'Not ready' : 'Ready', { size: 66, font: FAT, fill: party.ready ? '#fff' : '#ffd42e', ink: '#141c3a' });
+      b.button('ready', 40, 650, 1020, 114, party.seek ? 'Cancel' : party.ready ? 'Not ready' : 'Ready', { size: 66, font: FAT, fill: party.ready ? '#fff' : '#ffd42e', ink: '#141c3a' });
     });
   },
 

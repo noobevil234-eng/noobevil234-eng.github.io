@@ -2,10 +2,12 @@
 <style>body{margin:0;background:#141c3a;color:#fff;font:18px/1.6 system-ui,sans-serif}main{max-width:520px;margin:0 auto;padding:32px 20px}li{padding:6px 0}a{color:#ffd42e}</style><main><h1>Connection check</h1><p>This checks whether online play can work on this internet connection.</p><ul id="list"></ul><p id="end" role="status">Checking…</p><p><a href="./">Back to the game</a></p></main>
 <script>
 'use strict';
-const PROTO = 19;
-/* Playing online, for the website and the Quest app. Somebody makes a room and gets a 6-digit code; friends type it in or open the link.
-   Up to four people, all on the blue team, against the reds. Browsers find each other through two small message services (PeerJS's, and the
-   game's own database), then talk directly to each other. If whoever runs the match leaves, match.js hands it to the next person. */
+const PROTO = 20;
+/* Playing online, for the website and the Quest app. There are two rooms:
+   rooms: your squad. Somebody makes one and gets a 6-digit code; friends type it in or open the link. Up to four people, all in blue.
+   crowd: everybody who's about to play. A squad that's ready goes looking for other squads there (party in net.js), and up to twelve people end up in one match.
+   Browsers find each other through two small message services (PeerJS's, and the game's own database), then talk directly to each other.
+   If whoever runs the match leaves, match.js hands it to the next person. */
 const ONLINE = {
   size: 4, pre: 'wobv' + PROTO + '-', signals: 'wss://0.peerjs.com/peerjs', backup: 'wss://tvgebeumarjnwjvuffva.supabase.co/realtime/v1/websocket?apikey=sb_publishable_iRu43g7bCeuxvzPI2ac6eQ_ftaGT4PS&vsn=1.0.0', link: 'https://noobevil234-eng.github.io/wobbers/?room=',
   ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }]
@@ -15,18 +17,22 @@ const someLetters = n => [...crypto.getRandomValues(new Uint8Array(n))].map(v =>
 
 /* ---------------- passing notes, just until two browsers are connected ---------------- */
 class Post {
-  constructor(id, room, on) { this.id = id; this.on = on; this.wires = []; this.shut = false; if (ONLINE.signals) this.open(() => this.peerjs()); if (ONLINE.backup) this.open(() => this.database(room)); }
+  /* near: another address whose notes this one also gets to read (only through the database) */
+  constructor(id, room, on, near = '') { this.id = id; this.near = near; this.on = on; this.wires = []; this.shut = false; if (ONLINE.signals) this.open(() => this.peerjs()); if (ONLINE.backup) this.open(() => this.database(room)); }
   get up() { return this.wires.some(w => w.up); }
   open(make) { if (this.shut) return; let w; try { w = make(); } catch { return; } this.wires.push(w); w.ws.onclose = () => { clearInterval(w.beat); this.wires = this.wires.filter(x => x !== w); if (!this.shut) setTimeout(() => this.open(make), w.taken ? 6000 : 3000); }; w.ws.onerror = () => {}; }
   peerjs() {
     const w = { up: false, ws: new WebSocket(`${ONLINE.signals}?key=peerjs&id=${this.id}&token=${someLetters(10)}&version=1.5.5`) }, say = m => { if (w.ws.readyState === 1) w.ws.send(JSON.stringify(m)); };
-    w.ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === 'OPEN') { w.up = true; this.on.up(); } else if (m.type === 'ID-TAKEN') { w.taken = true; this.on.taken(); w.ws.close(); } else if (m.type === 'OFFER' && m.payload) this.on.note(m.payload); };
+    w.ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (this.shut) return; if (m.type === 'OPEN') { w.up = true; this.on.up(true); } else if (m.type === 'ID-TAKEN') { w.taken = true; this.on.taken(); w.ws.close(); } else if (m.type === 'OFFER' && m.payload) this.on.note(m.payload); };
     w.send = (to, note) => say({ type: 'OFFER', dst: to, payload: note }); w.beat = setInterval(() => say({ type: 'HEARTBEAT' }), 5000); return w;
   }
   database(room) {
     const topic = 'realtime:' + ONLINE.pre + room, w = { up: false, ws: new WebSocket(ONLINE.backup) }; let ref = 1; const say = (t, event, payload) => { if (w.ws.readyState === 1) w.ws.send(JSON.stringify({ topic: t, event, payload, ref: String(ref++), join_ref: '1' })); };
     w.ws.onopen = () => say(topic, 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, postgres_changes: [], private: false } });
-    w.ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.topic !== topic) return; if (m.event === 'phx_reply' && !w.up && m.payload && m.payload.status === 'ok') { w.up = true; this.on.up(); } else if (m.event === 'broadcast' && m.payload && m.payload.event === 'note' && m.payload.payload && m.payload.payload.to === this.id) this.on.note(m.payload.payload); };
+    w.ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch { return; } if (this.shut || m.topic !== topic) return; if (m.event === 'phx_reply' && !w.up && m.payload && m.payload.status === 'ok') { w.up = true; this.on.up(false); return; }
+      const note = m.event === 'broadcast' && m.payload && m.payload.event === 'note' && m.payload.payload; if (!note) return; if (note.to === this.id) this.on.note(note); else if (this.near && note.to === this.near && this.on.near) this.on.near(note);
+    };
     w.send = (to, note) => say(topic, 'broadcast', { type: 'broadcast', event: 'note', payload: note }); w.beat = setInterval(() => say('phoenix', 'heartbeat', {}), 25000); return w;
   }
   send(to, note) { note = { ...note, to, from: this.id, note: someLetters(12) }; for (const w of this.wires) if (w.up) w.send(to, note); }
