@@ -203,7 +203,7 @@ const setFrame = (x, z, yaw = 0, y) => { base = { p: [x, y === undefined ? heigh
 const at = (x, y, z) => add(base.p, qrot(base.q, [x, y, z]));
 const piece = (kind, p, s, col, o = {}) => { const e = o.e || [0, o.yaw || 0, 0], q = { kind, col, p: at(...p), e: [e[0], (e[1] + base.yaw) % 360, e[2]], s, solid: o.solid !== false, group }; (panel ? panel.parts : pieces).push(q); return q; };
 /* Everything placed inside "make" is only how it looks from far away (it still stops you). Up close there's a better one. */
-const careful = (kind, x, z, o, make) => { const from = pieces.length; scenery.push({ kind, p: at(x, 0, z), q: base.q, k: 1, ...o }); make(); for (let k = from; k < pieces.length; k++) pieces[k].plain = kind === 'container' ? 'c' : 'f'; };
+const careful = (kind, x, z, o, make) => { const from = pieces.length; scenery.push({ kind, p: at(x, 0, z), q: base.q, k: 1, ...o }); make(); const mine = pieces.slice(from), size = q => Math.max(...q.s), most = Math.max(...mine.map(size)); for (const q of mine) { q.plain = kind === 'container' ? 'c' : 'f'; if (GROWS.has(kind) && size(q) > most * .3) q.big = 99; } }, GROWS = new Set(['tree', 'pine', 'palm', 'cactus', 'slide']); // a tree is never drawn without its leaves
 /* y is the bottom of the shape */
 const box = (x, y, z, w, h, d, col, o) => piece('box', [x, y + h / 2, z], [w, h, d], col, o);
 const cyl = (x, y, z, r, h, col, o) => piece('cyl', [x, y + h / 2, z], [r * 2, h, r * 2], col, o);

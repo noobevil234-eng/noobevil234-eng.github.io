@@ -455,7 +455,7 @@ class Renderer {
     for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.bones); gl.uniform3fv(u.uTeam, o.team); gl.uniform3fv(u.uEdge, o.edge || EDGE.get(o.team) || o.team); gl.uniform1f(u.uFlash, o.flash || 0); this.go(o.mesh); }
     if (this.progs.hull && !this.inked && !scene.simple && this.kind.n !== 4) { u = this.use('hull'); gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uEye, eye); gl.cullFace(gl.FRONT); for (const o of scene.skins) { gl.uniformMatrix4fv(u.uB, false, o.bones); this.go(o.mesh); } gl.cullFace(gl.BACK); }
     u = this.use('solid'); common(u);
-    const made = []; for (const o of scene.solids) { if (o.mesh.fine) { made.push(o); continue; } if (o.mesh.c && !seen(o.mesh, o.m)) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); gl.uniform1f(u.uStill, o.m || !o.mesh.c ? 0 : 1); if (o.near && o.d < this.gardenD * (o.hard ? .75 : 1)) this.go(o.near); else this.go(o.mesh, this.part(o.mesh, eye, px)); }
+    const made = []; for (const o of scene.solids) { if (o.mesh.fine) { made.push(o); continue; } if (o.mesh.c && !seen(o.mesh, o.m)) continue; gl.uniformMatrix4fv(u.uM, false, o.m || this.IDENT); gl.uniform3fv(u.uTint, o.tint || [1, 1, 1]); gl.uniform1f(u.uFlash, o.flash || 0); gl.uniform1f(u.uStill, o.m || !o.mesh.c ? 0 : 1); if (o.near && o.d < this.gardenD * (o.hard ? .75 : 1)) this.go(o.near); else this.go(o.mesh, scene.plain ? o.mesh.n : this.part(o.mesh, eye, px)); }
     if (made.length) this.crafted(made, common, seen, eye, px);
     if (scene.sea && full && this.maps && !scene.simple && this.level > 0) this.grass(scene, common, scene.head || eye, Z);
     if (scene.sea) { u = this.use('sea'); common(u); gl.uniform1f(u.uSpan, this.shoreSpan || 1); const S = this.post, glass = !scene.simple && S && S.shown && W === S.W; gl.uniform3f(u.uGlass, 1 / W, 1 / H, glass ? 1 : 0); if (glass) { gl.activeTexture(gl.TEXTURE0 + SLOT.uMirror); gl.bindTexture(gl.TEXTURE_2D, S.glass.tex); }
@@ -495,7 +495,7 @@ class Renderer {
   }
   go(mesh, n = mesh.n) { if (!n) return; const gl = this.gl; gl.bindVertexArray(mesh.vao); gl.drawElements(gl.TRIANGLES, n, mesh.kind || gl.UNSIGNED_INT, 0); }
   /* How much of a block of the island is worth drawing from here: leaves out pieces that would be smaller than a few dots. px: how many dots a metre is, a metre away */
-  part(m, eye, px, dots = this.vr ? 9 : 7) { if (!m.parts) return m.n; const least = Math.max(0, Math.hypot(m.c[0] - eye[0], m.c[1] - eye[1], m.c[2] - eye[2]) - m.r) * dots / px; let n = m.n; for (let k = PART_SIZES.length - 1; k >= 0 && PART_SIZES[k] <= least; k--) n = m.parts[k]; return n; }
+  part(m, eye, px, dots = this.vr ? 9 : 4.5) { if (!m.parts) return m.n; const least = Math.max(0, Math.hypot(m.c[0] - eye[0], m.c[1] - eye[1], m.c[2] - eye[2]) - m.r) * dots / px; let n = m.n; for (let k = PART_SIZES.length - 1; k >= 0 && PART_SIZES[k] <= least; k--) n = m.parts[k]; return n; }
 
   /* Tracer lines: thin strips that turn to face you and never get thinner than a pixel and a half. A "tube" is a beam of light: as wide at the end, with soft edges. */
   ribbons(lines, eye, vp, px) {
