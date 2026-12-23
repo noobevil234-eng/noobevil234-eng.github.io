@@ -109,7 +109,7 @@ const radio = {
   note(text) { put('dialNote', 'text', text || ''); $('dialNote').hidden = !text; },
   open(on) { $('dial').hidden = !on; if (on) { this.note(''); this.draw(); $('dialClose').focus({ preventScroll: true }); } },
   draw() {
-    const box = $('dialSongs'); $('dialOn').setAttribute('aria-checked', String(this.on)); $('dialOn').disabled = !this.songs.some(s => this.fits(s)); $('dialNone').hidden = !!this.songs.length; $('dialForm').hidden = !this.online; $('dialVR').hidden = !(this.online && vr.can);
+    const box = $('dialSongs'); $('dialOn').setAttribute('aria-checked', String(this.on)); $('dialOn').disabled = !this.songs.some(s => this.fits(s)); $('dialNone').hidden = !!this.songs.length; $('dialForm').hidden = !this.online; $('dialVR').hidden = this.online && !vr.can; $('dialVR').textContent = this.online ? 'In your headset the radio plays MP3s only.' : 'YouTube links work in the full game, but not in this preview.';
     box.replaceChildren(...this.songs.map((s, k) => {
       const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), by = document.createElement('small'), x = document.createElement('button'); b.type = x.type = 'button'; b.className = 'song'; x.className = 'songX'; b.setAttribute('aria-pressed', String(this.on && k === this.at)); n.textContent = s.name; by.textContent = s.bad ? "Won't play" : [s.by, s.kind === 'tube' ? 'YouTube' : ''].filter(Boolean).join(', ') || 'MP3'; b.append(n, by); x.textContent = 'Remove'; x.setAttribute('aria-label', 'Remove ' + s.name);
       b.addEventListener('click', () => { startAudio(); this.play(k); }); x.addEventListener('click', () => this.remove(k)); li.append(b, x); return li;

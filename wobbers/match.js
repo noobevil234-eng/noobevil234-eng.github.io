@@ -135,7 +135,7 @@ class Match {
     // Bodies run at a steady 120 steps a second whatever the screen does.
     this.slack = Math.min(this.slack + dt, .06);
     const bodies = this.fighters.filter(f => !f.isPlayer && f.deadFor < 12), eye = you && (you.alive || !app.watch ? you.pos : app.watch.root), full = bodies.length > 20 ? 34 : 60, none = bodies.length > 20 ? 78 : 130; this.beat = (this.beat || 0) + 1;
-    for (const f of bodies) { const d = eye ? Math.hypot(f.root[0] - eye[0], f.root[2] - eye[2]) : 0; f.far = f.alive && d > full; const was = f.cheap; f.cheap = f.alive && d > none + (was ? -6 : 0) && f.stagger < .9 && !f.deck && !f.ride; if (was && !f.cheap) f.wake_(); } // far away: half the steps is plenty. Very far: hardly any
+    for (const f of bodies) { const d = eye ? Math.hypot(f.root[0] - eye[0], f.root[2] - eye[2]) : 0; f.far = f.alive && d > full; const was = f.cheap; f.cheap = f.alive && d > none + (was ? -6 : 0) && f.stagger < .9 && !f.deck && !f.ride && !f.twin; if (was && !f.cheap) f.wake_(); } // far away: half the steps is plenty. Very far: hardly any
     if (you && !vr.on && (you.third || you.trying) && you.double) bodies.push(you.double);
     const near = bodies.filter(f => !f.cheap), hazy = bodies.filter(f => f.cheap); while (this.slack >= 1 / 120) { this.slack -= 1 / 120; this.odd = !this.odd; for (const f of near) if (!f.far) f.step(1 / 120); else if (this.odd) f.step(1 / 60); }
     for (const f of hazy) f.drift(dt); for (const f of near) f.frames(dt); boxing(this, dt); ANTICS.gloves(this, dt); for (const f of hazy) if ((this.beat + f.idx) % 5 === 0) f.frames(dt * 5);
@@ -317,15 +317,15 @@ class Match {
       if (!f.human || f.isPlayer) continue;
       const p = net.find(f.peer), here = p && p.presence.g === this.id, q = here && p.presence.q;
       if (here) {
-        this.tricks.hear(p.presence.n); this.toys.hear(p.presence.p); if (this.drops) { this.drops.hear(p.presence.x); this.chests.hear(p.presence.o); } this.cars.hear(p.presence.z); f.kit = readKit(f, p.presence.c); if (this.hosting) this.second(f);
+        this.tricks.hear(p.presence.n); this.toys.hear(p.presence.p); if (this.drops) { this.drops.hear(p.presence.x); this.chests.hear(p.presence.o); } this.cars.hear(p.presence.z); f.kit = readKit(f, p.presence.c); moves.hear(f, p.presence.b); if (this.hosting) this.second(f);
         const y = p.presence.y; if (Array.isArray(y) && y[0] !== f.criedAt) { const id = BLESSING_NAMES[y[1] | 0]; if (f.criedAt !== undefined && id && BLESSINGS[id].shout) voice.heard(f, id); f.criedAt = y[0]; } else if (f.criedAt === undefined) f.criedAt = 0;
       }
       if (q) {
         f.seen = t; if (f.live && f.live.tick === q[0]) continue;
         const n = i => Number(q[i]) || 0;
-        f.live = { tick: q[0], p: [n(1) / 50, n(2) / 50 + .99, n(3) / 50], yaw: n(4) / 100, pitch: n(5) / 100, gun: String(q[6] || ''), shots: n(7) & 63, how: clamp(n(8) | 0, 0, 8), v: [n(9) / 10, 0, n(10) / 10], car: n(11) | 0, target: -1, age: 0, reach: q.length > 17 ? [[n(12), n(13), n(14)], [n(15), n(16), n(17)]].map(v => v.map(x => clamp(x / 50, -2, 3))) : null }; f.look = store.read(p.presence.k); if (f.alive) wearSlung(this, f, String(p.presence.u || '').slice(0, 9));
+        f.live = { tick: q[0], p: [n(1) / 50, n(2) / 50 + .99, n(3) / 50], yaw: n(4) / 100, pitch: n(5) / 100, gun: String(q[6] || ''), shots: n(7) & 63, how: clamp(n(8) | 0, 0, 8), v: [n(9) / 10, 0, n(10) / 10], car: n(11) | 0, target: -1, age: 0 }; f.look = store.read(p.presence.k); if (f.alive) wearSlung(this, f, String(p.presence.u || '').slice(0, 9));
       } else if (this.hosting && t - (f.seen || (f.seen = t)) > 6000 && f.puppet) { // they left, so a bot takes their place
-        f.puppet = false; f.human = false; f.aim = null; f.peer = null; f.landed = true; f.air = f.climbs = false; if (f.ride && f.ride.car) f.ride.car.leave(f); if (f.trying) f.trying = 'bot';
+        f.puppet = false; f.human = false; f.aim = f.twin = null; f.peer = null; f.landed = true; f.air = f.climbs = false; if (f.ride && f.ride.car) f.ride.car.leave(f); if (f.trying) f.trying = 'bot';
       }
     }
     if (this.hosting) {
@@ -343,7 +343,7 @@ class Match {
     if (t - this.sent < 70) return;
     this.sent = t; const r = (v, k) => Math.round(v * k);
     const look = qrot(you.view(), [0, 0, 1]), yaw = vr.on ? Math.atan2(look[0], look[2]) : you.yaw, pitch = vr.on ? -Math.asin(clamp(look[1], -1, 1)) : you.pitch, car = you.ride && you.ride.car ? you.ride.car.idx << 2 | you.ride.seat : -1;
-    const out = { g: this.id, q: [r(this.now, 100), ...you.pos.map(v => r(v, 50)), r(yaw, 100) % 6283, r(pitch, 100), gunCode(you), you.shots & 63, you.how, r(you.vel[0], 10), r(you.vel[2], 10), car, ...(vr.on && you.hands ? vr.report(you) : [])], h: this.hits, c: kitCode(you), n: this.tricks.log, p: this.toys.news, x: this.drops.log, o: this.chests.news, z: this.cars.news(), y: you.cried, u: you.slung ? gunCode({ gun: you.slung, off: null }) : '', w: null };
+    const out = { g: this.id, q: [r(this.now, 100), ...you.pos.map(v => r(v, 50)), r(yaw, 100) % 6283, r(pitch, 100), gunCode(you), you.shots & 63, you.how, r(you.vel[0], 10), r(you.vel[2], 10), car], h: this.hits, c: kitCode(you), n: this.tricks.log, p: this.toys.news, x: this.drops.log, o: this.chests.news, z: this.cars.news(), y: you.cried, u: you.slung ? gunCode({ gun: you.slung, off: null }) : '', w: null };
     if (this.hosting) out.w = { i: this.id, e: this.epoch, t: r(this.now, 100), o: this.over ? this.over.place : 0, s: this.score(), b: this.bots(), G: this.giant ? this.giant.news : 0 };
     net.set(out);
   }

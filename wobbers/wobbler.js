@@ -40,7 +40,7 @@ class Wobbler {
   /* squad 0 is yours. A puppet is moved by someone else's browser: a friend, or the bots of whoever is running the match. */
   constructor(at, yaw, name, squad) {
     Object.assign(this, { name, squad, team: RED_OR_BLUE(squad), yaw, health: 100, alive: true, kills: 0, stagger: 0, flash: 0, deadFor: 0, isPlayer: false, human: false, puppet: false, shots: 0,
-      air: false, rise: false, slide: false, hangs: false, tub: false, bounced: 0, landed: true, pace: 3, path: null, leg: 0, pathAt: 0, sign: null, free: 0, side: null, after: null, short: null, ride: null, how: 0, dance: 0, aim: null, live: null, look: {}, stuck: 0, quiet: 99, down: 0, off: null, tight: false, eyes: new Eyes(), heave: null, seat: null, climbs: false, cheap: false }); giveKit(this);
+      air: false, rise: false, slide: false, hangs: false, tub: false, bounced: 0, landed: true, pace: 3, path: null, leg: 0, pathAt: 0, sign: null, free: 0, side: null, after: null, short: null, ride: null, how: 0, dance: 0, aim: null, live: null, twin: null, spot: null, look: {}, stuck: 0, quiet: 99, down: 0, off: null, tight: false, eyes: new Eyes(), heave: null, seat: null, climbs: false, cheap: false }); giveKit(this);
     this.place(at, yaw);
     this.turn = 0; this.lean = [0, 0]; this.leanV = [0, 0];
     this.stepPhase = Math.random() * TAU; this.seed = Math.random() * 100;
@@ -50,6 +50,7 @@ class Wobbler {
     this.bones = new Float32Array(BONES * 16); this.hat = this.bones.subarray(BONE.head * 16, BONE.head * 16 + 16);
     this.frames();
   }
+  get real() { return !!this.twin && this.twin.u >= 1 && this.alive && this.stagger < 1; }
   /* Stand somewhere, straight away */
   place(at, yaw) { this.heave = null; this.root = [at[0], at[1] + .99, at[2]]; this.vel = [0, 0, 0]; this.yaw = yaw; const q = qeuler(0, yaw / DEG, 0); this.p = REST.map(r => add(this.root, qrot(q, sub(r, REST[HIP])))); this.v = REST.map(() => [0, 0, 0]); this.stagger = 0; this.down = 0; if (this.eyes) this.eyes.p = null; }
   /* The floor under a point, and being pushed out of walls. (The giant has its own idea of both.) */
@@ -196,7 +197,7 @@ class Wobbler {
 
   /* The gun shoves back: hand first, then the arm, the shoulder and the whole body. Big guns nearly knock you over. */
   kickback(dir, hand = 1, gun = this.gun) {
-    const tip = gun && gun.end_ || NOTHING_ON, k = (gun ? gun.kick.body : .3) * (gun && gun.belly === 'balloon' ? .4 : 1) * (has(this, 'steady') ? .3 : 1) * (tip.kick || 1), up = [0, 1, 0], [H, E, S] = hand ? [HAND_R, ELB_R, SHO_R] : [HAND_L, ELB_L, SHO_L], shove = (j, back, lift) => { this.v[j] = add(this.v[j], add(mul(dir, -back * k), mul(up, lift * k * (tip.rise || 1)))); };
+    const tip = gun && gun.end_ || NOTHING_ON, k = (gun ? gun.kick.body : .3) * (gun && gun.belly === 'balloon' ? .4 : 1) * (has(this, 'steady') ? .3 : 1) * (tip.kick || 1), up = [0, 1, 0], [H, E, S] = hand ? [HAND_R, ELB_R, SHO_R] : [HAND_L, ELB_L, SHO_L], shove = (j, back, lift) => { this.v[j] = add(this.v[j], add(mul(dir, -back * k), mul(up, lift * k * (tip.rise || 1)))); }; if (this.real) return this.twin.body.kick(k * .8, hand ? 1 : -1);
     shove(H, 5.5, 4.2); shove(E, 3.6, 1.6); shove(S, 3, .3); shove(CHEST, 1.3, 0); shove(NECK, 1, 0); shove(CROWN, .3, 0); if (gun && gun.front) { shove(HAND_L, 3.4, 2.6); shove(ELB_L, 1.8, .6); }
     this.vel = mad(this.vel, flat(dir), gun ? -gun.kick.push * .8 : 0); this.stagger = Math.min(.8, this.stagger + Math.max(0, k - .5) * .26); this.turn += k * 1.5;
   }
@@ -205,7 +206,6 @@ class Wobbler {
   follow(match, now) {
     const n = this.live; if (!n) return;
     this.target = n.target === 99 ? match.giant : n.target >= 0 ? match.fighters[n.target] || null : null; if (grooving(this, match)) { this.target = null; this.aim = null; this.dance = .3; }
-    this.reach = n.reach || null;
     if (this.human && !grooving(this, match)) { const c = Math.cos(n.pitch); this.aim = [Math.sin(n.yaw) * c, -Math.sin(n.pitch), Math.cos(n.yaw) * c]; if (this.how === 8 && n.face !== undefined) this.aim = [Math.sin(n.face) * c, -Math.sin(n.pitch), Math.cos(n.face) * c]; }
     if (n.gun !== undefined && n.gun !== gunCode(this)) wearGuns(match, this, n.gun); // something new in their hands
     const how = n.how | 0, was = this.how, air = how === 1 || how === 2; if (this.air && !air) this.stagger = .3; Object.assign(this, { how, air, landed: !air && how !== 6, rise: how === 2, slide: how === 3, hangs: how === 4, tub: how === 5, climbs: how === 7 });
@@ -218,7 +218,7 @@ class Wobbler {
     if (fresh && !this.gun && now > (this.nextShown || 0)) { this.shots = (this.shots + 1) % 64; this.nextShown = now + .2; swingFist(match, this, this, this.aim || (this.target ? norm(sub(this.target.aimPoint(), this.p[SHO_R])) : [Math.sin(this.yaw), 0, Math.cos(this.yaw)])); }
     if (fresh && this.gun && now > (this.nextShown || 0)) {
       this.shots = (this.shots + 1) % 64; this.nextShown = now + .7 / this.gun.rate;
-      const odd = this.shots & 1, g = odd && this.off ? this.off : this.gun, hand = odd && (this.off || g.pair) ? 0 : 1, from = g.muzzle(!hand && g.pair ? g.other : g), dir = this.human ? this.aim : this.target ? norm(sub(leadOn(g, from, this.target), from)) : qrot(g.rot, [0, 0, 1]);
+      const odd = this.shots & 1, g = odd && this.off ? this.off : this.gun, hand = odd && (this.off || g.pair) ? 0 : 1, from = g.muzzle(!hand && g.pair ? g.other : g), dir = this.real ? qrot(!hand && g.pair ? g.other.rot : g.rot, [0, 0, 1]) : this.human ? this.aim : this.target ? norm(sub(leadOn(g, from, this.target), from)) : qrot(g.rot, [0, 0, 1]);
       g.shotAt = now; g.shotN++; if (g.legend) { if (g.legend === 'swing') match.legends.swing(g, from, dir, this, true); this.kickback(dir, hand, g); return; }
       if (!g.melee) ANTICS.show(g, match, from, dir); g.flash(match, from, dir); if (!g.melee && !g.wet) WORK.spent(g); for (let k = 0; k < g.pellets * (g.end_.twin ? 2 : 1); k++) match.bullet(from, dir, g.spread * (g.end_.spread || 1) + (this.human ? 0 : BOTS.aimError), g, this, true);
       this.kickback(dir, hand, g);
@@ -244,7 +244,7 @@ class Wobbler {
   stumble(k) { this.stagger = Math.max(this.stagger, .3 + k * .5); for (const j of [CROWN, FACE, HAND_L, HAND_R, ELB_L, ELB_R]) for (let a = 0; a < 3; a++) this.v[j][a] += (Math.random() - .5) * 5 * k; }
   hit(amount, part, along, push) {
     this.stagger = Math.min(.85, this.stagger + amount * .012);
-    this.flash = Math.min(1, this.flash + .55); this.quiet = 0;
+    this.flash = Math.min(1, this.flash + .55); this.quiet = 0; if (this.twin) this.twin.jolt(push, .12);
     this.shove(part, along, push);
   }
   shove(part, along, push) {
@@ -256,7 +256,7 @@ class Wobbler {
   die() { this.heave = this.seat = null; this.climbs = false; this.alive = false; this.health = 0; this.stagger = 1; this.ride = null; this.tub = this.slide = this.hangs = false; }
 
   step(dt) {
-    if (this.alive) this.steer(dt);
+    if (this.alive) this.steer(dt); if (this.real) return; // somebody's own head and hands are in charge (moves.js)
     const limp = !this.alive || this.stagger >= 1, strong = limp ? 0 : 1 - this.stagger, drag = limp ? Math.exp(-dt * .5) : 1;
     if (strong) { // a head that has been spun back to front turns round again
       const P = this.p, G = this.goalPose, up = norm(sub(P[CROWN], P[NECK])), f = sub(P[FACE], P[NECK]), z = mad(f, up, -dot(f, up)), want = sub(G[FACE], G[NECK]); if (dot(z, want) < 0) { const s = norm(cross(up, z)); this.v[FACE] = mad(this.v[FACE], s, 90 * dt * (dot(s, want) < 0 ? -1 : 1)); }
@@ -322,7 +322,7 @@ class Wobbler {
     if (this.heave && !this.puppet) { botHeave(this, dt); this.climbs = !!this.heave; if (this.heave) { this.stepPhase += dt * 9; this.yaw += angleDelta(this.yaw, Math.atan2(this.heave.dir[0], this.heave.dir[2])) * .2; this.pose(0); return; } } else if (!this.puppet) this.climbs = false;
     if (this.deck) this.carry(); const g = this.under(r[0], r[2], r[1]), n = this.puppet && this.live;
     const old = [v[0], v[2]];
-    if (n) { // follow the news smoothly, guessing a little ahead
+    if (n && this.real) n.age += dt; else if (n) { // follow the news smoothly, guessing a little ahead
       n.age += dt; const ahead = Math.min(n.age, .25), k = 1 - Math.exp(-(this.tight ? 38 : 11) * dt);
       const goal = [n.p[0] + n.v[0] * ahead, n.p[1], n.p[2] + n.v[2] * ahead];
       if (len(sub(goal, r)) > 5) { const d = sub(goal, r); for (const q of this.p) { q[0] += d[0]; q[1] += d[1]; q[2] += d[2]; } this.root = goal; }
@@ -403,13 +403,9 @@ class Wobbler {
   }
   /* Holding a riot shield, it goes out and back when you shove with it. */
   thrust(g, swung) { const m = this.match || app.match, t = m && swung !== undefined && g && g.melee && g.melee.bash ? (m.now - swung) / .34 : 9; return !g || !g.melee || !g.melee.bash ? 1 : t < .35 ? mix(.72, .5, t / .35) : t < .6 ? mix(.5, 1.04, (t - .35) / .25) : t < 1 ? mix(1.04, .72, (t - .6) / .4) : .72; }
-  /* What the arms are busy with: a friend's real hands, aiming, or holding on to a long gun. */
+  /* What the arms are busy with: aiming, or holding on to a long gun. */
   arms(top, busy) {
     const G = this.goalPose;
-    if (this.reach) { // a friend in a headset: their arms go where their hands really are
-      const base = add([this.root[0], this.root[1] - .99, this.root[2]], [0, 0, 0]), turn = qeuler(0, this.yaw / DEG, 0);
-      [[SHO_L, ELB_L, HAND_L, L.sel, L.ehl, -1], [SHO_R, ELB_R, HAND_R, L.ser, L.ehr, 1]].forEach(([S, E, H, l1, l2, side], k) => { const to = add(base, qrot(turn, this.reach[k])), b = bendLimb(G[S], to, len(l1), len(l2), qrot(turn, [side * .5, -1, -.4])); G[E] = b.mid; G[H] = to; }); return;
-    }
     if (this.gun && (this.target || this.aim)) {
       const d = this.armTo(this.target ? norm(sub(this.target.aimPoint(), this.p[SHO_R])) : this.aim), long = this.gun.front > 0 && !this.off && !this.seat, bend = long ? .62 : this.thrust(this.gun, this.swing); // long guns are pulled in to the shoulder
       const hand = add(mad(G[SHO_R], d, (len(L.ser) + len(L.ehr)) * .99 * bend), long ? qrot(top, [-.05, -.03, 0]) : [0, 0, 0]), b = bendLimb(G[SHO_R], hand, len(L.ser), len(L.ehr), qrot(top, [.9, -1, -.2]));
@@ -452,6 +448,7 @@ class Wobbler {
 
   /* Turn the 17 points into bone positions for the skin, then close the hands round whatever they hold. */
   frames(dt = 1 / 60) {
+    const T = this.twin; if (T && T.lead(this, dt)) return;
     { const limp = !this.alive || this.stagger >= 1; let low = 1e9; if (limp) for (const q of this.p) low = Math.min(low, q[1]); this.sole = [this.root[0], limp ? low - .05 : this.seat ? this.root[1] : this.root[1] - .99, this.root[2]]; } // what somebody small shrinks towards
     const p = this.p, across = (a, b, up) => { let x = norm(sub(p[b], p[a])); const y = norm(up); x = norm(mad(x, y, -dot(x, y))); return qbasis(x, y, cross(x, y)); };
     const hips = across(LEG_L, LEG_R, sub(p[CHEST], p[HIP])), chest = across(SHO_L, SHO_R, sub(p[NECK], p[CHEST]));
@@ -464,7 +461,7 @@ class Wobbler {
     Q.forEach((q, k) => { const j = LIMB_PIVOTS[k]; setBone(this.bones, k, p[j], q, k === 2 ? big : 1, k === 2 ? big : 1); }); this.eyes.put(this.bones, p[NECK], Q[2], big); this.headTurn = Q[2];
     const wristR = add(p[ELB_R], qrot(this.fore, sub(PIVOT[BONE.handR], PIVOT[BONE.foreR]))), wristL = add(p[ELB_L], qrot(Q[4], sub(PIVOT[BONE.handL], PIVOT[BONE.foreL]))), g = this.gun;
     if (g) {
-      g.rot = this.alive && !this.air && this.dance <= 0 && (this.target || this.aim) && !this.reach ? qmix(qmul(this.fore, GUN_IN_HAND), qlook(this.armTo(this.target ? sub(this.target.aimPoint(), wristR) : this.aim), qrot(chest, [0, 1, 0])), (g.guard ? .95 : .75) * sat(1 - this.stagger)) : qmul(this.fore, GUN_IN_HAND);
+      g.rot = this.alive && !this.air && this.dance <= 0 && (this.target || this.aim) ? qmix(qmul(this.fore, GUN_IN_HAND), qlook(this.armTo(this.target ? sub(this.target.aimPoint(), wristR) : this.aim), qrot(chest, [0, 1, 0])), (g.guard ? .95 : .75) * sat(1 - this.stagger)) : qmul(this.fore, GUN_IN_HAND);
       const h = HOLDS[g.bare ? 'point' : 'grip'][1], q = qmul(g.rot, h.q); g.pos = sub(wristR, qrot(q, sub(PIVOT[BONE.handR], PALM[1]))); poseHand(this.bones, 1, wristR, q, h.close, h.thumb);
       const two = this.off || (g.pair ? g : null), foreL = qmul(Q[4], GUN_IN_HAND);
       if (two) { const rot = (this.target || this.aim) && this.alive && !this.air ? qmix(foreL, qlook(this.armTo(this.target ? sub(this.target.aimPoint(), wristL) : this.aim, two, this.swing2), qrot(chest, [0, 1, 0])), (two.guard ? .95 : .75) * sat(1 - this.stagger)) : foreL, u = HOLDS[two.bare ? 'point' : 'grip'][0], r = qmul(rot, u.q), at = sub(wristL, qrot(r, sub(PIVOT[BONE.handL], PALM[0]))); poseHand(this.bones, 0, wristL, r, u.close, u.thumb); if (two === g) g.other = { pos: at, rot }; else { two.pos = at; two.rot = rot; } }
@@ -473,6 +470,7 @@ class Wobbler {
     const tiny = sizeOf(this); if (tiny !== 1) { // small: everything drawn in towards the feet
       const B = this.bones, S = this.sole; for (let k = 0; k < BONES; k++) { const o = k * 16; for (let a = 0; a < 3; a++) { B[o + a] *= tiny; B[o + 4 + a] *= tiny; B[o + 8 + a] *= tiny; B[o + 12 + a] = S[a] + (B[o + 12 + a] - S[a]) * tiny; } } for (const g of [this.gun, this.off]) if (g) { g.pos = scaled(this, g.pos); if (g.other) g.other.pos = scaled(this, g.other.pos); }
     }
+    if (T && T.u > 0) T.blend(this);
   }
   /* Too far off to see properly: slide the whole body along and leave the springs alone. */
   drift(dt) { const r = [...this.root]; this.cheap = true; this.steer(dt); const d = sub(this.root, r); for (const q of this.p) for (let k = 0; k < 3; k++) q[k] += d[k]; }

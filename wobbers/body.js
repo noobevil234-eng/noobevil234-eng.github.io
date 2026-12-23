@@ -91,12 +91,12 @@ class Body {
   }
 
   /* head: { p, q } between the eyes. hands: [left, right], each { p, q, style, close, thumb }. floor: height of the ground under you.
-     size: 1 = the model's own height. seen: false hides the head, because you're inside it. */
-  solve({ head, hands, floor, vel = [0, 0, 0], air = false, size = 1, seen = true, floorNear }, dt) {
+     size: 1 = the model's own height. seen: false hides the head, because you're inside it. sit: in a car, { hips, yaw, feet }. */
+  solve({ head, hands, floor, vel = [0, 0, 0], air = false, size = 1, seen = true, floorNear, sit }, dt) {
     const s = size, out = this.bones; dt = Math.min(dt, .05);
     // Which way the chest faces: where you look, and a bit of where your hands are.
     let f = qrot(head.q, [0, 0, 1]); if (Math.abs(f[1]) > .8) f = mix3(f, mul(qrot(head.q, [0, 1, 0]), -Math.sign(f[1])), sat((Math.abs(f[1]) - .8) * 8));
-    let want = Math.atan2(f[0], f[2]); const mid = flat(sub(mix3(hands[0].p, hands[1].p, .5), head.p)); if (len(mid) > .14) want += clamp(angleDelta(want, Math.atan2(mid[0], mid[2])), -.6, .6) * .35;
+    let want = Math.atan2(f[0], f[2]); const mid = flat(sub(mix3(hands[0].p, hands[1].p, .5), head.p)); if (len(mid) > .14) want += clamp(angleDelta(want, Math.atan2(mid[0], mid[2])), -.6, .6) * .35; if (sit) want = sit.yaw + clamp(angleDelta(sit.yaw, want), -.75, .75);
     const speed = Math.hypot(vel[0], vel[2]);
     if (!this.ready) { this.yaw = want; this.tip = [0, 0]; this.spin = [0, 0]; this.sag = 0; this.sagV = 0; this.back = [0, 0, 0]; this.swing = [0, 0, 0]; this.feet = null; }
     let turn = angleDelta(this.yaw, want); this.yaw += turn * (1 - Math.exp(-(speed > .6 ? 11 : Math.abs(turn) > .55 ? 8 : 2.5) * dt)); turn = angleDelta(this.yaw, want); if (Math.abs(turn) > 1.15) this.yaw += turn - Math.sign(turn) * 1.15;
@@ -110,10 +110,11 @@ class Body {
     // Neck, then hips hanging under it.
     const neck = add(head.p, qrot(head.q, mul([-EYES[0], -EYES[1], -EYES[2] - (seen ? 0 : .055)], s))), stand = floor + PIVOT[BONE.hips][1] * s;
     const goal = [neck[0], Math.min(neck[1] - SPINE * s * .99, air ? 1e9 : stand) + this.sag, neck[2]]; for (const a of [0, 2]) goal[a] -= F[a] * .015 * s;
-    if (!this.ready) this.hips = [...goal];
+    if (sit) { goal[0] = sit.hips[0]; goal[1] = sit.hips[1]; goal[2] = sit.hips[2]; } else if (seen && !air && this.feet && speed < .7) for (const a of [0, 2]) goal[a] += clamp((this.feet[0].p[a] + this.feet[1].p[a]) / 2 - neck[a], -.4, .4) * .6 * (1 - speed / .7); // lean over, and your feet stay where they are
+    if (!this.ready || sit) { this.hips = [...goal]; if (sit) this.swing = [0, 0, 0]; }
     if (len(sub(this.hips, goal)) > 1.2) { this.hips = [...goal]; this.swing = [0, 0, 0]; this.feet = null; }
     for (let a = 0; a < 3; a++) { const k = a === 1 ? 420 : 210, c = a === 1 ? 34 : 15; this.swing[a] += ((goal[a] - this.hips[a]) * k - (this.swing[a] - vel[a] * (a === 1 && !air ? 0 : 1)) * c) * dt; this.hips[a] += this.swing[a] * dt; }
-    let up = norm(sub(neck, this.hips)); const lean = Math.hypot(up[0], up[2]), most = air ? .55 : .34; if (lean > most) { up = norm([up[0] * most / lean, Math.sqrt(1 - most * most), up[2] * most / lean]); }
+    let up = norm(sub(neck, this.hips)); const lean = Math.hypot(up[0], up[2]), most = sit ? .75 : air ? .55 : .34; if (lean > most) { up = norm([up[0] * most / lean, Math.sqrt(1 - most * most), up[2] * most / lean]); }
     if (neck[1] - floor < .75 * s && !air) up = norm(add(up, mul(F, .9 * sat((.75 * s - neck[1] + floor) / .4)))); // bending right down
     const hips = this.hips = mad(neck, up, -SPINE * s);
 
@@ -137,9 +138,9 @@ class Body {
 
     // Legs: each foot stays planted until the body has moved on, then takes a step.
     const rest = side => add(add([hips[0], 0, hips[2]], mul(X, side * .115 * s)), mul(F, -.02 * s)), ground = p => floorNear ? floorNear(p[0], p[2], floor) : floor;
-    if (!this.feet) this.feet = [-1, 1].map(side => { const p = rest(side); p[1] = ground(p); return { p, from: p, to: p, t: 1, yaw: this.yaw }; });
+    if (sit) this.feet = [-1, 1].map(side => { const p = sit.feet(side); return { p, from: p, to: p, t: 1, yaw: sit.yaw }; }); else if (this.sat) this.feet = null; this.sat = !!sit; if (!this.feet) this.feet = [-1, 1].map(side => { const p = rest(side); p[1] = ground(p); return { p, from: p, to: p, t: 1, yaw: this.yaw }; });
     const stepTime = clamp(.34 - speed * .032, .17, .34); let moving = this.feet.some(q => q.t < 1);
-    this.feet.forEach((q, k) => {
+    if (!sit) this.feet.forEach((q, k) => {
       const side = k ? 1 : -1, home = rest(side), other = this.feet[1 - k];
       if (air) { const w = Math.sin((this.wave = (this.wave || 0) + dt * .5) * 9 + k * 2.4) * .06; q.p = add(add(home, mul(F, -.16 - Math.min(.3, speed * .02) + w)), [0, hips[1] - (.8 + side * .05) * s, 0]); q.t = 1; return; }
       if (q.t >= 1) {
@@ -154,7 +155,7 @@ class Body {
     });
     for (const k of [0, 1]) {
       const [A, E] = k ? ['thighR', 'shinR'] : ['thighL', 'shinL'], side = k ? 1 : -1, q = this.feet[k], hipAt = add(hips, qrot(hipsQ, mul(restTo('hips', A), s))), ankle = add(q.p, [0, .095 * s, 0]);
-      const l1 = len(restTo(A, E)) * s, shin = sub(ANKLE[k], PIVOT[BONE[E]]), l2 = len(shin) * s, toes = [Math.sin(q.yaw), 0, Math.cos(q.yaw)], b = bendLimb(hipAt, ankle, l1, l2, add(add(toes, mul(X, side * .12)), [0, .25, 0])), wide = Math.min(b.k, 1.25);
+      const l1 = len(restTo(A, E)) * s, shin = sub(ANKLE[k], PIVOT[BONE[E]]), l2 = len(shin) * s, toes = [Math.sin(q.yaw), 0, Math.cos(q.yaw)], b = bendLimb(hipAt, ankle, l1, l2, add(add(toes, mul(X, side * .12)), [0, sit ? .8 : .25, 0])), wide = Math.min(b.k, 1.25);
       setBone(out, BONE[A], hipAt, limbTurn(restTo(A, E), hipAt, b.mid, b.side), s, s * wide); setBone(out, BONE[E], b.mid, limbTurn(shin, b.mid, ankle, b.side), s, s * wide);
     }
 

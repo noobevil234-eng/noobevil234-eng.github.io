@@ -137,7 +137,7 @@ const app = { mode: '', chart: false, mapped: 0, match: null, paused: false, tim
 /* See yourself from behind, or look through your own eyes. */
 function look3(on) { app.third = on; put('look', 'text', on ? 'Look through my eyes' : 'See myself'); try { localStorage.setItem('wobbly-look', on ? 'behind' : 'eyes'); } catch { /* private window */ } }
 function openChart(on) { const you = app.match && app.match.player, was = app.chart; app.chart = !!on && app.mode === 'play' && !vr.on; $('chart').hidden = !app.chart; if (app.chart) { bag.picked = -1; bag.key = ''; app.mapped = -1; letGo(); if (app.locked) freeMouse(); if (you) tips.learn('pack'); sound('RifleReload', null, .9, .35); } else if (was && app.mode === 'play' && !app.paused && !input.touch && !vr.on && you && you.alive) catchMouse(); }
-function show(mode) { if (mode === 'lobby' && app.match) app.match.clear(); app.mode = mode; document.body.dataset.mode = mode; app.paused = false; delete document.body.dataset.paused; letGo(); openChart(false); if (mode === 'lobby') net.set({ g: null, q: null, h: null, w: null, go: null, c: null, n: null, p: null, x: null, y: null, z: null }); for (const k of [0, 1, 2]) input.runes[k] = false; if (mode !== 'title') freeMouse(); }
+function show(mode) { if (mode === 'lobby' && app.match) app.match.clear(); app.mode = mode; document.body.dataset.mode = mode; app.paused = false; delete document.body.dataset.paused; letGo(); openChart(false); if (mode === 'lobby') net.set({ g: null, q: null, b: null, h: null, w: null, go: null, c: null, n: null, p: null, x: null, y: null, z: null }); for (const k of [0, 1, 2]) input.runes[k] = false; if (mode !== 'title') freeMouse(); }
 function play() {
   const go = app.go; input.aim = false; app.dragAim = false; app.watch = null; app.quake = 0; if (app.match) app.match.clear();
   app.match = new Match({ ...go, me: net.me || 'me' }); if (vr.on) vr.settle(); show('play'); party.ready = false; party.publish(); catchMouse();
@@ -374,6 +374,7 @@ function dress(f, out) {
   const { solids, skins, lines } = out, look = f.look || {}, you = f.isPlayer, e = out.cam ? out.cam.p : null, far = !!e && !!f.root && len(sub(f.root, e)) > 24;
   skins.push(you ? { mesh: meshes.wobbler, bones: f.bones, shade: f.body.shade, team: f.team } : { mesh: far ? meshes.wobblerFar : meshes.wobbler, bones: f.bones, team: f.team, flash: f.flash * .5 });
   clothe(f, f.team, out, you ? 'own' : e && f.root && len(sub(f.root, e)) > 15 ? 'far' : 'near');
+  if (f.twin && f.alive) f.twin.scene(f, out);
   if (!f.alive || f.rise || f.how === 6 || (you ? f.landed : !f.air)) return;
   const L_ = you ? f.hands[0].p : f.p[HAND_L], R_ = you ? f.hands[1].p : f.p[HAND_R], mid = add(mix3(L_, R_, .5), [0, .06, 0]), sway = calm ? 0 : Math.sin(app.time * 1.6 + (f.seed || 0)) * 5, v = f.vel, tip = clamp(Math.hypot(v[0], v[2]), 0, 14) * 1.1, yaw = you ? f.body.yaw : f.yaw, q = qmul(qeuler(0, yaw / DEG, 0), qeuler(tip, 0, sway));
   solids.push({ mesh: meshes.items[look.glider || 'sheet'] || meshes.items.sheet, m: m4(mid, q), tint: look.glider ? undefined : f.team });

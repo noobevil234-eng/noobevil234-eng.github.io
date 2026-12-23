@@ -46,7 +46,7 @@ const vr = {
     } catch (e) { console.warn('VR did not start', e); put('status', 'text', 'The headset didn\'t start. Try again.'); }
     this.busy = false;
   },
-  leave() { grips.reset(); render.vr = 0; render.unpair(); render.level = this.flat === undefined ? 3 : this.flat; render.setLook(looks.key); looks.label(); this.on = false; this.session = null; this.braced = false; delete document.body.dataset.vr; input.fire = false; last = performance.now(); if (app.match && app.match.player) app.match.player.body.reset(); },
+  leave() { grips.reset(); render.vr = 0; render.unpair(); render.level = this.flat === undefined ? 3 : this.flat; render.setLook(looks.key); looks.label(); this.on = false; this.session = null; net.set({ b: null }); this.braced = false; delete document.body.dataset.vr; input.fire = false; last = performance.now(); if (app.match && app.match.player) app.match.player.body.reset(); },
   buzz(ms, strong) { for (const k of this.braced ? [0, 1] : [this.gunHand]) this.pulse(k, ms, strong); },
   pulse(k, ms, strong) { try { const a = this.pads[k].gamepad; if (a.hapticActuators && a.hapticActuators[0]) a.hapticActuators[0].pulse(clamp(strong, 0, 1), ms); } catch { /* no rumble */ } },
 
@@ -290,8 +290,6 @@ const vr = {
     if (g.out && g.type === 'Revolver' && g.ammo > 0 && Math.abs(qrot(qinv(g.rot), qrot(turn, this.pads[this.gunHand].v))[0]) > 1.5) this.shutCylinder(g, this.gunHand);
     return out;
   },
-  /* What friends need to know to see your arms move: both hands, measured from your feet. */
-  report(you) { const look = qrot(you.view(), [0, 0, 1]), back = qaxis([0, 1, 0], -Math.atan2(look[0], look[2])); return you.hands.flatMap(h => qrot(back, sub(h.p, you.pos)).map(v => Math.round(v * 50))); },
 
   /* Shake a spray can and it fills up again. Rattle rattle. */
   shake(g, k, dt) { const v = this.pads[k].v[1], s = Math.abs(v); if (s < .9 || g.ammo >= g.mag) return; g.more = (g.more || 0) + s * dt * 26; const n = Math.floor(g.more); g.more -= n; g.ammo = Math.min(g.mag, g.ammo + n); if (Math.sign(v) !== g.dir) { g.dir = Math.sign(v); sound('click', null, 1.7 + Math.random() * .4, .8); this.pulse(k, 25, .7); } if (g.ammo >= g.mag) { tips.learn('hShake'); sound('coin', null, 1.4, .4); } },

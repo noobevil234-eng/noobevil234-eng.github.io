@@ -249,7 +249,7 @@ class Player {
       }
     }
     this.hands = hands; this.head = { p: eye, q };
-    this.bones = this.body.solve({ head: { p: eye, q: vr.on ? q : qmul(qaxis([0, 1, 0], this.yaw), qaxis([1, 0, 0], this.pitch * .6)) }, hands, floor: car ? this.eye()[1] - 1.13 * tiny : this.landed && this.fallSpeed <= .1 ? this.pos[1] : floorAt(this.pos[0], this.pos[2], this.pos[1] + .42), vel: [this.vel[0], this.fallSpeed, this.vel[2]], air: !car && (air || this.pos[1] - floorAt(this.pos[0], this.pos[2], this.pos[1] + .42) > .5), size: (vr.on ? vr.size : 1) * tiny, seen: false, floorNear: car ? (x, z, y) => y : (x, z, y) => floorAt(x, z, y + .5) }, dt);
+    this.bones = this.body.solve({ head: { p: eye, q: vr.on ? q : qmul(qaxis([0, 1, 0], this.yaw), qaxis([1, 0, 0], this.pitch * .6)) }, hands, floor: car ? this.eye()[1] - 1.13 * tiny : this.landed && this.fallSpeed <= .1 ? this.pos[1] : floorAt(this.pos[0], this.pos[2], this.pos[1] + .42), vel: [this.vel[0], this.fallSpeed, this.vel[2]], air: !car && (air || this.pos[1] - floorAt(this.pos[0], this.pos[2], this.pos[1] + .42) > .5), size: (vr.on ? vr.size : 1) * tiny, seen: false, sit: car ? moves.sit(car, this.ride.seat, tiny) : null, floorNear: car ? (x, z, y) => y : (x, z, y) => floorAt(x, z, y + .5) }, dt); if (vr.on) moves.share(this, match);
   }
   /* The wobbler you see when you're watching from behind. It chases you like a puppet on springs. */
   lead() {

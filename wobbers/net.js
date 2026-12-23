@@ -2,7 +2,7 @@
 /* Talking to friends. The page's live room tells us who has it open right now, and passes along one small object from each person.
    Everything goes through that object: your name, whose squad you're in, whether you're ready, and in a match where you are and what you hit.
    Without a room (say, when the page is opened outside Claude) all of this stays quiet and you play with bots. */
-const PROTO = 18;
+const PROTO = 19;
 /* Numbers squeezed into letters, six bits a letter, because everything a browser tells its friends has to fit in one small message. */
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', ABC_AT = Object.fromEntries([...ABC].map((c, k) => [c, k]));
 class Pack {
@@ -58,7 +58,7 @@ const party = {
   /* The people in the squad, leader first. */
   people() {
     const id = this.lead || net.me, you = { peer: net.me || 'me', name: app.name, ready: this.ready, you: true, at: this.joined };
-    const card = p => ({ peer: p.peer, name: net.nameOf(p), ready: !!p.presence.r, at: Number(p.presence.a) || 0, look: p.presence.k, playing: p.presence.s === 'M' });
+    const card = p => ({ peer: p.peer, name: net.nameOf(p), ready: !!p.presence.r, at: Number(p.presence.a) || 0, look: p.presence.k, moves: p.presence.b, playing: p.presence.s === 'M' });
     const rest = net.peers.filter(p => p.presence.l === id && p.peer !== id).map(card); let first = you;
     if (this.lead) { const l = this.leader(); first = l ? card(l) : null; rest.push(you); }
     rest.sort((a, b) => a.at - b.at || (a.peer < b.peer ? -1 : 1));

@@ -30,6 +30,7 @@ const lobby = {
         w = new Wobbler([at[0], at[1] + 1.1, at[2]], SUNNY, s.name, 0); w.stagger = .55; this.cast.set(s.key, w);
         for (const v of w.v) v[1] = -2;
       }
+      if (s.kind === 'human' && !s.you) { w.spot = { p: at, q: qaxis([0, 1, 0], vr.on && vr.me ? Math.atan2(vr.me.pos[0] - at[0], vr.me.pos[2] - at[2]) : SUNNY) }; moves.hear(w, s.moves); } // a friend in a headset moves as they really do
       w.home = at; w.look = s.you ? (app.mode === 'store' ? store.tryOn() : store.wearing()) : s.kind === 'bot' ? this.outfits[k] || (this.outfits[k] = store.random(.6)) : store.read(s.look);
       if (s.you) { // trying things on
         w.hang = trying && trying.kind === 'glider' ? at[1] + 1.6 : 0; w.air = !!w.hang; const armed = trying && trying.kind === 'paint'; if (armed && !w.gun) { new Gun('Rifle', w.root).take(w); w.aim = norm([Math.sin(SUNNY - .95), .06, Math.cos(SUNNY - .95)]); } else if (!armed && w.gun) { w.gun = null; w.aim = null; }
