@@ -80,7 +80,7 @@ class Player {
       if (fell < -4) { sound('thud', this.pos, 1.2, .5); this.body.sagV += fell * .13; if (this.double) this.double.stumble(.5); if (match && !leaps && !(hill && hill.ice) && (fell < -hard || (input.run && Math.random() < .1))) this.flop(fell < -hard ? .8 : .45, add(mul(this.vel, 14), [0, 20, 0])); }
       if (input.jump && this.down <= 0) { this.fallSpeed = (leaps ? 8.2 : 5) * (heavy ? .62 : 1); if (this.slide) { this.slide = 0; this.bounced = .5; } if (this.double) this.double.stumble(.35); }
       const was = Math.floor(this.bob / Math.PI); if (!this.slide) this.bob += m * speed * dt * 2.3;
-      if (Math.floor(this.bob / Math.PI) !== was) { sound('step', this.pos, .9 + Math.random() * .25, .22); if (match && match.playing && input.run && !input.fire && this.sure < 0 && Math.random() < .011) this.flop(.5, add(mul(this.vel, 15), [0, 26, 0])); } // tripped over nothing
+      if (Math.floor(this.bob / Math.PI) !== was) { sound(stepOn(this.pos), this.pos, .9 + Math.random() * .25, .3); if (match && match.playing && input.run && !input.fire && this.sure < 0 && Math.random() < .011) this.flop(.5, add(mul(this.vel, 15), [0, 26, 0])); } // tripped over nothing
     } else {
       this.fallSpeed -= (heavy ? 12.5 : 9.81) * dt; if (this.fallSpeed > 0) this.ceiling(dt); else this.rise = false; if (wing && this.landed && input.jump && this.fallSpeed < -1.7) { this.fallSpeed = -1.7; this.floats = true; }
       if (!this.landed && !this.rise) this.fallSpeed = Math.max(this.fallSpeed, -GLIDE.fall * (wing ? .62 : heavy ? 1.5 : 1));   // gliding in

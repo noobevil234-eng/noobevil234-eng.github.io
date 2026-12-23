@@ -3,80 +3,26 @@
 const $ = id => document.getElementById(id);
 
 /* ---------------- sound ----------------
-   Guns are real recordings (sounds.js). The little pops, thuds and beeps are made here. */
-let audio = null, buffers = {}, muted = false, playing = 0;
+   Every sound is a recording (sounds.js). Some have several takes, and one of them is picked each time. */
+let audio = null, takes = {}, muted = false, playing = 0;
 function startAudio() {
   if (audio) { audio.resume && audio.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   try { audio = new AC(); } catch { return; }
-  const make = (seconds, f) => { const n = Math.floor(audio.sampleRate * seconds), b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0); for (let k = 0; k < n; k++) d[k] = clamp(f(k / audio.sampleRate), -1, 1); return b; };
-  const noise = () => Math.random() * 2 - 1; let low = 0;
-  buffers = {
-    click: make(.05, t => noise() * Math.exp(-t * 180) * .5),
-    pop: make(.12, t => Math.sin(TAU * (420 - 1500 * t) * t) * Math.exp(-t * 38) * .8),
-    beep: make(.16, t => Math.sin(TAU * 620 * t) * Math.exp(-t * 16) * .5),
-    thud: make(.25, t => (Math.sin(TAU * 62 * t) + noise() * .25) * Math.exp(-t * 20) * .9),
-    step: make(.09, t => { low = mix(low, noise(), .22); return low * 2.2 * Math.exp(-t * 42) * Math.min(1, t * 400); }),
-    pew: make(.2, t => { const f = 1500 * Math.exp(-t * 13) + 190; return (Math.sin(TAU * f * t) + .35 * Math.sign(Math.sin(TAU * f * 1.5 * t))) * Math.exp(-t * 15) * .6; }), // somebody saying "pew"
-    spray: make(.22, t => { low = mix(low, noise(), .5); return (noise() - low) * .5 * Math.sin(Math.min(1, t / .22) * Math.PI); }),
-    slam: make(.8, t => { low = mix(low, noise(), .06); return Math.sin(TAU * (30 * t + 9 * (1 - Math.exp(-t * 16)))) * Math.exp(-t * 6) * .95 + low * 5 * Math.exp(-t * 5.5); }),
-    whoosh: make(.42, t => { const k = t / .42; low = mix(low, noise(), .06 + .3 * Math.sin(k * Math.PI)); return low * 1.7 * Math.sin(k * Math.PI) ** 2; }),
-    boing: make(.32, t => Math.sin(TAU * (210 * t + 16 * Math.sin(t * 58) * Math.exp(-t * 9))) * Math.exp(-t * 11) * .6),
-    bless: make(.75, t => [523, 659, 784, 1047].reduce((a, f, k) => a + (t > k * .075 ? Math.sin(TAU * f * (t - k * .075)) * Math.exp(-(t - k * .075) * 6) : 0), 0) * .3),
-    curse: make(.85, t => [311, 294, 220].reduce((a, f, k) => a + (t > k * .17 ? Math.sign(Math.sin(TAU * (f + 5 * Math.sin(t * 34)) * (t - k * .17))) * Math.exp(-(t - k * .17) * 5) : 0), 0) * .17),
-    hic: make(.13, t => Math.sin(TAU * (330 * t + 2300 * t * t)) * Math.sin(Math.min(1, t / .13) * Math.PI) * .7),
-    knock: make(.09, t => (Math.sin(TAU * 190 * t) + noise() * .5) * Math.exp(-t * 60) * .7),
-    crack: make(.3, t => { low = mix(low, noise(), .35); const k = t < .03 ? 1 : t < .09 ? .5 : .28; return (low * 2.4 + (Math.random() < .012 ? noise() * 1.6 : 0)) * k * Math.exp(-t * 9); }), // boards splitting
-    crash: make(.75, t => { low = mix(low, noise(), .2); return (low * 2.6 * Math.exp(-t * 7) + Math.sin(TAU * 70 * t) * Math.exp(-t * 16) * .7 + (Math.random() < .02 * Math.exp(-t * 3) ? noise() * 1.5 : 0)) * .9; }),
-    cannon: make(1.1, t => { low = mix(low, noise(), .05); return Math.sin(TAU * (34 * t + 14 * (1 - Math.exp(-t * 14)))) * Math.exp(-t * 4.5) + low * 6 * Math.exp(-t * 5); }),
-    splash: make(.8, t => { low = mix(low, noise(), .12 + .3 * Math.exp(-t * 5)); return low * 2.4 * Math.exp(-t * 4.5) * Math.min(1, t * 60); }),
-    squash: make(.5, t => { low = mix(low, noise(), .12); return (Math.sin(TAU * (150 - 190 * t) * t) * .7 + low * 2) * Math.exp(-t * 9); }),
-    zip: make(.24, t => { low = mix(low, noise(), .7); return (Math.sin(TAU * 470 * t) * .12 + (noise() - low) * .3) * Math.sin(Math.min(1, t / .24) * Math.PI); }),
-    whale: make(3.1, t => { const k = t / 3.1, f = 150 + 120 * Math.sin(k * 5.2) * Math.exp(-k * .8) + 210 * Math.max(0, k - .55), e = Math.sin(Math.min(1, k) * Math.PI) ** .7; low = low + TAU * f / audio.sampleRate; return (Math.sin(low + .9 * Math.sin(low * .5)) * .6 + Math.sin(low * 2.01) * .22 + Math.sin(low * 3.02) * .08) * e * (.82 + .18 * Math.sin(TAU * 6 * t)); }), // whale song
-    giant: (low = 0, make(1.7, t => { const k = t / 1.7, f = 62 + 34 * Math.sin(k * Math.PI) - 18 * k, e = Math.min(1, t * 9) * Math.min(1, (1.7 - t) * 3), wah = .35 + .65 * Math.sin(k * Math.PI) ** 2; low += f / audio.sampleRate; const p = low % 1, x = (p < .5 ? 1 : -1) * .4 + (2 * p - 1) * .6; return (x * wah + Math.sin(TAU * low * 5) * .28 * wah + noise() * .06) * e * .8; })), // "WOOOAH"
-    raspberry: (low = 0, make(2.5, t => { const k = t / 2.5, f = 96 + 150 * k * k + 22 * Math.sin(t * 37) + 9 * noise(); low += f / audio.sampleRate; const p = low % 1; return ((p < .32 ? 1 : -.45) * (.55 + .45 * Math.sin(t * 61)) * .6 + noise() * .22) * Math.min(1, t * 30) * Math.min(1, (2.5 - t) * 5); })),
-    thoomp: (low = 0, make(.55, t => { low = mix(low, noise(), .1); return Math.sin(TAU * (58 * t + 11 * (1 - Math.exp(-t * 26)))) * Math.exp(-t * 11) + low * 3.4 * Math.exp(-t * 6) * Math.min(1, t * 60); })),
-    squeak: make(.34, t => { const a = t < .11 ? t : t - .13, on = t < .11 || t > .13, f = t < .11 ? 1150 + 8200 * a : 1750 - 3300 * a; return on ? (Math.sin(TAU * f * a) * .7 + Math.sin(TAU * f * 2 * a) * .16) * Math.min(1, a * 260) * Math.exp(-a * (t < .11 ? 9 : 14)) : 0; }), // a toy hammer
-    clang: make(.6, t => (Math.sin(TAU * 1310 * t) * .5 + Math.sin(TAU * 2067 * t) * .36 + Math.sin(TAU * 3391 * t) * .22 + noise() * Math.exp(-t * 90) * .5) * Math.exp(-t * 9) * .7),
-    zing: make(.4, t => (noise() * .3 + Math.sin(TAU * (900 * t + 2600 * t * t)) * .4) * Math.exp(-t * 8) * Math.min(1, t * 200)),
-    gong: make(2.2, t => [98, 147, 196, 311, 415].reduce((a, f, k) => a + Math.sin(TAU * f * t + Math.sin(TAU * 3 * t) * .3) * Math.exp(-t * (1.6 + k * .7)) / (1 + k * .4), 0) * .42 * Math.min(1, t * 60)),
-    disco: make(3.6, t => { const b = 60 / 112, n = Math.floor(t / (b / 4)), p = t % (b / 4), q = t % b, note = [45, 57, 45, 57, 48, 60, 48, 60, 50, 62, 50, 62, 52, 64, 55, 67][n % 16], f = 440 * 2 ** ((note - 69) / 12), stab = [57, 60, 64, 67].reduce((a, m) => a + Math.sign(Math.sin(TAU * 440 * 2 ** ((m + 12 - 69) / 12) * t)), 0) / 4; return (Math.sin(TAU * (48 * q + 6 * (1 - Math.exp(-q * 40)))) * Math.exp(-q * 13) * .8 + (2 * (f * t % 1) - 1) * Math.exp(-p * 13) * .3 + stab * .22 * ((n % 8 === 2 || n % 8 === 5) ? Math.exp(-p * 12) : 0) + noise() * .16 * Math.exp(-Math.abs(((t + b / 2) % b)) * 40)) * Math.min(1, (3.6 - t) * 6) * .85; }), // a bit of disco
-    drum: make(.2, t => Math.sin(TAU * (48 * t + 5 * (1 - Math.exp(-t * 40)))) * Math.exp(-t * 17)),
-    soul: (low = 0, make(.9, t => { const k = t / .9, f = 360 + 210 * Math.sin(k * 2.6) + 14 * Math.sin(t * 38); low += f / audio.sampleRate; return (Math.sin(TAU * low) * .6 + Math.sin(TAU * low * 2) * .12 + noise() * .05) * Math.sin(k * Math.PI) ** 1.4 * .6; })), // "ooOOoo"
-    slurp: (low = 0, make(.5, t => { const k = t / .5; low = mix(low, noise(), .12 + k * .4); return low * 2.2 * (.5 + .5 * Math.sin(TAU * (26 + 30 * k) * t)) * Math.sin(k * Math.PI) ** .6; })),
-    yell: (low = 0, make(.62, t => { const k = t / .62, f = (250 + 130 * Math.sin(k * 2.7)) * (1 + .02 * Math.sin(t * 50)); low += f / audio.sampleRate; let s = 0; for (let h = 1; h < 15; h++) { const q = h * f, a = Math.exp(-(((q - 760) / 260) ** 2)) + .7 * Math.exp(-(((q - 1250) / 260) ** 2)) + .3 * Math.exp(-(((q - 2600) / 500) ** 2)) + .06; s += Math.sin(TAU * low * h) * a; } return s * .34 * Math.min(1, t * 22) * Math.min(1, (.62 - t) * 7); })), // "WAAAH!"
-    dash: (low = 0, make(.5, t => { low = mix(low, noise(), .1 + .3 * Math.exp(-t * 6)); return low * 2.8 * Math.exp(-t * 5) + Math.sign(Math.sin(TAU * (980 * t - 1100 * t * t))) * .14 * Math.exp(-t * 9); })),
-    honk: (low = 0, make(.42, t => { const f = 233 * (1 + .012 * Math.sin(t * 40)) * (t < .04 ? .85 : 1); low += f / audio.sampleRate; let s = 0; for (let h = 1; h < 10; h++) s += Math.sin(TAU * low * h) / h ** .7 * (h === 3 || h === 4 ? 1.5 : 1); return Math.tanh(s * .6) * .5 * Math.min(1, t * 60) * Math.min(1, (.42 - t) * 14); })),
-    quack: (low = 0, make(.24, t => { const f = 330 - 420 * t; low += f / audio.sampleRate; let s = 0; for (let h = 1; h < 16; h++) s += Math.sin(TAU * low * h) * (Math.exp(-(((h * f - 1150) / 420) ** 2)) + .5 * Math.exp(-(((h * f - 2500) / 500) ** 2)) + .08); return s * .42 * Math.min(1, t * 70) * Math.exp(-t * 9); })),
-    popper: make(.3, t => noise() * Math.exp(-t * 70) * .9 + (Math.random() < .05 ? noise() : 0) * Math.exp(-t * 9) * .6 + Math.sin(TAU * (700 * t - 900 * t * t)) * Math.exp(-t * 30) * .4),
-    ding: make(.7, t => (Math.sin(TAU * 1760 * t) + .4 * Math.sin(TAU * 4400 * t)) * Math.exp(-t * 7) * .4),
-    punch: make(.22, t => { low = mix(low, noise(), .3); return (Math.sin(TAU * (95 * t + 5 * (1 - Math.exp(-t * 60)))) * Math.exp(-t * 22) + low * 3 * Math.exp(-t * 60)) * 1.1; }),
-    slap: make(.16, t => noise() * Math.exp(-t * 55) * (t < .004 ? t * 250 : 1) + Math.sin(TAU * 240 * t) * Math.exp(-t * 40) * .4),
-    siren: (low = 0, make(1.5, t => { const f = 420 + 330 * Math.sin(Math.min(1, t / 1.1) * Math.PI / 2) + 12 * Math.sin(t * 40); low += f / audio.sampleRate; return ((low % 1) * 2 - 1) * .22 * Math.min(1, t * 8) * Math.min(1, (1.5 - t) * 5) + Math.sin(TAU * low) * .25 * Math.min(1, (1.5 - t) * 5); })),
-    whistle: (low = 0, make(1.05, t => { low += (2100 - 1350 * (t / 1.05) ** 1.3) / audio.sampleRate; return Math.sin(TAU * low) * .3 * Math.min(1, t * 6) * (t / 1.05); })),
-    hole: (low = 0, make(2.6, t => { const k = t / 2.6; low += (46 + 120 * k * k) / audio.sampleRate; return (Math.sin(TAU * low) * .55 + ((low * 2.01 % 1) - .5) * .35 + noise() * .1 * k) * Math.min(1, t * 5) * Math.min(1, (2.6 - t) * 9); })),
-    ping: make(.3, t => (Math.sin(TAU * 3150 * t) * .4 + Math.sin(TAU * 4720 * t) * .25 + noise() * Math.exp(-t * 160) * .5) * Math.exp(-t * 17)), // the pin
-    grab: make(.14, t => { low = mix(low, noise(), .3); return (low * 2.4 * Math.exp(-t * 45) + Math.sin(TAU * 130 * t) * Math.exp(-t * 34) * .5); }),
-    engine: (low = 0, make(1, t => { const p = t * 44 % 1, q = t * 22 % 1; low = mix(low, Math.random() * 2 - 1, .3); return ((p < .3 ? 1 - p * 5 : -.25 * (1 - p)) * .42 + (q < .16 ? .4 : 0) + low * .3 * (1 - p)) * .75; })), // goes round and round
-    starter: make(.7, t => { low = mix(low, noise(), .3); const on = t < .34; return on ? (Math.sign(Math.sin(TAU * 17 * t)) * .5 + .5) * low * 1.7 : (Math.sin(TAU * (60 * t + 20 * t * t)) * .5 + low * .8) * Math.min(1, (t - .34) * 14) * Math.min(1, (.7 - t) * 5); }),
-    skid: make(.42, t => { low = mix(low, noise(), .5); return (Math.sin(TAU * (760 + 70 * Math.sin(t * 90)) * t) * .2 + (noise() - low) * .16 + low * .3) * Math.sin(Math.min(1, t / .42) * Math.PI) * .8; }),
-    horn: make(.5, t => { const on = t < .17 || (t > .25 && t < .46); return on ? (Math.sign(Math.sin(TAU * 392 * t)) + Math.sign(Math.sin(TAU * 494 * t))) * .16 : 0; }), // meep meep
-    coin: make(.42, t => (Math.sin(TAU * (t < .08 ? 988 : 1319) * t) + .3 * Math.sin(TAU * (t < .08 ? 1976 : 2637) * t)) * Math.exp(-Math.max(0, t - .08) * 11) * .45)
-  };
-  low = 0; audio.out = audio.createDynamicsCompressor(); audio.out.threshold.value = -14; audio.out.ratio.value = 6; audio.out.connect(audio.destination);
+  audio.out = audio.createDynamicsCompressor(); audio.out.threshold.value = -14; audio.out.ratio.value = 6; audio.out.connect(audio.destination);
   for (const name in SOUNDS) {
-    const text = atob(SOUNDS[name]), bytes = new Uint8Array(text.length); for (let k = 0; k < text.length; k++) bytes[k] = text.charCodeAt(k);
-    const done = b => { const d = b.getChannelData(0); let k = 0; while (k < d.length && Math.abs(d[k]) < .02) k++; b.lead = Math.max(0, k / b.sampleRate - .002); buffers[name] = b; }; // skip the silence that MP3s start with
+    const text = atob(SOUNDS[name]), bytes = new Uint8Array(text.length), kind = name.replace(/_\d+$/, ''); for (let k = 0; k < text.length; k++) bytes[k] = text.charCodeAt(k);
+    const done = b => { const d = b.getChannelData(0); let k = 0; while (k < d.length && Math.abs(d[k]) < .02) k++; b.lead = Math.max(0, k / b.sampleRate - .002); (takes[kind] = takes[kind] || []).push(b); }; // skip the silence that MP3s start with
     try { const p = audio.decodeAudioData(bytes.buffer, done, () => {}); if (p && p.catch) p.catch(() => {}); } catch { /* that one stays silent */ }
   }
-  music.begin();
+  radio.wake();
 }
 function sound(name, at, pitch = 1, volume = 1, wait = 0) {
-  if (!audio || muted || !buffers[name] || playing > 28) return;
+  const set = takes[name]; if (!audio || muted || !set || playing > 28) return;
   const you = app.mode === 'play' || app.mode === 'over' ? app.match.player : null;
   if (at && !you) return;                       // the title screen's brawl is silent
   const d = at ? sub(at, you.eye()) : [0, 0, 0], far = len(d); if (far > 190) return;
-  const src = audio.createBufferSource(), gain = audio.createGain(), b = buffers[name]; src.buffer = b; src.playbackRate.value = pitch;
+  const src = audio.createBufferSource(), gain = audio.createGain(), b = set[Math.floor(Math.random() * set.length)]; src.buffer = b; src.playbackRate.value = pitch;
   gain.gain.value = volume * .62 / (1 + (far / 13) ** 1.35); let tail = gain; src.connect(gain);
   if (far > 14) { const dull = audio.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 14000 * Math.exp(-far / 48) + 500; gain.connect(dull); tail = dull; } // far shots are a dull thump, and arrive late
   if (audio.createStereoPanner) { const pan = audio.createStereoPanner(); pan.pan.value = far > .8 && you ? clamp(dot(qrot(you.view(), [1, 0, 0]), d) / far, -1, 1) * .8 : 0; tail.connect(pan); tail = pan; }
@@ -163,7 +109,7 @@ function bindControls() {
     if (e.code === 'KeyQ') input.nade = true; if (e.code === 'KeyF') input.shout = true; if (e.code === 'KeyB') input.flick = true; if (e.code === 'KeyX') input.stow = true; if (e.code === 'KeyT') input.sling = true; if (/^Digit[123]$/.test(e.code)) input.runes[e.code[5] - 1] = true; if (e.code === 'KeyC') input.aim = !input.aim;
     if (e.code === 'KeyG') input.drop = true;
     if (e.code === 'KeyV' && app.mode === 'play') look3(!app.third);
-    if (e.code === 'KeyR') input.reload = true;
+    if (e.code === 'KeyR') input.reload = true; if (e.code === 'KeyN' && playing() && app.match.player.ride && app.match.player.ride.car) radio.press();
     if (e.code === 'KeyM' || e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); openChart(!app.chart); }
     if ((e.code === 'Escape' || e.code === 'KeyP') && app.mode === 'play') { if (app.chart) openChart(false); else pause(!app.paused); } if (e.code === 'Escape' && app.mode === 'store') lobby.back();
     if (e.code === 'Enter' && app.mode === 'over' && app.match.now - app.match.over.at > 1) lobby.open();
@@ -178,7 +124,7 @@ function bindControls() {
   $('mini').addEventListener('click', () => openChart(!app.chart)); bag.bind();
   for (const id of ['vr', 'vr2']) $(id).addEventListener('click', () => { startAudio(); vr.enter(); });
   $('look').addEventListener('click', () => look3(!app.third)); look3(app.third);
-  $('mute').addEventListener('click', () => { muted = !muted; $('mute').textContent = muted ? 'Sound on' : 'Sound off'; }); const tune = () => { $('tune').textContent = music.on ? 'Music off' : 'Music on'; }; $('tune').addEventListener('click', () => { music.toggle(); tune(); }); tune();
+  $('mute').addEventListener('click', () => { muted = !muted; $('mute').textContent = muted ? 'Sound on' : 'Sound off'; }); radio.bind();
 }
 
 /* ---------------- screens ---------------- */
@@ -310,14 +256,14 @@ function drawHud(dt) {
 let render, meshes, meshes_; 
 const SUNNY = 2.7; // the side of the stage that the light falls on
 /* Which things are big, and how much bigger than something you'd hold */
-const GRAND = { paint_car: 5, bits_car: 5, tyre_car: 3, carHelm: 2, paint_truck: 6, bits_truck: 6, tyre_truck: 5, paint_bike: 4, bits_bike: 4, tyre_bike: 3, carBars: 3, cageTrap: 7, pillar: 9, barrel: 4, yoke: 4, chair: 5, goldCrate: 3, chute: 5, umbrella: 3, balloons: 2.5, plane: 3, sheet: 4, towerUp: 6, slab: 4, chestBox: 2, chestLid: 2, bigWheel: 12, seat0: 4, seat1: 4, seat2: 4, seat3: 4, gate: 16, hoop: 10, spike: 10, mirrorBall: 2.5, altarOrb: 1.5, Sword: 2, Shield: 1.6, Hammer: 1.6, straw: 1.5, crown: 1.4, shell: 1.5 };
+const GRAND = { radioStool: 2, paint_car: 5, bits_car: 5, tyre_car: 3, carHelm: 2, paint_truck: 6, bits_truck: 6, tyre_truck: 5, paint_bike: 4, bits_bike: 4, tyre_bike: 3, carBars: 3, cageTrap: 7, pillar: 9, barrel: 4, yoke: 4, chair: 5, goldCrate: 3, chute: 5, umbrella: 3, balloons: 2.5, plane: 3, sheet: 4, towerUp: 6, slab: 4, chestBox: 2, chestLid: 2, bigWheel: 12, seat0: 4, seat1: 4, seat2: 4, seat3: 4, gate: 16, hoop: 10, spike: 10, mirrorBall: 2.5, altarOrb: 1.5, Sword: 2, Shield: 1.6, Hammer: 1.6, straw: 1.5, crown: 1.4, shell: 1.5 };
 function loadMeshes() {
   render.cur = null;
   const world = buildWorld().map(g => ({ mesh: render.geo(g), noShadow: g.soil, careful: g.careful, hard: g.hard })).concat(buildPanels().map(mesh => ({ mesh }))), guns = {}, items = {};
   const build = (f, grand = 1, far = 2) => { const shape = r => { const g = new GunGeo(r, grand); f(g); return g; }; return render.later(render.geo(shape(far)), shape); }, model = (list, name) => build(CRAFT[name] || (g => g.list(list)), GRAND[name]), plain_ = list => { const g = new Geo(); for (const [kind, p, s, col, e] of list) g.shape(kind, p, qeuler(...(e || [0, 0, 0])), s, PAINT[col]); return render.geo(g); };
   for (const kind of ['hat', 'glider']) for (const i of SHELF[kind].items) if (i.art) items[i.id] = model(kind === 'hat' && !CRAFT[i.id] ? i.art.map(([k, at, z, ...r]) => [k, [at[0] * 1.78, onHead(at[1]), at[2] * 1.52], [z[0] * 1.78, z[1] * 1.3, z[2] * 1.52], ...r]) : i.art, i.id); items.sheet = model(SHEET, 'sheet');
   for (const n of NADE_NAMES) if (NADES[n].art.length) items[n] = model(NADES[n].art, n); for (const n of BLESSING_NAMES) items['rune_' + n] = model(RUNE_SIGNS[n], 'rune_' + n); for (const n of PART_NAMES) items[n] = model([], n); for (const k of CAR_NAMES) { for (const [n, art] of [['paint_', CAR_ART[k].paint], ['bits_', CAR_ART[k].bits], ['tyre_', TYRES[k]]]) items[n + k] = model(art, n + k); }
-  Object.assign(items, { packBody: model(PACK_ART, 'packBody'), packFlap: model(PACK_FLAP, 'packFlap'), chestBox: model(CHEST_ART, 'chestBox'), chestLid: model(CHEST_LID, 'chestLid'), runeStone: model(RUNE_ART, 'runeStone'), juice: model(JUICE_ART, 'juice'), soulBody: model(SOUL_ART, 'soulBody'), soulFace: model(SOUL_FACE, 'soulFace'), towerUp: model(TOWER_ART, 'towerUp'), shell: model(SHELL_ART, 'shell'), pin: model(NADE_PIN, 'pin'), spike: model(COURSE_ART.spike, 'spike'), carHelm: model(HELM_ART, 'carHelm'), carBars: model(BARS_ART, 'carBars'), blackBall: plain_([['ball', [0, 0, 0], [2, 2, 2], 'black']]), yoke: model(YOKE_ART, 'yoke'), barrel: model(BARREL_ART, 'barrel'), chair: model(CHAIR_ART, 'chair'), altarOrb: model(ALTAR_ART, 'altarOrb'), ammoBox: model(AMMO_ART, 'ammoBox'), slab: model(SLAB_ART, 'slab'), cageTrap: model(CAGE_ART, 'cageTrap'), arrowShaft: model(ARROW_ART, 'arrowShaft'), pillar: model(PILLAR_ART, 'pillar'), hoop: model(COURSE_ART.ring, 'hoop'), bar: plain_(COURSE_ART.bar), runes: plain_(COURSE_ART.runes), gate: model(COURSE_ART.gate, 'gate'), gloveFist: model(GLOVE_ART, 'gloveFist'), fanBlades: model(BLADES_ART, 'fanBlades'), gunPupil: model([], 'gunPupil') });
+  Object.assign(items, { packBody: model(PACK_ART, 'packBody'), packFlap: model(PACK_FLAP, 'packFlap'), chestBox: model(CHEST_ART, 'chestBox'), chestLid: model(CHEST_LID, 'chestLid'), runeStone: model(RUNE_ART, 'runeStone'), juice: model(JUICE_ART, 'juice'), soulBody: model(SOUL_ART, 'soulBody'), soulFace: model(SOUL_FACE, 'soulFace'), towerUp: model(TOWER_ART, 'towerUp'), shell: model(SHELL_ART, 'shell'), pin: model(NADE_PIN, 'pin'), spike: model(COURSE_ART.spike, 'spike'), carHelm: model(HELM_ART, 'carHelm'), carBars: model(BARS_ART, 'carBars'), blackBall: plain_([['ball', [0, 0, 0], [2, 2, 2], 'black']]), yoke: model(YOKE_ART, 'yoke'), barrel: model(BARREL_ART, 'barrel'), chair: model(CHAIR_ART, 'chair'), altarOrb: model(ALTAR_ART, 'altarOrb'), ammoBox: model(AMMO_ART, 'ammoBox'), slab: model(SLAB_ART, 'slab'), cageTrap: model(CAGE_ART, 'cageTrap'), arrowShaft: model(ARROW_ART, 'arrowShaft'), pillar: model(PILLAR_ART, 'pillar'), hoop: model(COURSE_ART.ring, 'hoop'), bar: plain_(COURSE_ART.bar), runes: plain_(COURSE_ART.runes), gate: model(COURSE_ART.gate, 'gate'), gloveFist: model(GLOVE_ART, 'gloveFist'), fanBlades: model(BLADES_ART, 'fanBlades'), boombox: model([], 'boombox'), boomCone: model([], 'boomCone'), radioStool: model([], 'radioStool'), carRadio: model([], 'carRadio'), gunPupil: model([], 'gunPupil') });
   items.pillar.size = 3.4; // there are dozens of them, so they get simpler sooner
   { const rim = []; for (const z of [-1.3, 1.3]) { for (let k = 0; k < 16; k++) { const t = k / 16 * TAU; rim.push(['box', [Math.sin(t) * 9, -Math.cos(t) * 9, z], [3.6, .28, .28], 'white', [0, 0, k * 22.5]]); } for (let k = 0; k < 4; k++) rim.push(['box', [0, 0, z], [.2, 18, .2], k % 2 ? 'boxRed' : 'white', [0, 0, k * 45]]); } items.bigWheel = model(rim, 'bigWheel'); ['boxRed', 'boxBlue', 'boxGreen', 'purple'].forEach((c, k) => { items['seat' + k] = model([['box', [0, 0, 0], [2.24, .16, 1.84], 'plank'], ...[-1.1, 1.1].map(x => ['box', [x, .5, 0], [.08, .95, 1.7], c]), ['cone', [0, 2.75, 0], [2.7, .75, 2.4], c]], 'seat' + k); }); }
   belts.forEach((b, k) => { const list = []; for (let z = -b.l / 2 + .8; z < b.l / 2 - .2; z += 1.5) for (const s of [-1, 1]) list.push(['box', [s * .42, 0, z], [1, .02, .2], 'mustard', [0, s * 32, 0]]); items['belt' + k] = model(list); });
@@ -480,7 +426,7 @@ function sceneNow() {
   if (inLobby) {
     const { out: near, side } = lobby.axes(), sway = calm ? 0 : Math.sin(app.time * .35) * .16, H = view.clientHeight, short = H < 480;
     for (const [key, w] of lobby.cast) { if (vr.on && key === 'you') continue; dress(w, out); if (w.gun) drawGun(w.gun, out); }
-    trample(null, STAGE, out); if (vr.on) return out;
+    trample(null, STAGE, out); radio.scene(out); if (vr.on) return out;
     let p, look, fov;
     if (app.mode === 'store') { // up close, with room for the shelves
       const w = lobby.cast.get('you'), at = w ? w.home : STAGE, kind = store.picked ? store.picked.kind : 'hat', far = { hat: 2.7, outfit: 4, glider: 8.2, paint: 3.3 }[kind], up = { hat: 1.6, outfit: 1.12, glider: 2.25, paint: 1.25 }[kind], wideShop = view.clientWidth > 700 || short;
@@ -577,7 +523,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (t - last) / 1000 || 0), raw = t - last; last = t;
   if (app.hold || vr.on) return;              // held while testing the page; the headset has its own clock
-  music.tend(dt); render.punch = Math.max(0, render.punch - raw / 320); render.grey = moveTo(render.grey, app.match && app.match.player && app.mode === 'play' && !app.match.player.alive && !app.match.player.trying && !app.watch ? .2 : 1, raw / 700);
+  radio.tend(dt); render.punch = Math.max(0, render.punch - raw / 320); render.grey = moveTo(render.grey, app.match && app.match.player && app.mode === 'play' && !app.match.player.alive && !app.match.player.trying && !app.watch ? .2 : 1, raw / 700);
   if (!app.paused || (app.match && app.match.online)) tick(dt * (app.mode === 'play' || app.mode === 'over' ? app.match.show.pace(dt) : 1));
   drawScene(); drawHud(dt);
   pace_.watch(raw);
@@ -593,6 +539,6 @@ function frame(t) {
     try { localStorage.removeItem('wobbly-voice'); } catch { /* private window */ } lobby.bind(); store.bind(); looks.bind(); vr.find(); demo(); show('title'); net.start(() => { party.tend(); lobby.refresh(); }); for (let k = 0; k < 100; k++) tick(1 / 60); setTimeout(() => { if (!nav.first) loadNav(); }, 900); // so the first picture is mid-fight
     requestAnimationFrame(frame);
   } catch (e) {
-    document.body.dataset.mode = 'broken'; $('broken').textContent = 'This preview needs a browser with WebGL 2, and this one can\'t start it. Try the latest Chrome or Safari.'; console.error(e);
+    document.body.dataset.mode = 'broken'; $('broken').textContent = 'This game needs a browser with WebGL 2, and this one can\'t start it. Try the latest Chrome or Safari.'; console.error(e);
   }
 }

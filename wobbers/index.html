@@ -107,10 +107,21 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #sheet ol{margin:0 0 16px;padding-left:22px}#sheet ol li{padding:3px 0}
 #sheet .plain{background:#e9eefa}#shareRow{display:flex;margin:0 0 14px;--claude-background:var(--blue);--claude-color:#fff;--claude-radius:14px;--claude-height:44px}
 @media (min-width:600px) and (min-height:560px){#team{align-items:center}#sheet{border-radius:26px;padding-bottom:20px}}
+#dial{position:fixed;inset:0;z-index:3;background:rgb(20 28 58/.55);display:flex;align-items:flex-end;justify-content:center;touch-action:pan-y;pointer-events:auto}#dial[hidden]{display:none}
+#dialSheet{width:min(100%,460px);max-height:82%;overflow-y:auto;overscroll-behavior:contain;background:#fff;color:var(--ink);border-radius:26px 26px 0 0;padding:20px 20px calc(var(--b) + 8px)}[data-tv] #dialSheet{max-height:calc(100% - var(--t) - 340px)}
+#dialTop{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}#dialTop h2{margin:0;font:400 30px/1.05 var(--fat)}#dialOn{width:58px;height:44px;padding:0;position:relative}#dialOn::before{content:'';position:absolute;inset:6px 0;border-radius:16px;background:#c3cce2;transition:background .15s}#dialOn i{position:absolute;left:4px;top:10px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}#dialOn[aria-checked=true]::before{background:var(--blue)}#dialOn[aria-checked=true] i{transform:translateX(26px)}#dialOn:disabled{opacity:.5}
+#dialSongs{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:7px}#dialSongs:empty{display:none}#dialSongs li{display:flex;gap:7px;min-width:0}.song{flex:1 1 auto;min-width:0;min-height:54px;padding:7px 14px;border-radius:15px;background:#dbe7fb;color:var(--ink);text-align:left}.song b,.song small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.song b{font-size:16px;line-height:1.25}.song small{font-size:13px;font-weight:500;color:#42507a}.song[aria-pressed=true]{background:var(--blue);color:#fff}.song[aria-pressed=true] small{color:#dbe7fb}.songX{flex:none;padding:0 12px;border-radius:15px;background:#eef2fb;color:#a3271c;font-weight:700;font-size:14px}
+#dialNone{margin:0 0 14px}#dialForm label{font-weight:700}#dialForm div{display:flex;gap:10px;margin:6px 0 12px}#dialLink{flex:1;min-width:0;min-height:52px;padding:0 14px;border:2px solid #b9c6e6;border-radius:14px;background:#fff;color:var(--ink);font:inherit;font-size:17px}#dialForm .small{min-width:84px;font-size:18px}#dialVR,#dialNote{margin:0 0 12px;font-size:15px}#dialNote{font-weight:700;color:#a3271c}#dialSheet .big{font-size:24px;min-height:56px}#dialSheet .plain{background:#e9eefa;margin-top:14px}
+@media (min-width:600px) and (min-height:560px){#dial{align-items:center}#dialSheet{border-radius:26px;padding-bottom:20px}[data-tv] #dialSheet{max-height:82%}}@media (max-height:480px){#dial{justify-content:flex-end}#dialSheet,[data-tv] #dialSheet{max-height:100%;height:100%;width:min(56%,440px);border-radius:26px 0 0 26px;padding:12px calc(var(--r) + 8px) 10px 18px}#dialSheet .plain{margin-top:12px}#dialSongs{margin-bottom:10px}.song{min-height:48px;padding:5px 14px}}
+#radioTag{position:absolute;left:0;top:0;width:52px;height:52px;border-radius:50%;background:var(--sun);color:var(--ink);display:grid;place-items:center;box-shadow:0 4px 0 var(--deep)}#radioTag svg{width:28px;height:28px}[data-mode=count] #radioTag{visibility:hidden}
+#tuner{width:52px;height:52px;margin-right:4px;background:rgb(20 28 58/.62);position:relative}#tuner svg{width:26px;height:26px}#tuner.on{background:var(--sun);color:var(--ink)}#tuner kbd{position:absolute;right:-5px;bottom:-6px;padding:0 6px;font:700 13px/19px var(--text,inherit);border-radius:6px;background:#fff;color:var(--ink)}#tunerRow{display:flex;align-items:center;gap:8px;justify-content:flex-end}#tunerSay{max-width:min(52vw,320px);padding:7px 12px;border-radius:12px;background:rgb(20 28 58/.72);font-weight:700;font-size:15px;line-height:1.25;text-align:right}
+#tv{position:fixed;z-index:4;left:var(--l);top:calc(var(--t) + 62px);width:calc(max(200px,min(44vw,300px)) + 12px);padding:6px;background:#0b1022;pointer-events:auto;border-radius:8px;box-shadow:0 8px 24px rgb(20 28 58/.45)}#tv[hidden]{display:none}#tvBox{height:200px;background:#000}#tvBox iframe,#tvHole{display:block;width:100%;height:100%;border:0}#tvBar{display:flex;gap:6px;margin-top:6px}#tvBar button{flex:1;min-height:44px;border-radius:9px;background:#2b3866;font-weight:700}
+[data-mode=play][data-tv] #mates,[data-mode=play][data-tv] #keys{visibility:hidden}[data-tv] #tunerSay{display:none}[data-mode=play][data-tv] #say{top:calc(var(--t) + 346px)}@media (max-height:480px){#tunerRow{position:absolute;right:70px;top:42px}#tv{display:flex;top:calc(var(--t) + 52px);width:auto}#tvBox{width:max(200px,min(30vw,300px))}#tvBar{flex-direction:column;margin:0 0 0 6px;width:62px}[data-mode=play][data-tv] #say{top:calc(var(--t) + 60px);left:calc(var(--l) + 290px)}}
 </style>
 <section class="screen" id="lobby" aria-label="Squad lobby">
   <div id="modes" role="group" aria-label="Squad size"><button type="button" data-mode="solo">Solo</button><button type="button" data-mode="duo">Duo</button><button type="button" data-mode="squad">Squad</button></div>
   <button class="tag" id="tag0" type="button" hidden></button><button class="tag" id="tag1" type="button" hidden></button><button class="tag" id="tag2" type="button" hidden></button><button class="tag" id="tag3" type="button" hidden></button>
+  <button id="radioTag" type="button" aria-label="Radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 18V6l10-2.200V16" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.800" cy="18" r="2.900" fill="currentColor"/><circle cx="16.800" cy="16" r="2.900" fill="currentColor"/></svg></button>
   <div id="three" aria-live="assertive"></div>
   <div id="dock">
     <p id="status" aria-live="polite"></p>
@@ -129,6 +140,17 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
     <button class="big" id="buy" type="button"></button>
   </div>
 </section>
+<div id="tv" hidden><div id="tvBox"><div id="tvHole"></div></div><div id="tvBar"><button id="tvNext" type="button">Next</button><button id="tvOff" type="button">Off</button></div></div>
+<div id="dial" class="panel" hidden><div id="dialSheet" role="dialog" aria-modal="true" aria-labelledby="dialTitle">
+  <div id="dialTop"><h2 id="dialTitle">Radio</h2><button id="dialOn" type="button" role="switch" aria-checked="false" aria-label="Radio on"><i></i></button></div>
+  <ul id="dialSongs"></ul>
+  <p id="dialNone">Add your own songs. They play here and in every car.</p>
+  <form id="dialForm"><label for="dialLink">YouTube link</label><div><input id="dialLink" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="youtu.be/..."><button class="small" type="submit">Add</button></div></form>
+  <p id="dialVR" hidden>In your headset the radio plays MP3s only.</p>
+  <button class="big" id="dialPick" type="button">Add MP3 files</button><input id="dialFiles" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" multiple hidden>
+  <p id="dialNote" role="status" hidden></p>
+  <button class="plain" id="dialClose" type="button">Done</button>
+</div></div>
 <div id="ask" role="status" hidden><p id="askText"></p><button id="nope" type="button">Not now</button><button class="small" id="join" type="button">Join</button></div>
 <div id="team" class="panel" hidden><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="teamTitle">
   <h2 id="teamTitle">Play online</h2>
@@ -237,7 +259,7 @@ body:not(.touch) #grab:not(.low){bottom:max(25vh,150px)}
   </div>
   <div id="mates"><div class="mate" id="mate0" hidden><span id="mateName0"></span><i><u id="mateBar0"></u></i></div><div class="mate" id="mate1" hidden><span id="mateName1"></span><i><u id="mateBar1"></u></i></div><div class="mate" id="mate2" hidden><span id="mateName2"></span><i><u id="mateBar2"></u></i></div>
     <span class="perk bad" id="curse0" hidden></span><span class="perk bad" id="curse1" hidden></span><span class="perk bad" id="curse2" hidden></span></div>
-  <div id="zoneRow"><span id="zone">Pillars 2:00</span><button id="mini" type="button" aria-label="Open your backpack"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 6V4.500A1.500 1.500 0 0 1 10 3h4a1.500 1.500 0 0 1 1.500 1.500V6M5 11a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v8.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 19.500zM5 12h14M8.500 12v4.500h7V12"/></svg><span id="miniSouls" hidden><svg viewBox="0 0 24 27" width="24" height="27" aria-hidden="true"><path d="M12 1a11 11 0 0 0-11 11v13.500l3.700-3 3.600 3 3.700-3 3.700 3 3.600-3 3.700 3V12A11 11 0 0 0 12 1z" fill="#bdeeff"/></svg><b id="miniCount">0</b></span><kbd class="k">Tab</kbd></button></div>
+  <div id="zoneRow"><span id="zone">Pillars 2:00</span><button id="mini" type="button" aria-label="Open your backpack"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 6V4.500A1.500 1.500 0 0 1 10 3h4a1.500 1.500 0 0 1 1.500 1.500V6M5 11a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v8.500a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 19.500zM5 12h14M8.500 12v4.500h7V12"/></svg><span id="miniSouls" hidden><svg viewBox="0 0 24 27" width="24" height="27" aria-hidden="true"><path d="M12 1a11 11 0 0 0-11 11v13.500l3.700-3 3.600 3 3.700-3 3.700 3 3.600-3 3.700 3V12A11 11 0 0 0 12 1z" fill="#bdeeff"/></svg><b id="miniCount">0</b></span><kbd class="k">Tab</kbd></button><div id="tunerRow"><span id="tunerSay" role="status" hidden></span><button class="round" id="tuner" type="button" aria-label="Car radio, next song" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 18V6l10-2.200V16" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.800" cy="18" r="2.900" fill="currentColor"/><circle cx="16.800" cy="16" r="2.900" fill="currentColor"/></svg><kbd class="k">N</kbd></button></div></div>
   <div id="boss" hidden><span>Big Wobble</span><div><i id="bossBar"></i></div></div>
   <p id="say" aria-live="polite"></p>
   <div id="lens" hidden><i></i><i></i><u></u><s></s><b id="lensX"></b></div>
@@ -277,49 +299,49 @@ body:not(.touch) #grab:not(.low){bottom:max(25vh,150px)}
 [data-mode=broken] #broken{display:block}
 </style>
 <section class="screen" id="over"><div class="box"><h2 id="result"></h2><p id="why"></p><p id="pay"></p><button class="big" id="again" type="button">Back to lobby</button></div></section>
-<section class="screen" id="paused"><div class="box"><h2 id="pausedTitle">Paused</h2><p><span class="t">Hold Shoot and slide your thumb to aim while firing.</span><span class="k">WASD move, Shift run, Space jump and climb. Click shoots, right click aims, R reloads, B fire mode. E grab, T gun on your back, X fists, Q orb, 1 2 3 runes. V view, Tab backpack and map.</span></p><button class="big" id="resume" type="button">Keep playing</button><button class="plain" id="shader2" type="button">Shaders: Epic</button><button class="plain" id="look" type="button">Look through my eyes</button><div class="pair"><button class="plain" id="mute" type="button">Sound off</button><button class="plain" id="tune" type="button">Music off</button></div><button class="plain" id="quit" type="button">Leave match</button></div></section>
+<section class="screen" id="paused"><div class="box"><h2 id="pausedTitle">Paused</h2><p><span class="t">Hold Shoot and slide your thumb to aim while firing.</span><span class="k">WASD move, Shift run, Space jump and climb. Click shoots, right click aims, R reloads, B fire mode. E grab, N car radio, T gun on your back, X fists, Q orb, 1 2 3 runes. V view, Tab backpack and map.</span></p><button class="big" id="resume" type="button">Keep playing</button><button class="plain" id="shader2" type="button">Shaders: Epic</button><button class="plain" id="look" type="button">Look through my eyes</button><div class="pair"><button class="plain" id="mute" type="button">Sound off</button><button class="plain" id="radio2" type="button">Radio</button></div><button class="plain" id="quit" type="button">Leave match</button></div></section>
 <p id="broken" role="alert"></p>
 
-<script src="models.js?v=c25998df"></script>
-<script src="clothes.js?v=c25998df"></script>
-<script src="sounds.js?v=c25998df"></script>
-<script src="shaders.js?v=c25998df"></script>
-<script src="engine.js?v=c25998df"></script>
-<script src="eyes.js?v=c25998df"></script>
-<script src="maps.js?v=c25998df"></script>
-<script src="world.js?v=c25998df"></script>
-<script src="fine.js?v=c25998df"></script>
-<script src="toys.js?v=c25998df"></script>
-<script src="arsenal.js?v=c25998df"></script>
-<script src="legend.js?v=c25998df"></script>
-<script src="guns.js?v=c25998df"></script>
-<script src="funny.js?v=c25998df"></script>
-<script src="mood.js?v=c25998df"></script>
-<script src="music.js?v=c25998df"></script>
-<script src="perks.js?v=c25998df"></script>
-<script src="pack.js?v=c25998df"></script>
-<script src="souls.js?v=c25998df"></script>
-<script src="voice.js?v=c25998df"></script>
-<script src="ring.js?v=c25998df"></script>
-<script src="course.js?v=c25998df"></script>
-<script src="body.js?v=c25998df"></script>
-<script src="nav.js?v=c25998df"></script>
-<script src="wobbler.js?v=c25998df"></script>
-<script src="giant.js?v=c25998df"></script>
-<script src="climb.js?v=c25998df"></script>
-<script src="cars.js?v=c25998df"></script>
-<script src="whale.js?v=c25998df"></script>
-<script src="craft.js?v=c25998df"></script>
-<script src="scenery.js?v=c25998df"></script>
-<script src="map.js?v=c25998df"></script>
-<script src="store.js?v=c25998df"></script>
-<script src="vr.js?v=c25998df"></script>
-<script src="net.js?v=c25998df"></script>
-<script src="lobby.js?v=c25998df"></script>
-<script src="player.js?v=c25998df"></script>
-<script src="match.js?v=c25998df"></script>
-<script src="rooms.js?v=c25998df"></script>
-<script src="game.js?v=c25998df"></script>
-<script src="app.js?v=c25998df"></script>
+<script src="models.js?v=d3f52a6b"></script>
+<script src="clothes.js?v=d3f52a6b"></script>
+<script src="sounds.js?v=d3f52a6b"></script>
+<script src="shaders.js?v=d3f52a6b"></script>
+<script src="engine.js?v=d3f52a6b"></script>
+<script src="eyes.js?v=d3f52a6b"></script>
+<script src="maps.js?v=d3f52a6b"></script>
+<script src="world.js?v=d3f52a6b"></script>
+<script src="fine.js?v=d3f52a6b"></script>
+<script src="toys.js?v=d3f52a6b"></script>
+<script src="arsenal.js?v=d3f52a6b"></script>
+<script src="legend.js?v=d3f52a6b"></script>
+<script src="guns.js?v=d3f52a6b"></script>
+<script src="funny.js?v=d3f52a6b"></script>
+<script src="mood.js?v=d3f52a6b"></script>
+<script src="radio.js?v=d3f52a6b"></script>
+<script src="perks.js?v=d3f52a6b"></script>
+<script src="pack.js?v=d3f52a6b"></script>
+<script src="souls.js?v=d3f52a6b"></script>
+<script src="voice.js?v=d3f52a6b"></script>
+<script src="ring.js?v=d3f52a6b"></script>
+<script src="course.js?v=d3f52a6b"></script>
+<script src="body.js?v=d3f52a6b"></script>
+<script src="nav.js?v=d3f52a6b"></script>
+<script src="wobbler.js?v=d3f52a6b"></script>
+<script src="giant.js?v=d3f52a6b"></script>
+<script src="climb.js?v=d3f52a6b"></script>
+<script src="cars.js?v=d3f52a6b"></script>
+<script src="whale.js?v=d3f52a6b"></script>
+<script src="craft.js?v=d3f52a6b"></script>
+<script src="scenery.js?v=d3f52a6b"></script>
+<script src="map.js?v=d3f52a6b"></script>
+<script src="store.js?v=d3f52a6b"></script>
+<script src="vr.js?v=d3f52a6b"></script>
+<script src="net.js?v=d3f52a6b"></script>
+<script src="lobby.js?v=d3f52a6b"></script>
+<script src="player.js?v=d3f52a6b"></script>
+<script src="match.js?v=d3f52a6b"></script>
+<script src="rooms.js?v=d3f52a6b"></script>
+<script src="game.js?v=d3f52a6b"></script>
+<script src="app.js?v=d3f52a6b"></script>
 </body>
 </html>

@@ -78,6 +78,7 @@ const lobby = {
   },
   /* Name tags that float over each head */
   tags() {
+    { const o = radio.spot(), q = project(add(o.p, [0, .62, 0])), c = $('view'), el = $('radioTag'); el.style.transform = `translate(-50%,-50%) translate(${clamp((q.x + 1) / 2 * c.clientWidth, 40, c.clientWidth - 40).toFixed(1)}px,${((1 - q.y) / 2 * c.clientHeight).toFixed(1)}px)`; }
     const size = this.cards.length;
     for (let k = 0; k < 4; k++) {
       const el = $('tag' + k), s = this.cards[k]; if (!s || !s.at) { el.hidden = true; continue; }

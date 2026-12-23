@@ -29,7 +29,7 @@ const vr = {
   pads: [-1, 1].map(s => ({ p: [s * .25, 1.1, .3], q: [0, 0, 0, 1], v: [0, 0, 0], trigger: 0, grip: 0, x: 0, y: 0, b: [], held: false, pull: false, seen: false })),
 
   async find() {
-    const ask = async () => { let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch { /* no headset here */ } $('vr').hidden = $('vr2').hidden = !ok; if (ok) setTimeout(() => { try { for (const k of [looks.key, ...LOOK_NAMES]) render.begin(k, 2); } catch { /* it will try again when you go in */ } }, 1500); }; // the headset's own shaders, both looks, ready in good time
+    const ask = async () => { let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch { /* no headset here */ } $('vr').hidden = $('vr2').hidden = !ok; this.can = ok; if (ok) setTimeout(() => { try { for (const k of [looks.key, ...LOOK_NAMES]) render.begin(k, 2); } catch { /* it will try again when you go in */ } }, 1500); }; // the headset's own shaders, both looks, ready in good time
     await ask(); try { navigator.xr && navigator.xr.addEventListener('devicechange', ask); } catch { /* fine */ }
   },
   async enter() {
@@ -141,7 +141,7 @@ const vr = {
       if (let_go && sack && item && item.kind === 'part' && you.pack.addPart(item.id)) { this.items[k] = null; this.pulse(k, 60, .8); return; }
       if (item) { if (let_go) this.letGo(you, match, k, p); else this.feel(you, match, k, p); return; }
       if (grips.holds[k] && !grips.holds[k].hook) { if (let_go) grips.drop(k); return; }
-      if (car) { if (pressed && you.ride.seat === 0 && (!mine || mine.bare)) this.wheel(you, car, k, p, q); if (let_go) pad.wheel = null; return; } pad.wheel = null; // a gun stays in your hand while you're in a car
+      if (car) { { const d = len(sub(add(p, qrot(q, [0, 0, .07])), car.at(car.C.radio))); if (d < .13 && !pad.dial && !pad.wheel) { pad.dial = true; radio.press(); this.pulse(k, 45, .7); } else if (d > .2) pad.dial = false; } /* poke the radio */ if (pressed && you.ride.seat === 0 && (!mine || mine.bare)) this.wheel(you, car, k, p, q); if (let_go) pad.wheel = null; return; } pad.wheel = null; // a gun stays in your hand while you're in a car
       if (you.ride) { if (you.ride.zip ? let_go && you.ride.hand === k : pressed) input.grab = true; return; } // letting go of a cable, or climbing out of a cannon
       if (mine && !mine.bare) { const there = !you.slung && !you.ride && !(grips.holds[k]) && this.behind(you, p); if (there && !pad.there) this.pulse(k, 30, .6); pad.there = there; } else { const there = !!you.slung && !this.braced && this.behind(you, p); if (there && !pad.there) this.pulse(k, 18, .35); pad.there = there; } // a tick when you're over your shoulder
       if (let_go && sack && mine && !mine.bare && you.pack.addGun(mine)) { this.braced = false; grips.drop(k); if (main && you.gun) this.gunHand = 1 - k; this.pulse(k, 70, .9); return; }
@@ -326,12 +326,14 @@ const vr = {
     const x = this.pads[0].b[4], pressed = x && !this.xWas; this.xWas = x; const m = app.match, out = m && m.player && !m.player.alive && !m.player.trying;
     if (pressed) { if (app.mode === 'lobby' || app.mode === 'store') this.act('ready'); else if (app.mode === 'over' || (app.mode === 'play' && out)) lobby.open(); else if (app.mode === 'play') input.shout = true; }
     if (app.paused && app.mode === 'play') pause(false);
-    if (!app.hold) { tick(dt * (app.mode === 'play' || app.mode === 'over' ? app.match.show.pace(dt) : 1)); drawHud(dt); } this.render(pose, dt);
+    if (!app.hold) { tick(dt * (app.mode === 'play' || app.mode === 'over' ? app.match.show.pace(dt) : 1)); drawHud(dt); radio.tend(dt); } this.render(pose, dt);
   },
   /* The lobby in the headset: walk about, point at the board, look at yourself in the mirror. */
   lobby(dt) {
     const you = this.me; you.look = app.mode === 'store' ? store.tryOn() : store.wearing(); you.recoil.step(dt); you.move(dt); if (you.pos[1] < SEA - .1) this.settle(); you.holdThings(null, lobby.now, dt);
     const { out, side } = lobby.axes(), b = add(add(STAGE, mul(side, -.6)), mul(out, -1.3)); this.board.put([b[0], STAGE[1] + 1.5, b[2]], qlook(flat(sub(b, mad(STAGE, out, 1.25)))));
+    // Bump the boombox: next song
+    this.pads.forEach((pad, k) => { const h = you.hands && you.hands[k], d = h && radio.boxAt ? len(sub(h.p, add(radio.boxAt, [0, .17, 0]))) : 9; if (d < .27 && !pad.dial) { pad.dial = true; radio.press(); this.pulse(k, 45, .7); } else if (d > .36) pad.dial = false; });
     // The mirror: your own head and hands, flipped, on a little round stand
     const T = this.stood = add(add(STAGE, mul(side, 1.3)), mul(out, -1.2)); T[1] = STAGE[1] + .06; const d = norm(flat(sub(you.pos, T))), r = [d[2], 0, -d[0]], flip = v => add(add(mul(d, -dot(v, d)), mul(r, dot(v, r))), [0, v[1], 0]), put_ = o => ({ ...o, p: add(T, flip(sub(o.p, you.pos))), q: qlook(flip(qrot(o.q, [0, 0, 1])), flip(qrot(o.q, [0, 1, 0]))) });
     this.twin.solve({ head: put_(you.head), hands: [put_(you.hands[1]), put_(you.hands[0])], floor: T[1], vel: [0, 0, 0], size: this.size, seen: true }, dt);
@@ -340,23 +342,24 @@ const vr = {
   act(id) {
     const [what, a, b] = id.split(':'); sound('click', null, 1, .6);
     if (what === 'ready') $('ready').click(); if (what === 'mode' && party.leading) document.querySelector(`#modes [data-mode=${a}]`).click(); if (what === 'fill') $('fill').click(); if (what === 'join') $('join').click(); if (what === 'nope') $('nope').click(); if (what === 'leave') $('leave').click(); if (what === 'exit') this.session.end(); if (what === 'meta') account.login(); if (what === 'shader') looks.next();
+    if (what === 'radio') this.page = 'radio'; if (what === 'dial') radio.pressed(a, b);
     if (what === 'shop') { store.open(); this.page = 'store'; } if (what === 'back') { if (app.mode === 'store') lobby.back(); this.page = 'squad'; } if (what === 'online') this.page = 'online'; if (what === 'room') rooms.press(a); if (what === 'tab') store.pick(a, store.wear[a]); if (what === 'item') store.pick(a, b || ''); if (what === 'buy') { const { kind, id } = store.picked; store.buyOrWear(kind, id); store.draw(); }
   },
   paintBoard() {
     const set = party.settings(), people = party.people(), size = MODES[set.mode].size, asker = party.asking(), late = $('status').textContent, inStore = app.mode === 'store' && store.picked;
-    const key = JSON.stringify([app.mode, set, people, asker && asker.peer, late, this.hot, store.coins, store.wear, store.own, store.picked, party.ready, looks.key, looks.busy, looks.said, typeof account !== 'undefined' && account.label(), this.page, typeof rooms !== 'undefined' && rooms.key(), app.mode === 'count' ? Math.ceil(app.count) : 0]);
+    const key = JSON.stringify([app.mode, set, people, asker && asker.peer, late, this.hot, store.coins, store.wear, store.own, store.picked, party.ready, looks.key, looks.busy, looks.said, typeof account !== 'undefined' && account.label(), this.page, this.page === 'radio' && radio.key(), typeof rooms !== 'undefined' && rooms.key(), app.mode === 'count' ? Math.ceil(app.count) : 0]);
     this.board.paint(key, (g, b) => {
       b.plate(0, 0, 1100, 800, 56, '#141c3a'); b.plate(14, 14, 1072, 772, 46, '#1b2650');
       const purse = x => { b.plate(x, 40, 190, 72, 36, '#24305a'); g.beginPath(); g.arc(x + 42, 76, 20, 0, TAU); g.fillStyle = '#ffd42e'; g.fill(); b.text(String(store.coins), x + 76, 79, 38); };
       if (app.mode === 'count') { const n = Math.min(3, Math.ceil(app.count - .2)); b.text(n > 0 ? String(n) : 'Drop!', 550, 400, n > 0 ? 420 : 240, '#ffd42e', 'center', FAT); return; }
-      if (this.page === 'online' && app.mode === 'lobby') { rooms.board(b); return; }
+      if (this.page === 'online' && app.mode === 'lobby') { rooms.board(b); return; } if (this.page === 'radio' && app.mode === 'lobby') { radio.board(b); return; }
       if (inStore) {
         const { kind, id } = store.picked, shelf = SHELF[kind]; b.button('back', 40, 40, 190, 72, 'Lobby', { size: 36 }); b.text('Store', 260, 79, 62, '#fff', 'left', FAT); purse(870);
         KINDS.forEach((k, i) => b.button('tab:' + k, 40 + i * 257, 134, 247, 74, SHELF[k].name, { size: 34, on: k === kind }));
         [{ id: '', name: shelf.none, price: 0 }, ...shelf.items].forEach((it, i, every) => { const cols = every.length > 14 ? 8 : every.length > 12 ? 7 : every.length > 10 ? 6 : 5, wide = { 5: 194, 6: 160, 7: 134, 8: 115 }[cols], x = 40 + i % cols * (wide + 12), y = 228 + Math.floor(i / cols) * 214, hot = this.hot === `item:${kind}:${it.id}`, on = it.id === id; b.plate(x, y, wide, 202, 24, hot ? '#ffe98f' : '#dbe7fb', on ? '#ffd42e' : null); g.save(); g.beginPath(); g.roundRect(x, y, wide, 130, 24); g.clip(); g.drawImage(store.picture(kind, it.id), x + wide / 2 - 75, y - 6, 150, 150); g.restore(); b.text(it.name, x + wide / 2, y + 146, 25, '#141c3a', 'center', TEXT, 700, wide - 14); b.text(store.wear[kind] === it.id ? 'Wearing' : store.has(kind, it.id) ? 'Yours' : it.price + ' coins', x + wide / 2, y + 177, 24, '#2a55b8', 'center', TEXT, 700, wide - 14); b.spots.push({ id: `item:${kind}:${it.id}`, x, y, w: wide, h: 202 }); });
         const item = itemOf(kind, id); b.button('buy', 40, 668, 1020, 96, store.label(kind, id), { size: 54, font: FAT, fill: '#ffd42e', ink: '#141c3a', off: store.wear[kind] === id || (!store.has(kind, id) && store.coins < item.price) }); return;
       }
-      b.text('Wobbers VR', 44, 80, 66, '#fff', 'left', FAT); purse(870);
+      b.text('Wobbers VR', 44, 80, 66, '#fff', 'left', FAT); b.button('radio', 668, 40, 186, 72, 'Radio', { size: 36, on: radio.on }); purse(870);
       ['solo', 'duo', 'squad'].forEach((m, i) => b.button('mode:' + m, 40 + i * 344, 134, 332, 88, MODES[m].name, { on: set.mode === m, off: !party.leading && set.mode !== m }));
       const online = typeof rooms !== 'undefined'; if (online) b.button('online', 556, 238, 504, 80, rooms.inside ? 'Room ' + rooms.pretty() : 'Play online', { size: 38, fill: '#1c9a5b' }); b.button('fill', 40, 238, online ? 504 : 1020, 80, `Bots: ${set.fill ? 'on' : 'off'}`, { size: 34, on: set.fill, off: !party.leading || size === 1 });
       for (let k = 0; k < size; k++) { const p = people[k], x = 40 + k * 258; b.plate(x, 334, 246, 92, 24, p ? '#1f5eea' : '#24305a'); b.text(p ? (p.you ? 'You' : p.name) : set.fill ? 'Bot' : 'Empty', x + 123, p ? 366 : 380, 34, '#fff', 'center', TEXT, 700, 220); if (p) b.text(p.ready ? 'Ready' : 'Not ready', x + 123, 402, 24, p.ready ? '#ffd42e' : '#c9d6f7', 'center'); }

@@ -177,6 +177,8 @@ function height(x, z) {
 /* Which way is up the hill here, and how steep: [x, z] in metres of climb per metre. Smoothed a little, so nobody jitters between two triangles. */
 const uphill = (x, z) => [(height(x + .8, z) - height(x - .8, z)) / 1.6, (height(x, z + .8) - height(x, z - .8)) / 1.6];
 /* How slippery it is: 1 on snow and ice, 0 on anything else */
+/* What it sounds like to walk here */
+const stepOn = p => { const [x, y, z] = p; return y > height(x, z) + .16 ? (inPort(x, z) || inNorth(x, z) ? 'stepRock' : 'stepWood') : inNorth(x, z) ? 'stepSnow' : inWest(x, z) || y < 1.1 ? 'stepSand' : inPort(x, z) ? 'stepRock' : 'step'; };
 const slick = (x, z) => inNorth(x, z) && bed(x, z).d > 3.3 ? 1 : 0;
 
 /* ---------------- building things ---------------- */

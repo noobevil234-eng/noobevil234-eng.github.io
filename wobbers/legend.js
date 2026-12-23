@@ -40,7 +40,7 @@ class Legends {
   }
   /* The ball opens up, floats, and nobody near it can stop dancing. */
   party(n) {
-    const m = this.m, g = floorAt(n.pos[0], n.pos[2], n.pos[1] + .6), p = [n.pos[0], Math.max(g + .1, n.pos[1] - 1), n.pos[2]]; this.balls.push({ p, age: 0, spin: Math.random() * 360 }); sound('disco', p, 1, 1.7); m.show.word('dance', add(p, [0, 1.6, 0]), 1.6); m.show.lamps.flash(add(p, [0, 1.4, 0]), [5, 2, 6], 18, .5);
+    const m = this.m, g = floorAt(n.pos[0], n.pos[2], n.pos[1] + .6), p = [n.pos[0], Math.max(g + .1, n.pos[1] - 1), n.pos[2]]; this.balls.push({ p, age: 0, spin: Math.random() * 360 }); sound('disco', p, 1, 1.5); sound('disco', p, 1.2, 1.2, 1.25); sound('disco', p, .85, 1.3, 2.4); m.show.word('dance', add(p, [0, 1.6, 0]), 1.6); m.show.lamps.flash(add(p, [0, 1.4, 0]), [5, 2, 6], 18, .5);
     for (const f of m.fighters) { if (!f.alive || f.squad === n.owner.squad || !f.landed || f.ride) continue; const q = f.aimPoint(), d = sub(q, add(p, [0, 1, 0])), l = len(d); if (l < GROOVE.reach && !castWorld(add(p, [0, 1.2, 0]), norm(d), l - .5)) groove(f, m, GROOVE.seconds); }
   }
 
