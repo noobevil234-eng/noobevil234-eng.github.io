@@ -52,9 +52,9 @@ const lobby = {
     const { mode, fill, mix } = party.settings(), lead = party.leading, people = party.people(), size = MODES[mode].size;
     for (const b of document.querySelectorAll('#modes button')) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); b.disabled = !lead || MODES[b.dataset.mode].size < people.length; }
     $('fill').setAttribute('aria-checked', String(fill)); $('fill').disabled = !lead; $('fill').hidden = size === 1 || !!MODES[mode].box; $('mix').setAttribute('aria-checked', String(mix)); $('mix').disabled = !lead; $('mix').hidden = !net.room || !!MODES[mode].box;
-    put('ready', 'text', party.seek ? 'Cancel' : party.ready ? 'Not ready' : 'Ready'); $('ready').classList.toggle('off', party.ready);
-    const late = people.filter(p => !p.ready && !p.you), busy = people.filter(p => p.playing);
-    put('status', 'text', app.mode === 'count' ? 'Here we go!' : party.seek ? party.news() : busy.length ? `${busy[0].name} is still in a match` : party.ready && late.length ? `Waiting for ${late.map(p => p.name).join(' and ')}` : people.length > 1 && !party.ready ? 'The round starts when everyone is ready' : MODES[mode].box ? 'No ring, no enemies. Do what you like!' : size === 1 ? `You against ${CROWD - 1} others` : fill ? (size === 2 ? 'Tap your teammate to bring a friend' : 'Tap a teammate to bring a friend') : 'Tap + to bring a friend');
+    put('ready', 'text', party.word()); $('ready').classList.toggle('off', party.ready);
+    const at = party.open(), late = people.filter(p => !p.ready && !p.you), busy = people.filter(p => p.playing);
+    put('status', 'text', app.mode === 'count' ? 'Here we go!' : party.seek ? party.news() : at ? party.ready ? 'Going in…' : `${at.name} is in the sandbox` : busy.length ? `${busy[0].name} is still in a match` : party.ready && late.length ? `Waiting for ${late.map(p => p.name).join(' and ')}` : people.length > 1 && !party.ready ? 'The round starts when everyone is ready' : MODES[mode].box ? 'No ring, no enemies. Do what you like!' : size === 1 ? `You against ${CROWD - 1} others` : fill ? (size === 2 ? 'Tap your teammate to bring a friend' : 'Tap a teammate to bring a friend') : 'Tap + to bring a friend');
     $('leave').hidden = lead && people.length < 2; put('leave', 'text', lead ? 'Leave squad' : `Leave ${net.nameOf(party.leader() || { presence: {} })}'s squad`);
     if (!$('team').hidden) this.list();
     this.ask();

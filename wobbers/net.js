@@ -2,7 +2,7 @@
 /* Talking to friends. The page's live room tells us who has it open right now, and passes along one small object from each person.
    Everything goes through that object: your name, whose squad you're in, whether you're ready, and in a match where you are and what you hit.
    Without a room (say, when the page is opened outside Claude) all of this stays quiet and you play with bots. */
-const PROTO = 21;
+const PROTO = 22;
 /* Numbers squeezed into letters, six bits a letter, because everything a browser tells its friends has to fit in one small message. */
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', ABC_AT = Object.fromEntries([...ABC].map((c, k) => [c, k]));
 class Pack {
@@ -58,7 +58,7 @@ const net = {
 
 /* Your squad before the match. The leader picks the mode; everyone else follows the leader. */
 const party = {
-  lead: null, mode: 'squad', fill: true, mix: true, ready: false, joined: 0, invited: {}, waved: new Set(), goSeen: null, lostAt: 0, seek: null,
+  lead: null, mode: 'squad', fill: true, mix: true, ready: false, joined: 0, invited: {}, waved: new Set(), goSeen: null, lostAt: 0, seek: null, want: null,
   get leading() { return !this.lead; },
   leader() { return net.find(this.lead); },
   settings() {
@@ -102,7 +102,8 @@ const party = {
      and then starts one match for all of them. Online, rooms.js finds the others (crowd). Inside Claude the page's own room has everybody in it already. */
   start() {
     if (app.mode !== 'lobby') return;
-    const go = this.called(); if (go) { this.seek = null; net.set({ j: null, go: this.leading ? go : null }); if (this.crowd) this.crowd.lock(); return countIn(go); }
+    const go = this.called(); if (go) { this.seek = null; net.set({ j: null, go: this.leading || MODES[go.mode].box ? go : null }); if (this.crowd) this.crowd.lock(); return countIn(go); }
+    const at = this.open(); if (at) return this.visit(at.go); if (this.want) { this.want = null; net.set({ want: null }); }
     if (!this.leading) return this.follow();
     const all = this.people().slice(0, MODES[this.mode].size);
     if (!all.length || !all.every(p => p.ready && !p.playing)) return this.stop();
@@ -110,6 +111,20 @@ const party = {
     if (!this.mix || !net.online || MODES[this.mode].box) return this.begin([own]); // the sandbox is just for your own squad
     this.look(own);
   },
+  /* A friend who's in a sandbox right now: you can step in whenever you like. */
+  open() {
+    if (app.mode !== 'lobby') return null; for (const q of this.people()) { const p = !q.you && q.playing && net.find(q.peer), go = p && p.presence.go; if (go && typeof go === 'object' && go.id === p.presence.g && MODES[go.mode] && MODES[go.mode].box) return { name: q.name, go }; } return null;
+  },
+  /* Ask for a place. Whoever runs that match puts your name on one, and in you go. */
+  visit(go) {
+    if (!this.ready) { if (this.want) { this.want = null; net.set({ want: null }); } return; } if (!this.want || this.want[0] !== go.id) { this.want = [go.id, 1 + Math.floor(Math.random() * 1e6)]; net.set({ want: this.want }); }
+    for (const p of net.peers) {
+      const w = !p.far && p.presence.w, R = w && w.i === go.id && Array.isArray(w.R) ? w.R.slice(0, 4) : []; if (!R.some(c => Array.isArray(c) && c[0] === net.me && c[2] === this.want[1])) continue;
+      const mine = { id: go.id, seed: go.seed | 0, mode: go.mode, fill: 0, teams: [4], roster: R.map(c => Array.isArray(c) ? [String(c[0]), politeName(c[1]), 0, c[2]] : ['', '', 0]) }; this.want = null; net.set({ want: null, go: mine }); countIn({ ...mine, late: true }); return;
+    }
+  },
+  /* What the big button says */
+  word() { const at = this.open(); return this.seek ? 'Cancel' : at ? this.ready ? 'Cancel' : 'Join ' + at.name : this.ready ? 'Not ready' : 'Ready'; },
   get crowd() { return typeof crowd === 'undefined' ? null : crowd; },
   /* Has somebody just started a match with you in it? */
   called() {

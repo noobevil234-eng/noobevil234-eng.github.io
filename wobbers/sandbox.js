@@ -35,13 +35,14 @@ class Sandbox {
   constructor(match, make) {
     this.m = match; this.world = Object.fromEntries(WORLD_NAMES.map(k => [k, 0])); this.ver = 0; this.log = []; this.count = 0; this.heard = new Map(); this.last = 'Fingers'; this.orb = ''; this.pool = { mate: [], foe: [], dummy: [] };
     for (const [kind, n, squad] of [['mate', BOX.mates, 0], ['foe', BOX.foes, 1], ['dummy', BOX.dummies, 2]]) for (let k = 0; k < n; k++) { const f = make(squad); f.kind = kind; f.lives = 9; if (kind === 'dummy') { f.dummy = true; f.team = STRAW; f.name = 'Dummy ' + (k + 1); f.look = {}; } this.pool[kind].push(f); this.away(f); }
-    this.all = [...this.pool.mate, ...this.pool.foe, ...this.pool.dummy]; this.loot = match.loot.length; this.apply();
+    this.seats = match.fighters.slice(0, 4); this.all = [...this.pool.mate, ...this.pool.foe, ...this.pool.dummy]; this.loot = match.loot.length; this.apply();
   }
   /* Everybody stands on the grass, side by side. */
   begin() {
-    let k = 0; for (const f of this.m.fighters) { if (!f.human) continue; const a = BOX.start, x = a[0] + [0, -2, 2, 4][k % 4], z = a[2] + [0, .8, .8, 0][k % 4], y = floorAt(x, z, height(x, z) + 1); k++; if (f.isPlayer) Object.assign(f, { pos: [x, y, z], ride: null, landed: true, rise: false, how: 0, glide: 0, fallSpeed: 0, yaw: BOX.yaw, pitch: .06, safe: this.own.safe, sure: 3 }); else { f.place([x, y, z], BOX.yaw); Object.assign(f, { air: false, landed: true, ride: null, how: 0 }); } }
-    this.fell = [...BOX.start]; this.m.peace = -1; // nobody has to wait
+    for (const [k, f] of this.seats.entries()) { if (!f.human) continue; const [x, y, z] = this.place(k); if (f.isPlayer) Object.assign(f, { pos: [x, y, z], ride: null, landed: true, rise: false, how: 0, glide: 0, fallSpeed: 0, yaw: BOX.yaw, pitch: .06, safe: this.own.safe, sure: 3 }); else { f.place([x, y, z], BOX.yaw); Object.assign(f, { air: false, landed: true, ride: null, how: 0 }); } }
+    for (const f of this.seats) if (!f.isPlayer && !f.peer) this.away(f); this.fell = [...BOX.start]; this.m.peace = -1; // nobody has to wait
   }
+  place(k) { const a = BOX.start, x = a[0] + [0, -2, 2, 4][k], z = a[2] + [0, .8, .8, 0][k]; return [x, floorAt(x, z, height(x, z) + 1), z]; }
   static own = { jet: false, safe: false, ammo: true, load: false };
   get own() { return Sandbox.own; }
   get pace() { return WORLD.pace.by[this.world.pace]; }
@@ -137,6 +138,20 @@ class Sandbox {
     const list = n[WORLD_NAMES.length + 1]; if (!Array.isArray(list)) return; let last = this.heard.get(peer) || 0;
     for (const a of list.slice(0, 6)) { if (!Array.isArray(a) || !(a[0] > last) || typeof a[1] !== 'string') continue; last = tidyNum(a[0], 0, 1e6); if (this.m.hosting) this.make(a[1], [2, 3, 4].map(k => tidyNum(a[k], -5000, 5000) / 20), tidyNum(a[5], -1000, 1000) / 100); } this.heard.set(peer, last);
   }
+  /* Four places for people. Whoever runs the match gives them out: somebody from your room asks for one from the lobby (party.visit in net.js), and gets it back later if they leave and return. */
+  door() {
+    for (const p of net.peers) { const w = p.presence.want; if (p.far || !Array.isArray(w) || w[0] !== this.m.id) continue; const f = this.seats.find(f => f.peer === p.peer) || this.seats.find(f => !f.isPlayer && !f.peer); if (f && f.ticket !== w[1]) this.sit(f, p.peer, net.nameOf(p), w[1]); }
+  }
+  get chairs() { return this.seats.map(f => f.isPlayer ? [net.me, app.name, f.ticket || 0] : f.peer ? [f.peer, f.name, f.ticket || 0] : 0); }
+  sits(list) {
+    if (!Array.isArray(list)) return; this.seats.forEach((f, k) => { if (f.isPlayer) return; const c = Array.isArray(list[k]) ? list[k] : null; if (c && (f.peer !== c[0] || f.ticket !== c[2])) this.sit(f, String(c[0]), politeName(c[1]), c[2]); else if (!c && f.peer) this.leave(f); });
+  }
+  sit(f, peer, name, ticket) {
+    const m = this.m, back = f.peer === peer; this.away(f); Object.assign(f, { away: false, human: true, puppet: true, peer, name, ticket, alive: true, health: 100, deadFor: 0, lives: 0, back: 0, backSeen: undefined, criedAt: undefined, lastHit: 0, shots: 0, kills: 0, safe: false, seen: performance.now() + 25000, look: store.read((net.find(peer) || { presence: {} }).presence.k) }); f.place(this.place(this.seats.indexOf(f)), BOX.yaw);
+    this.heard.delete(peer); const T = m.tricks.heard; if (T) for (const id of [...T]) if (Math.floor(id / 1000) === f.idx + 1) T.delete(id); for (const c of m.cars.list) if (c.gone || len(sub(c.p, c.home.p)) > 1) c.told = m.now + 25; // they don't know yet where the cars have got to
+    if (!back) m.say(`${name} is here!`, 2.4); sound('coin', null, 1.2, .5);
+  }
+  leave(f) { const name = f.name; this.away(f); Object.assign(f, { human: false, peer: '', ticket: 0 }); this.m.say(`${name} left`, 2); }
   /* Who's on the island, for the others' screens: a letter for every six */
   get there() { const p = new Pack(); for (const f of this.all) p.put(f.away ? 0 : 1, 1); return p.text; }
   seen(text) { if (typeof text !== 'string') return; const u = new Unpack(text); for (const f of this.all) { if (!u.left) return; const on = u.get(1); if (!on && !f.away) this.away(f); else if (on && f.away) { f.away = false; f.deadFor = 20; } } }
