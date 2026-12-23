@@ -1,0 +1,44 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Wobbers VR connection check</title>
+<style>body{margin:0;background:#141c3a;color:#fff;font:18px/1.6 system-ui,sans-serif}main{max-width:520px;margin:0 auto;padding:32px 20px}li{padding:6px 0}a{color:#ffd42e}</style><main><h1>Connection check</h1><p>This checks whether online play can work on this internet connection.</p><ul id="list"></ul><p id="end" role="status">Checking…</p><p><a href="./">Back to the game</a></p></main>
+<script>
+'use strict';
+const PROTO = 15;
+/* Playing online, for the website and the Quest app. Somebody makes a room and gets a 6-digit code; friends type it in or open the link.
+   Up to four people, all on the blue team, against the reds. Browsers find each other through two small message services (PeerJS's, and the
+   game's own database), then talk directly to each other. If whoever runs the match leaves, match.js hands it to the next person. */
+const ONLINE = {
+  size: 4, pre: 'wobv' + PROTO + '-', signals: 'wss://0.peerjs.com/peerjs', backup: 'wss://tvgebeumarjnwjvuffva.supabase.co/realtime/v1/websocket?apikey=sb_publishable_iRu43g7bCeuxvzPI2ac6eQ_ftaGT4PS&vsn=1.0.0', link: 'https://noobevil234-eng.github.io/wobbers/?room=',
+  ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }]
+};
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) { const q = new URLSearchParams(location.search), local = v => /^ws:\/\/127\.0\.0\.1:\d+\//.test(v || '') ? v : ''; ONLINE.signals = local(q.get('sig')); ONLINE.backup = local(q.get('sig2')); ONLINE.ice = []; } // tests on this computer
+const someLetters = n => [...crypto.getRandomValues(new Uint8Array(n))].map(v => 'abcdefghijklmnopqrstuvwxyz234567'[v & 31]).join('');
+
+/* ---------------- passing notes, just until two browsers are connected ---------------- */
+class Post {
+  constructor(id, room, on) { this.id = id; this.on = on; this.wires = []; this.shut = false; if (ONLINE.signals) this.open(() => this.peerjs()); if (ONLINE.backup) this.open(() => this.database(room)); }
+  get up() { return this.wires.some(w => w.up); }
+  open(make) { if (this.shut) return; let w; try { w = make(); } catch { return; } this.wires.push(w); w.ws.onclose = () => { clearInterval(w.beat); this.wires = this.wires.filter(x => x !== w); if (!this.shut) setTimeout(() => this.open(make), w.taken ? 6000 : 3000); }; w.ws.onerror = () => {}; }
+  peerjs() {
+    const w = { up: false, ws: new WebSocket(`${ONLINE.signals}?key=peerjs&id=${this.id}&token=${someLetters(10)}&version=1.5.5`) }, say = m => { if (w.ws.readyState === 1) w.ws.send(JSON.stringify(m)); };
+    w.ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === 'OPEN') { w.up = true; this.on.up(); } else if (m.type === 'ID-TAKEN') { w.taken = true; this.on.taken(); w.ws.close(); } else if (m.type === 'OFFER' && m.payload) this.on.note(m.payload); };
+    w.send = (to, note) => say({ type: 'OFFER', dst: to, payload: note }); w.beat = setInterval(() => say({ type: 'HEARTBEAT' }), 5000); return w;
+  }
+  database(room) {
+    const topic = 'realtime:' + ONLINE.pre + room, w = { up: false, ws: new WebSocket(ONLINE.backup) }; let ref = 1; const say = (t, event, payload) => { if (w.ws.readyState === 1) w.ws.send(JSON.stringify({ topic: t, event, payload, ref: String(ref++), join_ref: '1' })); };
+    w.ws.onopen = () => say(topic, 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, postgres_changes: [], private: false } });
+    w.ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.topic !== topic) return; if (m.event === 'phx_reply' && !w.up && m.payload && m.payload.status === 'ok') { w.up = true; this.on.up(); } else if (m.event === 'broadcast' && m.payload && m.payload.event === 'note' && m.payload.payload && m.payload.payload.to === this.id) this.on.note(m.payload.payload); };
+    w.send = (to, note) => say(topic, 'broadcast', { type: 'broadcast', event: 'note', payload: note }); w.beat = setInterval(() => say('phoenix', 'heartbeat', {}), 25000); return w;
+  }
+  send(to, note) { note = { ...note, to, from: this.id, note: someLetters(12) }; for (const w of this.wires) if (w.up) w.send(to, note); }
+  close() { this.shut = true; for (const w of this.wires) { clearInterval(w.beat); try { w.ws.close(); } catch { /* gone */ } } this.wires = []; }
+}
+
+
+const line = (name, r) => { const li = document.createElement('li'); li.textContent = name + ': ' + r; document.getElementById('list').append(li); }, limit = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(false), ms))]);
+const notes = (signals, backup) => { const was = { signals: ONLINE.signals, backup: ONLINE.backup }; Object.assign(ONLINE, { signals: signals ? was.signals : '', backup: backup ? was.backup : '' }); const room = 'check' + someLetters(8); let up = 0, done; const p = new Promise(r => { done = r; }), go = () => { if (++up === 2) { a.send(b.id, { hello: 1 }); } };
+  const a = new Post(ONLINE.pre + someLetters(12), room, { up: go, taken() {}, note() {} }), b = new Post(ONLINE.pre + someLetters(12), room, { up: go, taken() {}, note: m => done(m.hello === 1) }); Object.assign(ONLINE, was); return limit(p, 12000).then(r => { a.close(); b.close(); return r; }); };
+const direct = how => { const o = { iceServers: ONLINE.ice, iceTransportPolicy: how }, a = new RTCPeerConnection(o), b = new RTCPeerConnection(o), w = a.createDataChannel('x', { negotiated: true, id: 0 }), v = b.createDataChannel('x', { negotiated: true, id: 0 }); a.onicecandidate = e => b.addIceCandidate(e.candidate).catch(() => {}); b.onicecandidate = e => a.addIceCandidate(e.candidate).catch(() => {});
+  const p = new Promise(r => { v.onmessage = () => r(true); w.onopen = () => w.send('hi'); }); (async () => { await a.setLocalDescription(); await b.setRemoteDescription(a.localDescription); await b.setLocalDescription(); await a.setRemoteDescription(b.localDescription); })().catch(() => {}); return limit(p, 12000).then(r => { a.close(); b.close(); return r; }); };
+(async () => { const say = v => v ? 'works' : 'not working', r = await Promise.all([notes(1, 0), notes(0, 1), direct('all'), direct('relay')]); ['Finding friends, first way', 'Finding friends, second way', 'Connecting to friends', 'Helper for strict Wi-Fi'].forEach((n, k) => line(n, say(r[k])));
+  document.getElementById('end').textContent = (r[0] || r[1]) && r[2] ? r[3] ? 'All good. Online play should work here.' : 'Online play should work here with most friends.' : 'Online play probably won\'t work on this internet. Try different Wi-Fi.'; })();
+</script></html>
