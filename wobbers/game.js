@@ -120,7 +120,7 @@ function bindControls() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && app.mode === 'play') pause(true); });
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing() && app.locked) pause(true); app.locked = !!document.pointerLockElement; });
   for (const t of ['touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, e => { if (!e.target.closest || !e.target.closest('.panel')) e.preventDefault(); }, { passive: false });
-  $('play').addEventListener('click', () => { startAudio(); lobby.open(); }); for (const id of ['again', 'quit', 'home']) $(id).addEventListener('click', () => lobby.open());
+  $('play').addEventListener('click', () => { startAudio(); if (lessons.fresh) lessons.start(); else lobby.open(); }); $('learn').addEventListener('click', () => { startAudio(); lessons.start(); }); $('lessonGo').addEventListener('click', () => { const L = app.match && app.match.lesson; if (L) { L.skip(); L.hud(); } }); for (const id of ['again', 'quit', 'home']) $(id).addEventListener('click', () => lobby.open());
   $('pause').addEventListener('click', () => pause(true)); $('resume').addEventListener('click', () => { pause(false); catchMouse(); });
   $('mini').addEventListener('click', () => openChart(!app.chart)); bag.bind(); toys.bind();
   for (const id of ['vr', 'vr2']) $(id).addEventListener('click', () => { startAudio(); vr.enter(); });
@@ -138,7 +138,7 @@ const app = { mode: '', chart: false, mapped: 0, match: null, paused: false, tim
 /* See yourself from behind, or look through your own eyes. */
 function look3(on) { app.third = on; put('look', 'text', on ? 'Look through my eyes' : 'See myself'); try { localStorage.setItem('wobbly-look', on ? 'behind' : 'eyes'); } catch { /* private window */ } }
 function openChart(on) { const you = app.match && app.match.player, was = app.chart; app.chart = !!on && app.mode === 'play' && !vr.on; $('chart').hidden = !app.chart; if (app.chart) { toys.open(false); bag.picked = -1; bag.key = ''; app.mapped = -1; letGo(); if (app.locked) freeMouse(); if (you) tips.learn('pack'); sound('RifleReload', null, .9, .35); } else if (was && app.mode === 'play' && !app.paused && !input.touch && !vr.on && you && you.alive) catchMouse(); }
-function show(mode) { if (mode === 'lobby' && app.match) app.match.clear(); app.mode = mode; document.body.dataset.mode = mode; app.paused = false; delete document.body.dataset.paused; letGo(); openChart(false); if (mode === 'lobby') net.set({ g: null, q: null, b: null, h: null, w: null, go: null, c: null, tr: null, p: null, dr: null, o: null, d: null, u: null, sb: null, want: null, y: null, z: null, j: null }); for (const k of [0, 1, 2]) input.runes[k] = false; if (mode !== 'title') freeMouse(); }
+function show(mode) { document.body.classList.remove('learning'); if (mode === 'lobby' && app.match) app.match.clear(); app.mode = mode; document.body.dataset.mode = mode; app.paused = false; delete document.body.dataset.paused; letGo(); openChart(false); if (mode === 'lobby') net.set({ g: null, q: null, b: null, h: null, w: null, go: null, c: null, tr: null, p: null, dr: null, o: null, d: null, u: null, sb: null, want: null, y: null, z: null, j: null }); for (const k of [0, 1, 2]) input.runes[k] = false; if (mode !== 'title') freeMouse(); }
 function play() {
   const go = app.go; input.aim = false; app.dragAim = false; app.watch = null; app.quake = 0; if (app.match) app.match.clear();
   app.match = new Match({ ...go, me: net.me || 'me' }); if (vr.on) vr.settle(); show('play'); party.ready = false; party.publish(); catchMouse();
@@ -198,6 +198,7 @@ function drawHud(dt) {
   if (!vr.on) fadeMarks(dt);
   put('glow', 'opacity', (app.mode === 'play' || app.mode === 'over' ? hurtGlow : 0).toFixed(2));
   if (!you || (app.mode !== 'play' && app.mode !== 'over')) return;
+  const L = m.lesson; put('lesson', 'hidden', !L || vr.on); if (L && !vr.on) L.hud(); document.body.classList.toggle('learning', !!L);
   const run = you.trying && you.trying.scene ? you.trying : null, out = !you.alive && !m.over && !you.trying, busy = !!you.trying;
   put('hp', 'text', String(Math.ceil(you.health))); put('bar', 'transform', `scaleX(${(you.health / maxHealth(you)).toFixed(3)})`);
   put('left', 'text', String(m.left)); put('kills', 'text', String(you.kills)); put('zone', 'text', m.zoneText);
@@ -460,7 +461,7 @@ function sceneNow() {
   if (you && you.alive && has(you, 'hunt')) { const k = .5 + .3 * Math.sin(app.time * 6); out.ghosts = m.fighters.filter(f => f.squad !== you.squad && f.alive && f.health < 72 && !f.isPlayer && len(sub(f.root, you.pos)) < 95).map(f => ({ mesh: meshes.wobbler, bones: f.bones, col: [2.2, .35, .12, k] })); }
   trample(m, cam.p, out); if (behind) { if (you.double && you.boomed > .95) { dress(you.double, out); trail(you.double, out); } } else if (you && !watching && !you.scoped && you.bones && (you.alive || vr.on)) dress(you, out);
   for (const l of m.loot) { const to = sub(l.pos, cam.p); if (dot(to, ahead) > -2 && dot(to, to) < 3600 && !(vr.on && beside(to, ahead, 2))) l.scene(out, app.time, m.toys, cam.p); }
-  m.toys.scene(out, cam.p, ahead); m.cars.scene(out, cam.p, ahead); if (m.chests) m.chests.scene(out, cam.p, ahead); m.souls.scene(out, cam.p, ahead); m.tricks.scene(out); m.legends.scene(out, cam.p); if (m.whale) { m.whale.scene(out, m.now, cam.p, 1, Math.ceil(m.fighters.length / 18)); m.drops.scene(out, cam.p); } if (m.giant) m.giant.scene(out); shocks(m, out); ropes(m, out); m.show.scene(out, cam.p, qrot(cam.q, [0, 1, 0]));
+  if (m.lesson) m.lesson.scene(out, cam.p); m.toys.scene(out, cam.p, ahead); m.cars.scene(out, cam.p, ahead); if (m.chests) m.chests.scene(out, cam.p, ahead); m.souls.scene(out, cam.p, ahead); m.tricks.scene(out); m.legends.scene(out, cam.p); if (m.whale) { m.whale.scene(out, m.now, cam.p, 1, Math.ceil(m.fighters.length / 18)); m.drops.scene(out, cam.p); } if (m.giant) m.giant.scene(out); shocks(m, out); ropes(m, out); m.show.scene(out, cam.p, qrot(cam.q, [0, 1, 0]));
   if (!m.demo) { // pillars, and the glow that shows where they'll land or that the gaps have shut
     const beat = .5 + .5 * Math.sin(app.time * 7); for (const r of m.oldRings) r.scene(out, r.sink || 0); for (const r of [m.ring, m.rising]) if (r) r.scene(out);
     if (m.coming) out.walls.push({ c: m.next.c, r: m.next.r, low: SEA - 1, high: 9 + 16 * sat(1 - m.coming / PILLAR.warn), col: [1, .82, .25, calm ? .4 : .28 + .22 * beat] });

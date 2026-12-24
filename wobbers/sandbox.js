@@ -44,7 +44,8 @@ class Sandbox {
   }
   place(k) { const a = BOX.start, x = a[0] + [0, -2, 2, 4][k], z = a[2] + [0, .8, .8, 0][k]; return [x, floorAt(x, z, height(x, z) + 1), z]; }
   static own = { jet: false, safe: false, ammo: true, load: false };
-  get own() { return Sandbox.own; }
+  static taught = { jet: false, safe: true, ammo: true, load: false }; // in the tutorial
+  get own() { return this.m.learn ? Sandbox.taught : Sandbox.own; }
   get pace() { return WORLD.pace.by[this.world.pace]; }
   get hour() { return WORLD.hour.by[this.world.hour]; }
   apply() { G_PULL = 9.81 * WORLD.pull.by[this.world.pull]; }
@@ -160,7 +161,7 @@ class Sandbox {
 /* ---------------- the box itself: on the page, and as a board in a headset ---------------- */
 const toys = {
   tab: 'guns', shown: false, slid: 0, room: [0, 0], key: '', pics: new Map(), wait: [], said: '', saidTill: 0, page: 0, panel: null, at: null, lead: 1, hand: 1,
-  get box() { return app.match && app.mode === 'play' ? app.match.box : null; },
+  get box() { return app.match && app.mode === 'play' && !app.match.lesson ? app.match.box : null; },
   list() { return this.made && this.made[0] === this.tab ? this.made[1] : (this.made = [this.tab, TOYS[this.tab]()])[1]; },
   /* Is this one in use? Then it's lit up. */
   lit(id) { const m = app.match, you = m && m.player, [w, x] = id.split(':'); return !you ? false : w === 'gun' ? [you.gun, you.off].some(g => g && g.type === x) : w === 'part' ? [you.gun, you.off].some(g => g && m.box.on(g, x)) : w === 'orb' ? you.nades.includes(x) : w === 'rune' ? you.gifts.includes(x) : w === 'curse' ? you.curses.includes(x) : false; },

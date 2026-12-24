@@ -7,8 +7,10 @@ const PROTO = 22;
    rooms: your squad. Somebody makes one and gets a 6-digit code; friends type it in or open the link. Up to four people, all in blue.
    crowd: everybody who's about to play. A squad that's ready goes looking for other squads there (party in net.js), and up to twelve people end up in one match.
    Browsers find each other through two small message services (PeerJS's, and the game's own database), then talk directly to each other.
+   Some Wi-Fi doesn't allow that. Then friends in a room talk the long way round, through the database: a bit slower, but it gets there.
    If whoever runs the match leaves, match.js hands it to the next person. */
 const ONLINE = {
+  round: 70, // how many messages a second may go the long way round, for a whole room
   size: 4, pre: 'wobv' + PROTO + '-', signals: 'wss://0.peerjs.com/peerjs', backup: 'wss://tvgebeumarjnwjvuffva.supabase.co/realtime/v1/websocket?apikey=sb_publishable_iRu43g7bCeuxvzPI2ac6eQ_ftaGT4PS&vsn=1.0.0', link: 'https://noobevil234-eng.github.io/wobbers/?room=',
   ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }]
 };
@@ -27,14 +29,22 @@ class Post {
     w.send = (to, note) => say({ type: 'OFFER', dst: to, payload: note }); w.beat = setInterval(() => say({ type: 'HEARTBEAT' }), 5000); return w;
   }
   database(room) {
-    const topic = 'realtime:' + ONLINE.pre + room, w = { up: false, ws: new WebSocket(ONLINE.backup) }; let ref = 1; const say = (t, event, payload) => { if (w.ws.readyState === 1) w.ws.send(JSON.stringify({ topic: t, event, payload, ref: String(ref++), join_ref: '1' })); };
-    w.ws.onopen = () => say(topic, 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, postgres_changes: [], private: false } });
+    const topic = 'realtime:' + ONLINE.pre + room, letters = topic + '-mail', w = { up: false, ws: new WebSocket(ONLINE.backup), pile: [] }; let ref = 1; const say = (t, event, payload) => { if (w.ws.readyState === 1) w.ws.send(JSON.stringify({ topic: t, event, payload, ref: String(ref++), join_ref: t === letters ? '2' : '1' })); }, enter = t => say(t, 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, postgres_changes: [], private: false } });
+    w.ws.onopen = () => { enter(topic); if (this.mails) enter(letters); };
+    w.mail = (text, to) => { const m = { from: this.id.slice(-12), to, m: text }; if (w.mailing) say(letters, 'broadcast', { type: 'broadcast', event: 'mail', payload: m }); else { if (!this.mails && w.up) enter(letters); this.mails = true; if (w.pile.length < 40) w.pile.push(m); } };
     w.ws.onmessage = e => {
-      let m; try { m = JSON.parse(e.data); } catch { return; } if (this.shut || m.topic !== topic) return; if (m.event === 'phx_reply' && !w.up && m.payload && m.payload.status === 'ok') { w.up = true; this.on.up(false); return; }
+      let m; try { m = JSON.parse(e.data); } catch { return; } if (this.shut) return;
+      if (m.topic === letters) { // what goes the long way round
+        if (m.event === 'phx_reply' && !w.mailing && m.payload && m.payload.status === 'ok') { w.mailing = true; for (const n of w.pile.splice(0)) say(letters, 'broadcast', { type: 'broadcast', event: 'mail', payload: n }); } const n = m.event === 'broadcast' && m.payload && m.payload.event === 'mail' && m.payload.payload;
+        if (n && this.on.mail && typeof n.from === 'string' && typeof n.m === 'string' && n.m.length < 14000 && (!n.to || n.to === this.id.slice(-12))) this.on.mail(n.from, n.m); return;
+      }
+      if (m.topic !== topic) return; if (m.event === 'phx_reply' && !w.up && m.payload && m.payload.status === 'ok') { w.up = true; this.on.up(false); return; }
       const note = m.event === 'broadcast' && m.payload && m.payload.event === 'note' && m.payload.payload; if (!note) return; if (note.to === this.id) this.on.note(note); else if (this.near && note.to === this.near && this.on.near) this.on.near(note);
     };
     w.send = (to, note) => say(topic, 'broadcast', { type: 'broadcast', event: 'note', payload: note }); w.beat = setInterval(() => say('phoenix', 'heartbeat', {}), 25000); return w;
   }
+  /* The long way round. to: whose letters, or nobody in particular for everybody on that channel */
+  mail(text, to = '') { const w = this.wires.find(w => w.mail); if (!w) return false; w.mail(text, to); return true; }
   send(to, note) { note = { ...note, to, from: this.id, note: someLetters(12) }; for (const w of this.wires) if (w.up) w.send(to, note); }
   close() { this.shut = true; for (const w of this.wires) { clearInterval(w.beat); try { w.ws.close(); } catch { /* gone */ } } this.wires = []; }
 }

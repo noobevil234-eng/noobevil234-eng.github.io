@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lizar</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#3d1a10">
+<script src="meta/config.js"></script>
 <script>/* always run the newest game: if the website has a newer build than this cached page, reload it fresh.
    LZ_VER resolves once this page is known to be the newest, so the Quest app waits for it before entering VR */
 window.LZ_VER=new Promise(function(done){var B='1796437656';var t=setTimeout(done,2500);try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.b&&j.b!==B){var u=new URL(location.href);if(u.searchParams.get('v')!==j.b){clearTimeout(t);u.searchParams.set('v',j.b);location.replace(u.toString());return;}}clearTimeout(t);done();}).catch(function(){clearTimeout(t);done();});}catch(e){done();}});</script>
@@ -112,7 +113,7 @@ button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 #tlform,#tlwait,#tlwho{display:none}#title[data-acct=out] #tlform,#title[data-acct=wait] #tlwait,#title[data-acct=in] #tlwho{display:block}
 #tlform input{display:block;width:100%;box-sizing:border-box;margin:0 0 8px;padding:12px;border-radius:12px;border:3px solid #3d1a10;font:600 17px Rubik,system-ui,sans-serif}
 .tlb{display:flex;gap:8px}.tlb button{flex:1;padding:12px;border-radius:999px;border:3px solid #3d1a10;font:400 20px Bungee,Impact,sans-serif;cursor:pointer;background:#ff7a2f;color:#fff3d6}#tlsign{background:#2fbf6a!important}
-#tlmsg{margin:8px 0 0;font-size:13px;opacity:.85}#tlwho{margin:0;opacity:.85}#tlwho a{color:#ffb27a;cursor:pointer;text-decoration:underline}
+#tlmeta{display:block;width:100%;margin:8px 0 0;padding:12px;border-radius:999px;border:3px solid #3d1a10;font:400 20px Bungee,Impact,sans-serif;cursor:pointer;background:#1f6fe0;color:#fff}#tlmeta[hidden],#acmeta[hidden],#aclink[hidden]{display:none}#tlmsg{margin:8px 0 0;font-size:13px;opacity:.85}#tlwho{margin:0;opacity:.85}#tlwho a{color:#ffb27a;cursor:pointer;text-decoration:underline}
 #ownb{position:fixed;right:76px;top:12px;width:52px;height:52px;border-radius:12px;border:2px solid #ffcf3a;background:rgba(43,18,11,.75);color:#ffcf3a;font-size:26px;display:none;z-index:6;cursor:pointer}
 #ownp{position:fixed;right:14px;top:72px;display:none;z-index:6;width:230px;padding:10px;border-radius:14px;background:rgba(20,10,4,.92);border:2px solid #ffcf3a;color:#fff3c0;font:600 14px Rubik,sans-serif}#ownp.open{display:block}
 #ownp b{display:block;color:#ffcf3a;margin-bottom:6px}#ownp button{display:block;width:100%;margin:4px 0;padding:8px;border-radius:10px;border:0;background:#3a2216;color:#fff3d6;font:600 14px Rubik,sans-serif;cursor:pointer}#ownp button.on{background:#a8471a}
@@ -158,7 +159,7 @@ button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 <div id="viewer"><div class="vtop"><button id="vback" type="button">&#10005; Back</button><div class="vt"><b id="vname"></b><span id="vdesc"></span></div></div>
 <div class="vbot"><button id="vprev" type="button">&#9664;</button><button id="vspin" type="button">Spin: on</button><button id="vnext" type="button">&#9654;</button></div></div>
 <div id="title"><div id="tsnow"></div><div class="tlogo">LIZAR</div><img id="tpic" alt="A lizard"><div class="tbot"><div id="tlog"><p id="tlwait">Logging in…</p><div id="tlform"><input id="tluser" maxlength="14" placeholder="Username" autocomplete="username" aria-label="Username"><input id="tlpass" type="password" maxlength="72" placeholder="Password" autocomplete="current-password" aria-label="Password">
-<div class="tlb"><button id="tllogin" type="button">Log in</button><button id="tlsign" type="button">Sign up</button></div><p id="tlmsg">Log in, or pick a username and password and tap Sign up. You stay logged in on this device.</p></div>
+<div class="tlb"><button id="tllogin" type="button">Log in</button><button id="tlsign" type="button">Sign up</button></div><button id="tlmeta" class="metab" type="button" hidden>Log in with Meta</button><p id="tlmsg">Log in, or pick a username and password and tap Sign up. You stay logged in on this device.</p></div>
 <p id="tlwho"></p></div><button id="tplay" type="button">&#9654; PLAY</button><button id="tset" type="button">Settings</button><button id="tmodels" type="button">Models</button></div></div>
 <div id="menu" style="display:none">
   <div class="sign">
@@ -176,9 +177,9 @@ button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
       <p id="pstat">Host to get a room code, or type a friend's code and join. Then press Play.</p>
     </div>
     <div id="acct" data-st="off">
-      <div class="acin"><b>Logged in as <span id="acwho"></span></b> <button id="acout" class="alt" type="button">Log out</button></div>
+      <div class="acin"><b>Logged in as <span id="acwho"></span></b> <button id="acout" class="alt" type="button">Log out</button> <button id="aclink" class="alt" type="button" hidden>Connect Meta</button></div>
       <div class="acout"><input id="acuser" maxlength="14" placeholder="Username" autocomplete="username" aria-label="Username"><input id="acpass" type="password" maxlength="72" placeholder="Password" autocomplete="current-password" aria-label="Password">
-        <button id="aclogin" type="button">Log in</button><button id="acsign" class="alt" type="button">Sign up</button></div>
+        <button id="aclogin" type="button">Log in</button><button id="acsign" class="alt" type="button">Sign up</button><button id="acmeta" class="metab" type="button" hidden>Log in with Meta</button></div>
       <p id="acmsg">Log in to keep your name, stats and look on every device.</p>
     </div>
     <label class="nk">Your lizard name <input id="nick" maxlength="14" placeholder="Lizard" autocomplete="off"></label>
@@ -1097,6 +1098,7 @@ addEventListener('touchstart',()=>{isTouch=true;},{passive:true});
   $('#ownuser').addEventListener('keydown',e=>e.stopPropagation());
   $('#ownunban').addEventListener('click',()=>{const n=$('#ownuser').value.trim();if(!n)return;sbFetch('/rest/v1/rpc/unban_player',{method:'POST',body:{target:n}}).then(()=>banner('Unbanned '+n,true)).catch(e=>banner('Could not unban: '+e.message,true));});
   addEventListener('keydown',e=>{if(state!=='desk'||e.repeat||!isOwner()||document.activeElement.tagName==='INPUT')return;const k={KeyK:'kick',KeyL:'ban',KeyV:'fly',KeyO:'god'}[e.code];if(k)ownToggle(k);});
+  for(const id of ['#tlmeta','#acmeta'])$(id).addEventListener('click',()=>metaGo(false));$('#aclink').addEventListener('click',()=>metaGo(true));
   $('#tllogin').addEventListener('click',()=>acctLogin($('#tluser').value,$('#tlpass').value));
   $('#tlsign').addEventListener('click',()=>acctSignup($('#tluser').value,$('#tlpass').value));
   $('#tlpass').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')acctLogin($('#tluser').value,$('#tlpass').value);});
@@ -4144,6 +4146,12 @@ async function acctSignup(u,p){if(!sbOn())return acctSay('Accounts are not switc
     if(!s||!s.access_token){ACC.busy=false;return acctSay('Account made, but email confirmation is on. Turn off "Confirm email" in Supabase.');}
     acctKeep(s);await acctLoad();acctDirty();acctSay('Welcome, '+acctName()+'! Your account is ready');ACC.p='';for(const id of ['#acpass','#tlpass']){const pe=$(id);if(pe)pe.value='';}}
   catch(e){acctSay(/already|registered|exists|duplicate|saving new user/i.test(e.message)?'That username is taken':'Could not sign up: '+e.message);}ACC.busy=false;acctPaint();}
+// Log in with Meta: off to Meta's own page, back through /meta/, which leaves a normal login behind. With link, it adds Meta to the account you're in.
+function metaOn(){return !!(sbOn()&&window.META_LOGIN&&META_LOGIN.org&&META_LOGIN.ready);}
+addEventListener('meta-ready',()=>acctPaint());
+async function metaGo(link){if(!metaOn()||ACC.busy)return;const ask={game:'lizar',at:Date.now()};if(link){if(!ACC.prof)return;await acctRefresh();if(!ACC.sess)return;ask.link=ACC.sess.access_token;}
+  try{localStorage.setItem('meta-ask',JSON.stringify(ask));}catch(e){return acctSay('This private window can\'t remember a login');}
+  const se=XR.on&&renderer.xr.getSession();if(se){try{await se.end();}catch(e){}}location.href='https://auth.oculus.com/sso/?'+new URLSearchParams({redirect_uri:META_LOGIN.back,organization_id:META_LOGIN.org});}
 function acctLogout(){if(ACC.sess)sbFetch('/auth/v1/logout',{method:'POST'}).catch(()=>{});ACC.sess=null;ACC.prof=null;try{localStorage.removeItem('lz-sess');}catch(e){}nickEl.disabled=false;acctSay('Logged out. Playing as a guest');acctPaint();try{paintMonSel();paintMonHelp();}catch(e){}}
 async function acctRefresh(){let rt=ACC.sess&&ACC.sess.refresh_token;if(!rt){try{rt=localStorage.getItem('lz-sess');}catch(e){}}if(!rt||!sbOn()){ACC.checking=false;acctPaint();return;}
   const first=!ACC.prof;if(first){ACC.checking=true;acctPaint();}
@@ -4162,7 +4170,7 @@ async function guestNameCheck(){if(!sbOn()||ACC.prof||!myName)return;const my=++
     if(my===nameChk&&t&&t.length&&!ACC.prof&&myName===n){myName='';nickEl.value='';try{localStorage.setItem('gila-nick','');}catch(e){}acctSay('"'+n+'" belongs to an account. Log in to use it, or pick another name');kbSay('"'+n+'" belongs to an account');}}catch(e){}}
 function titleAcct(){const t=$('#title');if(!t)return;t.dataset.acct=!sbOn()?'off':ACC.prof?'in':ACC.checking?'wait':'out';
   const w=$('#tlwho');if(w&&ACC.prof){w.textContent='Logged in as '+ACC.prof.username+(ACC.prof.role==='owner'?' \u2605 OWNER':ACC.prof.role==='mod'?' \u2605 MOD':'')+' \u00b7 ';const a=document.createElement('a');a.textContent='Log out';a.onclick=acctLogout;w.appendChild(a);}}
-function acctPaint(){titleAcct();const box=$('#acct');if(!box)return;box.dataset.st=!sbOn()?'off':ACC.prof?'in':'out';const who=$('#acwho');if(who)who.textContent=ACC.prof?ACC.prof.username:'';PC.dirty=true;}
+function acctPaint(){for(const id of ['#tlmeta','#acmeta','#aclink']){const el=$(id);if(el)el.hidden=!metaOn();}titleAcct();const box=$('#acct');if(!box)return;box.dataset.st=!sbOn()?'off':ACC.prof?'in':'out';const who=$('#acwho');if(who)who.textContent=ACC.prof?ACC.prof.username:'';PC.dirty=true;}
 
 // ---------- VR login: a floating panel with its own keyboard; point with the right controller and pull the trigger ----------
 const VLOG={open:false,mesh:null,cv:null,tex:null,hov:-1,btns:[],lower:false,W:1024,H:700};
@@ -4182,10 +4190,10 @@ function vlogDraw(){const x=VLOG.cv.getContext('2d'),W=VLOG.W,H=VLOG.H;VLOG.btns
   const kw=86,kh=62,g=8,y0=246;
   VLOG_ROWS.forEach((row,ri)=>{const n=row.length,w=Math.min(kw,Math.floor((W-72-(n-1)*g)/n)),tw=n*w+(n-1)*g,x0=(W-tw)/2;[...row].forEach((c,ci)=>{const ch=VLOG.lower&&/[A-Z]/.test(c)?c.toLowerCase():c;b('k:'+ch,x0+ci*(w+g),y0+ri*(kh+g),w,kh,ch,false,30);});});
   const y5=y0+4*(kh+g);b('kSH',36,y5,190,kh,VLOG.lower?'abc':'ABC',VLOG.lower,28);b('kDEL',236,y5,190,kh,'DEL',false,28);b('kCLR',436,y5,190,kh,'CLEAR',false,28);b('kNEXT',636,y5,352,kh,KB.mode==='pass'?'BACK TO NAME':'NEXT: PASSWORD',false,26);
-  const y6=y5+kh+14;b('LI',36,y6,470,74,'LOG IN',false,38,'#a8471a');b('SU',518,y6,470,74,'SIGN UP',false,38,'#1f6a40');
+  const y6=y5+kh+14;b('LI',36,y6,470,74,'LOG IN',false,38,'#a8471a');b('SU',518,y6,470,74,'SIGN UP',false,38,'#1f6a40');if(metaOn())b('META',36,y6+88,952,74,'LOG IN WITH META',false,38,'#1f5eb8');
   VLOG.tex.needsUpdate=true;}
 function vlogOpen(){if(!XR.on||!sbOn()||ACC.prof){return;}
-  if(!VLOG.cv){VLOG.cv=document.createElement('canvas');VLOG.cv.width=VLOG.W;VLOG.cv.height=VLOG.H;VLOG.tex=new THREE.CanvasTexture(VLOG.cv);
+  if(metaOn())VLOG.H=788;if(!VLOG.cv){VLOG.cv=document.createElement('canvas');VLOG.cv.width=VLOG.W;VLOG.cv.height=VLOG.H;VLOG.tex=new THREE.CanvasTexture(VLOG.cv);
     VLOG.mesh=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.9*VLOG.H/VLOG.W),new THREE.MeshBasicMaterial({map:VLOG.tex,transparent:true,depthTest:false,fog:false}));VLOG.mesh.renderOrder=1001;}
   vrMenuClose();if(KB.mode!=='pass')KB.mode='user';
   _xd.set(0,0,-1).applyQuaternion(camera.quaternion);_xd.y=0;if(_xd.lengthSq()<1e-4)_xd.set(0,0,-1);_xd.normalize();
@@ -4199,6 +4207,7 @@ async function vlogPress(k){const bt=VLOG.btns[k];if(!bt)return;tickSound();if(X
   else if(id.startsWith('k:')){if(ACC[f].length<mx)ACC[f]+=id.slice(2);}
   else if(id==='kSH')VLOG.lower=!VLOG.lower;else if(id==='kDEL')ACC[f]=ACC[f].slice(0,-1);else if(id==='kCLR')ACC[f]='';
   else if(id==='kNEXT')KB.mode=KB.mode==='pass'?'user':'pass';
+  else if(id==='META'){metaGo(false);return;}
   else if(id==='LI'||id==='SU'){await (id==='LI'?acctLogin(ACC.u,ACC.p):acctSignup(ACC.u,ACC.p));if(ACC.prof){vlogClose();banner('Welcome, '+ACC.prof.username+'!',true);}}
   PC.dirty=true;if(VLOG.open)vlogDraw();}
 function vlogStep(dt){if(!VLOG.open)return;if(!XR.on||ACC.prof){vlogClose();return;}

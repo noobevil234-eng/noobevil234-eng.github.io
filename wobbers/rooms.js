@@ -3,8 +3,10 @@
    rooms: your squad. Somebody makes one and gets a 6-digit code; friends type it in or open the link. Up to four people, all in blue.
    crowd: everybody who's about to play. A squad that's ready goes looking for other squads there (party in net.js), and up to twelve people end up in one match.
    Browsers find each other through two small message services (PeerJS's, and the game's own database), then talk directly to each other.
+   Some Wi-Fi doesn't allow that. Then friends in a room talk the long way round, through the database: a bit slower, but it gets there.
    If whoever runs the match leaves, match.js hands it to the next person. */
 const ONLINE = {
+  round: 70, // how many messages a second may go the long way round, for a whole room
   size: 4, pre: 'wobv' + PROTO + '-', signals: 'wss://0.peerjs.com/peerjs', backup: 'wss://tvgebeumarjnwjvuffva.supabase.co/realtime/v1/websocket?apikey=sb_publishable_iRu43g7bCeuxvzPI2ac6eQ_ftaGT4PS&vsn=1.0.0', link: 'https://noobevil234-eng.github.io/wobbers/?room=',
   ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }]
 };
@@ -23,14 +25,22 @@ class Post {
     w.send = (to, note) => say({ type: 'OFFER', dst: to, payload: note }); w.beat = setInterval(() => say({ type: 'HEARTBEAT' }), 5000); return w;
   }
   database(room) {
-    const topic = 'realtime:' + ONLINE.pre + room, w = { up: false, ws: new WebSocket(ONLINE.backup) }; let ref = 1; const say = (t, event, payload) => { if (w.ws.readyState === 1) w.ws.send(JSON.stringify({ topic: t, event, payload, ref: String(ref++), join_ref: '1' })); };
-    w.ws.onopen = () => say(topic, 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, postgres_changes: [], private: false } });
+    const topic = 'realtime:' + ONLINE.pre + room, letters = topic + '-mail', w = { up: false, ws: new WebSocket(ONLINE.backup), pile: [] }; let ref = 1; const say = (t, event, payload) => { if (w.ws.readyState === 1) w.ws.send(JSON.stringify({ topic: t, event, payload, ref: String(ref++), join_ref: t === letters ? '2' : '1' })); }, enter = t => say(t, 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, postgres_changes: [], private: false } });
+    w.ws.onopen = () => { enter(topic); if (this.mails) enter(letters); };
+    w.mail = (text, to) => { const m = { from: this.id.slice(-12), to, m: text }; if (w.mailing) say(letters, 'broadcast', { type: 'broadcast', event: 'mail', payload: m }); else { if (!this.mails && w.up) enter(letters); this.mails = true; if (w.pile.length < 40) w.pile.push(m); } };
     w.ws.onmessage = e => {
-      let m; try { m = JSON.parse(e.data); } catch { return; } if (this.shut || m.topic !== topic) return; if (m.event === 'phx_reply' && !w.up && m.payload && m.payload.status === 'ok') { w.up = true; this.on.up(false); return; }
+      let m; try { m = JSON.parse(e.data); } catch { return; } if (this.shut) return;
+      if (m.topic === letters) { // what goes the long way round
+        if (m.event === 'phx_reply' && !w.mailing && m.payload && m.payload.status === 'ok') { w.mailing = true; for (const n of w.pile.splice(0)) say(letters, 'broadcast', { type: 'broadcast', event: 'mail', payload: n }); } const n = m.event === 'broadcast' && m.payload && m.payload.event === 'mail' && m.payload.payload;
+        if (n && this.on.mail && typeof n.from === 'string' && typeof n.m === 'string' && n.m.length < 14000 && (!n.to || n.to === this.id.slice(-12))) this.on.mail(n.from, n.m); return;
+      }
+      if (m.topic !== topic) return; if (m.event === 'phx_reply' && !w.up && m.payload && m.payload.status === 'ok') { w.up = true; this.on.up(false); return; }
       const note = m.event === 'broadcast' && m.payload && m.payload.event === 'note' && m.payload.payload; if (!note) return; if (note.to === this.id) this.on.note(note); else if (this.near && note.to === this.near && this.on.near) this.on.near(note);
     };
     w.send = (to, note) => say(topic, 'broadcast', { type: 'broadcast', event: 'note', payload: note }); w.beat = setInterval(() => say('phoenix', 'heartbeat', {}), 25000); return w;
   }
+  /* The long way round. to: whose letters, or nobody in particular for everybody on that channel */
+  mail(text, to = '') { const w = this.wires.find(w => w.mail); if (!w) return false; w.mail(text, to); return true; }
   send(to, note) { note = { ...note, to, from: this.id, note: someLetters(12) }; for (const w of this.wires) if (w.up) w.send(to, note); }
   close() { this.shut = true; for (const w of this.wires) { clearInterval(w.beat); try { w.ws.close(); } catch { /* gone */ } } this.wires = []; }
 }
@@ -56,7 +66,7 @@ const online = {
    Whoever has the door lets people in, one at a time, and tells them who else to ring. Everybody ends up connected to everybody. */
 const isId = v => typeof v === 'string' && /^[a-z2-7]{12}$/.test(v);
 class Room {
-  constructor(more) { Object.assign(this, { tag: '', size: ONLINE.size, code: '', stage: 'out', note: '', seq: 0, last: 0, post: null, door: null, links: new Map(), read: new Set(), sent: {}, run: 0, waiting: null, found: false, lost: false }); Object.defineProperties(this, Object.getOwnPropertyDescriptors(more)); }
+  constructor(more) { Object.assign(this, { tag: '', size: ONLINE.size, code: '', stage: 'out', note: '', seq: 0, last: 0, post: null, door: null, links: new Map(), read: new Set(), sent: {}, run: 0, waiting: null, found: false, lost: false, long: false, owed: null }); Object.defineProperties(this, Object.getOwnPropertyDescriptors(more)); }
   get inside() { return this.stage === 'in'; }
   get friends() { return [...this.links.values()].filter(l => l.met); }
   get up() { return !!this.post && this.post.up; }
@@ -67,8 +77,8 @@ class Room {
   say() {} draw() {} squad() {} cameIn() {} near() { return false; } knocked() {} refused() {}
 
   begin(code) {
-    this.code = code; this.run++; this.read.clear(); this.note = ''; this.sent = {}; const run = this.run, now = f => (...a) => { if (run === this.run) f(...a); };
-    this.post = new Post(this.idOf(online.me), code, { up: now(() => this.ready()), taken: () => {}, note: now(m => this.got(m, false)), near: now(m => this.overheard(m)) }, this.doorOf(code));
+    this.code = code; this.run++; this.read.clear(); this.note = ''; this.sent = {}; this.owed = null; const run = this.run, now = f => (...a) => { if (run === this.run) f(...a); };
+    this.post = new Post(this.idOf(online.me), code, { up: now(() => this.ready()), taken: () => {}, note: now(m => this.got(m, false)), near: now(m => this.overheard(m)), mail: now((id, text) => this.mailed(id, text)) }, this.doorOf(code));
   }
   overheard() {}
 
@@ -77,7 +87,20 @@ class Room {
     const l = this.link(true, atDoor), run = this.run; l.to = to; l.for = id; this.links.set(l.call, l);
     try { await l.pc.setLocalDescription(await l.pc.createOffer()); await this.gathered(l.pc); } catch { return this.drop(l); }
     for (let k = 0; k < 6 && run === this.run && this.post && !l.answered && !l.gone; k++) { this.post.send(to, { k: 'offer', call: l.call, sdp: l.pc.localDescription.sdp, id: online.me, seq, v: PROTO }); await new Promise(r => setTimeout(r, 3000)); }
+    if (run === this.run && this.inside && !l.answered) this.drop(l, true); // nobody there
   }
+  /* They answered, but the two browsers can't get through to each other. So we write. */
+  async detour(l) {
+    if (l.met || l.gone || l.posted || !this.long || !l.id || !this.post) return; this.write(l); this.walled = true; const run = this.run;
+    for (let k = 0; k < 7 && run === this.run && !l.met && !l.gone && this.post; k++) { this.post.send(l.to, { k: 'post', call: l.call, id: online.me, seq: this.seq || 2, v: PROTO }); await new Promise(r => setTimeout(r, 1500)); }
+    if (run === this.run && !l.met) this.drop(l);
+  }
+  /* From now on this line goes the long way round */
+  write(l) {
+    l.posted = true; l.wire.onopen = l.wire.onclose = l.wire.onmessage = l.pc.onconnectionstatechange = null; try { l.pc.close(); } catch { /* it never opened */ }
+    l.wire = { readyState: 'open', bufferedAmount: 0, send: text => { if (!this.post || !this.post.mail(text, l.id)) throw new Error('no post'); } }; this.post.mail('', '-');
+  }
+  mailed(id, text) { const l = [...this.links.values()].find(l => l.posted && l.id === id); if (!l || l.gone || !text) return; let m; try { m = JSON.parse(text); } catch { return; } if (m && typeof m === 'object') this.hear(l, m); }
   async got(m, atDoor) {
     if (!m || typeof m.note !== 'string' || this.read.has(m.note) || typeof m.call !== 'string' || typeof m.from !== 'string') return; this.read.add(m.note); if (this.read.size > 3000) this.read.clear();
     const from = m.from, post = atDoor ? this.door : this.post; if (!post) return;
@@ -85,22 +108,30 @@ class Room {
       const again = [...this.links.values()].find(l => l.call === m.call); if (again) { if (again.answer) post.send(from, again.answer); return; }
       if (m.v !== PROTO) return post.send(from, { k: 'no', call: m.call, why: 'old' });
       for (const l of [...this.links.values()]) if (l.id === m.id) this.drop(l, true); if (this.links.size >= this.size - 1) return post.send(from, { k: 'no', call: m.call, why: 'full' });
-      const l = this.link(false, atDoor); l.call = m.call; l.id = m.id; l.seq = atDoor ? (this.last = Math.max(this.last || 0, this.seq, ...[...this.links.values()].map(x => x.seq || 0)) + 1) : clamp(m.seq | 0, 2, 1e6); this.links.set(l.call, l); setTimeout(() => { if (!l.met) this.drop(l); }, 25000);
+      const l = this.guest(m, atDoor);
       try { await l.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp }); await l.pc.setLocalDescription(await l.pc.createAnswer()); await this.gathered(l.pc); } catch { return this.drop(l); }
       l.answer = { k: 'answer', call: l.call, sdp: l.pc.localDescription.sdp, id: online.me }; post.send(from, l.answer);
-    } else if (m.k === 'answer' && typeof m.sdp === 'string') { const l = this.links.get(m.call); if (!l || !l.caller || l.answered) return; if (!isId(m.id)) return; l.answered = this.found = true; l.id = m.id; try { await l.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); } catch { this.drop(l); } }
+    } else if (m.k === 'post' && this.long && isId(m.id) && m.id !== online.me && this.inside) { // they can't get through to us
+      if (m.v !== PROTO) return post.send(from, { k: 'no', call: m.call, why: 'old' }); let l = this.links.get(m.call); if (l && l.met) { if (l.posted) l.greet(); return; }
+      if (!l) { for (const x of [...this.links.values()]) if (x.id === m.id) this.drop(x, true); if (this.links.size >= this.size - 1) return post.send(from, { k: 'no', call: m.call, why: 'full' }); l = this.guest(m, atDoor); } this.write(l); l.open();
+    } else if (m.k === 'answer' && typeof m.sdp === 'string') { const l = this.links.get(m.call); if (!l || !l.caller || l.answered) return; if (!isId(m.id)) return; l.answered = this.found = true; l.id = m.id; if (this.stage === 'joining') this.say('Found it! Connecting…'); if (this.long) setTimeout(() => this.detour(l), this.walled ? 1500 : 5000); try { await l.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); } catch { this.drop(l); } }
     else if (m.k === 'no' && this.stage === 'joining' && this.links.has(m.call)) this.refused(m.why);
     else if (m.k === 'knock' && atDoor && this.inside) this.knocked(m, a => post.send(from, { k: 'come', call: m.call, a }));
     else if (m.k === 'come' && m.call === this.ring) this.said = m.a;
+  }
+  /* Somebody new at the door, or a friend of a friend */
+  guest(m, atDoor) {
+    const l = this.link(false, atDoor); l.call = m.call; l.id = m.id; l.seq = atDoor ? (this.last = Math.max(this.last || 0, this.seq, ...[...this.links.values()].map(x => x.seq || 0)) + 1) : clamp(m.seq | 0, 2, 1e6); this.links.set(l.call, l); setTimeout(() => { if (!l.met) this.drop(l); }, 25000); return l;
   }
   gathered(pc) { return pc.iceGatheringState === 'complete' ? null : new Promise(ok => { const t = setTimeout(ok, 2500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); ok(); } }); }); }
 
   /* Somebody else's browser */
   link(caller, atDoor) {
     const pc = new RTCPeerConnection({ iceServers: ONLINE.ice }), l = { pc, caller, atDoor, call: someLetters(14), id: '', seq: 0, presence: {}, heard: Date.now(), met: false, gone: false }; l.wire = pc.createDataChannel('wobble', { negotiated: true, id: 0 });
-    l.wire.onopen = () => { l.heard = Date.now(); if (!caller) { this.meet(l); this.hand(l, atDoor ? { t: 'in', id: online.me, seq: this.seq, yours: l.seq, others: [...this.links.values()].filter(x => x !== l && x.id && x.seq < l.seq).map(x => x.id) } : { t: 'met', id: online.me, seq: this.seq }); this.whole(l); this.cameIn(l); online.tell(); } };
+    l.greet = () => { this.hand(l, atDoor ? { t: 'in', id: online.me, seq: this.seq, yours: l.seq, others: [...this.links.values()].filter(x => x !== l && x.id && x.seq < l.seq).map(x => x.id) } : { t: 'met', id: online.me, seq: this.seq }); this.whole(l); };
+    l.open = () => { l.heard = Date.now(); if (!caller) { this.meet(l); l.greet(); this.cameIn(l); online.tell(); } }; l.wire.onopen = l.open;
     l.wire.onmessage = e => { if (l.gone || typeof e.data !== 'string' || e.data.length > 14000) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (m && typeof m === 'object') this.hear(l, m); };
-    l.wire.onclose = () => this.drop(l); pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) this.drop(l); }; return l;
+    l.wire.onclose = () => this.drop(l); pc.onconnectionstatechange = () => { if (!['failed', 'closed'].includes(pc.connectionState)) return; if (caller && !l.met && l.answered && this.long && !l.posted) this.detour(l); else this.drop(l); }; return l;
   }
   /* A line that goes through a friend, for two people whose internet won't let them connect directly */
   through(via, id) {
@@ -135,6 +166,7 @@ class Room {
     if (l.gone) return; l.gone = true; this.links.delete(l.call); try { l.pc.close(); } catch { /* gone */ } for (const v of [...this.links.values()]) if (v.via === l) this.drop(v);
     if (this.stage === 'joining' && this.waiting) { this.waiting = this.waiting.filter(id => id !== l.id || l.caller && !l.met && this.links.size); if (l.atDoor) return this.refused('gone'); }
     if (l.met && !bye && this.inside && l.id && this.friends.length) { const run = this.run, id = l.id; setTimeout(() => { if (run === this.run) this.need(id); }, 300); }
+    if (l.met && !bye && this.inside && l.id && l.caller && !l.via && this.long) { const run = this.run, id = l.id; setTimeout(() => { if (run === this.run && this.inside && !this.linked(id)) this.call(this.idOf(id), false, this.seq, id); }, 1500); } // the line broke: ring them again
     if (l.met && Date.now() - l.heard > 9000) this.lost = true; if (this.stage === 'joining') this.complete(); else this.draw(); online.tell();
   }
   close() {
@@ -143,29 +175,31 @@ class Room {
   }
   /* 20 times a second at most: only what changed goes out. */
   send() {
-    const now = Date.now(); if (!this.inside && this.stage !== 'joining') return; const beat = now - (this.beat || 0) > 1000; if (!this.dirty && !beat) return; this.dirty = false; if (beat) this.beat = now;
+    const now = Date.now(); if (!this.inside && this.stage !== 'joining') return; const beat = now - (this.beat || 0) > 1000; if (!this.dirty && !beat && !this.owed) return; this.dirty = false; if (beat) this.beat = now;
     const out = {}, words = {}, mine = online.mine; for (const k in mine) { const s = JSON.stringify(mine[k]); if (s === undefined) continue; words[k] = s; if (this.sent[k] !== s) out[k] = mine[k]; } for (const k in this.sent) if (!(k in words)) out[k] = null; this.sent = words;
-    const note = JSON.stringify({ t: 'p', p: out }), some = Object.keys(out).length; for (const l of this.friends) { if (this.near(l.id)) { l.behind = true; if (beat) this.hand(l, '{"t":"p","p":{}}'); continue; } if (l.wire.bufferedAmount > 48000) { l.behind = true; continue; } if (l.behind) this.whole(l); else if (some || beat) this.hand(l, note); }
+    const note = JSON.stringify({ t: 'p', p: out }), some = Object.keys(out).length, far = []; for (const l of this.friends) { if (l.posted) { far.push(l); continue; } if (this.near(l.id)) { l.behind = true; if (beat) this.hand(l, '{"t":"p","p":{}}'); continue; } if (l.wire.bufferedAmount > 48000) { l.behind = true; continue; } if (l.behind) this.whole(l); else if (some || beat) this.hand(l, note); }
+    if (!far.length) { this.owed = null; return; } if (some) this.owed = { ...this.owed, ...out }; const n = far.length + 1, gap = Math.max(app.mode === 'play' ? 100 : 250, 1000 * n * n / ONLINE.round); // the long way round: less often, and one letter for everybody
+    if (now - (this.wrote || 0) < gap || !this.owed && !beat || !this.post) return; this.wrote = now; for (const l of far) if (l.behind) this.whole(l); this.post.mail(JSON.stringify({ t: 'p', p: this.owed || {} })); this.owed = null;
   }
   tick() { for (const l of [...this.links.values()]) if (l.met && Date.now() - l.heard > 15000) this.drop(l); if (this.inside) this.squad(); }
 }
 
 /* ---------------- your squad's room ---------------- */
 const rooms = new Room({
-  typed: '',
+  typed: '', long: true, walled: false,
   say(t) { this.note = t; this.draw(); },
   make() { if (this.stage !== 'out') return; const code = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000); this.begin(code); this.seq = 1; this.stage = 'making'; this.guard(); this.answerDoor(); this.say('Making a room…'); },
   enter(text) {
     if (this.stage !== 'out') return; const code = String(text || '').replace(/\D/g, ''); if (code.length !== 6) return this.say('A room code is 6 numbers.');
     this.begin(code); this.stage = 'joining'; this.guard(); this.say('Looking for the room…');
   },
-  guard() { const run = this.run; setTimeout(() => { if (run !== this.run || this.inside) return; this.leave(this.up ? (this.stage === 'joining' ? (this.links.size && this.found ? 'Found the room, but couldn\'t connect. Try again, or try different Wi-Fi.' : 'No room with that code. Check the numbers.') : 'Couldn\'t make a room. Try again.') : 'Couldn\'t get online. Check your internet.'); }, 22000); },
+  guard(late = 0) { const run = this.run; setTimeout(() => { if (run !== this.run || this.inside) return; if (this.found && this.stage === 'joining' && !late) return this.guard(12000); this.leave(this.up ? (this.stage === 'joining' ? (this.found ? 'Found the room, but couldn\'t connect. Try again.' : 'No room with that code. Check the numbers.') : 'Couldn\'t make a room. Try again.') : 'Couldn\'t get online. Check your internet.'); }, late || 22000); },
   ready() { if (this.stage === 'joining' && !this.links.size) this.call(this.doorOf(this.code), true); if (this.stage === 'making' && this.door && this.door.up) this.settle(); },
   /* Whoever has the door answers people who come with the code. */
   answerDoor() {
     const run = this.run; this.door = new Post(this.doorOf(this.code), this.code, { up: () => { if (run === this.run && this.stage === 'making') this.ready(); }, taken: () => { if (run !== this.run) return; if (this.stage === 'making') { this.leave(''); this.make(); } else if (this.inside && this.lost && !this.links.size) { const code = this.code; this.leave(''); this.enter(code); } }, note: m => { if (run === this.run) this.got(m, true); } });
   },
-  refused(why) { this.leave(why === 'full' ? 'That room is full. Rooms hold 4 people.' : why === 'gone' ? 'The room closed. Try again.' : 'You have different versions of the game. Everybody close it and open it again.'); },
+  refused(why) { const code = this.code; if (why === 'old' && typeof updates !== 'undefined') { this.leave(' '); updates.old(code); return; } this.leave(why === 'full' ? 'That room is full. Rooms hold 4 people.' : why === 'gone' ? 'The room closed. Try again.' : 'You have different versions of the game. Everybody close it and open it again.'); },
   settle() { this.stage = 'in'; this.found = false; this.say(''); this.dirty = true; if (app.mode === 'title' || app.mode === 'over') lobby.open(); this.squad(); online.tell(); },
   cameIn() { sound('coin', null, 1.2, .5); this.draw(); },
   leave(why = '') { this.close(); this.typed = ''; if (party.lead) { party.stop(); party.lead = null; party.ready = false; } party.publish(); this.say(why); online.tell(); lobby.refresh(); },

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Logging in with Meta</title>
+<style>html{height:100%}body{margin:0;min-height:100%;display:grid;place-items:center;background:#141c3a;color:#fff;font:600 20px/1.5 system-ui,sans-serif;text-align:center}main{padding:24px;max-width:420px}a{display:inline-block;margin-top:12px;padding:14px 26px;border-radius:16px;background:#ffd42e;color:#141c3a;text-decoration:none}[hidden]{display:none}</style>
+<main><p id="say" role="status">Logging you in…</p><a id="go" href="/" hidden>Back to the game</a></main>
+<script src="config.js"></script>
+<script>
+'use strict';
+(async () => {
+  const GAMES = { lizar: { home: '/', name: 'Lizar', keep: t => localStorage.setItem('lz-sess', t) }, wobbers: { home: '/wobbers/', name: 'Wobbers VR', keep: t => localStorage.setItem('wobbly-sess', t) } };
+  const say = document.getElementById('say'), go = document.getElementById('go'), hash = location.hash.slice(1); history.replaceState(null, '', location.pathname); // the code comes out of the address bar straight away
+  let ask = null; try { ask = JSON.parse(localStorage.getItem('meta-ask') || 'null'); localStorage.removeItem('meta-ask'); } catch { /* private window */ }
+  const game = ask && Object.hasOwn(GAMES, ask.game) ? GAMES[ask.game] : null; if (game) { go.href = game.home; go.textContent = 'Back to ' + game.name; }
+  const stop = m => { say.textContent = m; go.hidden = false; };
+  if (!game || !(Date.now() - ask.at < 15 * 60e3)) return stop('Start from the Log in with Meta button in the game.'); // only finish a login this browser asked for
+  let got = null; try { got = JSON.parse(atob(decodeURIComponent(hash).replace(/-/g, '+').replace(/_/g, '/'))); } catch { /* they pressed cancel */ }
+  if (!got || !got.code) return stop('The Meta login was cancelled.');
+  try {
+    const r = await fetch(META_LOGIN.login, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: META_LOGIN.key }, body: JSON.stringify({ code: String(got.code), org_scoped_id: String(got.org_scoped_id), link: ask.link || undefined }) }), j = await r.json();
+    if (!r.ok) return stop(j.error || 'That didn\'t work. Try again.');
+    if (j.refresh_token) game.keep(j.refresh_token); say.textContent = j.linked ? 'Meta connected!' : 'You\'re in!'; location.replace(game.home);
+  } catch { stop('Couldn\'t reach the login server. Check your internet and try again.'); }
+})();
+</script></html>

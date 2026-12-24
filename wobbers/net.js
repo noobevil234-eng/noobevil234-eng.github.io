@@ -18,7 +18,7 @@ class Unpack {
   letters(n) { let s = ''; while (n--) s += ABC[this.get(6)]; return s; }
 }
 /* How long to look for other squads: this many seconds, a bit more when some have only just come, but never longer than "most". people: how many real players fit in one match */
-const LOOK = { wait: 15, more: 6, most: 30, people: 12 };
+const LOOK = { wait: 9, more: 5, most: 26, people: 12 };
 /* A number from somebody else's browser: always a real one, never silly big */
 const tidyNum = (v, low = -1e5, high = 1e5) => { v = typeof v === 'number' ? v : Number(v); return v !== v ? 0 : v < low ? low : v > high ? high : v; };
 const cleanName = v => String(v === undefined || v === null ? '' : v).replace(/[^\p{L}\p{N} ._'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);

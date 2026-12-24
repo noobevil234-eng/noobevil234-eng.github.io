@@ -33,7 +33,7 @@ class Match {
   /* { demo: true } for the title screen, or { id, seed, mode, crowd, fill, teams: [how many each squad has, bots included], roster: [[peer, name, which squad], ...], me } from the lobby.
      Real people can be in any squad. Everybody's own squad is number 0 to them, so it's always blue: squad 0 and yours change places. */
   constructor(o) {
-    Object.assign(this, { demo: !!o.demo, id: o.id, now: 0, playing: true, peace: o.demo ? .4 : 56, mode: o.mode, hour: 0, party: null, giant: null, blasts: [], prize: 0, noise: null, place: null, placeEnd: 0, lines: [], slugs: [], dots: [], fighters: [], guns: [], loot: [], left: 0, over: null, slack: 0, message: '', messageEnd: 0, warned: false, squads: 0, ring: null, rising: null, oldRings: [], since: -1, routes: 1 });
+    Object.assign(this, { demo: !!o.demo, id: o.id, learn: !!o.learn, lesson: null, now: 0, playing: true, peace: o.demo ? .4 : 56, mode: o.mode, hour: 0, party: null, giant: null, blasts: [], prize: 0, noise: null, place: null, placeEnd: 0, lines: [], slugs: [], dots: [], fighters: [], guns: [], loot: [], left: 0, over: null, slack: 0, message: '', messageEnd: 0, warned: false, squads: 0, ring: null, rising: null, oldRings: [], since: -1, routes: 1 });
     this.tricks = new Tricks(this); this.toys = new Toys(this); this.show = new Show(this); this.legends = new Legends(this); this.cars = new Cars(this); this.souls = new Souls(this);
     const random = o.demo ? Math.random : seeded(o.seed), names = [...NAMES];
     for (let k = names.length - 1; k > 0; k--) { const j = Math.floor(random() * (k + 1)); [names[k], names[j]] = [names[j], names[k]]; }
@@ -75,13 +75,13 @@ class Match {
         const p = spots[s % spots.length], a = random() * TAU, far = s >= spots.length ? 22 : p.r * .3, spot = [p.x + Math.cos(a) * far, 0, p.z + Math.sin(a) * far], b = random() * TAU, from = [spot[0] + Math.cos(b) * 30, 0, spot[2] + Math.sin(b) * 30];
         for (let k = 0; k < Math.min(size, left); k++) { const f = kit(drop(from[0] + (k % 2 ? 2 : -2) * (k > 1 ? 1.6 : 1), top - 8 + random() * 14, from[2] + (k > 1 ? 2.5 : -1), -b - Math.PI / 2, names.pop() || 'Wobbler ' + this.fighters.length, sides + s)); f.landing = spot; f.leap = k * .35; }
       }
-      if (this.box) { this.box.begin(); this.zoneText = 'Sandbox'; } else for (const f of this.fighters) {
+      if (this.box) { this.box.begin(); this.zoneText = this.learn ? 'Tutorial' : 'Sandbox'; if (this.learn) this.lesson = new Lesson(this); } else for (const f of this.fighters) {
         if (f.isPlayer) { f.ride = { whale: true }; f.pos = this.whale.seat(f.idx, 0).p; continue; } let at = 1e9; if (f.landing) { let near = 1e9; for (let t = 1.4; t < WHALE.ends - .6; t += .25) { const w = this.whale.at(t).p, d = hyp(w[0] - f.landing[0], w[2] - f.landing[2]); if (d < near) { near = d; at = t; } } at = Math.max(1.2, at - 1.2) + f.leap; }
         const s = this.whale.seat(f.idx, 0); f.place(s.p, s.yaw); f.air = false; f.landed = false; f.vel = [0, 0, 0]; f.ride = f.human ? null : { whale: true, at }; f.deck = { p: s.p }; f.how = 6; f.dance = .3;
       }
       this.mercy = BOTS.damageToYou * ({ solo: .95, duo: 1, squad: 1.05 }[o.mode] || .8) * .92; // more help the fewer friends you have
       this.friends = o.roster.length > 1; this.hosting = mine === 0 && !o.late; this.epoch = 0; this.host = o.roster[0][0]; this.heard = performance.now(); this.hits = []; this.hitCount = 0; this.sent = 0; this.byes = 0;
-      if (this.box) this.say(vr.on ? 'Press X for the toy box' : input.touch ? 'Tap the toy box' : 'Press Z for the toy box', 6); else this.say(vr.on ? 'Press A to jump' : input.touch ? 'Tap the arrow to jump' : 'Press Space to jump', 5);
+      if (this.lesson) this.say('', 0); else if (this.box) this.say(vr.on ? 'Press X for the toy box' : input.touch ? 'Tap the toy box' : 'Press Z for the toy box', 6); else this.say(vr.on ? 'Press A to jump' : input.touch ? 'Tap the arrow to jump' : 'Press Space to jump', 5);
     }
     if (!this.online) this.hosting = true;
   }
@@ -99,7 +99,7 @@ class Match {
   get fighting() { return this.playing && this.now > this.peace && !(this.box && this.box.world.truce); }
   say(text, seconds) { this.message = text; this.messageEnd = this.now + seconds; }
   /* Something worth explaining once. After that you know it, so it never comes up again. */
-  tip(key, text, seconds) { if (tips.known(key)) return false; tips.learn(key); this.say(text, seconds); return true; }
+  tip(key, text, seconds) { if (this.lesson || tips.known(key)) return false; tips.learn(key); this.say(text, seconds); return true; }
   /* Puts a gun in a wobbler's hand, or one in each. second: the same again, or the name of another one */
   arm(f, type, second) {
     for (const g of [f.gun, f.off]) if (g) { const k = this.guns.indexOf(g); if (k >= 0) this.guns.splice(k, 1); } f.gun = f.off = null;
@@ -121,7 +121,7 @@ class Match {
   update(dt) {
     this.now += dt; this.step_ = dt; this.fly(dt); if (this.playing && !this.demo) this.passTime(dt); const you = this.player; guide.tend(vr.on ? 3 : slowPhone ? 5 : 12); if (!this.demo) tendSigns(vr.on ? 350 : slowPhone ? 400 : 900);
     if (this.playing) {
-      if (!this.demo && !this.box) this.moveRing(dt); if (this.box) this.box.tend(dt);
+      if (!this.demo && !this.box) this.moveRing(dt); if (this.box) this.box.tend(dt); if (this.lesson) this.lesson.tend(dt);
       if (!this.demo && !this.warned && this.fighting) { this.warned = true; }
       if (this.hosting) for (const f of this.fighters) {
         if (f.trying && f.trying !== 'soon' && this.now > f.backAt) { if (f.human) { f.trying = null; this.count(); } else { const r = Math.random(); this.wake(f, r < .45 ? 'cursed' : r < .7 ? 'back' : 'win'); } }
