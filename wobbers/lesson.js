@@ -69,7 +69,7 @@ class Lesson {
   scene(out, eye) {
     const p = this.mark, t = app.time; if (!p) return; const gold = [1.5, 1.15, .3], up = .06, n = 26, wide = .85 + .06 * Math.sin(t * 4); let was = null;
     for (let k = 0; k <= n; k++) { const a = k / n * TAU, q = [p[0] + Math.sin(a) * wide, 0, p[2] + Math.cos(a) * wide]; q[1] = Math.max(p[1], height(q[0], q[2])) + up; if (was) out.lines.push({ a: was, b: q, c: gold, a0: .95, a1: .95, w: .07, tube: true }); was = q; }
-    this.m.toys.beam(out, p, 'gun', 9, .9, eye); out.lights.push({ p: add(p, [0, 1.2, 0]), r: 6, c: [2, 1.5, .4] });
+    this.lit = true; this.m.toys.beam(out, p, 'gun', 9, .9, eye); this.lit = false; out.lights.push({ p: add(p, [0, 1.2, 0]), r: 6, c: [2, 1.5, .4] });
     const y = p[1] + 2.5 + .18 * Math.sin(t * 5), d = sub(p, eye), l = hyp(d[0], d[2]) || 1, r = [d[2] / l, 0, -d[0] / l], tip = [p[0], y - .42, p[2]], top = [p[0], y + .4, p[2]]; for (const [a, b] of [[top, tip], [add(tip, add(mul(r, .3), [0, .32, 0])), tip], [add(tip, add(mul(r, -.3), [0, .32, 0])), tip]]) out.lines.push({ a, b, c: gold, a0: 1, a1: 1, w: .11, tube: true });
   }
 

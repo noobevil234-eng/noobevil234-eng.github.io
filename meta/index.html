@@ -17,7 +17,8 @@
   try {
     const r = await fetch(META_LOGIN.login, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: META_LOGIN.key }, body: JSON.stringify({ code: String(got.code), org_scoped_id: String(got.org_scoped_id), link: ask.link || undefined }) }), j = await r.json();
     if (!r.ok) return stop(j.error || 'That didn\'t work. Try again.');
-    if (j.refresh_token) game.keep(j.refresh_token); say.textContent = j.linked ? 'Meta connected!' : 'You\'re in!'; location.replace(game.home);
+    if (j.refresh_token) game.keep(j.refresh_token); say.textContent = j.linked ? 'Meta connected!' : 'You\'re in!'; if (!ask.app) return location.replace(game.home);
+    say.textContent += ' Open the ' + game.name + ' app again.'; go.textContent = 'Or play it here'; go.hidden = false; // the Quest app sends you to the browser for this, and picks it up by itself
   } catch { stop('Couldn\'t reach the login server. Check your internet and try again.'); }
 })();
 </script></html>

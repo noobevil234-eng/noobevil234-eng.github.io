@@ -41,7 +41,7 @@ const vr = {
       try { if (s.supportedFrameRates && [...s.supportedFrameRates].includes(72)) s.updateTargetFrameRate(72); } catch { /* the headset picks */ }
       this.flat = render.level; render.level = 3; render.vr = this.step(); this.begin(); render.twice(); render.setLook(looks.key); this.session = s; this.fit(); this.space = await s.requestReferenceSpace('local-floor'); s.addEventListener('end', () => this.leave());
       Object.assign(this, { on: true, last: 0, was: null, lift: 0, stand: 1.5, warm: 0, me: new Player(), twin: new Body(), board: new Panel(1100, 800, 2), wrist: new Panel(320, 132, .17), shout: new Panel(1024, 256, 1.1), ammo: new Panel(160, 80, .07), ammo2: new Panel(160, 80, .07), blinkers: new Panel(512, 512, 7.8), nade: null, items: [null, null], mid: null, hurt: new Panel(256, 256, 3.3) }); // (these two are far wider than you can see, or you'd see where they end)
-      this.hurt.paint('x', g => { const r = g.createRadialGradient(128, 128, 10, 128, 128, 43); r.addColorStop(0, 'rgb(224 43 28 / 0)'); r.addColorStop(1, 'rgb(224 43 28 / .9)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
+      this.hurt.paint('x', g => { const r = g.createRadialGradient(128, 128, 18, 128, 128, 47); r.addColorStop(0, 'rgb(224 43 28 / 0)'); r.addColorStop(1, 'rgb(224 43 28 / .6)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
       this.blinkers.paint('x', g => { const r = g.createRadialGradient(256, 256, 31, 256, 256, 86); r.addColorStop(0, 'rgb(16 8 40 / 0)'); r.addColorStop(.55, 'rgb(16 8 40 / .96)'); r.addColorStop(1, 'rgb(16 8 40 / 1)'); g.fillStyle = r; g.fillRect(0, 0, 512, 512); }); // for the fast tunnel: less at the edges is easier on the stomach
       document.body.dataset.vr = ''; if (app.mode === 'title' && lessons.fresh) lessons.start(); else if (app.mode === 'title' || app.mode === 'over') lobby.open(); else if (app.mode === 'store') lobby.back(); this.settle(); this.loop = (t, f) => this.frame(t, f); s.requestAnimationFrame(this.loop);
     } catch (e) { console.warn('VR did not start', e); put('status', 'text', 'The headset didn\'t start. Try again.'); }
@@ -55,7 +55,7 @@ const vr = {
   settle() {
     grips.reset(); this.items = [null, null]; this.nade = null; for (const p of this.pads) p.wheel = null; this.was = null; this.braced = false; this.mid = [...this.head.p]; const spin = Math.atan2(qrot(this.head.q, [0, 0, 1])[0], qrot(this.head.q, [0, 0, 1])[2]);
     if (app.mode === 'lobby' || app.mode === 'title' || app.mode === 'over' || app.mode === 'store') { const { out } = lobby.axes(), y = this.me; y.pos = mad(STAGE, out, 1.25); y.pos[1] = STAGE[1] + .02; y.vel = [0, 0, 0]; y.landed = true; y.fallSpeed = 0; y.gun = null; y.yaw = Math.atan2(-out[0], -out[2]) - spin; y.body.reset(); this.page = 'squad'; }
-    else if (app.match && app.match.player) app.match.player.yaw = -spin;
+    else if (app.match && app.match.player) app.match.player.yaw = (app.match.box ? BOX.yaw : 0) - spin; // the sandbox and the tutorial begin with you looking at the open field
   },
   /* Where your squad stands, so you can see them all from your spot */
   seats(k) { const { out, side } = lobby.axes(), [a, b] = [[0, 2.9], [-1.75, .55], [1.85, .35], [2.35, 1.75]][k] || [0, 0], p = add(add(STAGE, mul(side, a)), mul(out, b)); p[1] = STAGE[1]; return p; },
@@ -343,11 +343,11 @@ const vr = {
   /* The lobby in the headset: walk about, point at the board, look at yourself in the mirror. */
   lobby(dt) {
     const you = this.me; you.look = app.mode === 'store' ? store.tryOn() : store.wearing(); you.recoil.step(dt); you.move(dt); if (you.pos[1] < SEA - .1) this.settle(); you.holdThings(null, lobby.now, dt);
-    const { out, side } = lobby.axes(), b = add(add(STAGE, mul(side, -.6)), mul(out, -1.3)); this.board.put([b[0], STAGE[1] + 1.5, b[2]], qlook(flat(sub(b, mad(STAGE, out, 1.25)))));
+    const { out, side } = lobby.axes(), b = add(add(STAGE, mul(side, .3)), mul(out, -1.3)); this.board.put([b[0], STAGE[1] + 1.5, b[2]], qlook(flat(sub(b, mad(STAGE, out, 1.25)))));
     // Bump the boombox: next song
     this.pads.forEach((pad, k) => { const h = you.hands && you.hands[k], d = h && radio.boxAt ? len(sub(h.p, add(radio.boxAt, [0, .17, 0]))) : 9; if (d < .27 && !pad.dial) { pad.dial = true; radio.press(); this.pulse(k, 45, .7); } else if (d > .36) pad.dial = false; });
     // The mirror: your own head and hands, flipped, on a little round stand
-    const T = this.stood = add(add(STAGE, mul(side, 1.3)), mul(out, -1.2)); T[1] = STAGE[1] + .06; const d = norm(flat(sub(you.pos, T))), r = [d[2], 0, -d[0]], flip = v => add(add(mul(d, -dot(v, d)), mul(r, dot(v, r))), [0, v[1], 0]), put_ = o => ({ ...o, p: add(T, flip(sub(o.p, you.pos))), q: qlook(flip(qrot(o.q, [0, 0, 1])), flip(qrot(o.q, [0, 1, 0]))) });
+    const T = this.stood = add(add(STAGE, mul(side, 1.75)), mul(out, -.95)); T[1] = STAGE[1] + .06; const d = norm(flat(sub(you.pos, T))), r = [d[2], 0, -d[0]], flip = v => add(add(mul(d, -dot(v, d)), mul(r, dot(v, r))), [0, v[1], 0]), put_ = o => ({ ...o, p: add(T, flip(sub(o.p, you.pos))), q: qlook(flip(qrot(o.q, [0, 0, 1])), flip(qrot(o.q, [0, 1, 0]))) });
     this.twin.solve({ head: put_(you.head), hands: [put_(you.hands[1]), put_(you.hands[0])], floor: T[1], vel: [0, 0, 0], size: this.size, seen: true }, dt);
   },
 

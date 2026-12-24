@@ -14,6 +14,17 @@ const EYE_STEPS = [null,                                        // grass: how mu
 ];
 const EYE_DOTS = 240;                                           // the Pixels look: about how many of the biggest dots fit in one eye from top to bottom
 
+/* The Pixels look in a headset. The blocks stay put when you turn your head, as if they were painted on the inside of a big ball around you: blocks that hang on to the screen would crawl over everything with every move you make.
+   They lie in rows, as high as each other and level with the horizon. Higher up and lower down a row is shorter, so there are fewer of them in it. (That changes in steps, and never within 37 degrees of the horizon, so they line up.)
+   uTan: what this eye sees, from the bottom left (xy) and how much (zw). uWay: which way is right, up and ahead for it. uDot: how high a big block is (in radians), how many of them go round the horizon, how many metres away they start to shrink, and how often they can halve. */
+const EYE_BLOCKS = `uniform vec4 uDot, uTan; uniform vec2 uZ; uniform mat3 uWay; vec2 n_; ivec2 at_;
+  vec2 seen(vec2 a){ float c = cos(a.y); vec3 d = vec3(sin(a.x) * c, sin(a.y), cos(a.x) * c) * uWay; return (d.xy / d.z - uTan.xy) / uTan.zw; }
+  vec2 dotAt(vec2 v, out float k){ vec3 w = normalize(uWay * vec3(uTan.xy + v * uTan.zw, 1.)); vec2 a = vec2(atan(w.x, w.z), asin(w.y)); float high = (floor(a.y / uDot.x) + .5) * uDot.x, b = max(0., ceil(log(max(cos(high), .01) / .8) / log(.75)));
+    n_ = vec2(6.2831853 / max(4., floor(uDot.y * .9333 * pow(.75, b) + .5)), uDot.x); k = 0.; at_ = ivec2(floor(a / n_)); vec2 p = seen((vec2(at_) + .5) * n_); for (int i = 0; i < 4; i++) { if (k >= uDot.w || uZ.y / min(D(p) * 2. - 1. - uZ.x, -1e-6) * length(vec3(uTan.xy + p * uTan.zw, 1.)) < uDot.z * exp2(k)) break; k += 1.; n_ *= .5; at_ = ivec2(floor(a / n_)); p = seen((vec2(at_) + .5) * n_); } return p; }
+  vec3 dotOf(vec2 p){ vec2 c = (vec2(at_) + .5) * n_, a = seen(c + vec2(.25 * n_.x, 0.)) - p, b = seen(c + vec2(0., .25 * n_.y)) - p; return (T(p + a + b).rgb + T(p - a - b).rgb + T(p + a - b).rgb + T(p - a + b).rgb) * .25; }
+  vec3 fewer(vec3 c, float k, float n){ ivec2 q = at_ & 3; float t = (float(((q.x ^ q.y) & 1) * 8 + (q.y & 1) * 4 + (((q.x ^ q.y) >> 1) & 1) * 2 + ((q.y >> 1) & 1)) + .5) / 16. - .5, l = max(max(c.r, c.g), max(c.b, .004)); n *= 1. + k * .6; return clamp(c * floor(l * n + t + .5) / (n * l), 0., 1.); } // not many shades, mixed by turns
+`;
+
 /* The programs for it. uPart says where this eye's picture is, and uKeep stops it from looking over the edge at the other one. two: the picture has a layer for each eye, instead of both side by side. The small ones for the glow always have them side by side (uHalf). */
 const EYE_MAP = 'uniform sampler2D uTex; uniform vec4 uPart, uKeep; in vec2 v; out vec4 o; vec4 T(vec2 p){ return texture(uTex, clamp(p * uPart.xy + uPart.zw, uKeep.xy, uKeep.zw)); }\n';
 const EYE_LAYER = 'uniform highp sampler2DArray uTex; uniform float uLay; uniform vec4 uPart, uKeep; in vec2 v; out vec4 o; vec4 T(vec2 p){ return texture(uTex, vec3(clamp(p * uPart.xy + uPart.zw, uKeep.xy, uKeep.zw), uLay)); }\n';
@@ -23,11 +34,11 @@ function eyeShaders(def, two) {
   const last = glow => def + WHOLE + `uniform sampler2D uA, uB, uR; uniform vec4 uRay, uHalf; uniform vec2 uOne; uniform float uGrey, uCrisp;
 #if LOOK == 5
       ${two ? 'uniform highp sampler2DArray uDeep; float D(vec2 p){ return texture(uDeep, vec3(clamp(p * uPart.xy + uPart.zw, uKeep.xy, uKeep.zw), uLay)).r; }' : 'uniform highp sampler2D uDeep; float D(vec2 p){ return texture(uDeep, clamp(p * uPart.xy + uPart.zw, uKeep.xy, uKeep.zw)).r; }'}
-${GLSL_DOTS}
+${EYE_BLOCKS}
 #endif
       void main(){ vec2 p = v;
 #if LOOK == 5
-        vec2 cell; float small; p = dotAt(v, cell, small); vec3 c = dotOf(p, cell);
+        float small; p = dotAt(v, small); vec3 c = dotOf(p);
 #else
         vec3 c = T(p).rgb; if (uCrisp > 0.) { vec3 a = T(p + vec2(uOne.x, 0.)).rgb, b = T(p - vec2(uOne.x, 0.)).rgb, d = T(p + vec2(0., uOne.y)).rgb, e = T(p - vec2(0., uOne.y)).rgb, low = min(c, min(min(a, b), min(d, e))), high = max(c, max(max(a, b), max(d, e))); c = clamp(c + (c * 4. - a - b - d - e) * uCrisp, low, high); } // drawn smaller than the headset can show: this brings the edges back
 #endif
@@ -36,7 +47,7 @@ ${GLSL_DOTS}
         ` : '') + `c = mix(c, c * c * (3. - 2. * c), .16); float k = dot(c, vec3(.3, .59, .11)); c += (vec3(.0, .012, .03) * (1. - k) + vec3(.02, .008, -.012) * k) * .8; c = max(mix(vec3(k), c, 1.09), 0.); // more punch, cooler shade, warmer light
         c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, uGrey);
 #if LOOK == 5
-        c = fewer(c, v, cell, small, 16.);
+        c = fewer(c, small, 24.);
 #else
         c += (fract(52.983 * fract(dot(gl_FragCoord.xy, vec2(.06711, .005837)))) - .5) / 200.; // too fine to see, and it keeps the sky from having stripes
 #endif
@@ -144,8 +155,8 @@ Object.assign(Renderer.prototype, {
       if (k_ > .02) for (const first of [1, 0]) both(first || !S.two ? 'eyeRays' : 'eyeSmear', first ? S.whole : S.ray[0], S.ray[first ? 0 : 1], (u, k) => { gl.uniform2f(u.uTo, ...at[k]); gl.uniform1f(u.uStep, first ? .085 : .009); gl.uniform1f(u.uFirst, first); });
     }
     // Into the headset
-    let u = this.use(glow ? 'eyeFinish' : 'eyePlain'); hang(9, S.whole.tex, tall); gl.uniform1i(u.uTex, 9); if (glow) { hang(10, a.tex); hang(11, e.tex); hang(12, S.ray[1].tex); gl.uniform1i(u.uA, 10); gl.uniform1i(u.uB, 11); gl.uniform1i(u.uR, 12); gl.uniform4fv(u.uRay, ray); } gl.uniform1f(u.uGrey, this.grey); if (dots) { const big = bigDot(views[0].h, EYE_DOTS); gl.uniform4f(u.uDot, views[0].w / big, views[0].h / big, 3, halves(big)); gl.uniform2f(u.uZ, this.zed[0], this.zed[1]); hang(13, S.deep, tall); gl.uniform1i(u.uDeep, 13); } if (u.uOne) { gl.uniform2f(u.uOne, 1 / S.w, 1 / S.h); gl.uniform1f(u.uCrisp, dots ? 0 : sat((1.02 - S.h / views[0].h) * 2.2) * .22); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, out.fb); views.forEach((v, k) => { gl.viewport(v.x, v.y, v.w, v.h); half(u, k, S.whole); gl.drawArrays(gl.TRIANGLES, 0, 3); }); if (dots) hang(13, null, tall);
+    let u = this.use(glow ? 'eyeFinish' : 'eyePlain'); hang(9, S.whole.tex, tall); gl.uniform1i(u.uTex, 9); if (glow) { hang(10, a.tex); hang(11, e.tex); hang(12, S.ray[1].tex); gl.uniform1i(u.uA, 10); gl.uniform1i(u.uB, 11); gl.uniform1i(u.uR, 12); gl.uniform4fv(u.uRay, ray); } gl.uniform1f(u.uGrey, this.grey); const wide = (P, a) => { const f = a ? 5 : 0, o = a ? 9 : 8; return [(-1 - P[o]) / P[f], (1 - P[o]) / P[f]]; }; if (dots) { const [lo, hi] = wide(views[0].proj, 1); const step = (Math.atan(hi) - Math.atan(lo)) / EYE_DOTS; gl.uniform4f(u.uDot, step, TAU / step, 3.2, halves(bigDot(views[0].h, EYE_DOTS))); gl.uniform2f(u.uZ, this.zed[0], this.zed[1]); hang(13, S.deep, tall); gl.uniform1i(u.uDeep, 13); } if (u.uOne) { gl.uniform2f(u.uOne, 1 / S.w, 1 / S.h); gl.uniform1f(u.uCrisp, dots ? 0 : sat((1.02 - S.h / views[0].h) * 2.2) * .22); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, out.fb); views.forEach((v, k) => { gl.viewport(v.x, v.y, v.w, v.h); half(u, k, S.whole); if (dots) { const [l, r] = wide(v.proj, 0), [b, t] = wide(v.proj, 1); gl.uniform4f(u.uTan, l, b, r - l, t - b); gl.uniformMatrix3fv(u.uWay, false, [[1, 0, 0], [0, 1, 0], [0, 0, 1]].flatMap(d => qrot(v.turn, d))); } gl.drawArrays(gl.TRIANGLES, 0, 3); }); if (dots) hang(13, null, tall);
     if (dots && scene.panels && scene.panels.length) { // words and dials stay sharp, or nobody could read them
       u = this.use('eyePanel'); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); hang(10, S.deep, tall); gl.uniform1i(u.uDeep, 10); gl.activeTexture(gl.TEXTURE9); gl.uniform1i(u.uTex, 9);
       views.forEach((v, k) => { gl.viewport(v.x, v.y, v.w, v.h); gl.uniform4f(u.uSpot, v.x, v.y, 1 / v.w, 1 / v.h); if (S.two) { gl.uniform4f(u.uPart, S.w / S.W, S.h / S.H, 0, 0); gl.uniform1f(u.uLay, k); } else gl.uniform4f(u.uPart, 1 / n, 1, k / n, 0); gl.uniformMatrix4fv(u.uVP, false, vps[k]); for (const o of scene.panels) { gl.bindTexture(gl.TEXTURE_2D, o.tex); gl.uniformMatrix4fv(u.uM, false, o.m); gl.uniform1f(u.uA, o.a === undefined ? 1 : o.a); gl.uniform1f(u.uTop, o.top ? 1 : 0); this.go(this.quad); } });

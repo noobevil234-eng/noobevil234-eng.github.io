@@ -36,6 +36,11 @@ PAINT.sheetA = [1, 1, 1]; PAINT.sheetB = [.72, .72, .76];
 const KINDS = Object.keys(SHELF), itemOf = (kind, id) => SHELF[kind].items.find(i => i.id === id) || null;
 
 const store = {
+  /* What's on the shelves of the store you see from the lobby */
+  stall(out) {
+    if (!this.goods) { const o = SHOP.yaw * DEG, f = [Math.sin(o), 0, Math.cos(o)], r = [f[2], 0, -f[0]], hats = SHELF.hat.items.filter(h => h.art && meshes.items[h.id]), z = 1.25; this.goods = []; [1.06, 1.81].forEach((y, row) => { for (let k = 0; k < 4; k++) { const h = hats[(row * 4 + k) % hats.length], low = Math.min(...h.art.map(a => a[1][1] - a[2][1] / 2)), at = add(add(SHOP.p, mul(r, -1.35 + k * .9)), mul(f, -1.24)); at[1] += y - low * z; this.goods.push({ mesh: meshes.items[h.id], m: m4(at, qeuler(0, SHOP.yaw + (k * 37 + row * 23) % 50 - 25, 0), z), noShadow: true }); } }); }
+    out.solids.push(...this.goods);
+  },
   coins: 120, own: [], wear: { hat: '', outfit: '', glider: '', paint: '' }, tab: 'hat', picked: null, earned: 0, pictures: {},
   load() {
     try {

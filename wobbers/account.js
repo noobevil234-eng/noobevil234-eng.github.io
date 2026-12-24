@@ -3,7 +3,7 @@
    Without one everything still works and is kept in this browser. */
 const META_LOGIN = {"org": "1517045174827727", "login": "https://tvgebeumarjnwjvuffva.supabase.co/functions/v1/meta-login", "url": "https://tvgebeumarjnwjvuffva.supabase.co", "key": "sb_publishable_iRu43g7bCeuxvzPI2ac6eQ_ftaGT4PS", "back": "https://noobevil234-eng.github.io/meta/"};
 const account = {
-  on: false, who: null, busy: false, token: null, ends: 0, note: '', timer: 0, book: { id: '', dirty: false, wins: 0, bonks: 0 },
+  on: false, who: null, busy: false, token: null, ends: 0, till: 0, note: '', timer: 0, book: { id: '', dirty: false, wins: 0, bonks: 0 },
   keep(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private window */ } }, get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   write() { this.keep('wobbly-account', JSON.stringify(this.book)); },
   async ask(path, { method = 'GET', body, headers = {}, open = false } = {}) {
@@ -13,12 +13,15 @@ const account = {
   },
   renew() { return this.renewing ||= (async () => { try { const s = await this.ask('/auth/v1/token?grant_type=refresh_token', { method: 'POST', open: true, body: { refresh_token: this.get('wobbly-sess') } }); this.keep('wobbly-sess', s.refresh_token); this.token = s.access_token; this.ends = Date.now() + (s.expires_in - 60) * 1000; this.uid = s.user.id; } finally { this.renewing = null; } })(); },
 
-  /* Off to Meta's own page. It comes back to /meta/, which finishes the job and opens the game again. */
+  /* Off to Meta's own page. It comes back to /meta/, which finishes the job. In the Quest app that all happens in the headset's browser, next to the game: then this page is still here, and keeps looking whether you're in. */
   async login() {
     if (!this.on || this.busy) return; if (this.who) return this.logout();
-    this.keep('meta-ask', JSON.stringify({ game: 'wobbers', at: Date.now() })); if (vr.on) { try { await vr.session.end(); } catch { /* already out */ } }
-    location.href = 'https://auth.oculus.com/sso/?' + new URLSearchParams({ redirect_uri: META_LOGIN.back, organization_id: META_LOGIN.org });
+    const app_ = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || document.referrer.startsWith('android-app://') || typeof window.getDigitalGoodsService === 'function';
+    this.keep('meta-ask', JSON.stringify({ game: 'wobbers', at: Date.now(), app: app_ })); if (vr.on) { try { await vr.session.end(); } catch { /* already out */ } }
+    this.till = Date.now() + 15 * 60e3; this.note = 'Log in with Meta in the browser, then come back here'; this.paint(); location.href = 'https://auth.oculus.com/sso/?' + new URLSearchParams({ redirect_uri: META_LOGIN.back, organization_id: META_LOGIN.org });
   },
+  /* Logged in somewhere else in the meantime? */
+  look() { if (this.who || this.busy || !META_LOGIN.org || !this.get('wobbly-sess')) return; this.till = 0; this.on = true; this.note = ''; this.start(); },
   /* The button only shows once the login server has everything it needs from Meta. */
   async ready() {
     if (!META_LOGIN.org) return; this.on = this.get('meta-ready') === '1' || !!this.get('wobbly-sess'); if (this.on) this.paint();
@@ -66,5 +69,6 @@ const account = {
   store.pay = function (place, kills) { if (place === 1) account.book.wins++; account.book.bonks += kills; account.write(); const got = pay.call(this, place, kills); account.changed(); account.paint(); return got; };
   for (const el of document.querySelectorAll('.metaIn')) el.addEventListener('click', () => account.login());
   addEventListener('pagehide', () => { if (account.who && account.book.dirty) account.push().catch(() => {}); });
+  addEventListener('storage', e => { if (e.key === 'wobbly-sess' && e.newValue) account.look(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) account.look(); }); addEventListener('focus', () => account.look()); setInterval(() => { if (account.till > Date.now()) account.look(); }, 2500);
   account.start();
 }

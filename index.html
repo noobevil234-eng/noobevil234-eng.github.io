@@ -4150,7 +4150,8 @@ async function acctSignup(u,p){if(!sbOn())return acctSay('Accounts are not switc
 function metaOn(){return !!(sbOn()&&window.META_LOGIN&&META_LOGIN.org&&META_LOGIN.ready);}
 addEventListener('meta-ready',()=>acctPaint());
 async function metaGo(link){if(!metaOn()||ACC.busy)return;const ask={game:'lizar',at:Date.now()};if(link){if(!ACC.prof)return;await acctRefresh();if(!ACC.sess)return;ask.link=ACC.sess.access_token;}
-  try{localStorage.setItem('meta-ask',JSON.stringify(ask));}catch(e){return acctSay('This private window can\'t remember a login');}
+  if(IN_APP)ask.app=true;try{localStorage.setItem('meta-ask',JSON.stringify(ask));}catch(e){return acctSay('This private window can\'t remember a login');}
+  if(!link){const w=setInterval(()=>{if(ACC.sess||Date.now()-ask.at>9e5)return clearInterval(w);let t=null;try{t=localStorage.getItem('lz-sess');}catch(e){}if(t){clearInterval(w);acctRefresh();}},2500);} // the Quest app does this in the headset's browser, next to the game: then this page notices when you're in
   const se=XR.on&&renderer.xr.getSession();if(se){try{await se.end();}catch(e){}}location.href='https://auth.oculus.com/sso/?'+new URLSearchParams({redirect_uri:META_LOGIN.back,organization_id:META_LOGIN.org});}
 function acctLogout(){if(ACC.sess)sbFetch('/auth/v1/logout',{method:'POST'}).catch(()=>{});ACC.sess=null;ACC.prof=null;try{localStorage.removeItem('lz-sess');}catch(e){}nickEl.disabled=false;acctSay('Logged out. Playing as a guest');acctPaint();try{paintMonSel();paintMonHelp();}catch(e){}}
 async function acctRefresh(){let rt=ACC.sess&&ACC.sess.refresh_token;if(!rt){try{rt=localStorage.getItem('lz-sess');}catch(e){}}if(!rt||!sbOn()){ACC.checking=false;acctPaint();return;}

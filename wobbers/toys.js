@@ -120,7 +120,7 @@ class Toys {
     for (const a of this.altars) if (this.m.now >= a.ready && seen(a.p, 170)) { const p = add(a.p, [0, .95 + (calm ? 0 : Math.sin(t * 1.7 + a.at) * .12), 0]); put_(M.altarOrb, p, qeuler(0, t * 50, 0), { tint: a.top ? [2.6, 2, .7] : [2.6, 1, 2] }); this.beam(out, a.p, 'altar', a.top ? 26 : 13, .5, eye); }
   }
   /* A tall soft light over something worth having */
-  beam(out, p, kind, h, w, eye, on) { const d = hyp(p[0] - eye[0], p[2] - eye[2]), a = sat((d - 1.4) / 2.5) * sat((150 - d) / 40) * .62; if (a <= .02) return; let l = on && on.beam_; if (!l) { l = { a: [0, 0, 0], b: [0, 0, 0], c: BEAM[kind], a0: 0, a1: 0, w, tube: true }; if (on) on.beam_ = l; } l.a[0] = l.b[0] = p[0]; l.a[1] = p[1] + .05; l.b[1] = p[1] + h; l.a[2] = l.b[2] = p[2]; l.a0 = a; l.w = w; out.lines.push(l); }
+  beam(out, p, kind, h, w, eye, on) { if (this.m.lesson && !this.m.lesson.lit) return; const d = hyp(p[0] - eye[0], p[2] - eye[2]), a = sat((d - 1.4) / 2.5) * sat((150 - d) / 40) * .62; if (a <= .02) return; let l = on && on.beam_; if (!l) { l = { a: [0, 0, 0], b: [0, 0, 0], c: BEAM[kind], a0: 0, a1: 0, w, tube: true }; if (on) on.beam_ = l; } l.a[0] = l.b[0] = p[0]; l.a[1] = p[1] + .05; l.b[1] = p[1] + h; l.a[2] = l.b[2] = p[2]; l.a0 = a; l.w = w; out.lines.push(l); }
 }
 /* What each colour of light means */
 const BEAM = { chest: [1, .78, .3], gun: [1, .8, .22], part: [.72, .42, 1], ammo: [.35, 1, .45], blessing: [1, .4, .8], nade: [1, .52, .2], altar: [1, .55, .95], heal: [1, .55, .6], soul: [.4, .85, 1], car: [1, .95, .5] };

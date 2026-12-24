@@ -421,7 +421,7 @@ function sceneNow() {
   if (inLobby) {
     const { out: near, side } = lobby.axes(), sway = calm ? 0 : Math.sin(app.time * .35) * .16, H = view.clientHeight, short = H < 480;
     for (const [key, w] of lobby.cast) { if (vr.on && key === 'you') continue; dress(w, out); if (w.gun) drawGun(w.gun, out); }
-    trample(null, STAGE, out); radio.scene(out); if (vr.on) return out;
+    trample(null, STAGE, out); radio.scene(out); store.stall(out); if (vr.on) return out;
     let p, look, fov;
     if (app.mode === 'store') { // up close, with room for the shelves
       const w = lobby.cast.get('you'), at = w ? w.home : STAGE, kind = store.picked ? store.picked.kind : 'hat', far = { hat: 2.7, outfit: 4, glider: 8.2, paint: 3.3 }[kind], up = { hat: 1.6, outfit: 1.12, glider: 2.25, paint: 1.25 }[kind], wideShop = view.clientWidth > 700 || short;
