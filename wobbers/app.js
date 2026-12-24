@@ -18,6 +18,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
 
 {
   const quest = /OculusBrowser|Quest|Horizon/i.test(navigator.userAgent), inApp = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || document.referrer.startsWith('android-app://') || typeof window.getDigitalGoodsService === 'function';
-  const go = n => { if (vr.on) return; if (document.body.dataset.mode !== 'loading' && !$('vr').hidden) { startAudio(); vr.enter(); } if (n < 12) setTimeout(() => go(n + 1), 2500); };
+  let left = 0; const leave = vr.leave; vr.leave = function () { left = Date.now(); leave.call(this); };
+  const go = (n, was = left) => { if (vr.on || left !== was) return; if (document.body.dataset.mode !== 'loading' && !$('vr').hidden) { startAudio(); vr.enter(); } if (n < 12) setTimeout(() => go(n + 1, was), 2500); }; // (once you've left, it stops asking)
   if (quest && inApp) setTimeout(() => go(0), 1500); // it tries again until the headset lets it in; the button works as well
+  // Back in the app after something else, like logging in with Meta in the browser: into VR again. (Not when you've just left VR yourself.)
+  if (quest && inApp) document.addEventListener('visibilitychange', () => { if (!document.hidden && !vr.on && Date.now() - left > 8000 && ['title', 'lobby'].includes(app.mode)) setTimeout(() => go(11), 800); });
 }

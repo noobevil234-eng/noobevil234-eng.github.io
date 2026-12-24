@@ -30,7 +30,7 @@ const vr = {
   pads: [-1, 1].map(s => ({ p: [s * .25, 1.1, .3], q: [0, 0, 0, 1], v: [0, 0, 0], trigger: 0, grip: 0, x: 0, y: 0, b: [], held: false, pull: false, seen: false })),
 
   async find() {
-    const ask = async () => { let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch { /* no headset here */ } $('vr').hidden = $('vr2').hidden = !ok; this.can = ok; if (ok) setTimeout(() => { try { render.twice(); for (const k of [looks.key, ...LOOK_NAMES]) render.begin(k, render.eyeSet); } catch { /* it will try again when you go in */ } }, 1500); }; // the headset's own shaders, both looks, ready in good time
+    const ask = async () => { let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch { /* no headset here */ } $('vr').hidden = $('vr2').hidden = !ok; this.can = ok; if (ok && /OculusBrowser|Quest/i.test(navigator.userAgent)) { const a = $('vr'), b = $('play'); a.className = 'big'; b.className = 'plain'; b.textContent = 'Play without VR'; b.before(a); } /* on a headset that's what you came for */ if (ok) setTimeout(() => { try { render.twice(); for (const k of [looks.key, ...LOOK_NAMES]) render.begin(k, render.eyeSet); } catch { /* it will try again when you go in */ } }, 1500); }; // the headset's own shaders, both looks, ready in good time
     await ask(); try { navigator.xr && navigator.xr.addEventListener('devicechange', ask); } catch { /* fine */ }
   },
   async enter() {
