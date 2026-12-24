@@ -185,16 +185,18 @@ const GUN_BITS = {
 const ease = x => { x = sat(x); return x * x * (3 - 2 * x); }, during = (t, a, b) => ease((t - a) / (b - a));
 /* A path through a list of [when, where], smoothly */
 const route = (keys, u) => { let k = 1; while (k < keys.length - 1 && u > keys[k][0]) k++; const [a, p] = keys[k - 1], [b, q] = keys[k]; return mix3(p, q, during(u, a, b)); };
+const RACK = .3; // seconds for the slide, bolt or pump after fresh ammo went into an empty gun
 const WORK = {
   kit: g => GUN_KIT[g.type],
   /* How far through a reload it is, or -1. */
   through: (g, now) => g.ready && g.ready > now ? sat(1 - (g.ready - now) / (g.lasts || g.refill)) : -1,
   /* The slide, bolt or pump: 0 shut, 1 all the way back. And how far a bolt handle is turned up. */
   back(g, now) {
-    const K = this.kit(g), s = now - g.shotAt, u = this.through(g, now); if (!K || !K.throws) return [0, 0]; if (g.pulled !== undefined) return [g.pulled, K.turns ? 1 : 0];
-    if (K.turns) { if (u >= 0) return g.racks ? [during(u, .74, .82) * (1 - during(u, .86, .93)), during(u, .7, .75) * (1 - during(u, .93, .98))] : [0, 0]; if (g.slack) return [0, 1]; return [during(s, .25, .38) * (1 - during(s, .43, .56)), during(s, .16, .25) * (1 - during(s, .56, .65))]; }
-    if (K.kind === 'shell') { if (u >= 0) return g.racks ? [during(u, .85, .9) * (1 - during(u, .93, .99)), 0] : [0, 0]; if (g.slack) return [0, 0]; return [during(s, .17, .27) * (1 - during(s, .33, .46)), 0]; }
-    if (u >= 0) return g.racks ? [1 - during(u, .84, .88), 0] : [0, 0]; if (g.slack || (g.ammo <= 0 && s > .02)) return [1, 0]; return [s < .022 ? s / .022 : 1 - during(s, .03, .03 + Math.min(.1, .7 / g.rate)), 0];
+    const K = this.kit(g), s = now - g.shotAt, u = this.through(g, now); if (!K || !K.throws) return [0, 0];
+    if (g.racked > now) { const t = 1 - (g.racked - now) / RACK; return K.turns ? [during(t, .2, .45) * (1 - during(t, .55, .8)), during(t, 0, .2) * (1 - during(t, .8, 1))] : K.kind === 'shell' ? [during(t, .1, .45) * (1 - during(t, .55, .95)), 0] : [1 - during(t, .3, .6), 0]; } // loading itself
+    if (K.turns) { if (u >= 0) return g.racks ? [during(u, .74, .82) * (1 - during(u, .86, .93)), during(u, .7, .75) * (1 - during(u, .93, .98))] : [0, 0]; return [during(s, .25, .38) * (1 - during(s, .43, .56)), during(s, .16, .25) * (1 - during(s, .56, .65))]; }
+    if (K.kind === 'shell') { if (u >= 0) return g.racks ? [during(u, .85, .9) * (1 - during(u, .93, .99)), 0] : [0, 0]; return [during(s, .17, .27) * (1 - during(s, .33, .46)), 0]; }
+    if (u >= 0) return g.racks ? [1 - during(u, .84, .88), 0] : [0, 0]; if (g.ammo <= 0 && s > .02) return [1, 0]; return [s < .022 ? s / .022 : 1 - during(s, .03, .03 + Math.min(.1, .7 / g.rate)), 0];
   },
   /* How far a revolver's cylinder has swung out */
   open(g, now) { const u = this.through(g, now), t = now - g.outAt; return u >= 0 ? (g.wasOut ? 1 : during(u, .08, .16)) * (1 - during(u, .74, .8)) : g.out ? during(t, 0, .16) : 1 - during(t, 0, .12); },

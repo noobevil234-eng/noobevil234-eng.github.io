@@ -447,7 +447,7 @@ class Wobbler {
     place(CHEST, SHO_L, top, L.csl); place(CHEST, SHO_R, top, L.csr); place(HIP, LEG_L, body, L.hll); place(HIP, LEG_R, body, L.hlr);
     const limb = (from, mid, end, l1, l2, base, [q1, q2]) => { const a = qmul(base, e(q1)); place(from, mid, a, l1); place(mid, end, qmul(a, e(q2)), l2); };
     limb(LEG_L, KNEE_L, FOOT_L, L.lkl, L.kfl, air || this.dive ? body : spin, D.lL); limb(LEG_R, KNEE_R, FOOT_R, L.lkr, L.kfr, air || this.dive ? body : spin, D.lR);
-    limb(SHO_L, ELB_L, HAND_L, L.sel, L.ehl, top, D.aL); limb(SHO_R, ELB_R, HAND_R, L.ser, L.ehr, top, D.aR); if (move === 'slide' || move === 'sit' || move === 'bike') this.arms(top);
+    limb(SHO_L, ELB_L, HAND_L, L.sel, L.ehl, top, D.aL); limb(SHO_R, ELB_R, HAND_R, L.ser, L.ehr, top, D.aR); if (move === 'slide' || move === 'sit' || move === 'bike') this.arms(top); else if (air && this.aim && this.gun && !this.gun.bare) this.arms(top, this.gun.front > 0 || this.off ? false : true);
   }
 
   /* Turn the 17 points into bone positions for the skin, then close the hands round whatever they hold. */
@@ -465,11 +465,11 @@ class Wobbler {
     Q.forEach((q, k) => { const j = LIMB_PIVOTS[k]; setBone(this.bones, k, p[j], q, k === 2 ? big : 1, k === 2 ? big : 1); }); this.eyes.put(this.bones, p[NECK], Q[2], big); this.headTurn = Q[2];
     const wristR = add(p[ELB_R], qrot(this.fore, sub(PIVOT[BONE.handR], PIVOT[BONE.foreR]))), wristL = add(p[ELB_L], qrot(Q[4], sub(PIVOT[BONE.handL], PIVOT[BONE.foreL]))), g = this.gun;
     if (g) {
-      g.rot = this.alive && !this.air && this.dance <= 0 && (this.target || this.aim) ? qmix(qmul(this.fore, GUN_IN_HAND), qlook(this.armTo(this.target ? sub(this.target.aimPoint(), wristR) : this.aim), qrot(chest, [0, 1, 0])), (g.guard ? .95 : .75) * sat(1 - this.stagger)) : qmul(this.fore, GUN_IN_HAND);
+      g.rot = this.alive && (!this.air || this.aim) && this.dance <= 0 && (this.target || this.aim) ? qmix(qmul(this.fore, GUN_IN_HAND), qlook(this.armTo(this.target ? sub(this.target.aimPoint(), wristR) : this.aim), qrot(chest, [0, 1, 0])), (g.guard ? .95 : .75) * sat(1 - this.stagger)) : qmul(this.fore, GUN_IN_HAND);
       const h = HOLDS[g.bare ? 'point' : 'grip'][1], q = qmul(g.rot, h.q); g.pos = sub(wristR, qrot(q, sub(PIVOT[BONE.handR], PALM[1]))); poseHand(this.bones, 1, wristR, q, h.close, h.thumb);
       const two = this.off || (g.pair ? g : null), foreL = qmul(Q[4], GUN_IN_HAND);
-      if (two) { const rot = (this.target || this.aim) && this.alive && !this.air ? qmix(foreL, qlook(this.armTo(this.target ? sub(this.target.aimPoint(), wristL) : this.aim, two, this.swing2), qrot(chest, [0, 1, 0])), (two.guard ? .95 : .75) * sat(1 - this.stagger)) : foreL, u = HOLDS[two.bare ? 'point' : 'grip'][0], r = qmul(rot, u.q), at = sub(wristL, qrot(r, sub(PIVOT[BONE.handL], PALM[0]))); poseHand(this.bones, 0, wristL, r, u.close, u.thumb); if (two === g) g.other = { pos: at, rot }; else { two.pos = at; two.rot = rot; } }
-      else if (g.front > 0 && this.alive && !this.air && this.dance <= 0) { const u = HOLDS.under[0]; poseHand(this.bones, 0, wristL, qmix(Q[4], qmul(g.rot, u.q), .8), u.close, u.thumb); } else poseHand(this.bones, 0, wristL, Q[4], .5, [.4, .3]);
+      if (two) { const rot = (this.target || this.aim) && this.alive && (!this.air || this.aim) ? qmix(foreL, qlook(this.armTo(this.target ? sub(this.target.aimPoint(), wristL) : this.aim, two, this.swing2), qrot(chest, [0, 1, 0])), (two.guard ? .95 : .75) * sat(1 - this.stagger)) : foreL, u = HOLDS[two.bare ? 'point' : 'grip'][0], r = qmul(rot, u.q), at = sub(wristL, qrot(r, sub(PIVOT[BONE.handL], PALM[0]))); poseHand(this.bones, 0, wristL, r, u.close, u.thumb); if (two === g) g.other = { pos: at, rot }; else { two.pos = at; two.rot = rot; } }
+      else if (g.front > 0 && this.alive && (!this.air || this.aim) && this.dance <= 0) { const u = HOLDS.under[0]; poseHand(this.bones, 0, wristL, qmix(Q[4], qmul(g.rot, u.q), .8), u.close, u.thumb); } else poseHand(this.bones, 0, wristL, Q[4], .5, [.4, .3]);
     } else { const grip = this.air || this.climbs || (this.seat && this.seat.drives) ? 1 : .35; poseHand(this.bones, 1, wristR, this.fore, grip, [.4, .3]); poseHand(this.bones, 0, wristL, Q[4], grip, [.4, .3]); }
     const tiny = sizeOf(this); if (tiny !== 1) { // small: everything drawn in towards the feet
       const B = this.bones, S = this.sole; for (let k = 0; k < BONES; k++) { const o = k * 16; for (let a = 0; a < 3; a++) { B[o + a] *= tiny; B[o + 4 + a] *= tiny; B[o + 8 + a] *= tiny; B[o + 12 + a] = S[a] + (B[o + 12 + a] - S[a]) * tiny; } } for (const g of [this.gun, this.off]) if (g) { g.pos = scaled(this, g.pos); if (g.other) g.other.pos = scaled(this, g.other.pos); }

@@ -41,11 +41,11 @@ class Player {
     }
     this.floats = false; if (this.pos[1] < SEA - 1 && this.alive && !this.ride) this.splash(match);
     if (grooving(this, match)) { input.moveX = input.moveY = 0; input.jump = input.run = input.fire = false; this.rope = null; }
-    if (this.alive) { tendKit(this, match, dt); this.pressRunes(match); } { const g = this.gun, can = !!g && !g.legend && !vr.on && this.landed && this.down <= 0 && !g.ready && !(this.ride && !this.ride.car); if (!can) input.aim = false; this.aiming = can && input.aim; const ease_ = 1 - Math.exp(-13 * dt), S = this.aiming && g.sights.length > 0; this.peeped = mix(this.peeped || 0, S ? 1 : 0, ease_); this.zoomed = mix(this.zoomed, this.aiming ? S ? g.closeUp : 1.3 : 1, ease_); if (S && this.peeped > .995) this.zoomed = g.closeUp; }
+    if (this.alive) { tendKit(this, match, dt); this.pressRunes(match); } { const g = this.gun, can = !!g && !g.legend && !vr.on && this.how !== 6 && this.down <= 0 && !g.ready && !(this.ride && !this.ride.car); if (!can) input.aim = false; this.aiming = can && input.aim; const ease_ = 1 - Math.exp(-13 * dt), S = this.aiming && g.sights.length > 0; this.peeped = mix(this.peeped || 0, S ? 1 : 0, ease_); this.zoomed = mix(this.zoomed, this.aiming ? S ? g.closeUp : 1.3 : 1, ease_); if (S && this.peeped > .995) this.zoomed = g.closeUp; }
     this.move(dt, match); this.how = this.ride ? (this.ride.whale ? 6 : this.ride.cannon ? 5 : this.ride.car ? 8 : 4) : this.climb || this.heave ? 7 : !this.landed ? (this.rise ? 2 : 1) : this.slide ? 3 : 0;
     if (this.alive) { this.gather(match); this.look4(match); if (vr.on) { vr.grab(this, match, now); vr.punch(this, match, now); vr.hammer(this, match, now); } else if (this.down <= 0) this.pickUp(match); }
     this.holdThings(match, now, dt); this.follow(dt);
-    const hooked = this.gun && this.gun.legend === 'hook'; if (this.alive && (this.landed || hooked) && this.down <= 0 && (this.how < 5 || this.how === 8 || (this.how === 7 && vr.on)) && !grooving(this, match)) { if (this.gun) this.shoot(match, now, dt); else if (!vr.on) this.box(match, now); if (vr.on) vr.throwing(this, match); else if (input.nade) this.toss(match); }
+    if (this.alive && this.down <= 0 && (this.how < 5 || this.how === 8 || (this.how === 7 && vr.on)) && !grooving(this, match)) { if (this.gun) this.shoot(match, now, dt); else if (!vr.on) this.box(match, now); if (vr.on) vr.throwing(this, match); else if (input.nade) this.toss(match); }
     input.nade = false;
   }
   /* The camera swings in when something is behind you, and drifts back out. */
@@ -122,7 +122,8 @@ class Player {
 
   /* Something within reach that the grab button does: a cable, a cannon, a car, an altar for a soul, or something to swap. */
   look4(match) {
-    this.offer = null; if (!this.landed || this.ride || this.down > 0 || this.climb || this.heave) return; const stone = match.souls.useful(this) ? match.souls.at(this.pos) : null, car = match.cars.near(this.pos), chest = match.chests ? match.chests.near(this.pos) : null; if (this.near && !vr.on && !stone && !chest && !(car && this.gun && !this.gun.bare)) return;
+    this.offer = null; if (this.ride || this.down > 0 || this.climb || this.heave) return;
+    if (!this.landed) { const z = this.near ? null : cableAt(this.pos); if (z) { this.offer = z; if (input.grab) { this.hopOn(z, match); input.grab = false; } } return; } const stone = match.souls.useful(this) ? match.souls.at(this.pos) : null, car = match.cars.near(this.pos), chest = match.chests ? match.chests.near(this.pos) : null; if (this.near && !vr.on && !stone && !chest && !(car && this.gun && !this.gun.bare)) return;
     const z = cableAt(this.pos), c = cannonAt(this.pos), a = this.ask; this.offer = stone ? { stone } : chest ? { chest } : car ? { car } : c || z || (a && !a.gone ? { swap: a } : null); if (!this.offer || !input.grab) return;
     this.hopOn(this.offer, match); input.grab = false;
   }
@@ -197,7 +198,7 @@ class Player {
 
   /* Orbs, gun parts, juice, runes and souls jump into your pockets when you walk over them. If you'd have to give something up, you're asked first. In a headset you pick runes and parts up yourself. */
   gather(match) {
-    this.ask = null; if (!this.landed || this.ride) return; const slow = hyp(this.vel[0], this.vel[2]) < 2.6;
+    this.ask = null; if (this.ride) return; const slow = this.landed && hyp(this.vel[0], this.vel[2]) < 2.6;
     for (const l of match.loot) if (!l.gone && Math.abs(l.pos[0] - this.pos[0]) < 1.2 && Math.abs(l.pos[2] - this.pos[2]) < 1.2 && Math.abs(l.pos[1] - this.pos[1]) < 1.6) { if (vr.on && (l.kind === 'blessing' || l.kind === 'part')) continue; if (l.wanted(this)) l.give(this, match); else if (slow && !this.ask && l.asks(this)) this.ask = l; }
   }
   /* The three rune buttons. Standing over a rune with no room for it, they swap. Otherwise they shout. */
@@ -213,7 +214,7 @@ class Player {
       const d = hyp(g.pos[0] - this.pos[0], g.pos[2] - this.pos[2]);
       if (d < best && Math.abs(g.pos[1] - this.pos[1] - .5) < 1.4) { best = d; this.near = g; }
     }
-    if (this.ride || this.climb || this.heave) { this.near = null; input.drop = false; return; } if (this.near && this.offer && (this.offer.stone || this.offer.car || this.offer.chest)) this.near = null; if (this.near && this.landed && (input.grab || (!this.gun && !this.stowed && !this.slung && best < 1.1 && !(this.unarmed && match.now < this.unarmed + .8)))) { this.carry(this.near); this.near = null; }
+    if (this.ride || this.climb || this.heave) { this.near = null; input.drop = false; return; } if (this.near && this.offer && (this.offer.stone || this.offer.car || this.offer.chest)) this.near = null; if (this.near && (input.grab || (this.landed && !this.gun && !this.stowed && !this.slung && best < 1.1 && !(this.unarmed && match.now < this.unarmed + .8)))) { this.carry(this.near); this.near = null; }
     else if (input.drop && this.gun) this.gun.drop(add(qrot(this.view(), [0, 0, 4]), [0, 1.5, 0]));
     input.grab = input.drop = false;
   }
@@ -276,8 +277,8 @@ class Player {
   }
   /* Nothing in your hands? Then they're fists. Each swing is a real one: it only hurts if it gets there. */
   box(match, now) {
-    if (!input.fire || !this.landed || this.ride || this.climb || this.heave || now < (this.punchAt || 0)) return; const look = qrot(this.view(), [0, 0, 1]), from = add(this.pos, [0, 1.38 * sizeOf(this), 0]), a = punchAt(match, this, from, look); this.punchAt = now + FIST.every; this.shots++;
-    swingFist(match, this, this.third ? this.double : null, a.dir); if (a.far > .8 && this.fallSpeed === 0) { this.shove = add(this.shove, mul(norm(flat(a.dir)), a.far < 3 ? Math.min(4.5, a.far * 2.4) : .8)); } if (a.far < 3) this.yaw += angleDelta(this.yaw, Math.atan2(a.dir[0], a.dir[2])) * .35;
+    if (!input.fire || this.ride || this.climb || this.heave || now < (this.punchAt || 0)) return; const look = qrot(this.view(), [0, 0, 1]), from = add(this.pos, [0, 1.38 * sizeOf(this), 0]), a = punchAt(match, this, from, look); this.punchAt = now + FIST.every; this.shots++;
+    swingFist(match, this, this.third ? this.double : null, a.dir); if (a.far > .8 && this.fallSpeed === 0 && this.landed) { this.shove = add(this.shove, mul(norm(flat(a.dir)), a.far < 3 ? Math.min(4.5, a.far * 2.4) : .8)); } if (a.far < 3) this.yaw += angleDelta(this.yaw, Math.atan2(a.dir[0], a.dir[2])) * .35;
   }
   /* Hangs a gun you're holding on your back. */
   toBack(g) { if (!g || g.bare || this.slung) return false; if (this.gun === g) { this.gun = this.off; this.off = null; this.recoil = this.recoil2; this.recoil2 = new Recoil(); } else if (this.off === g) this.off = null; this.slung = g; g.holder = this; g.ready = 0; g.left = 0; g.lit = false; input.aim = false; sound('RifleReload', null, .75, .5); return true; }
@@ -295,7 +296,7 @@ class Player {
       if (g.holder !== this) return; // (a big gun can knock itself out of your hands)
       for (const h of vr.on ? (g.pair ? [0, 1] : [n ? 1 - vr.gunHand : vr.gunHand]) : [n || (g.pair && g.turn) ? 0 : 1]) {
         const at = g.pair && !h && g.other ? g.other : g, from = g.muzzle(at), dir = vr.on ? qrot(at.rot, [0, 0, 1]) : g.nose === 'periscope' && !this.scoped ? fwd : norm(sub(to, from)), each = vr.on && g.pair;
-        if (each) g.was = g.wasBy[h]; const way = dir, shot = g.trigger(vr.on ? (vr.pads[h].trigger > .5 && !vr.taken(h) && !vr.pads[h].hush) || !!this.forced : held, from, way, this.landed && this.fallSpeed === 0 ? 0 : 1, this, match, now); if (each) g.wasBy[h] = g.was; if (!shot) continue;
+        if (each) g.was = g.wasBy[h]; const way = dir, shot = g.trigger(vr.on ? (vr.pads[h].trigger > .5 && !vr.taken(h) && !vr.pads[h].hush) || !!this.forced : held, from, way, this.landed && this.fallSpeed === 0 ? 0 : vr.on ? .35 : 1, this, match, now); if (each) g.wasBy[h] = g.was; if (!shot) continue;
         this.shots++; g.turn = !g.turn; const k = g.kick, side = h ? 1 : -1, float = (g.belly === 'balloon' ? .35 : 1) * (has(this, 'steady') ? .3 : 1) * (g.loose(this) ? 1.55 : 1) * (this.aiming ? .8 : 1) * (g.way === 'both' ? 1.6 : 1) * (g.end_.kick || 1), rise = g.end_.rise || 1, steady = (vr.on && vr.braced ? .45 : 1) * float;
         (n || (g.pair && !h) ? this.recoil2 : this.recoil).shot(k, steady, rise, rise * (g.end_.kick || 1)); this.shove = mad(this.shove, norm(flat(dir)), -k.push * float * (vr.on ? .5 : 1)); if (n || (g.pair && !h)) this.recoil.view[1] += k.view * 13 / .546 * float * rise;
         if (this.third && this.double) this.double.kickback(dir, h, g); else this.body.kick(k.body * float * (vr.on && vr.braced ? .75 : 1), side);

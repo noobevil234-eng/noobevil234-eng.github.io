@@ -118,7 +118,7 @@ class Sandbox {
   /* ---------------- every frame ---------------- */
   tend(dt) {
     const m = this.m, you = m.player, own = this.own; you.safe = own.safe; if (you.alive) { this.fell = [...you.pos]; if (you.gun && !you.gun.bare) this.last = you.gun.type; }
-    if (own.ammo || own.load) for (const g of [you.gun, you.off, you.slung, ...you.pack.guns]) if (g && !g.endless && !g.bare) { if (own.ammo) g.spare = Math.max(g.spare, g.mag * 2); if (own.load && !g.ready) { g.ammo = Math.max(g.ammo, g.mag); if (g.out || g.slack) g.settle_(); } } // full magazines, always
+    if (own.ammo || own.load) for (const g of [you.gun, you.off, you.slung, ...you.pack.guns]) if (g && !g.endless && !g.bare) { if (own.ammo) g.spare = Math.max(g.spare, g.mag * 2); if (own.load && !g.ready) { g.ammo = Math.max(g.ammo, g.mag); if (g.out || g.fed) g.settle_(); } } // full magazines, always
     if (own.ammo && this.orb && !you.nades.length && you.alive) you.nades.push(this.orb);
     for (const f of this.all) {
       if (f.away) continue; if (f.dummy && m.hosting) { if (f.alive && f.quiet > 2.4 && f.health < 100) f.health = 100; if (!f.alive && f.deadFor > 2.2) { this.put(f, f.home_, f.homeYaw); continue; } }

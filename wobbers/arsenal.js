@@ -105,7 +105,7 @@ const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 
 
 class Gun {
   constructor(type, pos) {
-    Object.assign(this, GUNS[type], { type, ammo: GUNS[type].mag, spare: GUNS[type].spares || GUNS[type].mag * 2, lit: false, nose: '', tops: [], belly: '', mode: 0, left: 0, flip: 0, holder: null, pos: [...pos], vel: [0, 0, 0], rot: qeuler(0, Math.random() * 360, 0), still: false, next: 0, ready: 0, was: true, wasBy: [true, true], side: 1, turn: false, perfect: false, shotAt: -9, shotN: 0, out: false, outAt: -9, slack: false, wasOut: false, racks: false, takenAt: -9, heat: 0 });
+    Object.assign(this, GUNS[type], { type, ammo: GUNS[type].mag, spare: GUNS[type].spares || GUNS[type].mag * 2, lit: false, nose: '', tops: [], belly: '', mode: 0, left: 0, flip: 0, holder: null, pos: [...pos], vel: [0, 0, 0], rot: qeuler(0, Math.random() * 360, 0), still: false, next: 0, ready: 0, was: true, wasBy: [true, true], side: 1, turn: false, perfect: false, shotAt: -9, shotN: 0, out: false, outAt: -9, fed: null, racked: 0, clicked: false, wasOut: false, racks: false, takenAt: -9, heat: 0 });
   }
   /* Rails: real guns have them. */
   get takes_() { return !this.melee; }
@@ -136,7 +136,7 @@ class Gun {
   /* Where the other hand should be right now: on the front, or busy with a reload */
   busy(now) { return WORK.kit(this) ? WORK.hand(this, now) : { p: [-.004, this.low - .012, this.front], busy: false }; }
   /* Everything shut and tidy, whatever you were in the middle of */
-  settle_() { this.out = this.slack = this.full = false; this.pulled = undefined; }
+  settle_() { this.out = this.full = this.clicked = false; this.fed = null; this.racked = 0; }
   /* You carry a couple of magazines and pick up more. Bots never run dry, and nor do your fingers. */
   get dry() { return !!this.holder && this.holder.isPlayer && !this.bare && !this.shakes && !this.endless && this.spare <= 0; }
   reload(now) { if (this.ready || this.ammo >= this.mag || this.dry) return; this.ready = now + this.refill * (has(this.holder, 'mastery') ? .5 : 1); this.left = 0; this.lasts = this.ready - now; this.racks = this.ammo <= 0; this.wasOut = this.out; this.adding = Math.min(this.mag - this.ammo, this.holder && this.holder.isPlayer ? this.spare : 99); this.settle_(); sound((SOUNDS[(this.as || this.type) + 'Reload'] ? this.as || this.type : this.type === 'Revolver' ? 'Sniper' : 'Pistol') + 'Reload', this.pos, this.bare ? 1.6 : 1, .55); }
@@ -147,10 +147,10 @@ class Gun {
   trigger(held, from, dir, extra, holder, match, now) {
     if (this.ready && now >= this.ready) { this.ready = 0; const more = holder.isPlayer && !this.bare && !this.shakes ? Math.min(this.mag - this.ammo, this.spare) : this.mag - this.ammo; this.ammo += more; if (holder.isPlayer && !this.bare && !this.shakes) this.spare -= more; }
     const pressed = held && !this.was, way = this.legend ? (this.auto ? 'auto' : 'single') : this.way, rage = holder.rage > now, chain = way === 'burst' || way === 'fan'; this.was = held; if (chain && pressed && !this.left && !this.ready && now >= this.next && this.ammo > 0) this.left = 3;
-    if ((this.out || this.slack) && !this.ready) { this.left = 0; if (pressed) sound('Empty', this.pos, 1, .6); return false; }
+    if ((this.out || this.fed || this.racked > now) && !this.ready) { this.left = 0; return false; }
     if (this.spins) { const dt = Math.min(.1, now - (this.wound || now)); this.wound = now; this.wind = clamp((this.wind || 0) + (held && !this.ready && this.ammo > 0 ? dt / this.spins : -dt / .9), 0, 1); if (held && this.wind < 1 && this.ammo > 0 && !this.ready) { if (now > (this.whir || 0)) { this.whir = now + .1; sound('click', this.pos, .5 + this.wind * 1.1, .5); } return false; } }
     if (this.ready || now < this.next || (chain ? !this.left : !held || (way !== 'auto' && !pressed))) return false;
-    if (this.ammo <= 0) { this.left = 0; if (pressed) { sound('Empty', this.pos, 1, .6); if (!vr.manual(this)) this.reload(now); } return false; }
+    if (this.ammo <= 0) { this.left = 0; if (pressed) { sound('Empty', this.pos, 1, .6); if (!vr.manual(this) || vr.again(this)) this.reload(now); } return false; }
     this.shotAt = now; this.shotN++; if (!this.melee && !this.wet && !this.legend) { this.heat = Math.min(1, this.heat + .5 / Math.max(3, this.rate)); WORK.spent(this); }
     const E = this.end_, quick = (way === 'burst' ? 1.6 : way === 'fan' ? 4.6 : 1) * (rage ? 1.35 : 1) * (E.rate || 1); this.next = now + 1 / (this.rate * quick); if (chain && !--this.left) this.next = now + (way === 'fan' ? 1.1 : .3); if (this.tops.includes('eyes')) dir = ANTICS.look(this, match, from, dir, holder); if (!this.melee) { ANTICS.show(this, match, from, dir); ANTICS.act(this, match, from, dir, holder); } if (this.legend) { if (!this.endless && !rage) this.ammo--; if (this.legend !== 'swing') match.noise = { p: from, at: now }; if (this.legend === 'hook') { if (holder.isPlayer) holder.throwHook(match, this, from, dir); } else match.legends[this.legend](this, from, dir, holder); return true; }
     const both = way === 'both' && this.ammo > 1, eats = both ? 2 : 1, twin = !!E.twin && (rage || this.ammo >= eats * 2); if (!rage) this.ammo -= twin ? eats * 2 : eats; // two barrels eat twice as much
