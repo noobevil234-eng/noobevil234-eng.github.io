@@ -1,7 +1,7 @@
 // Keeps the Teapot map on the headset so it plays with no internet. The page is fetched fresh when online
 // (so updates show up straight away); the saved copy is used only when there's no connection.
-const CACHE='teapot-v1';
-const FILES=['./','./casino/cards.webp','./casino/chips.webp','./casino/floor.webp','./casino/pieces.webp','./computer.png','./dice/die1.png','./dice/die2.png','./hands/hand1.webp','./hands/hand2.webp','./icon-192.png','./icon-512.png','./index.html','./lib/addons/geometries/TeapotGeometry.js','./lib/addons/objects/Reflector.js','./lib/three.module.js','./manifest.webmanifest','./popups/p1.jpg','./popups/p2.jpg','./popups/p3.jpg','./popups/p4.jpg','./popups/p5.jpg','./skulls.jpg','./trees/tree1.png','./trees/tree2.png','./trees/tree3.png'];
+const CACHE='teapot-v2';
+const FILES=['./','./net.js','./casino/cards.webp','./casino/chips.webp','./casino/floor.webp','./casino/pieces.webp','./computer.png','./dice/die1.png','./dice/die2.png','./hands/hand1.webp','./hands/hand2.webp','./icon-192.png','./icon-512.png','./index.html','./lib/addons/geometries/TeapotGeometry.js','./lib/addons/objects/Reflector.js','./lib/three.module.js','./manifest.webmanifest','./popups/p1.jpg','./popups/p2.jpg','./popups/p3.jpg','./popups/p4.jpg','./popups/p5.jpg','./skulls.jpg','./trees/tree1.png','./trees/tree2.png','./trees/tree3.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).catch(()=>{}).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;

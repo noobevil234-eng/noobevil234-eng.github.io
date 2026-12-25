@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Teapot map</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#2b25e8">
+<script src="net.js"></script><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#2b25e8">
 <meta name="claude:search" content="A walkable 3D game map built from a classic ray-traced test scene. Walk in first person across an endless-looking black and white checkerboard floor, as a glossy jelly character in a random color with floating pixel-art hands, past glossy blue, red and other teapots tilted at random angles, some floating and some sunk in the floor, that you can jump on top of, while joke pop-up windows appear and vanish around you, on a big round floor ringed by a thick forest wall of pixel-art trees made of skull leaves, or switch to an arm mode and climb by grabbing with your hands, also in VR, with a small flat old beige computer showing a sky-and-checkerboard picture hidden at the forest's edge that takes you through a skull screen-melt to a second map of shiny checker floor, pyramids and tilted cubes with two red dice hidden around it that, once you grab both, take you on to a third world, a casino floating in space under a red sky with blue clouds, on a glossy floor made from a green octagon card-table top swirled and stretched out, with big chess, Texas hold'em poker and blackjack tables all around it that you sit at and play right on the felt against the computer for play chips, a glossy pink checker floor, giant dice and playing cards you can stand on, card towers, a spinning wheel overhead and a curving navy walkway, and everyone else who has the map open showing up as their own jelly, and a shiny purple cone, under a vivid blue sky orb with pink and white clouds that slowly orbits on its own. Works with WASD and mouse on a computer, with a joystick and drag-to-look on a phone, and with full controller support in VR: arm-swing movement, turning, laser pointers and a wrist panel.">
 <style>
 :root{color-scheme:dark}
@@ -2163,7 +2163,7 @@ function drawMelt(dt) {
 
 // ---------- multiplayer: everyone who has this page open right now shows up as their own jelly ----------
 const remotes = new Map();
-let room = null, lastSend = 0, lastSent = '', roomPeers = 0;
+let room = null, lastSend = 0, lastSent = '', roomPeers = 0, netTrying = false;
 const POSES = ['point', 'open', 'fist'];
 const num = (v, lim) => (typeof v === 'number' && isFinite(v)) ? Math.max(-lim, Math.min(lim, v)) : 0;
 const vec3 = (a) => Array.isArray(a) && a.length === 3 ? [num(a[0], 300), num(a[1], 300), num(a[2], 300)] : null;
@@ -2213,7 +2213,7 @@ function applyPeers(peers) {
 }
 function showWho() {
   const base = 'You are ' + (/^[aeiou]/.test(pick[0]) ? 'an ' : 'a ') + pick[0] + ' jelly';
-  $('who').textContent = !room ? base + (window.claude ? '' : ' · single player') : roomPeers <= 1 ? base + ' · just you here' : base + ' · ' + roomPeers + ' playing here';
+  $('who').textContent = !room ? base + (window.claude ? '' : netTrying ? ' · going online…' : ' · single player') : roomPeers <= 1 ? base + ' · just you here' : base + ' · ' + roomPeers + ' playing here';
 }
 const _ha = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _wd = new THREE.Vector3();
 function sendMe(now) {
@@ -2259,12 +2259,17 @@ function updateRemotes(dt) {
 }
 try {
   const use = window.claude && window.claude.use;
-  if (use) use('room').then(rm => {
+  const joinRoom = rm => {
     if (!rm) return;
     room = rm;
     showWho();
     rm.onPeers(ch => applyPeers(ch.peers), () => { room = null; for (const k of [...remotes.keys()]) dropRemote(k); showWho(); });
-  }).catch(() => {});
+  };
+  if (use) use('room').then(joinRoom).catch(() => {});
+  else if (window.TeapotP2P && /github\.io$/.test(location.hostname)) { // the GitHub site: go online player to player, like Lizar and Shattered Static
+    netTrying = true; showWho();
+    window.TeapotP2P.join().then(joinRoom).catch(() => {}).finally(() => { netTrying = false; showWho(); });
+  }
 } catch (_) {}
 
 // ---------- joke pop-ups: the user's own pictures, shown flat and unchanged at random spots in the world ----------

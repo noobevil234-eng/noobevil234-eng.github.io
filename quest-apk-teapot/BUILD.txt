@@ -1,1 +1,1 @@
-# Teapot Map Quest app (Bubblewrap). First build: the game from the Claude page, arm-swing movement, single player.
+# Teapot Map Quest app (Bubblewrap). Build 2: online multiplayer on the GitHub site, player to player through PeerJS like Lizar.
