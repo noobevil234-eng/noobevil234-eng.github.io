@@ -1,0 +1,40 @@
+{
+  "packageId": "io.github.noobevil234_eng.teapotmap",
+  "host": "noobevil234-eng.github.io",
+  "name": "Teapot Map",
+  "launcherName": "Teapot Map",
+  "display": "standalone",
+  "orientation": "landscape",
+  "themeColor": "#2B25E8",
+  "themeColorDark": "#000000",
+  "navigationColor": "#000000",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#2B25E8",
+  "enableNotifications": false,
+  "startUrl": "/teapot-map/",
+  "iconUrl": "https://noobevil234-eng.github.io/teapot-map/icon-512.png",
+  "maskableIconUrl": "https://noobevil234-eng.github.io/teapot-map/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "1",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://noobevil234-eng.github.io/teapot-map/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": true,
+  "horizonOSAppMode": "immersive",
+  "fullScopeUrl": "https://noobevil234-eng.github.io/teapot-map/",
+  "minSdkVersion": 23
+}

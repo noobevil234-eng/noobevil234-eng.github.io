@@ -1,0 +1,12 @@
+// Keeps the Teapot map on the headset so it plays with no internet. The page is fetched fresh when online
+// (so updates show up straight away); the saved copy is used only when there's no connection.
+const CACHE='teapot-v1';
+const FILES=['./','./casino/cards.webp','./casino/chips.webp','./casino/floor.webp','./casino/pieces.webp','./computer.png','./dice/die1.png','./dice/die2.png','./hands/hand1.webp','./hands/hand2.webp','./icon-192.png','./icon-512.png','./index.html','./lib/addons/geometries/TeapotGeometry.js','./lib/addons/objects/Reflector.js','./lib/three.module.js','./manifest.webmanifest','./popups/p1.jpg','./popups/p2.jpg','./popups/p3.jpg','./popups/p4.jpg','./popups/p5.jpg','./skulls.jpg','./trees/tree1.png','./trees/tree2.png','./trees/tree3.png'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).catch(()=>{}).then(()=>self.skipWaiting()));});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
+  const page=r.mode==='navigate'||/\/(index\.html)?$/.test(new URL(r.url).pathname);
+  e.respondWith(caches.open(CACHE).then(async c=>{
+    if(page){try{const res=await fetch(r,{cache:'no-store'});if(res&&res.ok)c.put('./index.html',res.clone());return res;}catch(_){return (await c.match('./index.html'))||Response.error();}}
+    const hit=await c.match(r,{ignoreSearch:true});if(hit)return hit;
+    try{const res=await fetch(r);if(res&&res.ok)c.put(r,res.clone());return res;}catch(_){return Response.error();}}));});

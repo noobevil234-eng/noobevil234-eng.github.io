@@ -1,0 +1,1 @@
+# Teapot Map Quest app (Bubblewrap). First build: the game from the Claude page, arm-swing movement, single player.

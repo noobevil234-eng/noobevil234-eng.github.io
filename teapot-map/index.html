@@ -1,0 +1,2554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Teapot map</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#2b25e8">
+<meta name="claude:search" content="A walkable 3D game map built from a classic ray-traced test scene. Walk in first person across an endless-looking black and white checkerboard floor, as a glossy jelly character in a random color with floating pixel-art hands, past glossy blue, red and other teapots tilted at random angles, some floating and some sunk in the floor, that you can jump on top of, while joke pop-up windows appear and vanish around you, on a big round floor ringed by a thick forest wall of pixel-art trees made of skull leaves, or switch to an arm mode and climb by grabbing with your hands, also in VR, with a small flat old beige computer showing a sky-and-checkerboard picture hidden at the forest's edge that takes you through a skull screen-melt to a second map of shiny checker floor, pyramids and tilted cubes with two red dice hidden around it that, once you grab both, take you on to a third world, a casino floating in space under a red sky with blue clouds, on a glossy floor made from a green octagon card-table top swirled and stretched out, with big chess, Texas hold'em poker and blackjack tables all around it that you sit at and play right on the felt against the computer for play chips, a glossy pink checker floor, giant dice and playing cards you can stand on, card towers, a spinning wheel overhead and a curving navy walkway, and everyone else who has the map open showing up as their own jelly, and a shiny purple cone, under a vivid blue sky orb with pink and white clouds that slowly orbits on its own. Works with WASD and mouse on a computer, with a joystick and drag-to-look on a phone, and with full controller support in VR: arm-swing movement, turning, laser pointers and a wrist panel.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#2b25e8;color:#fff;font:16px/1.45 "Space Grotesk",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas#c{filter:contrast(1.18) saturate(1.25);position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,8,60,.35);z-index:5;padding:16px}
+#ov.hide{display:none}
+.card{max-width:420px;width:100%;background:rgba(12,10,40,.82);border-radius:18px;padding:24px 22px;backdrop-filter:blur(6px);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+h1{margin:0 0 6px;font-size:36px;line-height:1.05;font-weight:700}
+.card p{margin:0 0 16px;color:#d9d6ff}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 20px;font-size:15px;color:#ecebff}
+.keys b{font-weight:600;color:#fff;white-space:nowrap}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px}
+#go{width:100%;min-height:52px;font-size:18px;font-weight:700;background:#ff3b3b;color:#fff}
+#go:disabled{background:#555;cursor:wait}
+#go:focus-visible,#jump:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.small{margin-top:10px;font-size:13px;color:#b9b5f0}
+#hud{position:fixed;left:12px;top:12px;z-index:3;font-size:13px;background:rgba(10,8,40,.55);padding:6px 10px;border-radius:10px;pointer-events:none;display:none}
+#pops{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+#pops img{position:absolute;left:0;top:0;transform-origin:50% 50%;will-change:transform;box-shadow:0 6px 18px rgba(0,0,0,.35);display:none}
+#melt{position:fixed;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;display:none;image-rendering:pixelated}
+#usehint{position:fixed;left:50%;top:58%;transform:translateX(-50%);z-index:3;font-size:15px;background:rgba(10,8,40,.7);padding:6px 12px;border-radius:10px;pointer-events:none;display:none}
+#use{position:fixed;right:24px;bottom:132px;width:76px;height:76px;border-radius:50%;background:#ff3b3b;color:#fff;font-weight:700;z-index:4;display:none;touch-action:none}
+body.desk.playing.nearcomp #usehint{display:block}
+#dicehud{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:3;display:none;align-items:center;gap:8px;background:rgba(10,8,40,.7);padding:6px 12px;border-radius:12px;font-size:15px;pointer-events:none}
+#dicehud img{height:30px;opacity:.25;filter:grayscale(1)}
+#dicehud img.got{opacity:1;filter:none}
+body.playing.map2 #dicehud{display:flex}
+body.map3 #c{filter:contrast(1.35) saturate(1.25)}
+#handclip{position:fixed;right:5vw;bottom:0;height:44vh;z-index:3;pointer-events:none;display:none;background-repeat:no-repeat;transition:opacity .4s}
+body.touch.playing.nearcomp #use{display:block}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35);z-index:3;display:none;pointer-events:none}
+#stick{position:fixed;left:24px;bottom:28px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.4);z-index:4;display:none;pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.75)}
+#jump{position:fixed;right:24px;bottom:40px;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);color:#fff;font-weight:700;z-index:4;display:none;touch-action:none}
+#tr{position:fixed;right:12px;top:12px;z-index:4;display:none;gap:8px}
+#tr button{min-height:44px;padding:0 14px;background:rgba(10,8,40,.55);color:#fff}
+body.touch #stick,body.touch #jump{display:block}
+body.touch #tr{display:flex}
+body.touch.armmode #stick,body.touch.armmode #jump{display:none}
+#vr{width:100%;min-height:48px;margin-top:10px;font-size:17px;font-weight:700;background:#2a6cff;color:#fff}
+#vr[hidden]{display:none}
+#who{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;font-size:13px;background:rgba(10,8,40,.55);padding:5px 12px;border-radius:10px;pointer-events:none;display:none;white-space:nowrap}
+body.playing #who{display:block}
+body.touch #who{bottom:auto;top:66px}
+body.playing #hud{display:block}
+body.playing.desk #cross{display:block}
+body.touch #hud{display:none!important}
+@media(prefers-reduced-motion:reduce){}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<div id="ov">
+  <div class="card">
+    <h1>Teapot map</h1>
+    <p>Your picture, rebuilt as a level you can walk around in.</p>
+    <div class="keys" id="keys">
+      <b>Left / right mouse</b><span>Hold to reach with that hand, drag to pull yourself along, let go mid-swing to fling</span>
+      <b>Mouse</b><span>Look around</span>
+      <b>E</b><span>Use the computer, dice and tables</span>
+      <b>V</b><span>Switch first / third person</span>
+      <b>Esc</b><span>Pause</span>
+    </div>
+    <button id="go" disabled>Loading…</button>
+    <button id="vr" hidden>Enter VR</button>
+    <div class="small" id="note">Loading the 3D engine.</div>
+  </div>
+</div>
+<div id="hud">WASD to walk · Shift to run · Space to jump (twice to double jump) · V to switch view · Esc to pause</div>
+<div id="who"></div>
+<div id="pops"></div>
+<canvas id="melt"></canvas>
+<div id="usehint">Press E or click to use the computer</div>
+<div id="handclip"></div>
+<div id="dicehud"><span id="dicecount">Dice 0/2</span><img id="dimg0" alt=""><img id="dimg1" alt=""></div>
+<button id="use">Use</button>
+<div id="cross"></div>
+<div id="stick"><div id="knob"></div></div>
+<button id="jump" aria-label="Jump">Jump</button>
+<div id="tr"><button id="arms" hidden>Arms</button><button id="view">View</button><button id="menu">Pause</button></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { TeapotGeometry } from 'three/addons/geometries/TeapotGeometry.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+{
+const $ = id => document.getElementById(id);
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+document.body.classList.add(isTouch ? 'touch' : 'desk');
+if (isTouch) {
+  $('keys').innerHTML = '<b>Each thumb</b><span>Touch the lower screen to reach with that hand, drag to pull yourself, let go mid-swing to fling</span><b>Top of the screen</b><span>Drag to look around</span><b>Use button</b><span>Use the computer, dice and tables</span><b>View button</b><span>Switch first / third person</span>';
+}
+
+// ---------- renderer / scene ----------
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 2000);
+
+// ---------- sky: periodic fbm clouds on blue ----------
+function makeSky(base = [34, 20, 255], pinkAmt = 95, cloud = null) {
+  const W = 1024, H = 512, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
+  const hash = (x, y, s) => { let h = (x * 374761393 + y * 668265263 + s * 982451653) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+  const noise = (x, y, px, s) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const x0 = ((xi % px) + px) % px, x1 = (x0 + 1) % px;
+    const a = hash(x0, yi, s), b = hash(x1, yi, s), c = hash(x0, yi + 1, s), e = hash(x1, yi + 1, s);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + e) * u * v;
+  };
+  for (let y = 0; y < H; y++) {
+    const lat = y / H; // 0 top, 1 bottom
+    for (let x = 0; x < W; x++) {
+      let f = 0, amp = 0.5, per = 8;
+      for (let o = 0; o < 6; o++) {
+        f += amp * noise(x / W * per, y / H * per * 0.5 + o * 17, per, o);
+        amp *= 0.5; per *= 2;
+      }
+      // clouds all over the orb, so they look right whichever way it rolls
+      const c = Math.min(1, Math.max(0, (f - 0.47) * 3.8)) * (0.6 + 0.4 * Math.sin(lat * Math.PI));
+      const pk = noise(x / W * 6, y / H * 3, 6, 9), pink = Math.min(1, Math.max(0, (pk - 0.35) * 2.2));
+      const [br, bg, bb] = base;
+      let cr = 255, cg = 255 - pinkAmt * pink, cb = 255 - (pinkAmt / 4.75) * pink;
+      if (cloud) { const v = 0.75 + 0.25 * pink; cr = cloud[0] * v; cg = cloud[1] * v; cb = cloud[2] * v; }
+      const i = (y * W + x) * 4;
+      d[i] = br + (cr - br) * c; d[i + 1] = bg + (cg - bg) * c; d[i + 2] = bb + (cb - bb) * c; d[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const skyTex = makeSky();
+// the sky is an orb around the player that slowly orbits on its own
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(900, 64, 32),
+  new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, depthWrite: false, fog: false })
+);
+sky.renderOrder = -1;
+scene.add(sky);
+const ORBIT_SPEED = 0.045; // radians per second
+const orbitAxis = new THREE.Vector3(0.35, 1, 0.2).normalize(), orbitQ = new THREE.Quaternion();
+
+// ---------- floor ----------
+const HALF = 110, SQUARE = 4; // HALF is the radius of the round floor
+const PLAY_R = 78; // open ground; the forest ring starts just past here
+let curR = PLAY_R; // edge of whichever map you are on
+const map1Root = new THREE.Group();
+scene.add(map1Root);
+const inCircle = (r) => { const a = Math.random() * Math.PI * 2, d = r * Math.sqrt(Math.random()); return [Math.cos(a) * d, Math.sin(a) * d]; };
+function makeChecker() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#f4f4f4'; ctx.fillRect(0, 0, 64, 64);
+  ctx.fillStyle = '#050505'; ctx.fillRect(0, 0, 32, 32); ctx.fillRect(32, 32, 32, 32);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(HALF / SQUARE, HALF / SQUARE);
+  t.magFilter = THREE.NearestFilter;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(HALF, 128),
+  (() => { const t = makeChecker(); return new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: 0x666666 }); })()
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+map1Root.add(floor);
+
+// ---------- lights ----------
+// classic ray-traced look: one strong light from upper left and front, very little ambient
+scene.add(new THREE.AmbientLight(0x1c1c28, 1));
+const sun = new THREE.DirectionalLight(0xffffff, 3.4);
+sun.position.set(-14, 40, 14);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 120 });
+sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target);
+
+// ---------- objects ----------
+const solids = []; // {x,z,r}
+const gloss = (color) => new THREE.MeshPhongMaterial({ color, specular: 0xffffff, shininess: 90 });
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const tilt = () => new THREE.Euler(rnd(-0.9, 0.9), rnd(0, Math.PI * 2), rnd(-0.9, 0.9));
+const floaters = [], platforms = [];
+const _box = new THREE.Box3();
+function teapot(color, x, y, z, rot, size, bobs) {
+  const g = new TeapotGeometry(size, 12);
+  const m = new THREE.Mesh(g, gloss(color));
+  m.castShadow = true; m.receiveShadow = true;
+  m.position.set(x, y, z); m.rotation.copy(rot);
+  m.updateMatrixWorld(true);
+  _box.setFromObject(m);
+  const r = size * 1.2; // about the body's radius; spout and handle don't block
+  const solid = { x, z, r, y0: _box.min.y, y1: _box.max.y, d0: _box.min.y - y, d1: _box.max.y - y, mesh: m };
+  solids.push(solid);
+  platforms.push(m);
+  if (bobs) floaters.push({ m, solid, base: y, speed: rnd(0.5, 1.1), phase: rnd(0, 6.3) });
+  map1Root.add(m);
+  return m;
+}
+const gentle = () => new THREE.Euler(rnd(-0.18, 0.18), rnd(0, Math.PI * 2), rnd(-0.18, 0.18));
+// the two from the picture, now tilted at random
+teapot(0x1028ff, -10, 9, -2, gentle(), 2.4, true);
+teapot(0xff0000, 1, 12, -11, gentle(), 2.8, true);
+// stepping-stone teapots: a route from near the start up to the blue one, then the red one.
+// [x, z, size, top height] - each step about 3 higher than the last, within reach of a double jump
+const ROUTE = [[2, 9, 1.6, 2.4], [-4, 10, 1.6, 5.0], [-10, 7, 1.6, 7.8], [-4.5, -6.5, 1.5, 13.4]];
+// smaller teapots in between, so each step up is short enough to grab and pull onto with your hands
+const STEPS = [[3.6, 11.4, 1.1, 1.3], [-1, 9.4, 1.1, 3.7], [-7.2, 8.6, 1.1, 6.4]];
+for (let k = 1; k <= 6; k++) { const t = k / 7; STEPS.push([-10 + 5.5 * t, 7 - 13.5 * t, 1.1, 7.8 + 5.6 * t]); }
+for (const [x, z, size, top] of STEPS) teapot([0xffd21a, 0x18c8c0, 0xf4f4f4][Math.floor(Math.random() * 3)], x, top - size, z, new THREE.Euler(rnd(-0.1, 0.1), rnd(0, 6.3), rnd(-0.1, 0.1)), size, top > 6);
+for (const [x, z, size, top] of ROUTE) teapot([0x8a3cff, 0xe8189a, 0xf4f4f4, 0x18c8c0][Math.floor(Math.random() * 4)], x, top - size, z, new THREE.Euler(rnd(-0.12, 0.12), rnd(0, 6.3), rnd(-0.12, 0.12)), size, top > 6);
+// a few more scattered around: some floating, some sunk into the floor
+{
+  const colors = [0x1028ff, 0xff0000, 0x8a3cff, 0xe8189a, 0xf4f4f4, 0x18c8c0, 0xffd21a];
+  const taken = [[0, 24, 9], [12, -4, 9], [-10, -2, 10], [1, -11, 11], ...ROUTE.map(([x, z]) => [x, z, 6]), ...STEPS.map(([x, z]) => [x, z, 4])];
+  const n = 6 + Math.floor(Math.random() * 5);
+  for (let i = 0, tries = 0; i < n && tries < 400; tries++) {
+    const [x, z] = inCircle(PLAY_R - 8), size = rnd(1.4, 3.4);
+    if (taken.some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < tr + size * 3)) continue;
+    const sunk = Math.random() < 0.5;
+    const y = sunk ? rnd(-size * 0.9, size * 0.4) : rnd(3.5, 14);
+    teapot(colors[Math.floor(Math.random() * colors.length)], x, y, z, tilt(), size, !sunk);
+    taken.push([x, z, size * 3]);
+    i++;
+  }
+}
+
+// cone fades from bright violet near the tip to near black at its base, as in the picture
+const coneGeo = new THREE.ConeGeometry(4.5, 10, 96, 24);
+{
+  const pos = coneGeo.attributes.position, col = [];
+  for (let i = 0; i < pos.count; i++) { const k = 0.03 + 0.97 * Math.pow((pos.getY(i) + 5) / 10, 0.8); col.push(k, k, k); }
+  coneGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+}
+const coneMat = new THREE.MeshPhongMaterial({ color: 0xa050ff, specular: 0xffe4ff, shininess: 55, vertexColors: true });
+const cone = new THREE.Mesh(coneGeo, coneMat);
+cone.position.set(12, 5, -4);
+cone.castShadow = true; cone.receiveShadow = true;
+map1Root.add(cone);
+solids.push({ x: 12, z: -4, r: 4.5, y0: 0, y1: 10, cone: true });
+
+// a flat picture that turns to face you around its upright axis only (no leaning back when you look up)
+function yBillboardMat(tex) {
+  return new THREE.ShaderMaterial({
+    uniforms: { map: { value: tex } },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            vec3 c = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+            float w = length(instanceMatrix[0].xyz), h = length(instanceMatrix[1].xyz);
+            vec3 to = cameraPosition - c; to.y = 0.0;
+            vec3 right = length(to) > 0.001 ? normalize(vec3(to.z, 0.0, -to.x)) : vec3(1.0, 0.0, 0.0);
+            vec3 p = c + right * position.x * w + vec3(0.0, position.y * h, 0.0);
+            gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+          }`,
+        fragmentShader: `
+          uniform sampler2D map; varying vec2 vUv;
+          void main() {
+            vec4 t = texture2D(map, vUv);
+            if (t.a < 0.5) discard;
+            gl_FragColor = vec4(t.rgb, 1.0);
+            #include <colorspace_fragment>
+          }`
+      });
+}
+function loadTex(f) {
+  return fetch(f).then(r => { if (!r.ok) throw 0; return r.blob(); })
+    .then(b => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(b); }))
+    .then(im => { const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; return { t, aspect: im.naturalWidth / im.naturalHeight }; });
+}
+
+// ---------- the user's old computer, with their sky-and-checkerboard picture in its screen: player-sized, hidden at the forest's edge ----------
+const COMP = (() => { const a = Math.random() * Math.PI * 2, d = PLAY_R - 1.2; return { x: Math.cos(a) * d, z: Math.sin(a) * d, h: 1.9 }; })();
+solids.push({ x: COMP.x, z: COMP.z, r: 0.7, y0: 0, y1: COMP.h });
+loadTex('computer.png').then(({ t, aspect }) => {
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), yBillboardMat(t), 1);
+  m.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(COMP.x, 0, COMP.z), new THREE.Quaternion(), new THREE.Vector3(COMP.h * aspect, COMP.h, 1)));
+  m.instanceMatrix.needsUpdate = true; m.frustumCulled = false;
+  map1Root.add(m);
+}).catch(() => {});
+
+// ---------- 2D trees built from the user's pictures: dead-tree trunk and branches, leaves cut from the skull picture ----------
+// A thick forest wall along every edge plus a few trees inside. Drawn as camera-facing instanced quads,
+// so hundreds of trees cost only three draw calls on a phone.
+{
+  const spots = [], wall = [];
+  const IN = PLAY_R + 2, OUT = HALF - 2, GAP = 4.6;
+  for (let x = -OUT; x <= OUT; x += GAP) for (let z = -OUT; z <= OUT; z += GAP) {
+    const jx = x + rnd(-1.8, 1.8), jz = z + rnd(-1.8, 1.8), d = Math.hypot(jx, jz);
+    if (d < IN || d > OUT) continue;
+    wall.push([jx, jz, rnd(11, 20)]);
+  }
+  for (let i = 0, tries = 0; i < 8 && tries < 300; tries++) {
+    const [x, z] = inCircle(PLAY_R - 10);
+    if (Math.hypot(x, z - 24) < 10) continue;
+    if (solids.some(q => Math.hypot(x - q.x, z - q.z) < q.r + 4)) continue;
+    spots.push([x, z, rnd(10, 15)]); i++;
+    solids.push({ x, z, r: 0.55, y0: 0, y1: 5 }); // inside trees block you at the trunk
+  }
+  const all = wall.concat(spots);
+  const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  const files = ['trees/tree1.png', 'trees/tree2.png', 'trees/tree3.png'];
+  Promise.all(files.map(f => fetch(f).then(r => { if (!r.ok) throw 0; return r.blob(); })
+    .then(b => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(b); }))
+    .then(im => { const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.anisotropy = 4; t.needsUpdate = true; return { t, aspect: im.naturalWidth / im.naturalHeight }; })
+  )).then(texs => {
+    const groups = texs.map(() => []);
+    all.forEach((p, i) => groups[i % texs.length].push(p));
+    const mtx = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    texs.forEach((tx, k) => {
+      const mat = yBillboardMat(tx.t);
+      const list = groups[k], mesh = new THREE.InstancedMesh(quad, mat, list.length);
+      list.forEach(([x, z, h], i) => { mtx.compose(pos.set(x, 0, z), q, sc.set(h * tx.aspect, h, 1)); mesh.setMatrixAt(i, mtx); });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.frustumCulled = false;
+      map1Root.add(mesh);
+    });
+  }).catch(() => {});
+}
+
+// ---------- the second map, built from the user's second picture: shiny blue-and-white checker floor,
+// big checkered pyramids and tilted checkered cubes under a deep blue cloudy sky ----------
+const map2Root = new THREE.Group();
+map2Root.visible = false;
+scene.add(map2Root);
+const solids2 = [], platforms2 = [], R2 = 92;
+const skyTex2 = makeSky([8, 8, 205], 0);
+// the sky as a reflection map, so the glossy shapes mirror the clouds
+const env2 = (() => { const t = skyTex2.clone(); t.mapping = THREE.EquirectangularReflectionMapping; t.needsUpdate = true; const pm = new THREE.PMREMGenerator(renderer); const e = pm.fromEquirectangular(t).texture; pm.dispose(); return e; })();
+function checker2(rep) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#eceef8'; ctx.fillRect(0, 0, 64, 64);
+  ctx.fillStyle = '#1c1c78'; ctx.fillRect(0, 0, 32, 32); ctx.fillRect(32, 32, 32, 32);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.NearestFilter; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  t.repeat.set(rep, rep);
+  return t;
+}
+// mirror under a see-through checker floor, so the pyramids and cubes reflect in it
+const mirror = new Reflector(new THREE.CircleGeometry(260, 64), { textureWidth: 768, textureHeight: 768, color: 0xd0d0f4, clipBias: 0.003 });
+mirror.rotation.x = -Math.PI / 2;
+map2Root.add(mirror);
+const floor2 = new THREE.Mesh(new THREE.CircleGeometry(260, 128),
+  new THREE.MeshPhongMaterial({ map: checker2(260 / 4), transparent: true, opacity: 0.6, specular: 0xccccff, shininess: 160 }));
+floor2.rotation.x = -Math.PI / 2; floor2.position.y = 0.02;
+floor2.receiveShadow = true;
+floor2.userData.slip = 0.08; // a little slippery for hands in arm mode too
+map2Root.add(floor2);
+const checkMat = (rep) => new THREE.MeshPhysicalMaterial({ map: checker2(rep), roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, envMap: env2, envMapIntensity: 1.25 });
+function pyramid(x, z, base, h) {
+  const b = base / 2, sl = Math.hypot(h, b), sq = 2 * 1.6; // each texture repeat is two 1.6-wide squares
+  const pos = [], uv = [];
+  const c = [[-b, -b], [b, -b], [b, b], [-b, b]];
+  for (let i = 0; i < 4; i++) {
+    const [ax, az] = c[i], [bx, bz] = c[(i + 1) % 4];
+    pos.push(bx, 0, bz, ax, 0, az, 0, h, 0);
+    uv.push(base / sq, 0, 0, 0, base / 2 / sq, sl / sq);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, checkMat(1));
+  m.position.set(x, 0, z); m.rotation.y = rnd(0, Math.PI / 2);
+  m.castShadow = m.receiveShadow = true;
+  map2Root.add(m); m.updateMatrixWorld(true);
+  platforms2.push(m); // slopes you can walk up, so no wall around them
+}
+function cube(x, y, z, size) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), checkMat(size / 3.2));
+  m.position.set(x, y, z);
+  m.rotation.set(rnd(-0.6, 0.6), rnd(0, 6.3), rnd(-0.6, 0.6));
+  m.castShadow = m.receiveShadow = true;
+  map2Root.add(m); m.updateMatrixWorld(true);
+  _box.setFromObject(m);
+  solids2.push({ x, z, r: size * 0.6, y0: _box.min.y, y1: _box.max.y, mesh: m });
+  platforms2.push(m);
+}
+pyramid(0, -34, 46, 21);
+pyramid(-46, -8, 18, 8);
+pyramid(38, 26, 24, 10);
+pyramid(-30, 52, 14, 6);
+cube(34, 3, -24, 12);
+cube(-28, 1.5, 28, 8);
+cube(56, 2, -52, 16);
+cube(-58, 4, -44, 10);
+cube(10, 1, 58, 6);
+// the user's two red dice, cut apart from their picture: hidden in a new spot beside a different
+// pyramid or cube each load. Flat pictures that turn to face you, about player size.
+const DICE = [];
+{
+  const shapes = [[0, -34, 23], [-46, -8, 9], [38, 26, 12], [-30, 52, 7], [34, -24, 7.2], [-28, 28, 4.8], [56, -52, 9.6], [-58, -44, 6], [10, 58, 3.6]]; // x, z, half-width
+  const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
+  const order = shapes.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
+  for (const [sx, sz, hw] of order) {
+    if (DICE.length === 2) break;
+    for (let tries = 0; tries < 12; tries++) {
+      const a = Math.random() * Math.PI * 2, d = hw * 1.45 + 0.9 + Math.random() * 0.8;
+      const x = sx + Math.cos(a) * d, z = sz + Math.sin(a) * d;
+      if (Math.hypot(x, z) > R2 - 4 || Math.hypot(x, z - 40) < 12) continue; // stay on the floor, away from where you arrive
+      ray.set(from.set(x, 60, z), down);
+      const hit = ray.intersectObjects(platforms2, false)[0];
+      if (hit && hit.point.y > 0.2) continue; // not inside or under another shape
+      if (DICE.some(o => Math.hypot(o.x - x, o.z - z) < 20)) continue;
+      const solid = { x, z, r: 0.55, y0: 0, y1: 1.4 };
+      DICE.push({ x, z, h: 1.4, solid, got: false, mesh: null });
+      solids2.push(solid);
+      break;
+    }
+  }
+  DICE.forEach((o, i) => loadTex(`dice/die${i + 1}.png`).then(({ t, aspect }) => {
+    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), yBillboardMat(t), 1);
+    m.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(o.x, 0.03, o.z), new THREE.Quaternion(), new THREE.Vector3(o.h * aspect, o.h, 1)));
+    m.instanceMatrix.needsUpdate = true; m.frustumCulled = false;
+    m.visible = !o.got; o.mesh = m;
+    map2Root.add(m);
+    document.getElementById('dimg' + i).src = t.image.src; // the same picture as a small icon on screen
+  }).catch(() => {}));
+}
+// grab both dice to open the way to the casino world; the count starts over each time you come back
+function diceHud() {
+  const n = DICE.filter(o => o.got).length;
+  document.getElementById('dicecount').textContent = `Dice ${n}/${DICE.length}`;
+  DICE.forEach((o, i) => document.getElementById('dimg' + i).classList.toggle('got', o.got));
+  return n;
+}
+// the user's own hand, cut out of their video: one die after the first grab, two dice on arrival in the casino
+const HAND_CLIPS = [
+  { f: 'hands/hand1.webp', w: 370, h: 300, cols: 8, n: 48, fps: 12 },
+  { f: 'hands/hand2.webp', w: 315, h: 300, cols: 8, n: 48, fps: 12 }
+];
+for (const c of HAND_CLIPS) fetch(c.f).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { c.url = URL.createObjectURL(b); }).catch(() => {});
+const hc = { el: document.getElementById('handclip'), clip: null, t: 0, pending: null };
+function playHand(i) {
+  const c = HAND_CLIPS[i];
+  if (!c.url) return;
+  const rows = Math.ceil(c.n / c.cols), s = hc.el.style;
+  s.backgroundImage = `url(${c.url})`; s.backgroundSize = `${c.cols * 100}% ${rows * 100}%`;
+  s.width = `calc(44vh * ${c.w / c.h})`; s.display = 'block'; s.opacity = '1';
+  hc.clip = i; hc.t = 0;
+}
+let vrClip = null; // set by the VR controls so the clips also play on your right hand in a headset
+function stopHand() { hc.clip = null; hc.el.style.display = 'none'; if (vrClip) vrClip(null); }
+function updateHand(dt) {
+  if (hc.pending !== null && !melt.on && curMap === 3) { playHand(hc.pending); hc.pending = null; }
+  if (hc.clip === null) return;
+  const c = HAND_CLIPS[hc.clip], rows = Math.ceil(c.n / c.cols);
+  hc.t += dt;
+  const f = Math.floor(hc.t * c.fps) % c.n; // loops for as long as you hold the dice
+  hc.el.style.backgroundPosition = `${(f % c.cols) / (c.cols - 1) * 100}% ${Math.floor(f / c.cols) / (rows - 1) * 100}%`;
+  if (vrClip) vrClip(hc.clip, f);
+}
+function resetDice() {
+  for (const o of DICE) {
+    o.got = false; if (o.mesh) o.mesh.visible = true;
+    if (!solids2.includes(o.solid)) solids2.push(o.solid);
+  }
+  diceHud();
+}
+
+// ---------- casino games played right on the tables in 3D: chess, Texas hold'em and blackjack, for play chips ----------
+// Use a table to sit down: the view moves over the felt, you tap or click pieces and cards there,
+// and the few buttons a game needs sit in a small bar at the bottom. Stand up to walk again.
+// The card faces, card back, chess pieces and chips come from the user's own pictures.
+const Tables = (() => {
+  // ----- shared pictures: textures are made now and filled in when the files arrive -----
+  const atlas = (f) => { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.userData.url = null;
+    if (typeof fetch === 'function') fetch(f).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(b); t.userData.url = im.src; }))
+      .then(im => { t.image = im; t.needsUpdate = true; hudStyle(); }).catch(() => {});
+    return t; };
+  const cardsTex = atlas('casino/cards.webp'), piecesTex = atlas('casino/pieces.webp'), chipsTex = atlas('casino/chips.webp');
+  // ----- cards: r 2..14 (14 = ace), s 0..3 = spades hearts diamonds clubs; atlas is 14 x 4 with the back at column 13 -----
+  const CARD_W = 0.5, CARD_H = 0.715;
+  const cardGeos = new Map();
+  function cardGeo(c) { // c null = back
+    const col = c ? (c.r === 14 ? 0 : c.r - 1) : 13, row = c ? c.s : 0, key = col * 4 + row;
+    if (cardGeos.has(key)) return cardGeos.get(key);
+    const g = new THREE.PlaneGeometry(CARD_W, CARD_H), uv = g.attributes.uv;
+    const u0 = col / 14, u1 = (col + 1) / 14, v0 = 1 - (row + 1) / 4, v1 = 1 - row / 4;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) ? u1 : u0, uv.getY(i) ? v1 : v0);
+    g.rotateX(-Math.PI / 2); cardGeos.set(key, g);
+    return g;
+  }
+  const cardMat = new THREE.MeshStandardMaterial({ map: cardsTex, roughness: 0.45 });
+  function cardMesh(c, faceUp = true) { const m = new THREE.Mesh(cardGeo(faceUp ? c : null), cardMat); m.receiveShadow = true; return m; }
+  // ----- chips: three stacks from the user's picture (20 green, 50 red, 100 black) -----
+  const chipMats = [0, 1, 2].map(k => { const t = chipsTex.clone(); t.repeat.set(1 / 3, 1); t.offset.set(k / 3, 0); t.needsUpdate = true; chipsTex.userData.clones = (chipsTex.userData.clones || []).concat(t); return new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: 0.3 }); });
+  const CHIP_OF = { 20: 0, 50: 1, 100: 2 };
+  function chipSprite(k, size = 0.42) { const s = new THREE.Sprite(chipMats[k]); s.center.set(0.5, 0); s.scale.set(size * 1.14, size, 1); return s; }
+  // ----- chess pieces: atlas 6 x 2, row 0 white, columns k q b n r p -----
+  const pieceMats = {};
+  for (const [row, side] of [[0, 'w'], [1, 'b']]) 'kqbnrp'.split('').forEach((p, k) => { const t = piecesTex.clone(); t.repeat.set(1 / 6, 1 / 2); t.offset.set(k / 6, row ? 0 : 0.5); t.needsUpdate = true; pieceMats[side + p] = new THREE.SpriteMaterial({ map: t, alphaTest: 0.4 }); });
+  // textures cloned before the picture arrives need their image too
+  // clones share the picture with the atlas, but each needs to know when it arrives
+  const fixClones = () => { for (const m of [...chipMats, ...Object.values(pieceMats)]) m.map.needsUpdate = true; };
+  function pieceSprite(code, h = 0.42) { const side = code === code.toUpperCase() ? 'w' : 'b'; const s = new THREE.Sprite(pieceMats[side + code.toLowerCase()]); s.center.set(0.5, 0.02); s.scale.set(h * 0.78, h, 1); return s; }
+  function deck(n = 1) { const d = []; for (let k = 0; k < n; k++) for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) d.push({ r, s }); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return d; }
+  // ----- play chips, shared by poker and blackjack; kept in this browser if it allows -----
+  let bank = 1000;
+  try { const v = parseInt(localStorage.getItem('teapot-chips'), 10); if (v >= 0) bank = v; } catch (_) {}
+  function setBank(v) { bank = Math.max(0, Math.round(v)); try { localStorage.setItem('teapot-chips', String(bank)); } catch (_) {} }
+  // ================= CHESS (you are white, the computer is black) =================
+  const Chess = (() => {
+  const VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+  const isW = p => p && p === p.toUpperCase();
+  const col = p => p ? (isW(p) ? 'w' : 'b') : null;
+  const rc = i => [i >> 3, i & 7];
+  function attacked(b, sq, by) { // is square sq attacked by side `by`
+    const [r, c] = rc(sq);
+    const P = by === 'w' ? 'P' : 'p', dir = by === 'w' ? 1 : -1; // white pawns attack upward (towards row 0)
+    for (const dc of [-1, 1]) { const rr = r + dir, cc = c + dc; if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === P) return true; }
+    const N = by === 'w' ? 'N' : 'n';
+    for (const [dr, dc] of [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === N) return true; }
+    const K = by === 'w' ? 'K' : 'k';
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { if (!dr && !dc) continue; const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === K) return true; }
+    const RQ = by === 'w' ? 'RQ' : 'rq', BQ = by === 'w' ? 'BQ' : 'bq';
+    for (const [dr, dc, set] of [[1, 0, RQ], [-1, 0, RQ], [0, 1, RQ], [0, -1, RQ], [1, 1, BQ], [1, -1, BQ], [-1, 1, BQ], [-1, -1, BQ]]) {
+      let rr = r + dr, cc = c + dc;
+      while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) { const p = b[rr * 8 + cc]; if (p) { if (set.includes(p)) return true; break; } rr += dr; cc += dc; }
+    }
+    return false;
+  }
+  function pseudo(b, side, cs, epq) {
+    const mv = [];
+    for (let i = 0; i < 64; i++) {
+      const p = b[i]; if (!p || col(p) !== side) continue;
+      const t = p.toLowerCase(), [r, c] = rc(i);
+      const add = (j, extra) => mv.push(Object.assign({ f: i, t: j }, extra));
+      if (t === 'p') {
+        const d = side === 'w' ? -1 : 1, start = side === 'w' ? 6 : 1, promo = side === 'w' ? 0 : 7;
+        const one = i + d * 8;
+        if (r + d >= 0 && r + d < 8 && !b[one]) { add(one, r + d === promo ? { promo: true } : null); if (r === start && !b[one + d * 8]) add(one + d * 8, { dbl: true }); }
+        for (const dc of [-1, 1]) { const cc = c + dc, rr = r + d; if (cc < 0 || cc > 7 || rr < 0 || rr > 7) continue; const j = rr * 8 + cc; if (b[j] && col(b[j]) !== side) add(j, rr === promo ? { promo: true } : null); else if (j === epq) add(j, { ep: true }); }
+      } else if (t === 'n' || t === 'k') {
+        const steps = t === 'n' ? [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+        for (const [dr, dc] of steps) { const rr = r + dr, cc = c + dc; if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue; const j = rr * 8 + cc; if (!b[j] || col(b[j]) !== side) add(j); }
+        if (t === 'k') {
+          const opp = side === 'w' ? 'b' : 'w', row = side === 'w' ? 7 : 0, Kc = side === 'w' ? 'K' : 'k', Qc = side === 'w' ? 'Q' : 'q';
+          if (i === row * 8 + 4 && !attacked(b, i, opp)) {
+            if (cs[Kc] && !b[i + 1] && !b[i + 2] && b[i + 3] && b[i + 3].toLowerCase() === 'r' && !attacked(b, i + 1, opp) && !attacked(b, i + 2, opp)) add(i + 2, { castle: 'K' });
+            if (cs[Qc] && !b[i - 1] && !b[i - 2] && !b[i - 3] && b[i - 4] && b[i - 4].toLowerCase() === 'r' && !attacked(b, i - 1, opp) && !attacked(b, i - 2, opp)) add(i - 2, { castle: 'Q' });
+          }
+        }
+      } else {
+        const dirs = t === 'r' ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : t === 'b' ? [[1, 1], [1, -1], [-1, 1], [-1, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+        for (const [dr, dc] of dirs) { let rr = r + dr, cc = c + dc; while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) { const j = rr * 8 + cc; if (b[j]) { if (col(b[j]) !== side) add(j); break; } add(j); rr += dr; cc += dc; } }
+      }
+    }
+    return mv;
+  }
+  function apply(st, m) { // returns new state
+    const b = st.b.slice(), cs = Object.assign({}, st.cs);
+    const p = b[m.f]; b[m.t] = p; b[m.f] = null;
+    if (m.ep) b[m.t + (st.side === 'w' ? 8 : -8)] = null;
+    if (m.promo) b[m.t] = st.side === 'w' ? 'Q' : 'q';
+    if (m.castle) { const row = st.side === 'w' ? 56 : 0; if (m.castle === 'K') { b[row + 5] = b[row + 7]; b[row + 7] = null; } else { b[row + 3] = b[row]; b[row] = null; } }
+    if (p === 'K') cs.K = cs.Q = false; if (p === 'k') cs.k = cs.q = false;
+    for (const [sq, k] of [[63, 'K'], [56, 'Q'], [7, 'k'], [0, 'q']]) if (m.f === sq || m.t === sq) cs[k] = false;
+    return { b, side: st.side === 'w' ? 'b' : 'w', cs, ep: m.dbl ? (m.f + m.t) / 2 : -1 };
+  }
+  function legal(st) {
+    const out = [];
+    for (const m of pseudo(st.b, st.side, st.cs, st.ep)) { const n = apply(st, m); const k = n.b.indexOf(st.side === 'w' ? 'K' : 'k'); if (k >= 0 && !attacked(n.b, k, n.side)) out.push(m); }
+    return out;
+  }
+  const inCheck = st => { const k = st.b.indexOf(st.side === 'w' ? 'K' : 'k'); return k >= 0 && attacked(st.b, k, st.side === 'w' ? 'b' : 'w'); };
+  function evalSt(st) { // from white's point of view
+    let s = 0;
+    for (let i = 0; i < 64; i++) {
+      const p = st.b[i]; if (!p) continue;
+      const t = p.toLowerCase(), [r, c] = rc(i), w = isW(p);
+      let v = VAL[t];
+      const center = 3.5 - Math.max(Math.abs(r - 3.5), Math.abs(c - 3.5));
+      if (t === 'n' || t === 'b') v += center * 8;
+      if (t === 'p') v += (w ? 6 - r : r - 1) * 6 + (c >= 2 && c <= 5 ? center * 3 : 0);
+      if (t === 'q') v += center * 2;
+      s += w ? v : -v;
+    }
+    return s;
+  }
+  let nodes = 0;
+  function search(st, depth, a, b2) {
+    nodes++;
+    const ms = legal(st);
+    if (!ms.length) return inCheck(st) ? -100000 - depth : 0;
+    if (depth === 0) return (st.side === 'w' ? 1 : -1) * evalSt(st);
+    ms.sort((x, y) => (st.b[y.t] ? VAL[st.b[y.t].toLowerCase()] : 0) - (st.b[x.t] ? VAL[st.b[x.t].toLowerCase()] : 0));
+    let best = -Infinity;
+    for (const m of ms) {
+      const v = -search(apply(st, m), depth - 1, -b2, -a);
+      if (v > best) best = v;
+      if (v > a) a = v;
+      if (a >= b2) break;
+    }
+    return best;
+  }
+  function aiMove(st) {
+    const ms = legal(st); if (!ms.length) return null;
+    let best = null, bv = -Infinity; nodes = 0;
+    ms.sort(() => Math.random() - 0.5);
+    for (const m of ms) { const v = -search(apply(st, m), 2, -Infinity, -(bv - 6)) + Math.random() * 6; if (v > bv) { bv = v; best = m; } } // a little randomness so games differ
+    return best;
+  }
+    const start = () => ({ b: ('rnbqkbnrpppppppp' + '.'.repeat(32) + 'PPPPPPPPRNBQKBNR').split('').map(c => c === '.' ? null : c), side: 'w', cs: { K: true, Q: true, k: true, q: true }, ep: -1 });
+    return { start, legal, apply, inCheck, aiMove, isW };
+  })();
+  // ================= poker hand values =================
+  const HAND_NAMES = ['High card', 'Pair', 'Two pair', 'Three of a kind', 'Straight', 'Flush', 'Full house', 'Four of a kind', 'Straight flush'];
+  function score5(cs) {
+    const rs = cs.map(c => c.r).sort((a, b) => b - a);
+    const flush = cs.every(c => c.s === cs[0].s);
+    const uniq = [...new Set(rs)];
+    let straightHigh = 0;
+    if (uniq.length === 5) { if (rs[0] - rs[4] === 4) straightHigh = rs[0]; else if (rs[0] === 14 && rs[1] === 5) straightHigh = 5; }
+    const cnt = {}; for (const r of rs) cnt[r] = (cnt[r] || 0) + 1;
+    const groups = Object.entries(cnt).map(([r, n]) => [n, +r]).sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+    let cat, ks;
+    if (straightHigh && flush) { cat = 8; ks = [straightHigh]; }
+    else if (groups[0][0] === 4) { cat = 7; ks = [groups[0][1], groups[1][1]]; }
+    else if (groups[0][0] === 3 && groups[1][0] === 2) { cat = 6; ks = [groups[0][1], groups[1][1]]; }
+    else if (flush) { cat = 5; ks = rs; }
+    else if (straightHigh) { cat = 4; ks = [straightHigh]; }
+    else if (groups[0][0] === 3) { cat = 3; ks = groups.map(g => g[1]); }
+    else if (groups[0][0] === 2 && groups[1][0] === 2) { cat = 2; ks = groups.map(g => g[1]); }
+    else if (groups[0][0] === 2) { cat = 1; ks = groups.map(g => g[1]); }
+    else { cat = 0; ks = rs; }
+    let v = cat; for (let i = 0; i < 5; i++) v = v * 15 + (ks[i] || 0);
+    return v;
+  }
+  function best7(cs) {
+    let best = -1;
+    for (let a = 0; a < cs.length; a++) for (let b = a + 1; b < cs.length; b++) {
+      const five = cs.filter((_, i) => i !== a && i !== b);
+      const v = score5(five); if (v > best) best = v;
+    }
+    return best;
+  }
+  const catOf = v => Math.floor(v / 759375); // 15^5
+  // ================= tables =================
+  const list = [];
+  let seated = null, msgText = '', btns = [];
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), tmpV = new THREE.Vector3();
+  const BOTS = ['Ruby', 'Ace', 'Lucky', 'Dot', 'Clover', 'Domino', 'Jinx', 'Penny'];
+  let botN = Math.floor(Math.random() * BOTS.length);
+  const flat = (g, x, z, y = 0.012) => { g.position.set(x, y, z); return g; };
+  function clearGroup(g) { while (g.children.length) g.remove(g.children[0]); }
+  function add(t, kind, x, z, rot, tbl) {
+    const T = { kind, x, z, rot, g: tbl.g, TOP: tbl.TOP, SX: tbl.SX, SZ: tbl.SZ, dyn: new THREE.Group() };
+    T.dyn.position.y = T.TOP + 0.01; T.g.add(T.dyn);
+    if (kind === 'chess') initChess(T); else if (kind === 'poker') initPoker(T); else initBJ(T);
+    list.push(T);
+    return T;
+  }
+  // ----- chess on a real board in the middle of the table -----
+  const SQ = 0.34;
+  function boardMesh() {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const c = cv.getContext('2d');
+    c.fillStyle = '#3a1a08'; c.fillRect(0, 0, 512, 512);
+    const m = 512 * 0.04 / 2.9 * 0 + 18, s = (512 - 2 * m) / 8;
+    for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) { c.fillStyle = (r + k) % 2 ? '#8a5228' : '#f0dcb0'; c.fillRect(m + k * s, m + r * s, s, s); }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const side = 8 * SQ * 512 / (512 - 36);
+    const mats = [new THREE.MeshStandardMaterial({ color: 0x3a1a08 })]; const top = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.35, clearcoat: 0.6 });
+    const b = new THREE.Mesh(new THREE.BoxGeometry(side, 0.06, side), [mats[0], mats[0], top, mats[0], mats[0], mats[0]]);
+    b.position.y = 0.03; b.castShadow = b.receiveShadow = true;
+    return b;
+  }
+  const sqPos = i => [((i & 7) - 3.5) * SQ, ((i >> 3) - 3.5) * SQ];
+  function initChess(T) {
+    T.board = boardMesh(); T.g.add(T.board); T.board.position.y = T.TOP + 0.03;
+    T.st = Chess.start(); T.sel = null; T.targets = []; T.last = null; T.over = false; T.thinking = false;
+    T.msg = 'Your move. You play white: tap a piece, then a square.';
+    drawChess(T);
+  }
+  const ringGeo = new THREE.RingGeometry(0.11, 0.155, 24).rotateX(-Math.PI / 2), dotGeo = new THREE.CircleGeometry(0.055, 16).rotateX(-Math.PI / 2), sqGeo = new THREE.PlaneGeometry(SQ, SQ).rotateX(-Math.PI / 2);
+  const selMat = new THREE.MeshBasicMaterial({ color: 0xf0c040 }), dotMat = new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.55 }), lastMat = new THREE.MeshBasicMaterial({ color: 0xf0c040, transparent: true, opacity: 0.35, depthWrite: false }), chkMat = new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.55, depthWrite: false });
+  function drawChess(T) {
+    clearGroup(T.dyn); T.dyn.position.y = T.TOP + 0.061;
+    const b = T.st.b;
+    const chk = Chess.inCheck(T.st) ? b.indexOf(T.st.side === 'w' ? 'K' : 'k') : -1;
+    for (let i = 0; i < 64; i++) {
+      const [x, z] = sqPos(i);
+      if (T.last && (T.last.f === i || T.last.t === i)) T.dyn.add(flat(new THREE.Mesh(sqGeo, lastMat), x, z, 0.002));
+      if (i === chk) T.dyn.add(flat(new THREE.Mesh(sqGeo, chkMat), x, z, 0.003));
+      if (b[i]) { const s = pieceSprite(b[i], b[i].toLowerCase() === 'p' ? 0.34 : 0.46); s.position.set(x, 0, z); T.dyn.add(s); }
+    }
+    if (T.sel !== null) { const [x, z] = sqPos(T.sel); T.dyn.add(flat(new THREE.Mesh(ringGeo, selMat), x, z, 0.004)); }
+    for (const m of T.targets) { const [x, z] = sqPos(m.t); T.dyn.add(flat(new THREE.Mesh(dotGeo, dotMat), x, z, 0.005)); }
+  }
+  function chessAfter(T) {
+    const ms = Chess.legal(T.st), chk = Chess.inCheck(T.st);
+    if (!ms.length) { T.over = true; T.msg = chk ? (T.st.side === 'w' ? 'Checkmate. The computer wins.' : 'Checkmate. You win!') : 'Stalemate. It is a draw.'; return false; }
+    if (!T.st.b.some(p => p && 'pqrPQR'.includes(p)) && T.st.b.filter(Boolean).length <= 3) { T.over = true; T.msg = 'Only kings left. It is a draw.'; return false; }
+    return true;
+  }
+  function chessTap(T, i) {
+    if (T.over || T.thinking || T.st.side !== 'w') return;
+    const m = T.targets.find(x => x.t === i);
+    if (m) {
+      T.st = Chess.apply(T.st, m); T.last = m; T.sel = null; T.targets = [];
+      if (chessAfter(T)) {
+        T.thinking = true; T.msg = 'The computer is thinking…';
+        setTimeout(() => {
+          const r = Chess.aiMove(T.st); T.thinking = false;
+          if (r) { T.st = Chess.apply(T.st, r); T.last = r; }
+          if (chessAfter(T)) T.msg = Chess.inCheck(T.st) ? 'Check! Your move.' : 'Your move.';
+          drawChess(T); if (seated === T) hud();
+        }, 80);
+      }
+    } else if (T.st.b[i] && Chess.isW(T.st.b[i])) { T.sel = i; T.targets = Chess.legal(T.st).filter(x => x.f === i); }
+    else { T.sel = null; T.targets = []; }
+    drawChess(T); hud();
+  }
+  function chessButtons(T) { return [{ label: 'New game', ghost: true, fn: () => { T.st = Chess.start(); T.sel = null; T.targets = []; T.last = null; T.over = false; T.thinking = false; T.msg = 'Your move.'; drawChess(T); hud(); } }]; }
+  // ----- Texas hold'em: you and three computer players around the table -----
+  const SEATS = [[0, 1.3], [-2.2, 0.05], [0, -1.3], [2.2, 0.05]];
+  function initPoker(T) {
+    T.P = [{ name: 'You', chips: bank, me: true }]; for (let k = 0; k < 3; k++) T.P.push({ name: BOTS[botN++ % BOTS.length], chips: 1000 });
+    T.dealer = Math.floor(Math.random() * 4); T.board = []; T.pot = 0; T.handOn = false; T.turn = -1; T.waiting = false;
+    T.msg = 'Texas hold\'em against three computer players. Blinds are 10 and 20.';
+    T.P.forEach(p => { p.hole = null; p.bet = 0; p.say = ''; });
+    drawPoker(T);
+  }
+  function stackFor(n) { return n >= 300 ? 2 : n >= 100 ? 1 : 0; }
+  function drawPoker(T) {
+    clearGroup(T.dyn); T.dyn.position.y = T.TOP + 0.01;
+    T.P.forEach((p, i) => {
+      const [sx, sz] = SEATS[i];
+      if (p.hole && !p.folded) p.hole.forEach((c, k) => { const m = cardMesh(c, p.me || p.show); const off = i % 2 ? [0, (k - 0.5) * 0.6] : [(k - 0.5) * 0.56, 0]; m.position.set(sx + off[0], 0.002 + k * 0.002, sz + off[1]); if (i % 2) m.rotation.y = Math.PI / 2; T.dyn.add(m); });
+      if (p.chips > 0) { const st = chipSprite(stackFor(p.chips), 0.34); const dx = i % 2 ? 0 : 0.85, dz = i % 2 ? 0.75 : 0; st.position.set(sx + dx * (i === 2 ? -1 : 1), 0, sz + dz * (i === 3 ? -1 : 1)); T.dyn.add(st); }
+      if (p.bet > 0) { const b = chipSprite(CHIP_OF[p.bet >= 100 ? 100 : p.bet >= 50 ? 50 : 20], 0.24); b.position.set(sx * 0.55, 0, sz * 0.5 + (i % 2 ? 0 : 0)); T.dyn.add(b); }
+    });
+    T.board.forEach((c, k) => { const m = cardMesh(c); m.position.set((k - 2) * 0.58, 0.002, -0.05); T.dyn.add(m); });
+    if (T.pot > 0) { const p = chipSprite(stackFor(T.pot), 0.36); p.position.set(0, 0, 0.62); T.dyn.add(p); }
+    if (T.handOn) { const d = chipSprite(2, 0.16); const [sx, sz] = SEATS[T.dealer]; d.position.set(sx * 0.75 + 0.45, 0, sz * 0.75 + 0.3); T.dyn.add(d); }
+  }
+  const maxRaiseTo = (T, p) => Math.min(p.bet + p.chips, T.cap - (p.contrib - p.bet));
+  function pokerPut(T, i, amt) { const p = T.P[i]; amt = Math.max(0, Math.min(amt, p.chips)); p.chips -= amt; p.bet += amt; p.contrib += amt; T.pot += amt; if (p.chips === 0 || p.contrib >= T.cap) p.allin = true; if (i === 0) setBank(p.chips); }
+  function pokerNew(T) {
+    clearTimeout(T.timer);
+    T.P[0].chips = bank;
+    for (let i = 1; i < 4; i++) if (T.P[i].chips < 20) T.P[i] = { name: BOTS[botN++ % BOTS.length], chips: 1000 };
+    T.P.forEach(p => Object.assign(p, { hole: null, folded: false, allin: false, bet: 0, contrib: 0, say: '', show: false, acted: false }));
+    T.dk = deck(); T.board = []; T.pot = 0; T.handOn = true; T.dealer = (T.dealer + 1) % 4;
+    T.cap = Math.min(...T.P.map(p => p.chips)); // nobody can put in more than the smallest stack, so there are never side pots
+    T.P.forEach(p => { p.hole = [T.dk.pop(), T.dk.pop()]; });
+    const sb = (T.dealer + 1) % 4, bb = (T.dealer + 2) % 4;
+    pokerPut(T, sb, 10); T.P[sb].say = 'small blind'; pokerPut(T, bb, 20); T.P[bb].say = 'big blind';
+    T.curBet = T.P[bb].bet; T.raises = 0; T.turn = (bb + 1) % 4; T.msg = '';
+    pokerNext(T);
+  }
+  function pokerAct(T, i, kind, amt) {
+    const p = T.P[i]; if (!T.handOn || T.turn !== i) return;
+    if (kind === 'fold') { p.folded = true; p.say = 'folds'; }
+    else if (kind === 'call') { const toCall = T.curBet - p.bet; pokerPut(T, i, toCall); p.say = toCall ? (p.allin ? 'calls, all in' : `calls ${toCall}`) : 'checks'; }
+    else { const to = Math.min(T.curBet + amt, maxRaiseTo(T, p)); if (to <= T.curBet) return pokerAct(T, i, 'call'); pokerPut(T, i, to - p.bet); T.curBet = p.bet; T.raises++; p.say = p.allin ? `all in, ${p.bet}` : `raises to ${p.bet}`; T.P.forEach((q, k) => { if (k !== i) q.acted = false; }); }
+    p.acted = true;
+    const live = T.P.filter(q => !q.folded);
+    if (live.length === 1) return pokerFinish(T);
+    if (!T.P.some(q => !q.folded && !q.allin && (!q.acted || q.bet < T.curBet))) return pokerStreet(T);
+    do { T.turn = (T.turn + 1) % 4; } while (T.P[T.turn].folded || T.P[T.turn].allin || (T.P[T.turn].acted && T.P[T.turn].bet >= T.curBet));
+    pokerNext(T);
+  }
+  function pokerStreet(T) {
+    T.P.forEach(p => { p.bet = 0; p.acted = false; });
+    T.curBet = 0; T.raises = 0;
+    if (T.board.length === 5) return pokerFinish(T);
+    T.board.push(...(T.board.length ? [T.dk.pop()] : [T.dk.pop(), T.dk.pop(), T.dk.pop()]));
+    if (T.P.filter(p => !p.folded && !p.allin).length <= 1) { drawPoker(T); if (seated === T) hud(); T.timer = setTimeout(() => pokerStreet(T), 800); return; }
+    T.turn = T.dealer; do { T.turn = (T.turn + 1) % 4; } while (T.P[T.turn].folded || T.P[T.turn].allin);
+    pokerNext(T);
+  }
+  function pokerNext(T) {
+    drawPoker(T);
+    if (T.turn === 0) { T.msg = 'Your turn.'; T.waiting = false; if (seated === T) hud(); return; }
+    T.msg = `${T.P[T.turn].name} is thinking…`; T.waiting = true; if (seated === T) hud();
+    T.timer = setTimeout(() => { T.waiting = false; pokerBot(T, T.turn); }, 600 + Math.random() * 500);
+  }
+  function equity(T, hole, n) {
+    const known = new Set([...hole, ...T.board].map(c => c.r * 4 + c.s));
+    const rest = []; for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) if (!known.has(r * 4 + s)) rest.push({ r, s });
+    let win = 0; const SIMS = 110;
+    for (let k = 0; k < SIMS; k++) {
+      for (let i = rest.length - 1; i > rest.length - 1 - (2 * n + 5); i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+      let o = rest.length - 1; const bd = T.board.slice(); while (bd.length < 5) bd.push(rest[o--]);
+      const mine = best7([...hole, ...bd]); let ok = 1;
+      for (let q = 0; q < n; q++) { const v = best7([rest[o--], rest[o--], ...bd]); if (v > mine) { ok = 0; break; } if (v === mine) ok = 0.5; }
+      win += ok;
+    }
+    return win / SIMS;
+  }
+  function pokerBot(T, i) {
+    if (!T.handOn || T.turn !== i) return;
+    const p = T.P[i], toCall = T.curBet - p.bet, opp = T.P.filter(q => !q.folded).length - 1;
+    const eq = equity(T, p.hole, Math.max(1, opp)), odds = toCall / (T.pot + toCall || 1), r = Math.random();
+    if (toCall > 0 && eq < odds - 0.04 && r > 0.06) return pokerAct(T, i, 'fold');
+    if (T.raises < 3 && (eq > 0.68 || (eq > 0.5 && r < 0.35) || r < 0.04)) return pokerAct(T, i, 'raise', eq > 0.8 ? 100 : (eq > 0.6 ? 50 : 20));
+    pokerAct(T, i, 'call');
+  }
+  function pokerFinish(T) {
+    clearTimeout(T.timer); T.handOn = false; T.turn = -1;
+    const left = T.P.filter(p => !p.folded);
+    if (left.length === 1) { left[0].chips += T.pot; T.msg = `${left[0].me ? 'You win' : left[0].name + ' wins'} ${T.pot} chips.`; }
+    else {
+      while (T.board.length < 5) T.board.push(T.dk.pop());
+      const sc = left.map(p => ({ p, v: best7([...p.hole, ...T.board]) }));
+      const top = Math.max(...sc.map(s => s.v)), wins = sc.filter(s => s.v === top), share = Math.floor(T.pot / wins.length);
+      wins.forEach((w, k) => { w.p.chips += share + (k === 0 ? T.pot - share * wins.length : 0); });
+      left.forEach(p => { p.show = true; p.say = HAND_NAMES[catOf(best7([...p.hole, ...T.board]))].toLowerCase(); });
+      const hn = HAND_NAMES[catOf(top)].toLowerCase();
+      T.msg = wins.length > 1 ? `Split pot: ${wins.map(w => w.p.name).join(' and ')} with ${hn}.` : `${wins[0].p.me ? 'You win' : wins[0].p.name + ' wins'} ${T.pot} chips with ${hn}.`;
+    }
+    T.pot = 0; T.P.forEach(p => p.bet = 0); setBank(T.P[0].chips); drawPoker(T); if (seated === T) hud();
+  }
+  function pokerButtons(T) {
+    const you = T.P[0];
+    if (!T.handOn) return bank < 20 ? [{ label: 'Take 1000 free chips', fn: () => { setBank(bank + 1000); T.P[0].chips = bank; hud(); } }] : [{ label: 'Deal a hand', fn: () => pokerNew(T) }];
+    if (T.turn !== 0 || T.waiting) return [];
+    const toCall = Math.min(T.curBet - you.bet, you.chips), room = maxRaiseTo(T, you) - T.curBet;
+    return [{ label: 'Fold', ghost: true, fn: () => pokerAct(T, 0, 'fold') }, { label: toCall ? `Call ${toCall}` : 'Check', fn: () => pokerAct(T, 0, 'call') },
+      ...[20, 50, 100].map(v => ({ chip: v, label: '+' + v, off: T.raises >= 4 || room < v, fn: () => pokerAct(T, 0, 'raise', v) })),
+      { label: 'All in', ghost: true, off: T.raises >= 4 || room <= 0, fn: () => pokerAct(T, 0, 'raise', room) }];
+  }
+  function pokerInfo(T) { return T.P.map((p, i) => `${p.name}${i === T.dealer && T.handOn ? ' (D)' : ''}: ${p.chips}${p.say ? ' · ' + p.say : ''}`).join('   ') + (T.pot ? `   Pot: ${T.pot}` : ''); }
+  // ----- blackjack: you against the dealer across the table -----
+  function initBJ(T) { T.shoe = deck(6); T.bet = 0; T.lastBet = 0; T.you = []; T.dl = []; T.phase = 'bet'; T.msg = 'Tap a chip to bet, then Deal. Dealer stands on 17. Blackjack pays 3 to 2.'; drawBJ(T); }
+  const bjDraw = T => { if (T.shoe.length < 80) T.shoe = deck(6); return T.shoe.pop(); };
+  function bjTotal(h) { let t = 0, a = 0; for (const c of h) { if (c.r === 14) { a++; t += 11; } else t += Math.min(10, c.r); } while (t > 21 && a) { t -= 10; a--; } return t; }
+  const isBJ = h => h.length === 2 && bjTotal(h) === 21;
+  function drawBJ(T) {
+    clearGroup(T.dyn); T.dyn.position.y = T.TOP + 0.01;
+    T.dl.forEach((c, k) => { const m = cardMesh(c, !(T.phase === 'play' && k === 1)); m.position.set((k - (T.dl.length - 1) / 2) * 0.58, 0.002 + k * 0.001, -0.85); T.dyn.add(m); });
+    T.you.forEach((c, k) => { const m = cardMesh(c); m.position.set((k - (T.you.length - 1) / 2) * 0.42, 0.002 + k * 0.002, 0.75 - k * 0.05); T.dyn.add(m); });
+    if (T.bet > 0) { const b = chipSprite(CHIP_OF[T.bet >= 100 ? 100 : T.bet >= 50 ? 50 : 20], 0.3); b.position.set(0, 0, 0.05); T.dyn.add(b); }
+    const shoe = cardMesh(null, false); shoe.position.set(1.6, 0.02, -0.9); shoe.rotation.y = 0.3; T.dyn.add(shoe);
+  }
+  function bjSettle(T) {
+    T.phase = 'done';
+    const p = bjTotal(T.you), d = bjTotal(T.dl); let pay = 0;
+    if (isBJ(T.you) && !isBJ(T.dl)) { pay = T.bet + Math.floor(T.bet * 1.5); T.msg = `Blackjack! You win ${Math.floor(T.bet * 1.5)}.`; }
+    else if (isBJ(T.dl) && !isBJ(T.you)) T.msg = 'Dealer has blackjack.';
+    else if (p > 21) T.msg = 'Bust. The dealer takes your bet.';
+    else if (d > 21) { pay = T.bet * 2; T.msg = `Dealer busts with ${d}. You win ${T.bet}.`; }
+    else if (p > d) { pay = T.bet * 2; T.msg = `${p} beats ${d}. You win ${T.bet}.`; }
+    else if (p === d) { pay = T.bet; T.msg = `Push at ${p}. You get your bet back.`; }
+    else T.msg = `Dealer wins, ${d} to ${p}.`;
+    setBank(bank + pay); T.bet = 0; drawBJ(T); hud();
+  }
+  function bjStand(T) { while (bjTotal(T.dl) < 17) T.dl.push(bjDraw(T)); bjSettle(T); }
+  function bjButtons(T) {
+    if (T.phase === 'bet') {
+      const b = [20, 50, 100].map(v => ({ chip: v, label: String(v), off: bank < v, fn: () => { T.bet += v; setBank(bank - v); T.msg = `Your bet: ${T.bet}`; drawBJ(T); hud(); } }));
+      b.push({ label: 'Clear', ghost: true, off: !T.bet, fn: () => { setBank(bank + T.bet); T.bet = 0; T.msg = 'Tap a chip to bet.'; drawBJ(T); hud(); } });
+      b.push({ label: 'Deal', off: !T.bet, fn: () => { T.lastBet = T.bet; T.you = [bjDraw(T), bjDraw(T)]; T.dl = [bjDraw(T), bjDraw(T)]; T.phase = 'play'; T.msg = `You have ${bjTotal(T.you)}. Dealer shows ${bjTotal([T.dl[0]])}.`; if (isBJ(T.you) || isBJ(T.dl)) return bjSettle(T); drawBJ(T); hud(); } });
+      if (!T.bet && bank < 20) b.push({ label: 'Take 1000 free chips', fn: () => { setBank(bank + 1000); hud(); } });
+      return b;
+    }
+    if (T.phase === 'play') return [
+      { label: 'Hit', fn: () => { T.you.push(bjDraw(T)); const v = bjTotal(T.you); if (v > 21) return bjSettle(T); if (v === 21) return bjStand(T); T.msg = `You have ${v}. Dealer shows ${bjTotal([T.dl[0]])}.`; drawBJ(T); hud(); } },
+      { label: 'Stand', fn: () => bjStand(T) },
+      { label: 'Double', ghost: true, off: T.you.length !== 2 || bank < T.bet, fn: () => { setBank(bank - T.bet); T.bet *= 2; T.you.push(bjDraw(T)); if (bjTotal(T.you) > 21) return bjSettle(T); bjStand(T); } }];
+    return [{ label: 'Next hand', fn: () => { T.you = []; T.dl = []; T.phase = 'bet'; if (bank >= T.lastBet && T.lastBet) { T.bet = T.lastBet; setBank(bank - T.bet); T.msg = `Same bet again: ${T.bet}. Tap Deal, or change it.`; } else { T.bet = 0; T.msg = 'Tap a chip to bet.'; } drawBJ(T); hud(); } }];
+  }
+  // ----- the bar at the bottom while you sit -----
+  const bar = document.createElement('div'); bar.id = 'seatbar';
+  bar.innerHTML = '<div id="sb-info"></div><div id="sb-msg"></div><div id="sb-btns"></div>';
+  const standBtn = document.createElement('button'); standBtn.id = 'standup'; standBtn.textContent = 'Stand up';
+  document.body.append(bar, standBtn);
+  const style = document.createElement('style'); document.head.appendChild(style);
+  function hudStyle() {
+    fixClones();
+    const cu = chipsTex.userData.url || '';
+    style.textContent = `#seatbar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:none;flex-direction:column;align-items:center;gap:4px;padding:6px 8px 10px;background:linear-gradient(transparent,rgba(0,0,0,.7) 30%);color:#fff;font:14px/1.3 system-ui,sans-serif;pointer-events:none}
+#seatbar>*{pointer-events:auto}
+body.seated #seatbar{display:flex}
+#sb-info{font-size:12px;opacity:.85;text-align:center}
+#sb-msg{font-weight:700;text-align:center;min-height:18px;text-shadow:0 1px 3px #000}
+#sb-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+#sb-btns button,#standup{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 14px;background:#f0c040;color:#2a1a00;cursor:pointer}
+#sb-btns button.ghost{background:rgba(255,255,255,.2);color:#fff}
+#sb-btns button:disabled{opacity:.35}
+#sb-btns button.chip{width:62px;height:54px;padding:0;background:url(${cu}) no-repeat transparent;background-size:300% 100%;position:relative;color:#fff;text-shadow:0 1px 3px #000;font-size:13px}
+#standup{position:fixed;top:12px;left:12px;z-index:5;display:none;background:rgba(0,0,0,.55);color:#fff}
+body.seated #standup{display:block}
+body.seated #stick,body.seated #jump,body.seated #use,body.seated #usehint,body.seated #cross,body.seated #hud{display:none!important}`;
+  }
+  hudStyle();
+  let hudHook = null;
+  function hud() {
+    if (!seated) { if (hudHook) hudHook(null); return; }
+    const T = seated;
+    const info = (T.kind === 'poker' ? pokerInfo(T) + '   ' : '') + `Your chips: ${T.kind === 'chess' ? '—' : bank}`;
+    document.getElementById('sb-info').textContent = info;
+    document.getElementById('sb-msg').textContent = T.msg;
+    const box = document.getElementById('sb-btns'); box.innerHTML = '';
+    const bs = T.kind === 'chess' ? chessButtons(T) : T.kind === 'poker' ? pokerButtons(T) : bjButtons(T);
+    if (hudHook) hudHook({ info, msg: T.msg, buttons: bs });
+    for (const b of bs) {
+      const e = document.createElement('button'); e.textContent = b.label;
+      if (b.ghost) e.className = 'ghost';
+      if (b.chip) { e.className = 'chip'; e.style.backgroundPosition = { 20: '0%', 50: '50%', 100: '100%' }[b.chip] + ' 50%'; }
+      e.disabled = !!b.off; e.onclick = ev => { ev.stopPropagation(); b.fn(); };
+      box.appendChild(e);
+    }
+  }
+  // ----- sitting down and standing up -----
+  function near(px, pz) {
+    for (const T of list) {
+      const dx = px - T.x, dz = pz - T.z, c = Math.cos(T.rot), s = Math.sin(T.rot);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if ((lx / (T.SX + 1.6)) ** 2 + (lz / (T.SZ + 1.6)) ** 2 < 1) return T;
+    }
+    return null;
+  }
+  const NAMES = { chess: 'chess', poker: 'poker', blackjack: 'blackjack' };
+  let onStand = null;
+  function sit(T, stood) {
+    seated = T; onStand = stood;
+    if (T.kind === 'poker') T.P[0].chips = bank;
+    document.body.classList.add('seated');
+    hud();
+  }
+  function stand() {
+    if (!seated) return;
+    const T = seated; seated = null;
+    if (T.kind === 'blackjack' && T.phase === 'bet' && T.bet) { setBank(bank + T.bet); T.bet = 0; drawBJ(T); }
+    document.body.classList.remove('seated');
+    if (hudHook) hudHook(null);
+    const f = onStand; onStand = null; if (f) f(T);
+  }
+  standBtn.onclick = e => { e.stopPropagation(); stand(); };
+  const camTarget = new THREE.Vector3();
+  function seatCam(camera) { // above your side of the table, looking down at the felt, far enough back to fit the whole table
+    const T = seated; if (!T) return;
+    const half = T.kind === 'chess' ? 1.75 : 2.9;
+    const vf = THREE.MathUtils.degToRad(camera.fov) / 2, hf = Math.atan(Math.tan(vf) * camera.aspect);
+    const d = Math.max(3.0, half / Math.tan(hf), (T.kind === 'chess' ? 1.6 : 1.8) / Math.tan(vf) * 1.15);
+    const dir = new THREE.Vector3(0, 0.82, 0.57).normalize();
+    tmpV.set(0, T.TOP, T.kind === 'chess' ? 0.05 : 0.15);
+    camTarget.copy(tmpV).applyMatrix4(T.g.matrixWorld);
+    tmpV.addScaledVector(dir, d).applyMatrix4(T.g.matrixWorld);
+    camera.position.copy(tmpV); camera.lookAt(camTarget);
+  }
+  function tap(clientX, clientY, camera, canvas) {
+    const T = seated; if (!T || T.kind !== 'chess') return false;
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObject(T.board, false)[0];
+    if (hit) tapPoint(hit.point);
+    return true;
+  }
+  // which chess square a point on the board is over, or -1
+  function squareAt(pt) {
+    const T = seated; if (!T || T.kind !== 'chess') return -1;
+    const p = T.g.worldToLocal(pt.clone());
+    const c = Math.floor(p.x / SQ + 4), rr = Math.floor(p.z / SQ + 4);
+    return (c >= 0 && c < 8 && rr >= 0 && rr < 8) ? rr * 8 + c : -1;
+  }
+  function tapPoint(pt) { const i = squareAt(pt); if (i >= 0) chessTap(seated, i); return i; }
+  return { add, near, sit, stand, seatCam, tap, hud, squareAt, tapPoint, board: () => seated && seated.kind === 'chess' ? seated.board : null, setHudHook(f) { hudHook = f; }, get seated() { return seated; }, get bank() { return bank; }, list, NAMES, cardMesh, cardGeo, cardMat, chipSprite, pieceSprite, cardsTex, test: { pokerNew, pokerAct, chessTap, bjButtons, pokerButtons, bjTotal } };
+})();
+
+// ---------- the third world: a casino floating in space. Deep red and purple sky with a glowing nebula and a sun,
+// a glossy pink and white checker floor, giant dice and playing cards, card towers, a slowly spinning wheel overhead
+// and a curving navy walkway with checkered edges. All the card and dice designs are drawn here, not copied. ----------
+const map3Root = new THREE.Group();
+map3Root.visible = false;
+scene.add(map3Root);
+const solids3 = [], platforms3 = [], R3 = 72, spin3 = [];
+// the casino sky is the teapot map's orbiting sky, recolored red with blue clouds
+const skyTex3 = makeSky([175, 6, 14], 0, [40, 100, 255]);
+const env3 = (() => { const t = skyTex3.clone(); t.mapping = THREE.EquirectangularReflectionMapping; t.needsUpdate = true; const pm = new THREE.PMREMGenerator(renderer); const e = pm.fromEquirectangular(t).texture; pm.dispose(); return e; })();
+map3Root.add(new THREE.HemisphereLight(0xff7ab0, 0x3a0a40, 1.1));
+{ // glossy floor: the user's table top, warped (a pink checker until it loads)
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fbe8f0'; ctx.fillRect(0, 0, 64, 64);
+  ctx.fillStyle = '#e0508c'; ctx.fillRect(0, 0, 32, 32); ctx.fillRect(32, 32, 32, 32);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.repeat.set(200 / 7, 200 / 7);
+  const f = new THREE.Mesh(new THREE.CircleGeometry(100, 128), new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env3, envMapIntensity: 0.9 }));
+  f.rotation.x = -Math.PI / 2; f.receiveShadow = true;
+  map3Root.add(f);
+  var floor3 = f;
+  // the user's octagon card-table top, swirled and stretched across the whole floor (the checker shows until it loads)
+  loadTex('casino/floor.webp').then(({ t: ft }) => { ft.anisotropy = renderer.capabilities.getMaxAnisotropy(); f.material.map = ft; f.material.needsUpdate = true; }).catch(() => {});
+}
+// ----- decorative cards: the user's own card faces and red ornate back, from the casino card atlas -----
+const cardEdge = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.5 });
+const cardBoxGeos = new Map();
+function cardBox(c, frontUp) {
+  const col = c.r === 14 ? 0 : c.r - 1, key = (col * 4 + c.s) * 2 + (frontUp ? 1 : 0);
+  if (cardBoxGeos.has(key)) return cardBoxGeos.get(key);
+  const g = new THREE.BoxGeometry(1, 1.43, 0.02), uv = g.attributes.uv;
+  const cell = (cc, rr, i) => { const u0 = cc / 14, u1 = (cc + 1) / 14, v0 = 1 - (rr + 1) / 4, v1 = 1 - rr / 4; uv.setXY(i, uv.getX(i) ? u1 : u0, uv.getY(i) ? v1 : v0); };
+  for (let i = 16; i < 20; i++) frontUp ? cell(col, c.s, i) : cell(13, 0, i); // +z face
+  for (let i = 20; i < 24; i++) frontUp ? cell(13, 0, i) : cell(col, c.s, i); // -z face
+  uv.needsUpdate = true; cardBoxGeos.set(key, g);
+  return g;
+}
+function card(w, frontUp = true) {
+  const c = { r: 2 + Math.floor(Math.random() * 13), s: Math.floor(Math.random() * 4) };
+  const m = new THREE.Mesh(cardBox(c, frontUp), [cardEdge, cardEdge, cardEdge, cardEdge, Tables.cardMat, Tables.cardMat]);
+  m.scale.set(w, w, w); m.castShadow = m.receiveShadow = true;
+  return m;
+}
+// ----- dice: white with black pips and a red one, and red ones like yours with white pips -----
+function dieFace(n, body, pip, onePip) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = body; ctx.fillRect(0, 0, 128, 128);
+  const g = ctx.createRadialGradient(64, 64, 40, 64, 64, 96); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.28)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  const P = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] }[n];
+  ctx.fillStyle = n === 1 ? onePip : pip;
+  for (const [i, j] of P) { ctx.beginPath(); ctx.arc(30 + i * 34, 30 + j * 34, n === 1 ? 20 : 12, 0, Math.PI * 2); ctx.fill(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+const DIE_ORDER = [3, 4, 2, 5, 1, 6]; // +x -x +y -y +z -z, opposite faces add to 7
+const dieMats = [['#f6f4ee', '#18181c', '#d4142c'], ['#b0101e', '#ffffff', '#ffffff']].map(([b, p, o]) =>
+  DIE_ORDER.map(n => new THREE.MeshPhysicalMaterial({ map: dieFace(n, b, p, o), roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env3, envMapIntensity: 1 })));
+const dieGeo = new THREE.BoxGeometry(1, 1, 1);
+function die3(size, red) {
+  const m = new THREE.Mesh(dieGeo, dieMats[red ? 1 : 0]);
+  m.scale.setScalar(size); m.castShadow = m.receiveShadow = true;
+  return m;
+}
+// big dice resting on the floor: stand on them
+for (const [x, z, s, red] of [[-12, 8, 6, 0], [14, -10, 7, 1], [-50, -20, 8, 0], [52, 10, 6, 1], [8, 18, 4.5, 0], [-20, -48, 5, 1], [45, -45, 7, 0]]) {
+  const m = die3(s, red);
+  m.position.set(x, s / 2 - 0.15, z);
+  m.rotation.set(rnd(-0.06, 0.06), rnd(0, 6.3), rnd(-0.06, 0.06));
+  map3Root.add(m); m.updateMatrixWorld(true);
+  _box.setFromObject(m);
+  solids3.push({ x, z, r: s * 0.62, y0: 0, y1: _box.max.y, mesh: m });
+  platforms3.push(m);
+}
+// a few big cards floating low like steps, from the small die toward the white one
+for (const [x, y, z] of [[4.5, 5.4, 15.5], [0.5, 6.6, 13.5], [-3.5, 7.4, 11.5], [-7.5, 6.6, 9.5]]) {
+  const m = card(3);
+  m.position.set(x, y, z); m.rotation.set(-Math.PI / 2, 0, rnd(-0.6, 0.6));
+  map3Root.add(m); m.updateMatrixWorld(true);
+  platforms3.push(m);
+}
+// dice and cards drifting and tumbling high up
+for (let i = 0; i < 26; i++) {
+  const a = Math.random() * Math.PI * 2, d = rnd(26, 68);
+  let m;
+  if (i < 10) { m = card(rnd(2.5, 5), Math.random() < 0.6); m.rotation.set(rnd(0, 6.3), rnd(0, 6.3), rnd(0, 6.3)); }
+  else if (i < 15) { m = Tables.chipSprite(i % 3, rnd(2.5, 4)); m.material = m.material.clone(); }
+  else if (i < 21) { m = Tables.pieceSprite('KQBNRPkqbnrp'[Math.floor(Math.random() * 12)], rnd(3, 5)); m.material = m.material.clone(); }
+  else { m = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: 0.4 })); const sz = rnd(2.5, 4); m.scale.set(sz, sz, 1); loadTex(`dice/die${1 + (i % 2)}.png`).then(({ t, aspect }) => { m.material.map = t; m.material.needsUpdate = true; m.scale.set(sz * aspect, sz, 1); }).catch(() => {}); }
+  m.position.set(Math.cos(a) * d, rnd(15, 42), Math.sin(a) * d);
+  map3Root.add(m);
+  spin3.push({ m, ax: rnd(-0.35, 0.35), ay: rnd(-0.35, 0.35), az: rnd(-0.35, 0.35), y0: m.position.y, ph: rnd(0, 6.3) });
+}
+// ----- the curving walkway: navy track with checkered edges that climbs around the floor -----
+const TRACK = { R: 34, a0: Math.PI / 2, span: Math.PI * 1.75, top: 3 * 4.26, w: 5 };
+const trackAt = (u) => { const a = TRACK.a0 + u * TRACK.span; return { a, x: Math.cos(a) * TRACK.R, z: Math.sin(a) * TRACK.R, y: 0.03 + u * TRACK.top }; };
+{
+  const cvT = document.createElement('canvas'); cvT.width = 256; cvT.height = 64;
+  const c = cvT.getContext('2d');
+  c.fillStyle = '#16205a'; c.fillRect(0, 0, 256, 64);
+  c.strokeStyle = 'rgba(120,140,230,.25)'; c.lineWidth = 2; // a faint diamond pattern
+  for (let i = -4; i < 12; i++) { c.beginPath(); c.moveTo(40 + i * 32, 0); c.lineTo(40 + i * 32 + 64, 64); c.stroke(); c.beginPath(); c.moveTo(40 + i * 32, 64); c.lineTo(40 + i * 32 + 64, 0); c.stroke(); }
+  for (const side of [0, 1]) {
+    const x0 = side ? 256 - 26 : 0;
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 8; j++) { c.fillStyle = (i + j) % 2 ? '#111' : '#fff'; c.fillRect(x0 + i * 13, j * 8, 13, 8); }
+    c.fillStyle = '#f0c040'; c.fillRect(side ? 256 - 34 : 26, 0, 8, 64);
+  }
+  const topTex = new THREE.CanvasTexture(cvT); topTex.colorSpace = THREE.SRGBColorSpace; topTex.wrapT = THREE.RepeatWrapping; topTex.anisotropy = 8;
+  const cvS = document.createElement('canvas'); cvS.width = 64; cvS.height = 16;
+  const s = cvS.getContext('2d');
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { s.fillStyle = (i + j) % 2 ? '#111' : '#fff'; s.fillRect(i * 8, j * 8, 8, 8); }
+  const sideTex = new THREE.CanvasTexture(cvS); sideTex.colorSpace = THREE.SRGBColorSpace; sideTex.wrapS = THREE.RepeatWrapping; sideTex.magFilter = THREE.NearestFilter;
+  const N = 180, len = Math.hypot(TRACK.span * TRACK.R, TRACK.top);
+  const top = [], topUv = [], side = [], sideUv = [], bot = [];
+  const idxQuad = (arr, n) => { const ix = []; for (let i = 0; i < n; i++) { const b = i * 2; ix.push(b, b + 2, b + 1, b + 1, b + 2, b + 3); } return ix; };
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, p = trackAt(u), ox = Math.cos(p.a), oz = Math.sin(p.a), hw = TRACK.w / 2;
+    const yb = Math.max(0.01, p.y - 0.5), v = u * len / 5;
+    top.push(p.x - ox * hw, p.y, p.z - oz * hw, p.x + ox * hw, p.y, p.z + oz * hw); topUv.push(0, v, 1, v);
+    side.push(p.x + ox * hw, p.y, p.z + oz * hw, p.x + ox * hw, yb, p.z + oz * hw); sideUv.push(u * len / 2, 1, u * len / 2, 0);
+    side.push(p.x - ox * hw, p.y, p.z - oz * hw, p.x - ox * hw, yb, p.z - oz * hw); sideUv.push(u * len / 2, 1, u * len / 2, 0);
+    bot.push(p.x - ox * hw, yb, p.z - oz * hw, p.x + ox * hw, yb, p.z + oz * hw);
+  }
+  const mk = (pos, uv, index, wantUp) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(index); g.computeVertexNormals();
+    if (wantUp !== null && (g.attributes.normal.getY(0) > 0) !== wantUp) { for (let i = 0; i < index.length; i += 3) { const t = index[i + 1]; index[i + 1] = index[i + 2]; index[i + 2] = t; } g.setIndex(index); g.computeVertexNormals(); }
+    return g;
+  };
+  const topMesh = new THREE.Mesh(mk(top, topUv, idxQuad(top, N), true), new THREE.MeshPhysicalMaterial({ map: topTex, roughness: 0.3, clearcoat: 0.7, envMap: env3, envMapIntensity: 0.5 }));
+  // the two side walls: every other pair of points belongs to one side
+  const sIdx = []; for (let i = 0; i < N; i++) for (const o of [0, 2]) { const b = i * 4 + o, n = b + 4; sIdx.push(b, n, b + 1, b + 1, n, n + 1); }
+  const sideMesh = new THREE.Mesh(mk(side, sideUv, sIdx, null), new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.4, side: THREE.DoubleSide }));
+  const botMesh = new THREE.Mesh(mk(bot, null, idxQuad(bot, N), false), new THREE.MeshStandardMaterial({ color: 0x0c1238, roughness: 0.6 }));
+  topMesh.receiveShadow = true; sideMesh.castShadow = botMesh.castShadow = true;
+  map3Root.add(topMesh, sideMesh, botMesh);
+  platforms3.push(topMesh);
+  // giant cards lying on the walkway
+  for (let k = 1; k <= 7; k++) {
+    const u = k / 8.3, p = trackAt(u), m = card(rnd(2.2, 3), Math.random() < 0.5);
+    const tang = new THREE.Vector3(-Math.sin(p.a) * TRACK.span * TRACK.R, TRACK.top, Math.cos(p.a) * TRACK.span * TRACK.R).normalize();
+    const out = new THREE.Vector3(Math.cos(p.a), 0, Math.sin(p.a)), up = new THREE.Vector3().crossVectors(out, tang).normalize();
+    if (up.y < 0) { out.negate(); up.negate(); } // keep the basis right-handed
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(out, tang, up)); // card face points up off the track
+    m.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rnd(-0.5, 0.5)));
+    m.position.set(p.x + out.x * rnd(-0.8, 0.8), p.y + 0.05, p.z + out.z * rnd(-0.8, 0.8));
+    map3Root.add(m); m.updateMatrixWorld(true);
+    platforms3.push(m);
+  }
+}
+// ----- card towers: boxes of four standing cards with a card laid flat on top, stacked and turned -----
+function cardTower(x, z, levels, rot) {
+  const w = 3, h = w * 1.4, lv = h + 0.06;
+  for (let l = 0; l < levels; l++) {
+    const r = rot + l * Math.PI / 4, y = l * lv;
+    for (let k = 0; k < 4; k++) {
+      const a = r + k * Math.PI / 2, m = card(w, k % 2 === 0);
+      m.position.set(x + Math.cos(a) * w / 2, y + h / 2, z + Math.sin(a) * w / 2);
+      m.rotation.set(0, -a + Math.PI / 2, 0);
+      map3Root.add(m);
+    }
+    const lid = card(w, l === levels - 1);
+    lid.position.set(x, y + h + 0.03, z); lid.rotation.set(-Math.PI / 2, 0, r);
+    map3Root.add(lid); lid.updateMatrixWorld(true);
+    platforms3.push(lid);
+  }
+  solids3.push({ x, z, r: 2.25, y0: 0, y1: levels * lv });
+  return levels * lv;
+}
+const TOWER = (() => { // the tall one stands at the top end of the walkway
+  const p = trackAt(1), tx = -Math.sin(p.a), tz = Math.cos(p.a);
+  return { x: p.x + tx * 1.4, z: p.z + tz * 1.4, rot: p.a };
+})();
+TOWER.top = cardTower(TOWER.x, TOWER.z, 3, TOWER.rot);
+{ // a wide landing deck around the tower top, so a swing up the walkway doesn't throw you off the end
+  const deckMat = new THREE.MeshPhysicalMaterial({ color: 0x16205a, roughness: 0.3, clearcoat: 0.7, envMap: env3, envMapIntensity: 0.5 });
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.25, 7.5), [deckMat, deckMat, deckMat, deckMat, deckMat, deckMat]);
+  deck.position.set(TOWER.x, TOWER.top - 0.13, TOWER.z); deck.rotation.y = -TOWER.rot;
+  deck.castShadow = deck.receiveShadow = true;
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(7.7, 0.08, 7.7), new THREE.MeshPhysicalMaterial({ color: 0xf0c040, metalness: 1, roughness: 0.25, envMap: env3 }));
+  rim.position.y = -0.14; deck.add(rim);
+  map3Root.add(deck); deck.updateMatrixWorld(true);
+  platforms3.push(deck);
+}
+cardTower(-40, 30, 4, 0.4);
+// ----- the big wheel turning slowly overhead -----
+const wheel = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1024;
+  const c = cv.getContext('2d'), C = 512, N = 37;
+  c.fillStyle = '#3a1a0a'; c.beginPath(); c.arc(C, C, 512, 0, Math.PI * 2); c.fill();
+  for (let i = 0; i < N; i++) {
+    const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2;
+    c.fillStyle = i === 0 ? '#118a3a' : (i % 2 ? '#c4101e' : '#111');
+    c.beginPath(); c.moveTo(C, C); c.arc(C, C, 480, a0, a1); c.closePath(); c.fill();
+    c.save(); c.translate(C, C); c.rotate((a0 + a1) / 2); c.translate(410, 0); c.rotate(Math.PI / 2);
+    c.fillStyle = '#fff'; c.font = 'bold 42px Georgia, serif'; c.textAlign = 'center'; c.fillText(String(i), 0, 14); c.restore();
+  }
+  c.fillStyle = '#5a2c12'; c.beginPath(); c.arc(C, C, 330, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#f0c040'; c.lineWidth = 14;
+  for (const r of [480, 330, 120]) { c.beginPath(); c.arc(C, C, r, 0, Math.PI * 2); c.stroke(); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; c.beginPath(); c.moveTo(C + Math.cos(a) * 120, C + Math.sin(a) * 120); c.lineTo(C + Math.cos(a) * 330, C + Math.sin(a) * 330); c.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const g = new THREE.Group();
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(20, 96), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.35, side: THREE.DoubleSide }));
+  disc.rotation.x = Math.PI / 2; // face down at you
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(20, 0.7, 12, 96), new THREE.MeshPhysicalMaterial({ color: 0xf0c040, metalness: 1, roughness: 0.2, envMap: env3 }));
+  rim.rotation.x = Math.PI / 2;
+  g.add(disc, rim);
+  g.position.set(0, 32, 0); g.rotation.z = 0.12;
+  map3Root.add(g);
+  return g;
+})();
+// ----- night sparkle: twinkling points all through the air -----
+const sparkle = (() => {
+  const n = 700, pos = new Float32Array(n * 3), ph = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, d = 6 + Math.random() * 80; pos.set([Math.cos(a) * d, 1 + Math.random() * 55, Math.sin(a) * d], i * 3); ph[i] = Math.random() * 6.3; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('phase', new THREE.BufferAttribute(ph, 1));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float phase; uniform float time; varying float vTw;
+      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vTw = 0.35 + 0.65 * max(0.0, sin(time * 2.3 + phase * 3.0));
+        gl_PointSize = 7.0 * vTw * (60.0 / max(1.0, -mv.z)) + 1.0; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vTw; void main() { vec2 q = gl_PointCoord - 0.5; float d = length(q);
+      float a = max(0.0, 1.0 - d * 2.0); a = a * a + max(0.0, 1.0 - abs(q.x) * 14.0) * max(0.0, 1.0 - abs(q.y) * 2.0) * 0.5 + max(0.0, 1.0 - abs(q.y) * 14.0) * max(0.0, 1.0 - abs(q.x) * 2.0) * 0.5;
+      gl_FragColor = vec4(1.0, 0.85, 0.95, a * vTw); }`
+  });
+  const p = new THREE.Points(g, m); p.frustumCulled = false;
+  map3Root.add(p);
+  return m;
+})();
+// the way home: a casino table on top of the tall card tower at the top of the walkway.
+// Set your two dice down on it and the skull melt takes you back to the teapot map.
+const HOME = { x: TOWER.x, z: TOWER.z, y: TOWER.top, rot: TOWER.rot };
+// an oval casino table with green felt; deco draws on the felt
+function feltTable(x, y, z, rot, size, deco) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#0f6a34'; c.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 2500; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '80,160,90'},0.12)`; c.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); } // felt grain
+  c.strokeStyle = '#f0c040'; c.lineWidth = 8;
+  c.beginPath(); c.ellipse(256, 256, 200, 200, 0, 0, Math.PI * 2); c.stroke();
+  c.lineWidth = 4; c.beginPath(); c.ellipse(256, 256, 170, 170, 0, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = '#f0c040'; c.strokeStyle = '#f0c040'; c.font = 'bold 34px Georgia, serif'; c.textAlign = 'center';
+  deco(c);
+  const felt = new THREE.CanvasTexture(cv); felt.colorSpace = THREE.SRGBColorSpace; felt.anisotropy = 4;
+  const g = new THREE.Group();
+  const SX = 0.95 * size, SZ = 0.62 * size, TOP = 0.95;
+  const top = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({ map: felt, roughness: 0.9 }));
+  top.rotation.x = -Math.PI / 2; top.scale.set(SX, SZ, 1); top.position.y = TOP + 0.001;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.9, 0.12, 48), new THREE.MeshPhysicalMaterial({ color: 0x5a2a12, roughness: 0.25, clearcoat: 1, envMap: env3, envMapIntensity: 0.7 }));
+  body.scale.set(SX, 1, SZ); body.position.y = TOP - 0.06;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.07, 10, 64), new THREE.MeshPhysicalMaterial({ color: 0x3a1608, roughness: 0.3, clearcoat: 1, envMap: env3, envMapIntensity: 0.6 }));
+  rim.rotation.x = Math.PI / 2; rim.scale.set(SX, SZ, 1); rim.position.y = TOP + 0.02;
+  const gold = new THREE.MeshPhysicalMaterial({ color: 0xf0c040, metalness: 1, roughness: 0.2, envMap: env3 });
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * size, 0.12 * size, TOP - 0.12, 16), gold); post.position.y = (TOP - 0.12) / 2;
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * size, 0.48 * size, 0.06, 32), gold); foot.position.y = 0.03;
+  for (const m of [top, body, rim, post, foot]) { m.castShadow = m.receiveShadow = true; g.add(m); }
+  g.position.set(x, y, z); g.rotation.y = rot;
+  map3Root.add(g); g.updateMatrixWorld(true);
+  solids3.push({ x, z, r: 0.75 * size, y0: y, y1: y + TOP });
+  return { g, TOP, SX, SZ };
+}
+const table = (() => {
+  const { g, TOP } = feltTable(HOME.x, HOME.y, HOME.z, -HOME.rot, 1, c => {
+    c.setLineDash([12, 10]); c.lineWidth = 5; // two dashed squares where the dice go
+    c.strokeRect(150, 206, 90, 90); c.strokeRect(272, 206, 90, 90); c.setLineDash([]);
+    c.fillText('PLACE YOUR DICE', 256, 160); c.fillText('★ LUCKY ★', 256, 360);
+  });
+  // your two red dice, hidden until you set them down
+  const dice = [-0.22, 0.22].map(dx => { const d = die3(0.22, true); d.visible = false; g.add(d); return { m: d, dx }; });
+  return { g, TOP, dice, t: -1 };
+})();
+// three game tables near where you arrive: walk up and use one to play
+// big game tables, three of each, all over the casino: sit at one and play right on the felt
+const GAME_SPOTS = [
+  ['chess', -15, 47, 0], ['poker', 0, 44, 0], ['blackjack', 15, 47, 0],
+  ['chess', -56, 2], ['chess', 22, -54], ['poker', 54, -8], ['poker', -38, -54], ['blackjack', 58, -32], ['blackjack', -60, 22]
+];
+for (const [kind, x, z, r] of GAME_SPOTS) {
+  const rot = r === undefined ? Math.atan2(-x, -z) : r; // your seat faces the middle of the casino
+  const tbl = feltTable(x, 0, z, rot, 3.2, c => {
+    if (kind === 'chess') { c.fillText('CHESS', 256, 110); }
+    else if (kind === 'poker') { c.fillText("TEXAS HOLD'EM", 256, 120); }
+    else { c.lineWidth = 4; c.beginPath(); c.arc(256, 120, 230, 0.35 * Math.PI, 0.65 * Math.PI); c.stroke(); c.fillText('BLACKJACK', 256, 300); c.font = 'bold 22px Georgia, serif'; c.fillText('PAYS 3 TO 2 · DEALER STANDS ON 17', 256, 336); }
+  });
+  Tables.add(null, kind, x, z, rot, tbl);
+}
+function resetTable() { table.t = -1; for (const d of table.dice) d.m.visible = false; }
+function placeDice() {
+  if (table.t >= 0) return;
+  stopHand(); // the dice leave your hand
+  table.t = 0;
+  for (const d of table.dice) { d.m.visible = true; d.spin = new THREE.Vector3(rnd(8, 14), rnd(-6, 6), rnd(8, 14)); d.ry = rnd(0, 6.3); }
+}
+function updateTable(dt) {
+  if (table.t < 0) return;
+  table.t += dt;
+  const k = Math.min(1, table.t / 0.9), ease = 1 - (1 - k) * (1 - k);
+  for (const d of table.dice) {
+    // a short roll across the felt that settles flat in its square
+    d.m.position.set(d.dx, table.TOP + 0.11 + Math.abs(Math.sin(k * Math.PI * 2.5)) * 0.25 * (1 - k), -0.55 + 0.55 * ease);
+    if (k < 1) d.m.rotation.set(d.spin.x * (1 - ease) * 0.6, d.ry + d.spin.y * (1 - ease) * 0.6, d.spin.z * (1 - ease) * 0.6);
+    else d.m.rotation.set(0, d.ry, 0);
+  }
+  if (table.t > 1.6) table.t = 99; // they stay on the felt
+}
+function animate3(t, dt) {
+  if (!map3Root.visible) return;
+  updateTable(dt);
+  sparkle.uniforms.time.value = t;
+  if (reduce) return;
+  wheel.rotation.y += dt * 0.12;
+  for (const s of spin3) {
+    if (s.m.isSprite) s.m.material.rotation += s.az * dt; // flat pictures turn in place
+    else { s.m.rotation.x += s.ax * dt; s.m.rotation.y += s.ay * dt; s.m.rotation.z += s.az * dt; }
+    s.m.position.y = s.y0 + Math.sin(t * 0.4 + s.ph) * 1.2;
+  }
+}
+
+// ---------- player character: an original glossy jelly gumdrop, random color each load ----------
+const PALETTE = [
+  ['red', 0xff1a2a], ['orange', 0xff7a10], ['pink', 0xff6fb0], ['yellow', 0xffd21a], ['lime', 0xa6f030],
+  ['green', 0x22c23a], ['teal', 0x18c8c0], ['blue', 0x2a6cff], ['purple', 0x8a3cff], ['magenta', 0xe8189a],
+  ['white', 0xeef2ff], ['silver', 0x9aa3b4], ['black', 0x1a1a22]
+];
+const pick = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+const HEAD_R = 0.34; // the original head size
+const HEAD_Y = 1.13 + 0.07 + HEAD_R; // body top + gap + head radius
+// jelly physics: squash on landing, stretch on jumps, bend into the way it moves and lag back when it stops,
+// with the head trailing a little behind. Works for anyone's jelly from its position each frame.
+const _sh = new THREE.Matrix4(), _sc = new THREE.Matrix4();
+function jiggle(j, x, y, z, yaw, dt, bob) {
+  const u = j.userData, cl = (v, m) => Math.max(-m, Math.min(m, v)), rg = (v, a, b) => Math.max(a, Math.min(b, v));
+  let s = u.js;
+  if (!s) s = u.js = { px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0, sy: 1, svy: 0, ax: 0, az: 0, vax: 0, vaz: 0, hx: 0, hz: 0, vhx: 0, vhz: 0 };
+  dt = Math.max(dt, 1e-3);
+  let vx = (x - s.px) / dt, vy = (y - s.py) / dt, vz = (z - s.pz) / dt;
+  if (Math.hypot(x - s.px, y - s.py, z - s.pz) > 3) { vx = vy = vz = 0; s.vx = s.vy = s.vz = 0; } // a jump in position, not movement
+  vx = cl(vx, 20); vy = cl(vy, 25); vz = cl(vz, 20);
+  const ax = cl((vx - s.vx) / dt, 150), ay = cl((vy - s.vy) / dt, 300), az = cl((vz - s.vz) / dt, 150);
+  const prevVy = s.vy;
+  s.px = x; s.py = y; s.pz = z; s.vx = vx; s.vy = vy; s.vz = vz;
+  const c = Math.cos(yaw), sn = Math.sin(yaw);
+  const lvx = vx * c - vz * sn, lvz = vx * sn + vz * c, lax = ax * c - az * sn, laz = ax * sn + az * c;
+  if (reduce) { s.sy = 1; s.ax = s.az = s.hx = s.hz = 0; }
+  else {
+    // squash and stretch: stretch while flying up or down, squash on landing, then wobble back
+    const tgt = 1 + Math.min(Math.abs(vy) * 0.018, 0.25);
+    if (prevVy < -2 && vy - prevVy > 2) s.svy -= Math.min(12, vy - prevVy) * 0.6; // thump
+    s.svy += ((tgt - s.sy) * 170 - s.svy * 8) * dt;
+    s.sy = rg(s.sy + s.svy * dt, 0.6, 1.45);
+    // bend: lean into the motion, and the top lags when you speed up or stop
+    s.vax += ((cl(lvx * 0.025, 0.3) - s.ax) * 90 - s.vax * 7 - lax * 0.006) * dt;
+    s.vaz += ((cl(lvz * 0.025, 0.3) - s.az) * 90 - s.vaz * 7 - laz * 0.006) * dt;
+    s.ax = cl(s.ax + s.vax * dt, 0.6); s.az = cl(s.az + s.vaz * dt, 0.6);
+    // the floating head trails a bit further
+    const top = 1.13 * s.sy;
+    s.vhx += ((s.ax * top * 1.35 - s.hx) * 55 - s.vhx * 6) * dt;
+    s.vhz += ((s.az * top * 1.35 - s.hz) * 55 - s.vhz * 6) * dt;
+    s.hx += s.vhx * dt; s.hz += s.vhz * dt;
+  }
+  const b = u.body;
+  _sh.makeShear(0, 0, s.ax, s.az, 0, 0);
+  _sc.makeScale(1 / Math.sqrt(s.sy), s.sy, 1 / Math.sqrt(s.sy));
+  b.matrix.multiplyMatrices(_sh, _sc);
+  b.matrixWorldNeedsUpdate = true;
+  const h = u.head, hs = 1 + (s.sy - 1) * 0.6;
+  h.scale.set(1 / Math.sqrt(hs), hs, 1 / Math.sqrt(hs));
+  h.position.set(s.hx, 1.13 * s.sy + (HEAD_Y - 1.13) + (bob || 0), s.hz);
+}
+function buildJelly(hex) {
+  const jellyColor = new THREE.Color(hex), jelly = new THREE.Group();
+  // candy shading like the glossy figures: deep color at the top and rim, glowing almost white near the
+  // lower middle, a thin dark edge, a big soft gloss and a small sharp one at the upper left
+  const hsl = {}; jellyColor.getHSL(hsl);
+  const deep = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.1), hsl.l * 0.55);
+  const dark = hsl.l < 0.15;
+  const hot = jellyColor.clone().lerp(new THREE.Color(0xffffff), dark ? 0.35 : 0.72);
+  const edge = deep.clone().multiplyScalar(0.45);
+  const jellyMat = (y0, y1, hotAt) => new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: { uDeep: { value: deep }, uMid: { value: jellyColor }, uHot: { value: hot }, uEdge: { value: edge }, uY: { value: new THREE.Vector3(y0, y1, hotAt) } },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV; varying float vY;
+      void main() {
+        vY = position.y;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uDeep, uMid, uHot, uEdge, uY;
+      varying vec3 vN; varying vec3 vV; varying float vY;
+      void main() {
+        vec3 n = normalize(vN), v = normalize(vV);
+        float t = clamp((vY - uY.x) / (uY.y - uY.x), 0.0, 1.0);
+        float facing = clamp(dot(n, v), 0.0, 1.0), rim = 1.0 - facing;
+        // vertical gradient: hot glow near uY.z, deep toward the top
+        float gd = (t - uY.z) * 2.6;
+        float glow = exp(-gd * gd) * smoothstep(0.15, 0.85, facing);
+        vec3 col = mix(uMid, uDeep, smoothstep(uY.z, 1.0, t) * 0.85);
+        col = mix(col, uHot, glow * 0.9);
+        col = mix(col, uDeep, smoothstep(0.45, 0.85, rim) * 0.8);
+        col = mix(col, uEdge, smoothstep(0.82, 0.95, rim));
+        // gloss fixed to the upper left of the view, like a studio light
+        vec3 g = normalize(vec3(-0.55, 0.65, 0.55));
+        float big = smoothstep(0.72, 0.9, dot(n, g)) * 0.7;
+        float sharp = pow(max(dot(reflect(-g, n), v), 0.0), 60.0);
+        col = mix(col, vec3(1.0), clamp(big + sharp, 0.0, 1.0));
+        gl_FragColor = vec4(col, 0.93);
+        #include <colorspace_fragment>
+      }`
+  });
+  const prof = [[0, 0], [0.5, 0.02], [0.6, 0.12], [0.63, 0.35], [0.57, 0.68], [0.44, 0.94], [0.26, 1.08], [0, 1.13]].map(([x, y]) => new THREE.Vector2(x, y));
+  const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 64), jellyMat(0, 1.13, 0.22));
+  body.castShadow = true;
+  body.matrixAutoUpdate = false; // squash, stretch and bend are written straight into its matrix
+  const head = new THREE.Group();
+  const headBall = new THREE.Mesh(new THREE.SphereGeometry(HEAD_R, 48, 32), jellyMat(-HEAD_R, HEAD_R, 0.3));
+  headBall.castShadow = true;
+  head.add(headBall);
+  head.position.y = HEAD_Y;
+  jelly.add(body, head);
+  jelly.userData.head = head;
+  jelly.userData.body = body;
+  return jelly;
+}
+const jelly = buildJelly(pick[1]);
+jelly.visible = false;
+scene.add(jelly);
+
+// ---------- pixel hands (original art: x = white, # = black line, outline added around) ----------
+const HAND = {
+  point: [
+    '     xx         ','     xx         ','     xx         ','     xx         ','     xx#xx      ',
+    '     xx#xx#xx   ','     xx#xx#xx   ','     xx#xx#xx#xx',' xx  xx#xx#xx#xx',' xxx xx#xx#xx#xx',
+    ' xxxxxxxxxxxxxxx','  xxxxxxxxxxxxxx','  xxxxxxxxxxxxxx','   xxxxxxxxxxxxx','   xxxxxxxxxxxx ',
+    '    xxxxxxxxxxx ','    xxxxxxxxxx  ','    xxxxxxxxxx  '],
+  open: [
+    '     xx xx      ','     xx xx xx   ','     xx xx xx   ','     xx xx xx xx','     xx xx xx xx',
+    '     xx xx xx xx','     xx xx xx xx','     xx xx xx xx',' xx  xx xx xx xx',' xxx xxxxxxxxxxx',
+    ' xxxxxxxxxxxxxxx','  xxxxxxxxxxxxxx','  xxxxxxxxxxxxxx','   xxxxxxxxxxxxx','   xxxxxxxxxxxx ',
+    '    xxxxxxxxxxx ','    xxxxxxxxxx  ','    xxxxxxxxxx  '],
+  fist: [
+    '                ','                ','                ','                ','                ',
+    '                ','    xxxxxxxxxx  ','   xxxxxxxxxxxx ','   xx#xx#xx#xxx ','   xx#xx#xx#xxx ',
+    ' xxxx#xx#xx#xxx ',' xxxxxxxxxxxxxx ',' x######xxxxxxx ','  xxxxxxxxxxxxx ','  xxxxxxxxxxxxx ',
+    '   xxxxxxxxxxx  ','    xxxxxxxxxx  ','    xxxxxxxxxx  ']
+};
+function handTex(rows, flip) {
+  const H = rows.length + 2, W = rows[0].length + 2, S = 8;
+  const at = (x, y) => (rows[y - 1] || '')[x - 1] || ' ';
+  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+  const ctx = cv.getContext('2d');
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let c = at(x, y), col = null;
+    if (c === 'x') col = '#ffffff';
+    else if (c === '#') col = '#000000';
+    else {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(x + dx, y + dy) !== ' ') col = '#000000';
+    }
+    if (col) { ctx.fillStyle = col; ctx.fillRect((flip ? W - 1 - x : x) * S, y * S, S, S); }
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  return t;
+}
+const handTexs = {};
+for (const k in HAND) handTexs[k] = [handTex(HAND[k], false), handTex(HAND[k], true)];
+function makeHand(right, fp) {
+  const m = new THREE.SpriteMaterial({ map: handTexs.point[right ? 0 : 1], transparent: true, depthTest: !fp, depthWrite: false });
+  const sp = new THREE.Sprite(m);
+  const asp = (HAND.point[0].length + 2) / (HAND.point.length + 2);
+  sp.userData = { right, asp };
+  if (fp) sp.renderOrder = 999;
+  return sp;
+}
+const rig = new THREE.Group();
+scene.add(rig);
+rig.add(camera);
+const fpHands = [makeHand(false, true), makeHand(true, true)];
+for (const h of fpHands) { h.scale.set(0.42 * h.userData.asp, 0.42, 1); camera.add(h); }
+const tpHands = [makeHand(false, false), makeHand(true, false)];
+for (const h of tpHands) { h.scale.set(0.5 * h.userData.asp, 0.5, 1); jelly.add(h); }
+let handPose = 'point';
+function setPose(k) {
+  if (k === handPose) return;
+  handPose = k;
+  for (const h of [...fpHands, ...tpHands]) h.material.map = handTexs[k][h.userData.right ? 0 : 1];
+}
+let thirdPerson = false;
+function toggleView() {
+  if (xrOn) return;
+  thirdPerson = !thirdPerson;
+  updateHandVis();
+}
+
+// ---------- player ----------
+const EYE = 1.7, RAD = 0.45, GRAV = 22;
+const P = { x: 0, y: 0, z: 24, yaw: 0, pitch: 0, vy: 0 };
+let walkPhase = 0, moving = 0, running = false;
+const HV = { x: 0, z: 0 }; // walking velocity, kept between frames so a slippery floor can carry you
+const keys = {};
+let playing = false, lookDragging = false;
+
+function applyState(d) {
+  if (d && typeof d.x === 'number') Object.assign(P, { x: d.x, z: d.z, yaw: d.yaw || 0, pitch: d.pitch || 0 });
+}
+window.claude?.hot?.snapshot?.(() => ({ x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(applyState); else applyState(window.claude?.hot?.data);
+
+function look(dx, dy, k) {
+  P.yaw -= dx * k; P.pitch -= dy * k;
+  P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch));
+}
+
+// keyboard
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space' && playing && !e.repeat) jumpQueued = true;
+  if (playing && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keydown', e => { if (e.code === 'KeyV' && playing && !e.repeat) toggleView(); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+// mouse / pointer lock
+let locked = false;
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === canvas;
+  if (!locked && playing && !isTouch) pause();
+});
+document.addEventListener('pointerlockerror', () => { locked = false; });
+document.addEventListener('mousemove', e => {
+  if (!playing || isTouch) return;
+  if (armMode && (HL.held || HR.held)) {
+    for (const h of HANDS) if (h.held) { h.drag.x = Math.max(-1.2, Math.min(1.2, h.drag.x + e.movementX * 0.003)); h.drag.y = Math.max(-1.2, Math.min(1.2, h.drag.y - e.movementY * 0.003)); }
+    return;
+  }
+  if (locked) look(e.movementX, e.movementY, 0.0022);
+  else if (lookDragging) look(e.movementX, e.movementY, 0.004);
+});
+canvas.addEventListener('mousedown', e => {
+  if (!playing || isTouch) return;
+  if (nearComp && !armMode && e.button === 0) { useComputer(); return; }
+  if (armMode) { if (e.button === 0) HL.held = true; if (e.button === 2) HR.held = true; }
+  if (!locked) {
+    lookDragging = true;
+    try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+  }
+});
+addEventListener('mouseup', e => {
+  lookDragging = false;
+  if (e.button === 0) releaseHand(HL);
+  if (e.button === 2) releaseHand(HR);
+});
+
+// touch: left half joystick, right half look
+const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
+let lookId = null, lx = 0, ly = 0;
+const knob = $('knob'), stickEl = $('stick');
+canvas.addEventListener('pointerdown', e => {
+  if (!playing || e.pointerType === 'mouse') return;
+  e.preventDefault();
+  if (armMode) {
+    const h = e.clientX < innerWidth / 2 ? HL : HR;
+    if (e.clientY > innerHeight * 0.35 && h.ptr === null) { h.ptr = e.pointerId; h.held = true; h.px = e.clientX; h.py = e.clientY; }
+    else if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; }
+    canvas.setPointerCapture?.(e.pointerId);
+    return;
+  }
+  if (e.clientX < innerWidth * 0.45 && stick.id === null) {
+    stick.id = e.pointerId;
+    const r = stickEl.getBoundingClientRect();
+    stick.ox = r.left + r.width / 2; stick.oy = r.top + r.height / 2;
+    moveStick(e.clientX, e.clientY);
+  } else if (lookId === null) {
+    lookId = e.pointerId; lx = e.clientX; ly = e.clientY;
+  }
+  canvas.setPointerCapture?.(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  for (const h of HANDS) if (h.ptr === e.pointerId) {
+    h.drag.x = Math.max(-1.2, Math.min(1.2, h.drag.x + (e.clientX - h.px) * 0.005));
+    h.drag.y = Math.max(-1.2, Math.min(1.2, h.drag.y - (e.clientY - h.py) * 0.005));
+    h.px = e.clientX; h.py = e.clientY; return;
+  }
+  if (e.pointerId === stick.id) moveStick(e.clientX, e.clientY);
+  else if (e.pointerId === lookId) {
+    look(e.clientX - lx, e.clientY - ly, 0.006);
+    lx = e.clientX; ly = e.clientY;
+  }
+});
+const endPtr = e => {
+  if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; }
+  if (e.pointerId === lookId) lookId = null;
+  for (const h of HANDS) if (h.ptr === e.pointerId) releaseHand(h);
+};
+canvas.addEventListener('pointerup', endPtr);
+canvas.addEventListener('pointercancel', endPtr);
+function moveStick(cx, cy) {
+  let dx = cx - stick.ox, dy = cy - stick.oy;
+  const max = 55, len = Math.hypot(dx, dy);
+  if (len > max) { dx *= max / len; dy *= max / len; }
+  stick.x = dx / max; stick.y = dy / max;
+  knob.style.transform = `translate(${dx}px,${dy}px)`;
+}
+let jumpQueued = false;
+$('jump').addEventListener('pointerdown', e => { e.preventDefault(); jumpQueued = true; });
+
+// start / pause
+function start() {
+  playing = true;
+  $('ov').classList.add('hide');
+  document.body.classList.add('playing');
+  if (!isTouch) {
+    canvas.focus();
+    try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { $('hud').textContent = 'Drag with the mouse to look · WASD to walk · Esc to pause'; }); } catch (_) {}
+  } else {
+    try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (_) {}
+  }
+}
+function pause() {
+  playing = false;
+  document.body.classList.remove('playing');
+  $('ov').classList.remove('hide');
+  $('go').textContent = 'Keep walking';
+  for (const k in keys) keys[k] = false;
+  stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; lookId = null;
+  for (const h of HANDS) releaseHand(h);
+  HV.x = HV.z = 0;
+}
+$('go').addEventListener('click', start);
+$('menu').addEventListener('click', () => { if (playing) pause(); });
+$('view').addEventListener('click', () => { if (playing) toggleView(); });
+addEventListener('keydown', e => { if (e.code === 'Escape' && playing && !locked) pause(); });
+
+// ---------- physics ----------
+const STEP = 0.9, ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), _o = new THREE.Vector3(), _n = new THREE.Vector3();
+let support = null, grounded = true, jumpsLeft = 2;
+// highest standable surface under the player (floor or the top of a teapot)
+function groundAt() {
+  _o.set(P.x, P.y + STEP, P.z);
+  ray.set(_o, DOWN); ray.far = 80;
+  for (const h of ray.intersectObjects(platforms, false)) {
+    _n.copy(h.face.normal).transformDirection(h.object.matrixWorld);
+    if (_n.y > 0.35 && h.point.y > 0) return { y: h.point.y, mesh: h.object };
+  }
+  return { y: 0, mesh: null };
+}
+function collide(above) {
+  const feet = P.y, head = P.y + EYE + 0.2;
+  for (const s of solids) {
+    let r = s.r;
+    if (s.cone) {
+      r = s.r * (1 - Math.min(1, feet / s.y1));
+      if (feet >= s.y1) continue;
+    }
+    const dx = P.x - s.x, dz = P.z - s.z, dist = Math.hypot(dx, dz), min = r + RAD;
+    if (dist >= min) continue;
+    if (!s.cone) {
+      if (s.mesh === support || s.mesh === above || feet >= s.y1 - STEP) continue; // over its top, so let you land
+      if (head < s.y0 + 0.3) continue; // walking underneath a floating one
+      if (feet < s.y0 && dist < r) { // jumped into it from below: bump your head
+        P.y = s.y0 - EYE - 0.2; if (P.vy > 0) P.vy = 0;
+        continue;
+      }
+    }
+    if (dist > 1e-4) { P.x = s.x + dx / dist * min; P.z = s.z + dz / dist * min; }
+  }
+  const pr = Math.hypot(P.x, P.z);
+  if (pr > curR) { P.x *= curR / pr; P.z *= curR / pr; } // round edge of the map
+}
+
+const clock = new THREE.Clock();
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  VR.input(dt);
+  if (armMode) { if (playing) armUpdate(dt); moving = 0; running = false; }
+  else {
+  if (playing) {
+    let f = 0, s = 0;
+    if (keys.KeyW || keys.ArrowUp) f += 1;
+    if (keys.KeyS || keys.ArrowDown) f -= 1;
+    if (keys.KeyD || keys.ArrowRight) s += 1;
+    if (keys.KeyA || keys.ArrowLeft) s -= 1;
+    f -= stick.y; s += stick.x;
+    f += VR.move.f; s += VR.move.s;
+    const len = Math.hypot(f, s);
+    if (len > 1) { f /= len; s /= len; }
+    const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(stick.x, stick.y) > 0.95 || VR.move.run;
+    const sp = run ? 11 : 6;
+    const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
+    const tx = (-sy * f + cy * s) * sp, tz = (-cy * f - sy * s) * sp;
+    // the second world's glossy floor is a little slippery: you speed up and slow down gradually
+    const slick = curMap === 2 && grounded && !support;
+    const a = slick ? 1 - Math.exp(-dt * 2.6) : 1;
+    HV.x += (tx - HV.x) * a; HV.z += (tz - HV.z) * a;
+    P.x += HV.x * dt; P.z += HV.z * dt;
+    moving = Math.min(1, Math.hypot(f, s)); running = run && moving > 0.1;
+    walkPhase += dt * moving * (run ? 13 : 9);
+    if (jumpQueued && (grounded || jumpsLeft > 0)) {
+      P.vy = 10.5; jumpsLeft = grounded ? 1 : jumpsLeft - 1; grounded = false; support = null;
+    }
+  }
+  if (!playing) moving = 0;
+  jumpQueued = false;
+  // check what is under you before falling, so a fast fall can't pass through a teapot top
+  const pre = groundAt();
+  P.vy -= GRAV * dt;
+  const ny = P.y + P.vy * dt;
+  if (P.vy <= 0 && ny <= pre.y && P.y >= pre.y - STEP) { P.y = pre.y; P.vy = 0; grounded = true; jumpsLeft = 2; support = pre.mesh; }
+  else P.y = ny;
+  collide(pre.mesh); // a top within step reach under you is something to land or step onto, not a wall
+  const gnd = groundAt();
+  // land, or stay stuck to a bobbing teapot you are riding
+  if (P.vy <= 0 && (P.y <= gnd.y || (grounded && P.y - gnd.y < 0.5))) {
+    P.y = gnd.y; P.vy = 0; grounded = true; jumpsLeft = 2; support = gnd.mesh;
+  } else if (P.y > gnd.y + 0.05) { grounded = false; support = null; if (jumpsLeft === 2) jumpsLeft = 1; }
+  }
+
+  setPose(!grounded ? 'fist' : running ? 'open' : 'point');
+  const bob = Math.sin(walkPhase) * moving, bob2 = Math.cos(walkPhase * 0.5) * moving;
+  if (xrOn) {
+    syncRig();
+    if (vrThird) { jelly.position.set(P.x, P.y, P.z); jelly.rotation.y = P.yaw; jiggle(jelly, P.x, P.y, P.z, P.yaw, dt, Math.abs(bob) * 0.04); }
+    if (!armMode) HANDS.forEach((h, i) => { if (h.grip) { h.grip.getWorldPosition(armSprites[i].position); armSprites[i].material.map = handTexs[grounded ? 'point' : 'fist'][h.right ? 0 : 1]; } });
+  } else if (!thirdPerson) {
+    camera.position.set(P.x, P.y + (armMode ? ARM_EYE : EYE) + (reduce ? 0 : Math.abs(bob) * 0.05), P.z);
+    camera.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
+    const hover = reduce ? 0 : Math.sin(t * 2) * 0.008;
+    fpHands[0].position.set(-0.34 + bob2 * 0.02, -0.31 + Math.abs(bob) * 0.03 + hover, -0.6);
+    fpHands[1].position.set(0.34 + bob2 * 0.02, -0.31 + Math.abs(Math.sin(walkPhase + 1.6)) * 0.03 * moving + hover, -0.6);
+  } else {
+    jelly.position.set(P.x, P.y, P.z);
+    jelly.rotation.y = P.yaw;
+    jiggle(jelly, P.x, P.y, P.z, P.yaw, dt, (reduce ? 0 : Math.sin(t * 2.2) * 0.04) + Math.abs(bob) * 0.04);
+    tpHands[0].position.set(-0.9, 0.85 + Math.sin(walkPhase) * 0.12 * moving + (reduce ? 0 : Math.sin(t * 2) * 0.04), -0.25 + Math.cos(walkPhase) * 0.25 * moving);
+    tpHands[1].position.set(0.9, 0.85 - Math.sin(walkPhase) * 0.12 * moving + (reduce ? 0 : Math.sin(t * 2 + 1) * 0.04), -0.25 - Math.cos(walkPhase) * 0.25 * moving);
+    const d = 5.5, pc = Math.max(-1.1, Math.min(0.5, P.pitch));
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), hy = P.y + 1.45;
+    camera.position.set(P.x - fx * d * Math.cos(pc), Math.max(0.3, hy - d * Math.sin(pc) + 0.8), P.z - fz * d * Math.cos(pc));
+    camera.lookAt(P.x + fx * 1.5, hy + 0.3, P.z + fz * 1.5);
+  }
+  if (Tables.seated && !xrOn) Tables.seatCam(camera);
+  sun.target.position.set(P.x, 0, P.z); sun.position.set(P.x - 14, 40, P.z + 14);
+  if (!reduce) { orbitQ.setFromAxisAngle(orbitAxis, ORBIT_SPEED * dt); sky.quaternion.premultiply(orbitQ); }
+  camera.getWorldPosition(sky.position);
+
+  if (!reduce) {
+    for (const f of floaters) {
+      const y = f.base + Math.sin(t * f.speed + f.phase) * 0.35;
+      f.m.position.y = y; f.solid.y0 = y + f.solid.d0; f.solid.y1 = y + f.solid.d1;
+    }
+  }
+  const prevGame = nearGame;
+  const nc = playing && !melt.on && nearComputer();
+  if (nc !== nearComp || (nc && nearGame !== prevGame)) {
+    nearComp = nc; document.body.classList.toggle('nearcomp', nc);
+    if (nc) $('usehint').textContent = (armMode ? 'Press E to ' : 'Press E or click to ') + (curMap === 1 ? 'use the computer' : (curMap === 2 ? 'grab the die' : (nearGame ? `sit down and play ${nearGame.kind}` : 'place your dice')));
+  }
+  animate3(t, dt);
+  updateHand(dt);
+  mirror.visible = !xrOn;
+  updateRemotes(dt);
+  sendMe(performance.now());
+  renderer.render(scene, camera);
+  updatePops(t, dt);
+  drawMelt(dt);
+}
+
+// ---------- Arm mode: port of the pasted arm-swing climbing script ----------
+// Hands are small spheres that stick where they touch the floor, a teapot or the cone. The body moves the
+// opposite way to keep a stuck hand in place (averaged when both touch), the head can't pass through things,
+// a hand comes unstuck once it's pulled too far away, and a short velocity history flings you on push-off.
+const ARM = {
+  maxArmLength: 1.5, unStickDistance: 1, velocityLimit: 0.3, maxJumpSpeed: 6.5, jumpMultiplier: 1.1,
+  minimumRaycastDistance: 0.05, defaultSlideFactor: 0.03, defaultPrecision: 0.995, velocityHistorySize: 5,
+  headRadius: 0.25, gravity: 9.81
+};
+const ARM_EYE = 1.1; // crouched like a gorilla, so your hands reach the floor
+floor.userData.slip = ARM.defaultSlideFactor;
+cone.userData.slip = ARM.defaultSlideFactor;
+for (const m of platforms) m.userData.slip = 0.1; // teapots are a little slippery
+scene.updateMatrixWorld(true);
+const armTargets = [floor, cone, ...platforms];
+const armRay = new THREE.Raycaster();
+const V = new THREE.Vector3(), lastPos = new THREE.Vector3(), lastHead = new THREE.Vector3();
+const velHist = Array.from({ length: ARM.velocityHistorySize }, () => new THREE.Vector3());
+let velIdx = 0;
+const velAvg = new THREE.Vector3(), curVel = new THREE.Vector3();
+let armMode = false, xrOn = false, armAcc = 0;
+const ARM_STEP = 1 / 72;
+const mkHand = (right) => ({
+  right, rest: new THREE.Vector3(right ? 0.3 : -0.3, -0.38, -0.35), drag: new THREE.Vector2(), extend: 0,
+  held: false, lifted: false, ptr: null, px: 0, py: 0, grip: null,
+  last: new THREE.Vector3(), colliding: false, was: false
+});
+const HL = mkHand(false), HR = mkHand(true), HANDS = [HL, HR];
+const armSprites = [makeHand(false, true), makeHand(true, true)];
+for (const s of armSprites) { s.scale.set(0.44 * s.userData.asp, 0.44, 1); s.visible = false; scene.add(s); }
+const _hp = new THREE.Vector3(), _q = new THREE.Quaternion(), _eu = new THREE.Euler(), _a = new THREE.Vector3(),
+  _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _m = new THREE.Vector3();
+
+function headPos(out) {
+  if (xrOn) return camera.getWorldPosition(out);
+  return out.set(P.x, P.y + ARM_EYE, P.z);
+}
+// CurrentLeftHandPosition / CurrentRightHandPosition: tracked hand, kept within arm's reach of the head
+function handCur(h, out) {
+  const head = headPos(_hp);
+  if (xrOn && h.grip) h.grip.getWorldPosition(out);
+  else {
+    _eu.set(P.pitch, P.yaw, 0, 'YXZ'); _q.setFromEuler(_eu);
+    out.set(h.rest.x + h.drag.x, h.rest.y + h.drag.y, h.rest.z - h.extend).applyQuaternion(_q).add(head);
+  }
+  const d = out.distanceTo(head);
+  if (d > ARM.maxArmLength) out.sub(head).multiplyScalar(ARM.maxArmLength / d).add(head);
+  return out;
+}
+function castRay(start, dir, far) {
+  if (far <= 0) return null;
+  armRay.set(start, dir); armRay.far = far;
+  const h = armRay.intersectObjects(armTargets, false)[0];
+  if (!h) return null;
+  return { point: h.point, distance: h.distance, normal: h.face.normal.clone().transformDirection(h.object.matrixWorld), object: h.object };
+}
+// CollisionsSphereCast (a thin ray stands in for Unity's sphere cast; the hand spheres are only 5 cm)
+function collisionsCast(start, r, move, precision) {
+  const len = move.length();
+  if (len < 1e-7) return null;
+  const dir = move.clone().divideScalar(len), inner = r * precision;
+  const hit = castRay(start, dir, len + (r - inner));
+  if (hit) {
+    const fin = hit.point.clone().addScaledVector(hit.normal, r);
+    const disp = fin.sub(start).normalize().multiplyScalar(Math.max(0, hit.distance - (r - inner)));
+    return { pos: start.clone().add(disp), hit };
+  }
+  const hit2 = castRay(start, dir, len + r * 0.1);
+  if (hit2) return { pos: start.clone(), hit: hit2 };
+  return null;
+}
+// IterativeCollisionSphereCast: stop at the surface, then slide along it by the surface's slip
+function iterCast(start, r, move, precision) {
+  const c = collisionsCast(start, r * precision, move, precision);
+  if (c) {
+    const first = c.pos, slip = c.hit.object.userData.slip ?? ARM.defaultSlideFactor;
+    const proj = start.clone().add(move).sub(first).projectOnPlane(c.hit.normal).multiplyScalar(slip);
+    const c2 = collisionsCast(first, r, proj, precision * precision);
+    if (c2) return { pos: c2.pos, slip };
+    const from = first.clone().add(proj);
+    const c3 = collisionsCast(from, r, start.clone().add(move).sub(from), precision ** 3);
+    if (c3) return { pos: c3.pos, slip };
+    return { pos: first, slip };
+  }
+  const len = move.length();
+  if (len > 1e-7) {
+    const m2 = move.clone().normalize().multiplyScalar(len + r * precision * 0.34);
+    if (collisionsCast(start, r * precision * 0.66, m2, precision * 0.66)) return { pos: start.clone(), slip: ARM.defaultSlideFactor };
+  }
+  return null;
+}
+let vrYaw = 0, vrThird = false; // which way your play space faces, and whether you watch your jelly from behind
+function syncRig() {
+  if (!xrOn) return;
+  const back = vrThird ? 3.2 : 0;
+  rig.position.set(P.x + Math.sin(vrYaw) * back, P.y + (vrThird ? 1.3 : 0), P.z + Math.cos(vrYaw) * back);
+  rig.rotation.y = vrYaw; rig.updateMatrixWorld(true);
+}
+
+function armStep(dt) {
+  // the rigidbody: gravity, landing on whatever is underneath, bumping into things sideways
+  V.y -= ARM.gravity * dt;
+  P.x += V.x * dt; P.y += V.y * dt; P.z += V.z * dt;
+  const g = groundAt();
+  if (P.y <= g.y) {
+    P.y = g.y; if (V.y < 0) V.y = 0;
+    const fr = (curMap === 2 && !g.mesh) ? 0.985 : 0.92; // slippery glossy floor on the second map
+    V.x *= fr; V.z *= fr;
+  }
+  collide(g.mesh);
+  syncRig();
+
+  // first pass: where each hand would like to be
+  const mv = [null, null];
+  HANDS.forEach((h, i) => {
+    const cur = handCur(h, _a);
+    if (h.lifted) { h.last.copy(cur); h.colliding = h.was = false; return; }
+    h.colliding = false;
+    const travel = _b.copy(cur).sub(h.last).add(_c.set(0, -2 * 9.8 * dt * dt, 0));
+    const res = iterCast(h.last, ARM.minimumRaycastDistance, travel, ARM.defaultPrecision);
+    if (res) {
+      // a stuck hand stays where it first touched, and the body moves to keep it there
+      mv[i] = (h.was && res.slip <= ARM.defaultSlideFactor) ? h.last.clone().sub(cur) : res.pos.clone().sub(cur);
+      V.set(0, 0, 0);
+      h.colliding = true;
+    }
+  });
+  const move = _m.set(0, 0, 0);
+  if (mv[0] && mv[1]) move.copy(mv[0]).add(mv[1]).multiplyScalar(0.5);
+  else if (mv[0]) move.copy(mv[0]);
+  else if (mv[1]) move.copy(mv[1]);
+
+  // keep the head out of the geometry
+  if (move.lengthSq() > 0) {
+    const headNow = headPos(_d).clone();
+    const want = headNow.clone().add(move).sub(lastHead);
+    const hr = iterCast(lastHead, ARM.headRadius, want, ARM.defaultPrecision);
+    if (hr) {
+      move.copy(hr.pos).sub(lastHead);
+      const chk = headNow.clone().sub(lastHead).add(move), cl = chk.length();
+      if (cl > 1e-7 && castRay(lastHead, chk.divideScalar(cl), cl + ARM.headRadius * ARM.defaultPrecision * 0.999)) move.copy(lastHead).sub(headNow);
+    }
+    P.x += move.x; P.y += move.y; P.z += move.z;
+    syncRig();
+  }
+  headPos(lastHead);
+
+  // second pass: settle each hand against the surface after the body moved
+  const both = (HL.colliding || HL.was) && (HR.colliding || HR.was);
+  HANDS.forEach(h => {
+    if (h.lifted) { h.lifted = false; return; }
+    const cur = handCur(h, _a);
+    const res = iterCast(h.last, ARM.minimumRaycastDistance, _b.copy(cur).sub(h.last), ARM.defaultPrecision, !both);
+    if (res) { h.last.copy(res.pos); h.colliding = true; }
+    else h.last.copy(cur);
+  });
+
+  // StoreVelocities
+  velIdx = (velIdx + 1) % ARM.velocityHistorySize;
+  const oldest = velHist[velIdx];
+  curVel.set(P.x - lastPos.x, P.y - lastPos.y, P.z - lastPos.z).divideScalar(dt);
+  velAvg.add(_c.copy(curVel).sub(oldest).divideScalar(ARM.velocityHistorySize));
+  oldest.copy(curVel);
+  lastPos.set(P.x, P.y, P.z);
+
+  // push off a surface fast enough and you launch
+  if ((HL.colliding || HR.colliding) && velAvg.length() > ARM.velocityLimit) {
+    if (velAvg.length() * ARM.jumpMultiplier > ARM.maxJumpSpeed) V.copy(velAvg).normalize().multiplyScalar(ARM.maxJumpSpeed);
+    else V.copy(velAvg).multiplyScalar(ARM.jumpMultiplier);
+  }
+
+  // unstick a hand that has been pulled too far from where it's stuck
+  HANDS.forEach(h => {
+    const cur = handCur(h, _a);
+    if (h.colliding && cur.distanceTo(h.last) > ARM.unStickDistance) {
+      const head = headPos(_d), to = _b.copy(cur).sub(head), tl = to.length();
+      if (tl < 1e-6 || !castRay(head, to.divideScalar(tl), tl - ARM.minimumRaycastDistance)) { h.last.copy(cur); h.colliding = false; }
+    }
+    if (h.colliding && h.held) h.touched = true;
+    h.was = h.colliding;
+  });
+}
+
+function armUpdate(dt) {
+  // a held hand reaches out until it touches something, then stays pressed there
+  for (const h of HANDS) if (h.held && !h.touched) h.extend = Math.min(1.25, h.extend + dt * 3);
+  armAcc += dt;
+  let n = 0;
+  while (armAcc >= ARM_STEP && n < 6) { armStep(ARM_STEP); armAcc -= ARM_STEP; n++; }
+  if (n === 6) armAcc = 0;
+  grounded = P.y - groundAt().y < 0.05;
+  armSprites.forEach((s, i) => {
+    const h = HANDS[i];
+    s.position.copy(h.last);
+    const k = h.colliding ? 'fist' : (h.held ? 'open' : 'point');
+    s.material.map = handTexs[k][h.right ? 0 : 1];
+  });
+}
+function resetHand(h) {
+  h.held = false; h.lifted = false; h.touched = false; h.extend = 0; h.drag.set(0, 0); h.ptr = null;
+  handCur(h, h.last); h.colliding = h.was = false;
+}
+function releaseHand(h) {
+  if (!h.held && h.ptr === null) return;
+  h.held = false; h.lifted = true; h.touched = false; h.extend = 0; h.drag.set(0, 0); h.ptr = null;
+}
+function setArmMode(on) {
+  armMode = on;
+  syncRig(); // in a headset, move the play space first so the hands start where you now are (after a teleport)
+  V.set(0, on ? Math.min(0, P.vy) : 0, 0);
+  if (!on) { P.vy = 0; grounded = false; }
+  lastPos.set(P.x, P.y, P.z); velAvg.set(0, 0, 0); for (const v of velHist) v.set(0, 0, 0);
+  headPos(lastHead);
+  for (const h of HANDS) resetHand(h);
+  document.body.classList.toggle('armmode', on);
+  $('arms').textContent = on ? 'Walk' : 'Arms';
+  $('hud').textContent = on ? ARM_HUD : WALK_HUD;
+  updateHandVis();
+}
+const WALK_HUD = $('hud').textContent;
+const ARM_HUD = 'Hold the left or right mouse button to reach with that hand, drag to pull yourself, let go mid-swing to fling · E to use things · V to switch view · Esc to pause';
+setArmMode(true); // arm swinging is the only way to get around
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// ---------- VR on a headset (WebXR): controllers drive the two pixel hands with the arm-swing movement ----------
+renderer.xr.enabled = true;
+for (let i = 0; i < 2; i++) {
+  const g = renderer.xr.getControllerGrip(i);
+  g.addEventListener('connected', e => { (e.data && e.data.handedness === 'left' ? HL : HR).grip = g; });
+  g.addEventListener('disconnected', () => { for (const h of HANDS) if (h.grip === g) h.grip = null; });
+  rig.add(g);
+}
+let armBeforeVR = false;
+try {
+  navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => { if (ok) $('vr').hidden = false; }).catch(() => {});
+} catch (_) {}
+{
+  const ON_QUEST = /OculusBrowser|Quest|Horizon/i.test(navigator.userAgent);
+  const IN_APP = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || document.referrer.startsWith('android-app://');
+  if (ON_QUEST && IN_APP) navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => {
+    if (!ok) return;
+    const tryVR = n => setTimeout(() => { if (xrOn) return; $('vr').click(); if (n < 6) setTimeout(() => { if (!xrOn) tryVR(n + 1); }, 2500); }, n ? 0 : 600);
+    const waitLoad = () => { if ($('go').disabled) setTimeout(waitLoad, 300); else tryVR(0); };
+    waitLoad();
+  }).catch(() => {});
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => {});
+$('vr').addEventListener('click', async () => {
+  try {
+    const ses = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
+    renderer.xr.setReferenceSpaceType('local-floor');
+    await renderer.xr.setSession(ses);
+    armBeforeVR = armMode; xrOn = true; thirdPerson = false; vrYaw = 0; vrThird = false;
+    camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0);
+    syncRig();
+    playing = true; $('ov').classList.add('hide'); document.body.classList.add('playing');
+    setArmMode(true); // arm swinging is the only way to move
+    if (Tables.seated) Tables.stand();
+    ses.addEventListener('end', () => {
+      if (Tables.seated) Tables.stand();
+      xrOn = false; vrThird = false; vrYaw = 0; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.updateMatrixWorld(true);
+      setArmMode(true); pause();
+    });
+  } catch (_) { $('note').textContent = 'VR could not start here.'; }
+});
+function updateHandVis() {
+  for (const h of fpHands) h.visible = !thirdPerson && !armMode && !xrOn;
+  for (const h of tpHands) h.visible = thirdPerson && !armMode;
+  for (const s of armSprites) s.visible = armMode || xrOn;
+  jelly.visible = (thirdPerson && !xrOn) || (xrOn && vrThird);
+  $('view').textContent = thirdPerson ? 'First person' : 'Third person';
+}
+
+// ---------- moving between the two maps ----------
+let curMap = 1;
+const solids1 = [], platforms1 = [];
+function setMap(n) {
+  if (n === curMap) return;
+  if (curMap === 1) { solids1.splice(0, Infinity, ...solids); platforms1.splice(0, Infinity, ...platforms); }
+  curMap = n;
+  if (n === 2) resetDice();
+  if (n === 3) resetTable();
+  if (n !== 3) hc.pending = null;
+  if (hc.clip !== null && !(n === 3 && hc.pending === null && hc.clip === 1)) stopHand();
+  document.body.classList.toggle('map2', n === 2);
+  document.body.classList.toggle('map3', n === 3);
+  if (Tables.seated) Tables.stand();
+  const M = {
+    1: { S: solids1, PL: platforms1, arm: [floor, cone, ...platforms1], sky: skyTex, R: PLAY_R, at: { x: 0, z: 24, pitch: 0 } },
+    2: { S: solids2, PL: platforms2, arm: [floor2, ...platforms2], sky: skyTex2, R: R2, at: { x: 0, z: 40, pitch: 0.05 } },
+    3: { S: solids3, PL: platforms3, arm: [floor3, ...platforms3], sky: skyTex3, R: R3, at: { x: 0, z: 52, pitch: 0.12 } }
+  }[n];
+  solids.splice(0, Infinity, ...M.S);
+  platforms.splice(0, Infinity, ...M.PL);
+  armTargets.splice(0, Infinity, ...M.arm);
+  map1Root.visible = n === 1; map2Root.visible = n === 2; map3Root.visible = n === 3;
+  sky.material.map = M.sky; sky.material.needsUpdate = true;
+  curR = M.R;
+  Object.assign(P, { y: 0, yaw: 0, vy: 0 }, M.at);
+  grounded = true; support = null; HV.x = HV.z = 0;
+  if (armMode) setArmMode(true);
+  for (const p of pops) { p.el.remove(); if (p.spr) scene.remove(p.spr); }
+  pops.length = 0;
+  if (room) applyPeers(room.peers());
+}
+// walk up to a computer, then click, tap Use, press E, or pull a VR trigger
+let nearComp = false;
+// teapot map: the computer takes you to world two. World two: either hidden die takes you to the casino.
+// Casino: set both dice down on the table at the top of the walkway to go home to the teapot map.
+function nearComputer() {
+  if (curMap === 1) return Math.hypot(P.x - COMP.x, P.z - COMP.z) < 2.8;
+  if (curMap === 2) return DICE.some(o => !o.got && Math.hypot(P.x - o.x, P.z - o.z) < 2.6);
+  nearGame = P.y < 1 ? Tables.near(P.x, P.z) : null;
+  if (nearGame) return true;
+  return table.t < 0 && Math.hypot(P.x - HOME.x, P.z - HOME.z) < 2.6 && Math.abs(P.y - HOME.y) < 2.5;
+}
+let nearGame = null;
+// sit down at a game table: walking stops and the view moves over the felt until you stand up
+function openGame(T) {
+  playing = false; document.body.classList.remove('playing');
+  for (const k in keys) keys[k] = false;
+  stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; lookId = null;
+  for (const h of HANDS) releaseHand(h);
+  HV.x = HV.z = 0;
+  try { if (document.pointerLockElement) document.exitPointerLock(); } catch (_) {}
+  // stand at your seat, so other players see you at the table
+  const sx = Math.sin(T.rot) * (T.SZ + 1.1), sz = Math.cos(T.rot) * (T.SZ + 1.1);
+  P.x = T.x + sx; P.z = T.z + sz; P.y = 0; P.yaw = T.rot; P.pitch = -0.4;
+  if (xrOn) { vrYaw = T.rot; vrThird = false; syncRig(); }
+  jelly.visible = false; for (const h of fpHands) h.visible = false;
+  Tables.sit(T, () => { if (armMode) setArmMode(true); updateHandVis(); if (xrOn) { playing = true; document.body.classList.add('playing'); } else start(); });
+}
+canvas.addEventListener('pointerdown', e => { if (Tables.seated) { e.preventDefault(); Tables.tap(e.clientX, e.clientY, camera, canvas); } });
+addEventListener('keydown', e => { if (e.code === 'Escape' && Tables.seated) Tables.stand(); });
+function grabDie() {
+  let best = null, bd = 2.6;
+  for (const o of DICE) { const d = Math.hypot(P.x - o.x, P.z - o.z); if (!o.got && d < bd) { best = o; bd = d; } }
+  if (!best) return;
+  best.got = true; if (best.mesh) best.mesh.visible = false;
+  for (const arr of [solids2, solids]) { const k = arr.indexOf(best.solid); if (k >= 0) arr.splice(k, 1); }
+  const got = diceHud();
+  if (got === DICE.length) { stopHand(); hc.pending = 1; startMelt(3); } // both found: off to the casino, two-dice clip on arrival
+  else if (got === 1) playHand(0);
+}
+function useComputer() {
+  if (!nearComp || melt.on) return;
+  if (curMap === 2) { grabDie(); return; }
+  if (curMap === 3) { if (nearGame) openGame(nearGame); else placeDice(); return; }
+  startMelt(curMap === 1 ? 2 : curMap === 2 ? 3 : 1);
+}
+addEventListener('keydown', e => { if (e.code === 'KeyE' && playing && !e.repeat) useComputer(); });
+$('use').addEventListener('pointerdown', e => { e.preventDefault(); useComputer(); });
+for (let i = 0; i < 2; i++) rig.add(renderer.xr.getController(i)); // the VR controls handle the trigger
+
+// ---------- the skull screen-melt: the skull picture drops down over the screen in uneven columns,
+// then the new map appears and the skulls slide down and away the same way ----------
+let skullImg = null;
+fetch('skulls.jpg').then(r => { if (!r.ok) throw 0; return r.blob(); })
+  .then(b => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(b); }))
+  .then(im => { skullImg = im; }).catch(() => {});
+const melt = { on: false };
+const meltCv = $('melt');
+function startMelt(toMap) {
+  if (melt.on) return;
+  if (!skullImg) { setMap(toMap); return; }
+  const W = Math.ceil(innerWidth / 2), H = Math.ceil(innerHeight / 2);
+  meltCv.width = W; meltCv.height = H; meltCv.style.display = 'block';
+  const off = document.createElement('canvas'); off.width = W; off.height = H;
+  const oc = off.getContext('2d');
+  const k = Math.max(W / skullImg.naturalWidth, H / skullImg.naturalHeight);
+  oc.imageSmoothingEnabled = false;
+  oc.drawImage(skullImg, (W - skullImg.naturalWidth * k) / 2, (H - skullImg.naturalHeight * k) / 2, skullImg.naturalWidth * k, skullImg.naturalHeight * k);
+  const CW = 2, n = Math.ceil(W / CW), delay = new Float32Array(n);
+  let d = Math.random() * 0.15;
+  for (let i = 0; i < n; i++) { d = Math.max(0, Math.min(0.32, d + (Math.random() - 0.5) * 0.07)); delay[i] = d; } // neighbours start close together
+  Object.assign(melt, { on: true, phase: 1, t: 0, W, H, CW, n, delay, off, target: toMap });
+}
+function drawMelt(dt) {
+  if (!melt.on) return;
+  melt.t += dt;
+  const { W, H, CW, n, delay, off } = melt, ctx = meltCv.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  let done = true;
+  for (let i = 0; i < n; i++) {
+    const tt = Math.max(0, melt.t - delay[i]);
+    const p = Math.min(1, tt * 0.5 + tt * tt * 1.6); // each column speeds up as it slides
+    if (p < 1) done = false;
+    const y = melt.phase === 1 ? (p - 1) * H : p * H;
+    ctx.drawImage(off, i * CW, 0, CW, H, i * CW, Math.round(y), CW, H);
+  }
+  if (done) {
+    if (melt.phase === 1) { setMap(melt.target); melt.phase = 2; melt.t = -0.35; } // hold the full skull screen a moment
+    else { melt.on = false; meltCv.style.display = 'none'; }
+  }
+}
+
+// ---------- multiplayer: everyone who has this page open right now shows up as their own jelly ----------
+const remotes = new Map();
+let room = null, lastSend = 0, lastSent = '', roomPeers = 0;
+const POSES = ['point', 'open', 'fist'];
+const num = (v, lim) => (typeof v === 'number' && isFinite(v)) ? Math.max(-lim, Math.min(lim, v)) : 0;
+const vec3 = (a) => Array.isArray(a) && a.length === 3 ? [num(a[0], 300), num(a[1], 300), num(a[2], 300)] : null;
+const r2 = (v) => Math.round(v * 100) / 100;
+function dropRemote(key) {
+  const r = remotes.get(key); if (!r) return;
+  scene.remove(r.group); for (const h of r.hands) scene.remove(h);
+  remotes.delete(key);
+}
+function remoteFor(key, color) {
+  let r = remotes.get(key);
+  if (r && r.color !== color) { dropRemote(key); r = null; }
+  if (!r) {
+    const group = buildJelly(color);
+    scene.add(group);
+    const hands = [makeHand(false, false), makeHand(true, false)];
+    for (const h of hands) { h.scale.set(0.5 * h.userData.asp, 0.5, 1); scene.add(h); }
+    r = { group, hands, color, tgt: null, ready: false };
+    remotes.set(key, r);
+  }
+  return r;
+}
+const mapOf = (s) => (s && (s.m === 2 || s.m === 3)) ? s.m : 1;
+function applyPeers(peers) {
+  const seen = new Set();
+  let n = 0;
+  for (const p of peers) {
+    if (p.kind !== 'viewer') continue;
+    if (!p.sameTab && mapOf(p.presence) !== curMap) continue;
+    n++;
+    if (p.sameTab) continue;
+    const s = p.presence || {};
+    if (mapOf(s) !== curMap) continue; // on another map
+    const pos = vec3(s.p);
+    if (!pos) continue;
+    const color = (typeof s.c === 'number' && s.c >= 0 && s.c <= 0xffffff) ? Math.floor(s.c) : 0xffffff;
+    const r = remoteFor(p.peer, color);
+    r.tgt = {
+      pos, yaw: num(s.yaw, 1000), hl: vec3(s.hl) || pos, hr: vec3(s.hr) || pos,
+      pl: POSES.includes(s.pl) ? s.pl : 'point', pr: POSES.includes(s.pr) ? s.pr : 'point'
+    };
+    seen.add(p.peer);
+  }
+  for (const k of [...remotes.keys()]) if (!seen.has(k)) dropRemote(k);
+  roomPeers = n;
+  showWho();
+}
+function showWho() {
+  const base = 'You are ' + (/^[aeiou]/.test(pick[0]) ? 'an ' : 'a ') + pick[0] + ' jelly';
+  $('who').textContent = !room ? base + (window.claude ? '' : ' · single player') : roomPeers <= 1 ? base + ' · just you here' : base + ' · ' + roomPeers + ' playing here';
+}
+const _ha = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _wd = new THREE.Vector3();
+function sendMe(now) {
+  if (!room || now - lastSend < 90) return;
+  lastSend = now;
+  let yaw = P.yaw;
+  if (xrOn) { camera.getWorldDirection(_wd); yaw = Math.atan2(-_wd.x, -_wd.z); }
+  let hl, hr, pl, pr;
+  if (armMode || xrOn) {
+    hl = HL.last.toArray(); hr = HR.last.toArray();
+    const ps = h => h.colliding ? 'fist' : (h.held ? 'open' : 'point');
+    pl = ps(HL); pr = ps(HR);
+  } else {
+    const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
+    hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
+  }
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr };
+  const str = JSON.stringify(msg);
+  if (str === lastSent) return;
+  lastSent = str;
+  room.presence(msg).catch(() => {});
+}
+function updateRemotes(dt) {
+  const k = 1 - Math.exp(-dt * 10);
+  for (const r of remotes.values()) {
+    const t = r.tgt; if (!t) continue;
+    const g = r.group;
+    if (!r.ready) {
+      g.position.set(...t.pos); g.rotation.y = t.yaw;
+      r.hands[0].position.set(...t.hl); r.hands[1].position.set(...t.hr);
+      r.ready = true;
+    } else {
+      g.position.lerp(_ha.set(...t.pos), k);
+      let d = t.yaw - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+      g.rotation.y += d * k;
+      r.hands[0].position.lerp(_ha.set(...t.hl), k);
+      r.hands[1].position.lerp(_ha.set(...t.hr), k);
+    }
+    jiggle(g, g.position.x, g.position.y, g.position.z, g.rotation.y, dt, 0);
+    r.hands[0].material.map = handTexs[t.pl][1];
+    r.hands[1].material.map = handTexs[t.pr][0];
+  }
+}
+try {
+  const use = window.claude && window.claude.use;
+  if (use) use('room').then(rm => {
+    if (!rm) return;
+    room = rm;
+    showWho();
+    rm.onPeers(ch => applyPeers(ch.peers), () => { room = null; for (const k of [...remotes.keys()]) dropRemote(k); showWho(); });
+  }).catch(() => {});
+} catch (_) {}
+
+// ---------- joke pop-ups: the user's own pictures, shown flat and unchanged at random spots in the world ----------
+const POP_FILES = ['popups/p1.jpg', 'popups/p2.jpg', 'popups/p3.jpg', 'popups/p4.jpg', 'popups/p5.jpg'];
+const popImgs = [];
+for (const f of POP_FILES) {
+  fetch(f).then(r => { if (!r.ok) throw 0; return r.blob(); })
+    .then(b => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(b); }))
+    .then(im => popImgs.push({ src: im.src, aspect: im.naturalWidth / im.naturalHeight }))
+    .catch(() => {});
+}
+const pops = [], popBox = $('pops'), _pv = new THREE.Vector3();
+let nextPop = rnd(30, 60); // a pop-up burst every 30 seconds to a minute
+function spawnPop(t) {
+  if (!popImgs.length) return;
+  const pic = popImgs[Math.floor(Math.random() * popImgs.length)];
+  const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect) * 0.75; // stay mostly in view
+  const ang = P.yaw + rnd(-half, half), dist = rnd(9, 30);
+  let x = P.x - Math.sin(ang) * dist, z = P.z - Math.cos(ang) * dist;
+  const pd = Math.hypot(x, z);
+  if (pd > PLAY_R - 2) { x *= (PLAY_R - 2) / pd; z *= (PLAY_R - 2) / pd; }
+  const el = document.createElement('img');
+  el.src = pic.src; el.alt = ''; el.draggable = false;
+  popBox.appendChild(el);
+  pops.push({ el, aspect: pic.aspect, pos: new THREE.Vector3(x, rnd(2.5, 9), z), h: rnd(2.6, 4.5), born: t, life: rnd(3, 6) });
+}
+function vrPop(p, k) { // a flat picture standing in the world, since the page overlay can't show in a headset
+  if (!p.spr) {
+    if (!p.el.complete || !p.el.naturalWidth) return;
+    const tx = new THREE.Texture(p.el); tx.colorSpace = THREE.SRGBColorSpace; tx.needsUpdate = true;
+    p.spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx })); scene.add(p.spr);
+  }
+  p.spr.visible = k > 0.01; p.spr.position.copy(p.pos); p.spr.scale.set(p.h * k * p.aspect, p.h * k, 1);
+}
+function updatePops(t, dt) {
+  if (playing && curMap === 1 && !melt.on) {
+    nextPop -= dt;
+    if (nextPop <= 0) {
+      spawnPop(t);
+      if (Math.random() < 0.5) spawnPop(t + 0.25); // sometimes a second one right after
+      nextPop = rnd(30, 60);
+    }
+  }
+  camera.updateMatrixWorld();
+  const focal = innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  for (let i = pops.length - 1; i >= 0; i--) {
+    const p = pops[i], age = t - p.born;
+    if (age > p.life) { p.el.remove(); if (p.spr) scene.remove(p.spr); pops.splice(i, 1); continue; }
+    if (age < 0) { p.el.style.display = 'none'; if (p.spr) p.spr.visible = false; continue; }
+    // quick pop in, hold, quick pop out
+    let k = 1;
+    if (!reduce) {
+      if (age < 0.18) { const a = age / 0.18; k = a < 0.7 ? a / 0.7 * 1.12 : 1.12 - (a - 0.7) / 0.3 * 0.12; }
+      else if (age > p.life - 0.12) k = Math.max(0, (p.life - age) / 0.12);
+    }
+    if (xrOn) { p.el.style.display = 'none'; vrPop(p, k); continue; }
+    if (p.spr) p.spr.visible = false;
+    _pv.copy(p.pos).applyMatrix4(camera.matrixWorldInverse);
+    if (_pv.z > -0.5) { p.el.style.display = 'none'; continue; }
+    const depth = -_pv.z;
+    _pv.copy(p.pos).project(camera);
+    const hpx = Math.min(innerHeight * 0.6, Math.max(36, p.h / depth * focal));
+    const wpx = hpx * p.aspect;
+    const sx = (_pv.x + 1) / 2 * innerWidth, sy = (1 - _pv.y) / 2 * innerHeight;
+    p.el.style.display = 'block';
+    p.el.style.width = wpx + 'px'; p.el.style.height = hpx + 'px';
+    p.el.style.zIndex = String(Math.round(10000 - depth * 10));
+    p.el.style.transform = `translate3d(${sx - wpx / 2}px,${sy - hpx / 2}px,0) scale(${k})`;
+  }
+}
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+renderer.setAnimationLoop(frame);
+showWho();
+$('view').textContent = 'Third person';
+$('go').disabled = false;
+$('go').textContent = 'Start';
+$('note').textContent = isTouch ? 'Tip: turn your phone sideways for a wider view.' : 'Click the map any time to look around with the mouse.';
+window.__teapotReady = true;
+// ---------- full VR controls on Quest-style controllers ----------
+// Arm swinging is the only way to move: your hands push off and grab whatever they touch. The right stick turns
+// (snap or smooth) and X shows or hides the wrist panel. Trigger uses things and clicks
+// buttons with the laser; trigger or grip picks up and drops chess pieces. The wrist panel shows the controls,
+// the dice count and what the trigger will do. Hand clips play on your right hand, pop-ups float in the world,
+// and the skull melt plays in front of your eyes.
+const VR = (() => {
+  const st = { turn: 'snap', menu: true, snapReady: true, sprint: false, prev: {}, move: { f: 0, s: 0, run: false }, msg: '' };
+  const _dir = new THREE.Vector3(), _h0 = new THREE.Vector3(), _h1 = new THREE.Vector3(), _o = new THREE.Vector3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4();
+  const vray = new THREE.Raycaster();
+  function pads() {
+    const out = {}; const ses = renderer.xr.getSession && renderer.xr.getSession();
+    if (ses) for (const s of ses.inputSources) if (s.gamepad && (s.handedness === 'left' || s.handedness === 'right')) out[s.handedness] = s.gamepad;
+    return out;
+  }
+  const down = (gp, i) => !!(gp && gp.buttons[i] && gp.buttons[i].pressed);
+  function edges(name, gp) { const e = []; const prev = st.prev[name] || []; const now = []; for (let i = 0; i < 6; i++) { now[i] = down(gp, i); e[i] = now[i] && !prev[i]; } st.prev[name] = now; return e; }
+  // turn the play space around your head, so you stay where you stand
+  function turnBy(a) {
+    if (vrThird) { vrYaw += a; syncRig(); return; } // from behind, the view swings around your jelly
+    camera.getWorldPosition(_h0);
+    vrYaw += a; syncRig(); camera.updateMatrixWorld(true);
+    camera.getWorldPosition(_h1);
+    P.x += _h0.x - _h1.x; P.z += _h0.z - _h1.z; syncRig();
+  }
+  // ----- world-space panels drawn on a canvas, clicked with the laser -----
+  function panel(wPx, hPx, wM) {
+    const cv = document.createElement('canvas'); cv.width = wPx; cv.height = hPx;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wM, wM * hPx / wPx), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: true, side: THREE.DoubleSide }));
+    mesh.renderOrder = 5;
+    const p = { cv, ctx: cv.getContext('2d'), tex, mesh, buttons: [], w: wPx, h: hPx };
+    mesh.userData.panel = p;
+    return p;
+  }
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function button(p, x, y, w, h, label, fn, opt = {}) {
+    const c = p.ctx;
+    c.fillStyle = opt.off ? 'rgba(240,192,64,.3)' : opt.ghost ? 'rgba(255,255,255,.22)' : '#f0c040';
+    rr(c, x, y, w, h, 14); c.fill();
+    if (p.hover && p.hover.x === x && p.hover.y === y) { c.strokeStyle = '#fff'; c.lineWidth = 5; c.stroke(); }
+    c.fillStyle = opt.ghost ? '#fff' : '#2a1a00'; c.font = `bold ${Math.round(h * 0.42)}px system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(label, x + w / 2, y + h / 2 + 1);
+    if (!opt.off) p.buttons.push({ x, y, w, h, fn });
+  }
+  function clickPanel(p, uv) {
+    const px = uv.x * p.w, py = (1 - uv.y) * p.h;
+    const b = p.buttons.find(b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
+    if (b) { b.fn(); return true; }
+    return false;
+  }
+  // ----- the wrist panel -----
+  const wrist = panel(640, 470, 0.26);
+  wrist.mesh.position.set(0, 0.07, 0.07); wrist.mesh.rotation.set(-1.0, 0, 0);
+  function hintText() {
+    if (melt.on) return '';
+    if (Tables.seated) return 'Use the panel over the table. Trigger or grip moves chess pieces.';
+    if (nearComp) return curMap === 1 ? 'Pull the trigger to use the computer' : curMap === 2 ? 'Pull the trigger to grab the die' : nearGame ? `Pull the trigger to sit down and play ${nearGame.kind}` : 'Pull the trigger to place your dice';
+    return st.msg;
+  }
+  let wristKey = '';
+  function drawWrist(force) {
+    const dice = curMap === 2 ? DICE.filter(o => o.got).length : -1;
+    const key = [armMode, vrThird, st.turn, dice, hintText(), Tables.bank, curMap].join('|');
+    if (!force && key === wristKey) return;
+    wristKey = key;
+    const p = wrist, c = p.ctx; p.buttons = [];
+    c.clearRect(0, 0, p.w, p.h);
+    c.fillStyle = 'rgba(12,8,40,.86)'; rr(c, 4, 4, p.w - 8, p.h - 8, 26); c.fill();
+    c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.font = 'bold 34px system-ui,sans-serif'; c.fillText(['', 'Teapot map', 'Checker world', 'Casino'][curMap], 26, 52);
+    c.font = '26px system-ui,sans-serif'; c.textAlign = 'right';
+    c.fillText(dice >= 0 ? `Dice ${dice}/${DICE.length}` : curMap === 3 ? `Chips ${Tables.bank}` : '', p.w - 26, 52);
+    c.textAlign = 'left'; c.fillStyle = '#f0c040'; c.font = 'bold 26px system-ui,sans-serif';
+    const hint = hintText(); if (hint) c.fillText(hint.length > 44 ? hint.slice(0, 43) + '…' : hint, 26, 96);
+    button(p, 22, 118, 300, 70, st.turn === 'snap' ? 'Turn: snap' : 'Turn: smooth', () => { st.turn = st.turn === 'snap' ? 'smooth' : 'snap'; drawWrist(true); });
+    c.fillStyle = '#fff'; c.font = '24px system-ui,sans-serif';
+    ['Swing your arms: push off the ground to move', 'Grab and pull to climb, let go mid-swing to fling', 'Right stick: turn', 'Trigger: use things and click buttons', 'X: hide this panel'].forEach((l, i) => c.fillText(l, 26, 236 + i * 42));
+    p.tex.needsUpdate = true;
+  }
+  // ----- the table panel while you sit at a game -----
+  const tpanel = panel(1200, 430, 1.9);
+  let tSpec = null;
+  function drawTable() {
+    const p = tpanel, c = p.ctx; p.buttons = [];
+    c.clearRect(0, 0, p.w, p.h);
+    if (!tSpec) return;
+    c.fillStyle = 'rgba(8,30,16,.88)'; rr(c, 4, 4, p.w - 8, p.h - 8, 30); c.fill();
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = '#cfe8d0'; c.font = '24px system-ui,sans-serif';
+    const info = tSpec.info; c.fillText(info.length > 92 ? info.slice(0, 91) + '…' : info, p.w / 2, 46);
+    c.fillStyle = '#fff'; c.font = 'bold 34px system-ui,sans-serif'; c.fillText(tSpec.msg.length > 60 ? tSpec.msg.slice(0, 59) + '…' : tSpec.msg, p.w / 2, 100);
+    const bs = tSpec.buttons.concat([{ label: 'Stand up', ghost: true, fn: () => Tables.stand() }]);
+    const per = Math.min(bs.length, 5), bw = Math.min(210, (p.w - 40) / per - 14), bh = 96;
+    bs.forEach((b, i) => {
+      const row = Math.floor(i / per), col = i % per, n = Math.min(per, bs.length - row * per);
+      const x = p.w / 2 - (n * (bw + 14) - 14) / 2 + col * (bw + 14), y = 140 + row * (bh + 18);
+      button(p, x, y, bw, bh, b.chip ? `${b.label} chips`.replace('chips chips', 'chips') : b.label, b.fn, { ghost: b.ghost, off: b.off });
+    });
+    p.tex.needsUpdate = true;
+  }
+  function onHud(spec) { tSpec = spec; if (xrOn) drawTable(); }
+  // ----- lasers -----
+  const ctrls = [0, 1].map(i => {
+    const c = renderer.xr.getController(i);
+    const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xf0e080 }));
+    line.visible = false; c.add(line);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); dot.visible = false; c.add(dot);
+    const o = { c, line, dot, hit: null, downSq: -1 };
+    c.addEventListener('selectstart', () => press(o, 'trigger'));
+    c.addEventListener('selectend', () => release(o));
+    c.addEventListener('squeezestart', () => press(o, 'grip'));
+    c.addEventListener('squeezeend', () => release(o));
+    return o;
+  });
+  function targets() {
+    const t = [];
+    if (wrist.mesh.visible && wrist.mesh.parent) t.push(wrist.mesh);
+    if (Tables.seated) { if (tpanel.mesh.parent) t.push(tpanel.mesh); const b = Tables.board(); if (b) t.push(b); }
+    return t;
+  }
+  function aim(o) {
+    o.c.updateMatrixWorld(true);
+    _m4.identity().extractRotation(o.c.matrixWorld);
+    vray.ray.origin.setFromMatrixPosition(o.c.matrixWorld);
+    vray.ray.direction.set(0, 0, -1).applyMatrix4(_m4);
+    vray.far = 6;
+    const h = vray.intersectObjects(targets(), false)[0] || null;
+    o.hit = h;
+    if (h) { o.line.visible = true; o.line.scale.z = h.distance; o.dot.visible = true; o.dot.position.set(0, 0, -h.distance); }
+    else { o.line.visible = !!Tables.seated; o.line.scale.z = 2; o.dot.visible = false; }
+  }
+  function press(o, kind) {
+    if (!xrOn) return;
+    aim(o);
+    const h = o.hit;
+    if (h && h.object.userData.panel) { if (kind === 'trigger') clickPanel(h.object.userData.panel, h.uv); return; }
+    if (h && Tables.seated) { o.downSq = Tables.tapPoint(h.point); return; }
+    if (kind === 'trigger') useComputer();
+  }
+  function release(o) {
+    if (!xrOn || o.downSq < 0) return;
+    aim(o);
+    // drag and drop: let go over another square to move the piece there
+    if (o.hit && Tables.seated && !o.hit.object.userData.panel) { const sq = Tables.squareAt(o.hit.point); if (sq >= 0 && sq !== o.downSq) Tables.tapPoint(o.hit.point); }
+    o.downSq = -1;
+  }
+  // ----- the hand clips on your right hand -----
+  const clipTex = new THREE.Texture(); clipTex.colorSpace = THREE.SRGBColorSpace;
+  const clipMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), new THREE.MeshBasicMaterial({ map: clipTex, transparent: true, alphaTest: 0.2, side: THREE.DoubleSide }));
+  clipMesh.position.set(0, 0.08, -0.06); clipMesh.rotation.x = -0.6; clipMesh.visible = false;
+  let clipFor = -1;
+  function clipFrame(i, f) {
+    if (!xrOn || i === null || i === undefined) { clipMesh.visible = false; return; }
+    const c = HAND_CLIPS[i]; if (!c.url) return;
+    if (clipFor !== i) { clipFor = i; const im = new Image(); im.onload = () => { clipTex.image = im; clipTex.needsUpdate = true; }; im.src = c.url; clipMesh.scale.set(c.w / c.h, 1, 1); }
+    const rows = Math.ceil(c.n / c.cols);
+    clipTex.repeat.set(1 / c.cols, 1 / rows); clipTex.offset.set((f % c.cols) / c.cols, 1 - (Math.floor(f / c.cols) + 1) / rows);
+    if (HR.grip && clipMesh.parent !== HR.grip) HR.grip.add(clipMesh);
+    clipMesh.visible = !!clipTex.image;
+  }
+  // ----- the skull melt in front of your eyes -----
+  const meltTex = new THREE.CanvasTexture(meltCv); meltTex.colorSpace = THREE.SRGBColorSpace;
+  const meltMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), new THREE.MeshBasicMaterial({ map: meltTex, transparent: true, depthTest: false, depthWrite: false }));
+  meltMesh.position.set(0, 0, -0.45); meltMesh.renderOrder = 999; meltMesh.visible = false; camera.add(meltMesh);
+  // ----- every frame -----
+  function input(dt) {
+    st.move.f = st.move.s = 0; st.move.run = false;
+    meltMesh.visible = xrOn && melt.on; if (meltMesh.visible) meltTex.needsUpdate = true;
+    if (!xrOn) { wrist.mesh.visible = false; tpanel.mesh.visible = false; clipMesh.visible = false; return; }
+    const p = pads(), L = p.left, R = p.right, eL = edges('left', L), eR = edges('right', R);
+    camera.getWorldDirection(_dir); P.yaw = Math.atan2(-_dir.x, -_dir.z); // walk where you look
+    if (eL[4]) { st.menu = !st.menu; drawWrist(true); }
+    if (!Tables.seated && !melt.on) {
+      if (R) {
+        const x = R.axes[2] || 0;
+        if (st.turn === 'snap') { if (Math.abs(x) > 0.7 && st.snapReady) { turnBy(x > 0 ? -Math.PI / 6 : Math.PI / 6); st.snapReady = false; } else if (Math.abs(x) < 0.3) st.snapReady = true; }
+        else if (Math.abs(x) > 0.2) turnBy(-x * 2.4 * dt);
+      }
+    }
+    // keep the wrist panel on the left hand and the table panel at your seat
+    if (HL.grip && wrist.mesh.parent !== HL.grip) HL.grip.add(wrist.mesh);
+    wrist.mesh.visible = st.menu && !!wrist.mesh.parent;
+    const T = Tables.seated;
+    if (T) { if (tpanel.mesh.parent !== T.g) { T.g.add(tpanel.mesh); tpanel.mesh.position.set(0, T.TOP + 0.85, T.SZ + 0.3); tpanel.mesh.rotation.set(-0.45, 0, 0); drawTable(); } tpanel.mesh.visible = true; }
+    else { if (tpanel.mesh.parent) tpanel.mesh.parent.remove(tpanel.mesh); tpanel.mesh.visible = false; }
+    drawWrist(false);
+    for (const o of ctrls) aim(o);
+  }
+  return { input, move: st.move, onHud, clipFrame, get turn() { return st.turn; }, wrist, tpanel, test: { press, release, ctrls, drawWrist, turnBy } };
+})();
+
+Tables.setHudHook(VR.onHud);
+vrClip = VR.clipFrame;
+window.__teapotDebug = { P, solids, groundAt, ROUTE, STEPS, popImgs, pops, HL, HR, setArmMode, V, setMap, useComputer, COMP, DICE, HOME, table, Tables, VR, get vrYaw() { return vrYaw; }, get vrThird() { return vrThird; }, get nearGame() { return nearGame; }, hc, HAND_CLIPS, TOWER, TRACK, trackAt, melt, get curMap() { return curMap; } };
+}
+</script>
+<script>
+setTimeout(() => { if (!window.__teapotReady) { const n = document.getElementById('note'); if (n) n.textContent = 'The 3D engine is taking a while to load. Check your connection and reload.'; } }, 15000);
+</script>
+</body>
+</html>
