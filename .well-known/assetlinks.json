@@ -34,5 +34,17 @@
         "53:70:35:11:0A:26:8D:C1:DA:9E:5C:8B:05:44:79:B2:D6:68:4D:C4:5D:DB:50:F9:63:F3:28:4D:E8:64:31:71"
       ]
     }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.noobevil234_eng.teapotmap",
+      "sha256_cert_fingerprints": [
+        "63:32:3D:F3:BD:08:FB:98:C7:A9:5E:D5:3D:0C:07:73:17:B9:D7:EB:B3:F2:30:45:6E:D6:DE:8C:41:E5:3D:39"
+      ]
+    }
   }
 ]
