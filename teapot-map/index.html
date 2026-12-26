@@ -55,6 +55,8 @@ body.touch #who{bottom:auto;top:66px}
 #scare{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;z-index:50;display:none;pointer-events:none}
 #boot{position:fixed;inset:0;width:100vw;height:100vh;z-index:80;background:#04028a;image-rendering:pixelated;touch-action:none}
 #hellflash{position:fixed;inset:0;width:100vw;height:100vh;z-index:70;display:none;pointer-events:none;object-fit:cover}
+#flagbtn{position:fixed;right:110px;bottom:140px;width:62px;height:62px;border-radius:50%;background:#ff3ea5;color:#fff;font-weight:700;z-index:4;display:none;touch-action:none}
+body.touch.playing.mineaim #flagbtn{display:block}
 #tagline{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;font:bold 15px sans-serif;color:#ff5cff;background:rgba(0,0,0,.6);padding:5px 14px;border-radius:10px;pointer-events:none;display:none;white-space:nowrap;text-shadow:0 1px 0 #000}
 #tagline.big{font-size:22px;padding:8px 18px}
 body.playing #hud{display:block}
@@ -129,7 +131,7 @@ body.touch #hud{display:none!important}
 <div id="usehint">Press E or click to use the computer</div>
 <div id="handclip"></div>
 <div id="dicehud"><span id="dicecount">Dice 0/2</span><img id="dimg0" alt=""><img id="dimg1" alt=""></div>
-<button id="use">Use</button>
+<button id="use">Use</button><button id="flagbtn">Flag</button>
 <div id="cross"></div>
 <div id="stick"><div id="knob"></div></div>
 <button id="jump" aria-label="Jump">Jump</button>
@@ -1378,9 +1380,8 @@ const table = (() => {
 })();
 // three game tables near where you arrive: walk up and use one to play
 // big game tables, three of each, all over the casino: sit at one and play right on the felt
-const GAME_SPOTS = [
-  ['chess', -15, 47, 0], ['poker', 0, 44, 0], ['blackjack', 15, 47, 0],
-  ['chess', -56, 2], ['chess', 22, -54], ['poker', 54, -8], ['poker', -38, -54], ['blackjack', 58, -32], ['blackjack', -60, 22]
+const GAME_SPOTS = [ // chess and poker were taken out (the user asked); blackjack stays
+  ['blackjack', 15, 47, 0], ['blackjack', 58, -32], ['blackjack', -60, 22]
 ];
 for (const [kind, x, z, r] of GAME_SPOTS) {
   const rot = r === undefined ? Math.atan2(-x, -z) : r; // your seat faces the middle of the casino
@@ -1391,6 +1392,138 @@ for (const [kind, x, z, r] of GAME_SPOTS) {
   });
   Tables.add(null, kind, x, z, rot, tbl);
 }
+// ---------- minesweeper on the casino floor, shared by the whole server ----------
+// A 12 by 12 board with 20 mines lies on the floor. Everyone in the server plays the same board: the mines come from the
+// game number, and every dig and flag is shared, so everyone sees the same reveals. Dig: look at a tile and press E (or
+// Use on a phone); flag: F (or Flag). In VR, touch a tile with your pointing finger (trigger) to dig, thumbs up
+// (trigger + grip) to flag. The face at the near edge starts a new game for everyone. Our own drawing, not the Windows look.
+const MS = { n: 12, mines: 20, cell: 1.0, cx: -6, cz: 37, px: 80, pad: 32, head: 176 };
+MS.W = MS.pad * 2 + MS.n * MS.px; MS.H = MS.pad + MS.n * MS.px + 16 + MS.head; MS.k = MS.cell / MS.px;
+const ms = { g: 1, myD: [], myF: [], peers: new Map(), mine: null, rev: null, flag: null, lost: -1, won: false, dirty: true, target: null, players: 0 };
+const msCv = document.createElement('canvas'); msCv.width = MS.W; msCv.height = MS.H;
+const msCtx = msCv.getContext('2d');
+const msTex = new THREE.CanvasTexture(msCv); msTex.colorSpace = THREE.SRGBColorSpace; msTex.anisotropy = 8;
+const msPlane = new THREE.Mesh(new THREE.PlaneGeometry(MS.W * MS.k, MS.H * MS.k), new THREE.MeshBasicMaterial({ map: msTex }));
+msPlane.rotation.x = -Math.PI / 2; msPlane.position.set(MS.cx, 0.03, MS.cz); map3Root.add(msPlane);
+function msRng(seed) { let a = seed >>> 0 || 1; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const msNb = (i) => { const n = MS.n, x = i % n, y = (i / n) | 0, out = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < n && Y < n) out.push(Y * n + X); } return out; };
+const msCount = (i) => msNb(i).reduce((s, j) => s + ms.mine[j], 0);
+function msNew(g) { // the same mines for everyone with the same game number, and a free opening to start from
+  ms.g = g; ms.myD = []; ms.myF = [];
+  const N = MS.n * MS.n, r = msRng(g * 7919 + WORLD_SEED * 31 + 17);
+  ms.mine = new Uint8Array(N); let placed = 0;
+  while (placed < MS.mines) { const i = Math.floor(r() * N); if (!ms.mine[i]) { ms.mine[i] = 1; placed++; } }
+  const zeros = []; for (let i = 0; i < N; i++) if (!ms.mine[i] && msCount(i) === 0) zeros.push(i);
+  ms.start = zeros.length ? zeros[Math.floor(r() * zeros.length)] : -1;
+  ms.dirty = true; msCompute();
+}
+function msFlood(i, rev) {
+  const st = [i];
+  while (st.length) { const c = st.pop(); if (rev[c]) continue; rev[c] = 1; if (!ms.mine[c] && msCount(c) === 0) for (const j of msNb(c)) if (!rev[j] && !ms.mine[j]) st.push(j); }
+}
+function msCompute() { // everyone's digs and flags for this game, put together
+  const N = MS.n * MS.n, rev = new Uint8Array(N), fl = new Uint8Array(N);
+  let lost = -1;
+  const digs = [...ms.myD], flags = [...ms.myF];
+  for (const v of ms.peers.values()) if (v.g === ms.g) { digs.push(...v.d); flags.push(...v.f); }
+  if (ms.start >= 0) msFlood(ms.start, rev);
+  for (const i of digs) { if (i < 0 || i >= N) continue; if (ms.mine[i]) { if (lost < 0) lost = i; rev[i] = 1; } else msFlood(i, rev); }
+  for (const i of flags) if (i >= 0 && i < N) fl[i] ^= 1;
+  let left = 0; for (let i = 0; i < N; i++) if (!ms.mine[i] && !rev[i]) left++;
+  ms.rev = rev; ms.flag = fl; ms.lost = lost; ms.won = lost < 0 && left === 0;
+  ms.dirty = true;
+}
+function msRead(peers) { // called with every peer list: the server's minesweeper state rides on everyone's presence
+  ms.peers.clear(); let top = ms.g;
+  for (const p of peers) {
+    if (p.sameTab) continue;
+    const w = p.presence && p.presence.mw; if (!w || typeof w !== 'object') continue;
+    const g = Number.isInteger(w.g) && w.g > 0 && w.g < 1e6 ? w.g : 1;
+    const clean = a => Array.isArray(a) ? a.filter(x => Number.isInteger(x) && x >= 0 && x < 144).slice(0, 300) : [];
+    ms.peers.set(p.peer, { g, d: clean(w.d), f: clean(w.f) });
+    if (g > top) top = g;
+  }
+  if (top > ms.g) msNew(top); else msCompute();
+}
+function msPresence() { return (ms.g > 1 || ms.myD.length || ms.myF.length) ? { g: ms.g, d: ms.myD.length ? ms.myD : undefined, f: ms.myF.length ? ms.myF : undefined } : undefined; }
+function msAct(t, kind) {
+  if (!t) return;
+  if (t.reset) { let top = ms.g; for (const v of ms.peers.values()) top = Math.max(top, v.g); msNew(top + 1); return; }
+  if (ms.lost >= 0 || ms.won) return; // the game's over: press the face for a new one
+  if (ms.rev[t.i]) return;
+  if (kind === 'f') ms.myF.push(t.i);
+  else { if (ms.flag[t.i]) return; ms.myD.push(t.i); }
+  msCompute();
+}
+function msAtPoint(x, z) { // which tile (or the face) is at a spot on the floor
+  const lx = (x - (MS.cx - MS.W * MS.k / 2)) / MS.k, ly = (z - (MS.cz - MS.H * MS.k / 2)) / MS.k;
+  const fx = MS.W / 2, fy = MS.pad + MS.n * MS.px + 16 + MS.head / 2;
+  if (Math.hypot(lx - fx, ly - fy) < 62) return { reset: true };
+  const i = Math.floor((lx - MS.pad) / MS.px), j = Math.floor((ly - MS.pad) / MS.px);
+  if (i < 0 || j < 0 || i >= MS.n || j >= MS.n) return null;
+  return { i: j * MS.n + i };
+}
+const _msO = new THREE.Vector3(), _msD = new THREE.Vector3();
+function msAim() { // the tile in the middle of your view, within reach (not in VR: there you use your fingers)
+  if (curMap !== 3 || xrOn || Tables.seated) return null;
+  camera.getWorldPosition(_msO); camera.getWorldDirection(_msD);
+  if (_msD.y > -0.05) return null;
+  const t = (0.03 - _msO.y) / _msD.y; if (t > 9) return null;
+  return msAtPoint(_msO.x + _msD.x * t, _msO.z + _msD.z * t);
+}
+addEventListener('keydown', e => { if (e.code === 'KeyF' && playing && !e.repeat && ms.target) msAct(ms.target, 'f'); });
+const MS_NUM = ['', '#4aa8ff', '#3ee06a', '#ff4d5a', '#c08bff', '#ffa040', '#33e8d8', '#ffffff', '#b0b0b0'];
+function msDraw() {
+  const c = msCtx; if (!c || !c.fillRect) return;
+  const { n, px, pad } = MS;
+  c.fillStyle = '#1a0a2e'; c.fillRect(0, 0, MS.W, MS.H);
+  c.fillStyle = '#ff3ea5'; c.fillRect(pad - 8, pad - 8, n * px + 16, n * px + 16);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i, x = pad + i * px, y = pad + j * px, showMine = ms.mine[k] && (ms.rev[k] || ms.lost >= 0);
+    if (ms.rev[k] || showMine) {
+      c.fillStyle = k === ms.lost ? '#ff2030' : '#0f1438'; c.fillRect(x + 2, y + 2, px - 4, px - 4);
+      if (showMine) { // our mine: a black ball with spikes and a glint
+        c.strokeStyle = '#000'; c.lineWidth = 6; for (let a = 0; a < 4; a++) { const an = a * Math.PI / 4; c.beginPath(); c.moveTo(x + 40 - Math.cos(an) * 28, y + 40 - Math.sin(an) * 28); c.lineTo(x + 40 + Math.cos(an) * 28, y + 40 + Math.sin(an) * 28); c.stroke(); }
+        c.fillStyle = '#000'; c.beginPath(); c.arc(x + 40, y + 40, 18, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x + 34, y + 34, 5, 0, 7); c.fill();
+      } else { const v = msCount(k); if (v) { c.fillStyle = MS_NUM[v]; c.font = 'bold 56px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(v), x + 40, y + 43); } }
+    } else { // a raised candy tile
+      const gr = c.createLinearGradient ? c.createLinearGradient(x, y, x + px, y + px) : null;
+      if (gr && gr.addColorStop) { gr.addColorStop(0, '#ff9ad8'); gr.addColorStop(1, '#b03cff'); c.fillStyle = gr; } else c.fillStyle = '#e070f0';
+      c.fillRect(x + 3, y + 3, px - 6, px - 6);
+      c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(x + 6, y + 6, px - 12, 8);
+      if (ms.flag[k]) { c.fillStyle = '#2a1a1a'; c.fillRect(x + 36, y + 18, 5, 44); c.fillStyle = '#ff1a2a'; c.beginPath(); c.moveTo(x + 41, y + 18); c.lineTo(x + 64, y + 28); c.lineTo(x + 41, y + 38); c.fill(); c.fillStyle = '#2a1a1a'; c.fillRect(x + 26, y + 60, 26, 6); }
+    }
+  }
+  // the bar along the near edge: mines left, the face (new game), how it's going
+  const hy = pad + n * px + 16, fx = MS.W / 2, fy = hy + MS.head / 2;
+  c.fillStyle = '#2b0f4a'; c.fillRect(pad - 8, hy, n * px + 16, MS.head - 16);
+  let flags = 0; for (let k = 0; k < n * n; k++) flags += ms.flag[k] && !ms.rev[k] ? 1 : 0;
+  c.font = 'bold 84px "Courier New", monospace'; c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.fillStyle = '#000'; c.fillRect(pad + 10, fy - 54, 200, 104); c.fillStyle = '#ff2a2a'; c.fillText(String(Math.max(-99, MS.mines - flags)).padStart(3, '0'), pad + 22, fy + 4);
+  c.fillStyle = '#ffd21a'; c.beginPath(); c.arc(fx, fy, 60, 0, 7); c.fill(); c.lineWidth = 6; c.strokeStyle = '#000'; c.stroke();
+  c.fillStyle = '#000';
+  if (ms.won) { c.fillRect(fx - 40, fy - 22, 32, 16); c.fillRect(fx + 8, fy - 22, 32, 16); c.fillRect(fx - 8, fy - 18, 16, 5); }
+  else if (ms.lost >= 0) { c.font = 'bold 30px Arial'; c.textAlign = 'center'; c.fillText('x', fx - 20, fy - 14); c.fillText('x', fx + 20, fy - 14); }
+  else { c.beginPath(); c.arc(fx - 20, fy - 14, 7, 0, 7); c.fill(); c.beginPath(); c.arc(fx + 20, fy - 14, 7, 0, 7); c.fill(); }
+  c.beginPath(); if (ms.lost >= 0) c.arc(fx, fy + 32, 22, Math.PI * 1.15, Math.PI * 1.85); else c.arc(fx, fy + 6, 26, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+  c.textAlign = 'right'; c.font = 'bold 40px Arial, sans-serif'; c.fillStyle = ms.lost >= 0 ? '#ff5050' : ms.won ? '#50ff80' : '#ffffff';
+  c.fillText(ms.lost >= 0 ? 'BOOM!' : ms.won ? 'CLEARED!' : 'MINES', MS.W - pad - 12, fy - 22);
+  c.font = 'bold 26px Arial, sans-serif'; c.fillStyle = '#ffb0e8'; c.fillText(ms.lost >= 0 || ms.won ? 'tap the face to play again' : 'game ' + ms.g, MS.W - pad - 12, fy + 28);
+  msTex.needsUpdate = true;
+}
+const msHandLast = [null, null];
+function msUpdate() {
+  if (curMap !== 3) return;
+  if (xrOn) HANDS.forEach((h, k) => { // VR: a pointing finger digs, a thumbs up flags
+    const g = gest[h.right ? 'R' : 'L'], kind = g === 'point' ? 'd' : g === 'thumbs' ? 'f' : null;
+    const t = kind && h.last.y < 0.3 ? msAtPoint(h.last.x, h.last.z) : null;
+    const key = t ? (t.reset ? 'r' : t.i) + kind : null;
+    if (key && key !== msHandLast[k]) msAct(t, kind);
+    msHandLast[k] = key;
+  });
+  if (ms.dirty) { ms.dirty = false; msDraw(); }
+}
+msNew(1);
 function resetTable() { table.t = -1; for (const d of table.dice) d.m.visible = false; }
 function placeDice() {
   if (table.t >= 0) return;
@@ -2067,9 +2200,10 @@ function frame() {
   }
   const prevGame = nearGame;
   const nc = playing && !melt.on && nearComputer();
-  if (nc !== nearComp || (nc && nearGame !== prevGame)) {
-    nearComp = nc; document.body.classList.toggle('nearcomp', nc);
-    if (nc) $('usehint').textContent = (armMode ? 'Press E to ' : 'Press E or click to ') + (curMap === 1 ? 'use the computer' : (curMap === 2 ? 'grab the die' : (nearGame ? `sit down and play ${nearGame.kind}` : 'place your dice')));
+  const msOn = !!ms.target;
+  if (nc !== nearComp || (nc && nearGame !== prevGame) || msOn !== ms.wasOn) {
+    nearComp = nc; ms.wasOn = msOn; document.body.classList.toggle('nearcomp', nc); document.body.classList.toggle('mineaim', msOn);
+    if (nc) $('usehint').textContent = msOn ? (isTouch ? 'Use to dig · Flag to flag' : 'Press E to dig · F to flag') : (armMode ? 'Press E to ' : 'Press E or click to ') + (curMap === 1 ? 'use the computer' : (curMap === 2 ? 'grab the die' : (nearGame ? `sit down and play ${nearGame.kind}` : 'place your dice')));
   }
   animate3(t, dt);
   updateHand(dt);
@@ -2431,6 +2565,8 @@ function nearComputer() {
   if (curMap === 4) return false; // nothing to use in forever hell
   if (curMap === 1) return Math.hypot(P.x - COMP.x, P.z - COMP.z) < 2.8;
   if (curMap === 2) return DICE.some(o => !o.got && Math.hypot(P.x - o.x, P.z - o.z) < 2.6);
+  ms.target = msAim();
+  if (ms.target) { nearGame = null; return true; }
   nearGame = P.y < 1 ? Tables.near(P.x, P.z) : null;
   if (nearGame) return true;
   return table.t < 0 && Math.hypot(P.x - HOME.x, P.z - HOME.z) < 2.6 && Math.abs(P.y - HOME.y) < 2.5;
@@ -2466,11 +2602,12 @@ function grabDie() {
 function useComputer() {
   if (!nearComp || melt.on || curMap === 4) return;
   if (curMap === 2) { grabDie(); return; }
-  if (curMap === 3) { if (nearGame) openGame(nearGame); else placeDice(); return; }
+  if (curMap === 3) { if (ms.target) { msAct(ms.target, 'd'); return; } if (nearGame) openGame(nearGame); else placeDice(); return; }
   startMelt(curMap === 1 ? 2 : curMap === 2 ? 3 : 1);
 }
 addEventListener('keydown', e => { if (e.code === 'KeyE' && playing && !e.repeat) useComputer(); });
 $('use').addEventListener('pointerdown', e => { e.preventDefault(); useComputer(); });
+$('flagbtn').addEventListener('pointerdown', e => { e.preventDefault(); if (ms.target) msAct(ms.target, 'f'); });
 for (let i = 0; i < 2; i++) rig.add(renderer.xr.getController(i)); // the VR controls handle the trigger
 
 // ---------- the skull screen-melt: the skull picture drops down over the screen in uneven columns,
@@ -2552,6 +2689,7 @@ const mapOf = (s) => (s && (s.m === 2 || s.m === 3 || s.m === 4)) ? s.m : 1;
 function applyPeers(peers) {
   const seen = new Set();
   const me = peers.find(p => p.sameTab); if (me && typeof me.peer === 'string') tag.me = me.peer;
+  msRead(peers); // minesweeper is shared by everyone in the server, whatever world they're in
   let n = 0;
   for (const p of peers) {
     if (p.kind !== 'viewer') continue;
@@ -2600,7 +2738,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -2871,6 +3009,7 @@ function evUpdate(dt) {
 }
 frameHooks.push(evUpdate);
 frameHooks.push(updateMemes);
+frameHooks.push(msUpdate);
 
 // ---------- "be quiet." and forever hell ----------
 // After 20 minutes in the second world, the user's "be quiet." picture floats around you for 3 minutes. Only you see it.
