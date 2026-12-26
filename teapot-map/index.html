@@ -1594,7 +1594,7 @@ function fleshy(mat) { mat.userData.rep = [1, 1]; mat.roughness = 1; mat.metalne
 loadTex('hell/flesh-anim.webp').then(({ t }) => {
   t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   for (const m of fleshMats) {
-    const tx = t.clone(); tx.repeat.set(...m.userData.rep); tx.needsUpdate = true; m.map = tx; m.color.setHex(0xffffff);
+    const tx = t.clone(); tx.repeat.set(...m.userData.rep); tx.needsUpdate = true; m.map = tx; m.color.setHex(m.userData.tint || 0xffffff);
     m.onBeforeCompile = sh => { // the three flesh pictures mixed: veiny strands underneath, the pulsing flesh glowing over them,
       // and the finger gif showing through in drifting patches; one stretch of each across the whole surface
       for (const k of ['uCell', 'uCellSize', 'uCell2', 'uCell2Size', 'uVein', 'uFinger', 'uFT']) sh.uniforms[k] = fleshU[k];
@@ -1665,7 +1665,8 @@ let floor4;
   const back = new THREE.Mesh(new THREE.PlaneGeometry(HC.half * 2, HC.h), fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 }), 1, 1.3));
   back.rotation.y = Math.PI; back.position.set(0, HC.h / 2, HC.z1); map4Root.add(back);
   // the throat: a square shaft with straight flesh walls, segment after segment
-  const pitMat = fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.5, side: THREE.DoubleSide }));
+  const pitMat = fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.5, side: THREE.DoubleSide, color: 0x141010 }));
+  pitMat.userData.tint = 0x141010; // the inside of the mouth is dark (the user asked)
   const wallGeo = new THREE.PlaneGeometry(2 * SQ, HELL_SEG);
   const NSEG = 12;
   for (let i = 0; i < NSEG; i++) for (let side = 0; side < 4; side++) {
@@ -1680,9 +1681,9 @@ let floor4;
   const teeth = new THREE.InstancedMesh(cone, toothMat, RIMT + SPIKES);
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   let ti = 0;
-  const tooth = (px, py, pz, dir, len, fat) => {
+  const tooth = (px, py, pz, dir, len, fat, dim = 1) => {
     q.setFromUnitVectors(up, dir.normalize()); mtx.compose(pos.set(px, py, pz), q, sc.set(fat, len / 1.5, fat)); teeth.setMatrixAt(ti, mtx);
-    col.setHSL(0.06 + Math.random() * 0.04, 0.12 + Math.random() * 0.12, 0.48 + Math.random() * 0.16); teeth.setColorAt(ti, col); ti++; // pale and a bit dirty
+    col.setHSL(0.06 + Math.random() * 0.04, 0.12 + Math.random() * 0.12, (0.48 + Math.random() * 0.16) * dim); teeth.setColorAt(ti, col); ti++; // pale and a bit dirty
   };
   for (let side = 0; side < 4; side++) for (let k = 0; k < RIMT / 4; k++) { // around the hole's edge, jutting in toward the middle
     const ang = side * Math.PI / 2, along = -SQ + (k + 0.5) * (2 * SQ) / (RIMT / 4), nx = Math.sin(ang), nz = Math.cos(ang);
@@ -1691,7 +1692,7 @@ let floor4;
   for (let L = 0; L < LAYERS; L++) for (let side = 0; side < 4; side++) for (let k = 0; k < PER; k++) {
     const ang = side * Math.PI / 2, nx = Math.sin(ang), nz = Math.cos(ang), along = (Math.random() * 2 - 1) * (SQ - 0.4), y = -0.8 - L * 2.4 - Math.random() * 1.4;
     const dir = new THREE.Vector3(-nx + (Math.random() - 0.5) * 0.25 * nz, -0.25 - Math.random() * 0.35, -nz - (Math.random() - 0.5) * 0.25 * nx);
-    tooth(nx * (SQ - 0.02) + nz * along, y, nz * (SQ - 0.02) - nx * along, dir, 2.0 + Math.random() * 0.7, 1.2 + Math.random() * 0.4);
+    tooth(nx * (SQ - 0.02) + nz * along, y, nz * (SQ - 0.02) - nx * along, dir, 2.0 + Math.random() * 0.7, 1.2 + Math.random() * 0.4, Math.max(0.12, 0.45 - L * 0.08)); // darker the deeper they are
   }
   teeth.count = ti; if (teeth.instanceColor) teeth.instanceColor.needsUpdate = true;
   teeth.instanceMatrix.needsUpdate = true; teeth.frustumCulled = false; map4Root.add(teeth);
