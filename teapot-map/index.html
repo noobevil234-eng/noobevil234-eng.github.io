@@ -1584,17 +1584,31 @@ const platforms4 = [], solids4 = [], arm4 = [], R4 = 8.5, HELL_SEG = 12, HELL_WR
 // you arrive at the far end of a long, narrow flesh corridor that leads to the mouth, with the monster right behind you
 const HC = { half: 1.5, h: 4, z0: 8.6, z1: 70 };
 // the user's pulsing flesh gif, as one picture of 24 frames: every fleshy surface shows the same moving frame
-const fleshU = { uCell: { value: new THREE.Vector2(0, 0.75) }, uCellSize: { value: new THREE.Vector2(1 / 6, 1 / 4) } };
+const fleshU = { uCell: { value: new THREE.Vector2(0, 0.75) }, uCellSize: { value: new THREE.Vector2(1 / 6, 1 / 4) },
+  uCell2: { value: new THREE.Vector2(0, 0.8) }, uCell2Size: { value: new THREE.Vector2(1 / 5, 1 / 5) }, uVein: { value: null }, uFinger: { value: null }, uFT: { value: 0 } };
+// the user's veiny strands picture: the base of every fleshy surface, slowly crawling
+loadTex('hell/veins.webp').then(({ t }) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; fleshU.uVein.value = t; }).catch(() => {});
 const fleshMats = [];
+const deepGlow = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); if (x && x.createRadialGradient) { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,250,235,1)'); g.addColorStop(0.3, 'rgba(255,200,170,0.6)'); g.addColorStop(1, 'rgba(255,120,90,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); } const t = new THREE.CanvasTexture(c); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); s.scale.set(1.6, 1.6, 1); return s; })(); // the small light deep inside the mouth
 function fleshy(mat) { mat.userData.rep = [1, 1]; fleshMats.push(mat); return mat; } // the gif stretched end to end over each surface (the user asked), not tiled
 loadTex('hell/flesh-anim.webp').then(({ t }) => {
   t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   for (const m of fleshMats) {
     const tx = t.clone(); tx.repeat.set(...m.userData.rep); tx.needsUpdate = true; m.map = tx; m.color.setHex(0xffffff);
-    m.onBeforeCompile = sh => {
-      sh.uniforms.uCell = fleshU.uCell; sh.uniforms.uCellSize = fleshU.uCellSize;
-      sh.fragmentShader = 'uniform vec2 uCell, uCellSize;\n' + sh.fragmentShader.replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );',
-        'vec4 sampledDiffuseColor = texture2D( map, uCell + clamp( fract( vMapUv ), 0.004, 0.996 ) * uCellSize );');
+    m.onBeforeCompile = sh => { // the three flesh pictures mixed: veiny strands underneath, the pulsing flesh glowing over them,
+      // and the finger gif showing through in drifting patches; one stretch of each across the whole surface
+      for (const k of ['uCell', 'uCellSize', 'uCell2', 'uCell2Size', 'uVein', 'uFinger', 'uFT']) sh.uniforms[k] = fleshU[k];
+      sh.fragmentShader = 'uniform vec2 uCell, uCellSize, uCell2, uCell2Size; uniform sampler2D uVein, uFinger; uniform float uFT;\n' + sh.fragmentShader.replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );', `
+        vec2 fu = clamp( fract( vMapUv ), 0.004, 0.996 );
+        vec4 pulse = texture2D( map, uCell + fu * uCellSize );
+        vec2 vu = vec2( fu.x + sin( fu.y * 9.0 + uFT * 0.7 ) * 0.012, fu.y + uFT * 0.015 );
+        vec3 veins = texture2D( uVein, vu ).rgb;
+        vec3 fing = texture2D( uFinger, uCell2 + fu * uCell2Size ).rgb;
+        float patch = sin( fu.x * 7.0 + uFT * 0.35 ) * sin( fu.y * 5.0 - uFT * 0.25 ) + sin( ( fu.x + fu.y ) * 11.0 + uFT * 0.5 ) * 0.5;
+        float fm = smoothstep( 0.55, 0.95, patch );
+        vec3 mixc = veins * 0.85 + pulse.rgb * 0.75;
+        mixc = mix( mixc, fing * 1.05, fm * 0.85 );
+        vec4 sampledDiffuseColor = vec4( mixc, 1.0 );`);
     };
     m.needsUpdate = true;
   }
@@ -1614,16 +1628,32 @@ let floor4;
   }
   const flesh = new THREE.CanvasTexture(fleshCv); flesh.colorSpace = THREE.SRGBColorSpace; flesh.wrapS = flesh.wrapT = THREE.RepeatWrapping;
   const fleshMat = new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.45, metalness: 0.05, color: 0xffffff });
-  // the rim you stand on, with the mouth's hole in the middle
-  const ringTex = flesh.clone(); ringTex.repeat.set(6, 6); ringTex.needsUpdate = true;
-  floor4 = new THREE.Mesh(new THREE.RingGeometry(3, R4 + 0.5, 64, 1), fleshy(new THREE.MeshStandardMaterial({ map: ringTex, roughness: 0.4, side: THREE.DoubleSide }), 4, 4));
+  // the floor you stand on, round, with the mouth's square hole in the middle (like the user's pit picture)
+  const SQ = 3;
+  { const shp = new THREE.Shape(); shp.absarc(0, 0, R4 + 0.5, 0, Math.PI * 2, false);
+    const hole = new THREE.Path(); hole.moveTo(-SQ, -SQ); hole.lineTo(-SQ, SQ); hole.lineTo(SQ, SQ); hole.lineTo(SQ, -SQ); hole.lineTo(-SQ, -SQ); shp.holes.push(hole);
+    const g = new THREE.ShapeGeometry(shp, 48), uv = g.attributes.uv, k = 1 / (2 * (R4 + 0.5));
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * k + 0.5, uv.getY(i) * k + 0.5); // one stretch of the gif across the floor
+    floor4 = new THREE.Mesh(g, fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4, side: THREE.DoubleSide })));
+  }
   floor4.rotation.x = -Math.PI / 2; floor4.position.y = 0.05; map4Root.add(floor4); platforms4.push(floor4);
+  // chunky, blocky red flesh around the edge of the hole
+  { const blockMat = fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.35, color: 0xffffff }));
+    for (let side = 0; side < 4; side++) for (let k = 0; k < 7; k++) {
+      const w = 0.7 + Math.random() * 0.6, hgt = 0.2 + Math.random() * 0.35, along = -SQ - 0.4 + (k + 0.5) * (2 * SQ + 0.8) / 7, out = SQ + 0.35 + Math.random() * 0.3;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, 0.6 + Math.random() * 0.4), blockMat);
+      const ang = side * Math.PI / 2; b.position.set(Math.cos(ang) * out - Math.sin(ang) * along, 0.05 + hgt / 2, Math.sin(ang) * out + Math.cos(ang) * along);
+      b.rotation.y = -ang + (Math.random() - 0.5) * 0.3;
+      if (Math.abs(b.position.x) < HC.half + 0.4 && b.position.z > 0 && side === 1) continue; // keep the corridor's way in clear
+      map4Root.add(b); platforms4.push(b); arm4.push(b);
+    }
+  }
   // the walls of the mouth around the rim
   const gap = 2 * Math.asin(HC.half / (R4 + 0.5)); // an opening where the corridor comes in
   const outer = new THREE.Mesh(new THREE.CylinderGeometry(R4 + 0.5, R4 + 0.5, 7, 48, 1, true, gap / 2, Math.PI * 2 - gap), fleshy(fleshMat.clone(), 8, 2));
   outer.material.side = THREE.DoubleSide; outer.material.map = flesh.clone(); outer.material.map.repeat.set(8, 2); outer.material.map.needsUpdate = true;
   outer.position.y = 3.5; map4Root.add(outer);
-  // the corridor: floor, two walls and a ceiling, all flesh; the floor and walls can be grabbed and pushed off
+  // the corridor: floor and two walls, all flesh, open to the sky; the floor and walls can be grabbed and pushed off
   const len = HC.z1 - HC.z0, zc = (HC.z0 + HC.z1) / 2;
   const cFloor = new THREE.Mesh(new THREE.PlaneGeometry(HC.half * 2, len), fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 }), 1, len / 3));
   cFloor.rotation.x = -Math.PI / 2; cFloor.position.set(0, 0.05, zc); map4Root.add(cFloor); platforms4.push(cFloor); arm4.push(cFloor);
@@ -1631,33 +1661,40 @@ let floor4;
     const w = new THREE.Mesh(new THREE.PlaneGeometry(len, HC.h), fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 }), len / 3, 1.3));
     w.rotation.y = sx * -Math.PI / 2; w.position.set(sx * HC.half, HC.h / 2, zc); map4Root.add(w); arm4.push(w);
   }
-  const cTop = new THREE.Mesh(new THREE.PlaneGeometry(HC.half * 2, len), fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 }), 1, len / 3));
-  cTop.rotation.x = Math.PI / 2; cTop.position.set(0, HC.h, zc); map4Root.add(cTop);
+  // no roof: the corridor is open to the flesh sky (the user asked)
   const back = new THREE.Mesh(new THREE.PlaneGeometry(HC.half * 2, HC.h), fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 }), 1, 1.3));
   back.rotation.y = Math.PI; back.position.set(0, HC.h / 2, HC.z1); map4Root.add(back);
   { const pl = new THREE.PointLight(0xff3020, 6, 30); pl.position.set(0, 3.5, 40); map4Root.add(pl); }
-  // the throat: the user's pit picture on the walls, segment after segment
-  const pitMat = fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.5, side: THREE.BackSide }), 4, 2);
-  const segGeo = new THREE.CylinderGeometry(3.1, 3.1, HELL_SEG, 32, 1, true);
+  // the throat: a square shaft with straight flesh walls, segment after segment
+  const pitMat = fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.5, side: THREE.DoubleSide }));
+  const wallGeo = new THREE.PlaneGeometry(2 * SQ, HELL_SEG);
   const NSEG = 12;
-  for (let i = 0; i < NSEG; i++) { const m = new THREE.Mesh(segGeo, pitMat); m.position.y = -HELL_SEG * (i + 0.5); map4Root.add(m); }
-  // pale teeth around the mouth and spikes pointing in from the throat walls
-  const toothMat = new THREE.MeshStandardMaterial({ color: 0xe6d6cc, roughness: 0.35 });
-  const cone = new THREE.ConeGeometry(0.28, 1.5, 6).translate(0, 0.75, 0);
-  const TEETH = 30, SPIKES = NSEG * 11;
-  const teeth = new THREE.InstancedMesh(cone, toothMat, TEETH + SPIKES);
-  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
-  for (let i = 0; i < TEETH; i++) {
-    const a = i / TEETH * Math.PI * 2;
-    e.set(0, -a, 0, 'YXZ'); q.setFromEuler(e); const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.55); q.multiply(tilt);
-    mtx.compose(pos.set(Math.sin(a) * 3.25, 0, Math.cos(a) * 3.25), q, sc.set(1.3, 0.8 + Math.random() * 0.6, 1.3)); teeth.setMatrixAt(i, mtx);
+  for (let i = 0; i < NSEG; i++) for (let side = 0; side < 4; side++) {
+    const m = new THREE.Mesh(wallGeo, pitMat), ang = side * Math.PI / 2;
+    m.position.set(Math.sin(ang) * SQ, -HELL_SEG * (i + 0.5), Math.cos(ang) * SQ); m.rotation.y = ang + Math.PI; map4Root.add(m);
   }
-  for (let i = 0; i < SPIKES; i++) { // spikes leave the middle clear so you fall past them
-    const a = Math.random() * Math.PI * 2, y = -1 - Math.random() * (NSEG * HELL_SEG - 2);
-    const inward = new THREE.Vector3(-Math.sin(a), -0.35 - Math.random() * 0.4, -Math.cos(a)).normalize();
-    q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), inward);
-    mtx.compose(pos.set(Math.sin(a) * 3.05, y, Math.cos(a) * 3.05), q, sc.set(1.1, 1 + Math.random() * 0.4, 1.1)); teeth.setMatrixAt(TEETH + i, mtx);
+  // long, pale, slightly dirty teeth jutting in from every wall toward the middle, layer after layer going down,
+  // leaving the very middle clear so you fall past them; more teeth around the edge of the hole
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
+  const cone = new THREE.ConeGeometry(0.22, 1.5, 6).translate(0, 0.75, 0);
+  const RIMT = 24, LAYERS = Math.floor(NSEG * HELL_SEG / 2.4), PER = 2, SPIKES = LAYERS * 4 * PER;
+  const teeth = new THREE.InstancedMesh(cone, toothMat, RIMT + SPIKES);
+  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+  let ti = 0;
+  const tooth = (px, py, pz, dir, len, fat) => {
+    q.setFromUnitVectors(up, dir.normalize()); mtx.compose(pos.set(px, py, pz), q, sc.set(fat, len / 1.5, fat)); teeth.setMatrixAt(ti, mtx);
+    col.setHSL(0.06 + Math.random() * 0.04, 0.12 + Math.random() * 0.12, 0.48 + Math.random() * 0.16); teeth.setColorAt(ti, col); ti++; // pale and a bit dirty
+  };
+  for (let side = 0; side < 4; side++) for (let k = 0; k < RIMT / 4; k++) { // around the hole's edge, jutting in toward the middle
+    const ang = side * Math.PI / 2, along = -SQ + (k + 0.5) * (2 * SQ) / (RIMT / 4), nx = Math.sin(ang), nz = Math.cos(ang);
+    tooth(nx * SQ + nz * along, -0.25, nz * SQ - nx * along, new THREE.Vector3(-nx, 0.12 + Math.random() * 0.25, -nz), 1.6 + Math.random() * 0.7, 1.15);
   }
+  for (let L = 0; L < LAYERS; L++) for (let side = 0; side < 4; side++) for (let k = 0; k < PER; k++) {
+    const ang = side * Math.PI / 2, nx = Math.sin(ang), nz = Math.cos(ang), along = (Math.random() * 2 - 1) * (SQ - 0.4), y = -0.8 - L * 2.4 - Math.random() * 1.4;
+    const dir = new THREE.Vector3(-nx + (Math.random() - 0.5) * 0.25 * nz, -0.25 - Math.random() * 0.35, -nz - (Math.random() - 0.5) * 0.25 * nx);
+    tooth(nx * (SQ - 0.02) + nz * along, y, nz * (SQ - 0.02) - nx * along, dir, 2.0 + Math.random() * 0.7, 1.2 + Math.random() * 0.4);
+  }
+  teeth.count = ti; if (teeth.instanceColor) teeth.instanceColor.needsUpdate = true;
   teeth.instanceMatrix.needsUpdate = true; teeth.frustumCulled = false; map4Root.add(teeth);
 }
 Math.random = realRandom; // the shared world is built; from here on random is yours alone
@@ -3103,13 +3140,15 @@ function hellUpdate(dt) {
     // keep you inside: the corridor, the mouth's rim, then the throat
     let moved = false;
     const inCorr = P.z > HC.z0 - 0.3 && P.y > -0.4;
-    if (P.y < -0.4) { const r = Math.hypot(P.x, P.z); if (r > 2.2) { P.x *= 2.2 / r; P.z *= 2.2 / r; moved = true; } }
+    if (P.y < -0.4) { if (Math.abs(P.x) > 2.4) { P.x = Math.sign(P.x) * 2.4; moved = true; } if (Math.abs(P.z) > 2.4) { P.z = Math.sign(P.z) * 2.4; moved = true; } } // the square shaft
     else if (inCorr && Math.abs(P.x) < HC.half + 0.5) {
       const lim = HC.half - 0.35; if (Math.abs(P.x) > lim) { P.x = Math.sign(P.x) * lim; moved = true; }
       if (P.z > HC.z1 - 0.4) { P.z = HC.z1 - 0.4; moved = true; }
     } else { const r = Math.hypot(P.x, P.z); if (r > R4) { P.x *= R4 / r; P.z *= R4 / r; moved = true; } }
     if (moved) syncRig();
     hellChase(dt);
+    if (!deepGlow.parent) map4Root.add(deepGlow);
+    deepGlow.position.set(0, Math.min(-22, P.y - 36), 0); // always far below you
     // falling forever
     if (V.y < -16) V.y = -16; if (P.vy < -16) P.vy = -16;
     if (P.y < -(HELL_WRAP + 14)) { // quietly back up a few segments: the throat looks the same, so the fall never ends
@@ -3176,6 +3215,7 @@ function hellScareDraw() { // the monster over your whole view
 // in forever hell your hands (and everyone's there) are cubes of the user's moving flesh-finger gif, each one faintly
 // making the user's sound in 3D. Normal hands come back when you leave.
 const handCubeTex = new THREE.Texture();
+fleshU.uFinger.value = handCubeTex;
 const handCubeMat = new THREE.MeshBasicMaterial({ map: handCubeTex, fog: false });
 loadTex('hell/hand-anim.webp').then(({ t }) => { handCubeTex.image = t.image; handCubeTex.colorSpace = THREE.SRGBColorSpace; handCubeTex.repeat.set(1 / 5, 1 / 5); handCubeTex.needsUpdate = true; handCubeMat.color.setHex(0xffffff); }).catch(() => {});
 handCubeMat.color.setHex(0x8a2020); // a flesh colour until the gif loads
@@ -3209,6 +3249,7 @@ frameHooks.push(dt => {
   if (inHell) {
     handCubeT += dt; const f = Math.floor(handCubeT / 0.08) % 25;
     handCubeTex.offset.set((f % 5) / 5, 1 - (Math.floor(f / 5) + 1) / 5);
+    fleshU.uCell2.value.copy(handCubeTex.offset); fleshU.uFT.value = handCubeT; // the walls' finger patches move with the same gif
   }
   for (let i = 0; i < 2; i++) { // yours
     if (inHell && !myCubes[i]) myCubes[i] = hellHandCube();
