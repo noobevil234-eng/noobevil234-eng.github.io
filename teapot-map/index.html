@@ -1675,8 +1675,8 @@ let floor4;
   }
   // long, pale, slightly dirty teeth jutting in from every wall toward the middle, layer after layer going down,
   // leaving the very middle clear so you fall past them; more teeth around the edge of the hole
-  const toothMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
-  const cone = new THREE.ConeGeometry(0.22, 1.5, 6).translate(0, 0.75, 0);
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, flatShading: true }); // flat sides, so each face of the five shows
+  const cone = new THREE.ConeGeometry(0.26, 1.5, 5).translate(0, 0.75, 0); // a pentagon narrowing to a point (the user asked)
   const RIMT = 24, LAYERS = Math.floor(NSEG * HELL_SEG / 2.4), PER = 2, SPIKES = LAYERS * 4 * PER;
   const teeth = new THREE.InstancedMesh(cone, toothMat, RIMT + SPIKES);
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
