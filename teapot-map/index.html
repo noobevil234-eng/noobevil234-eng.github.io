@@ -1483,6 +1483,17 @@ const GESTURES = ['thumbs', 'peace', 'rock', 'ok', 'wave', 'cross'];
   fetch('hands/gestures.png').then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { im.src = URL.createObjectURL(b); }).catch(() => {});
 }
 const handTx = (k, right) => (handTexs[k] || handTexs.point)[right ? 0 : 1];
+// Hands turn with your controllers: the flat pixel hand rolls on screen so its fingers follow the way the controller
+// points (and twists), seen from wherever the viewer is looking. dir is a world direction for the fingers.
+const _hq = new THREE.Quaternion(), _hv = new THREE.Vector3(), _cq = new THREE.Quaternion();
+function gripDir(grip, out) { grip.getWorldQuaternion(_hq); return out.set(0, 0.6, -0.8).applyQuaternion(_hq).normalize(); }
+function rollHand(sprite, dir) {
+  if (!dir) { sprite.material.rotation = 0; return; }
+  camera.getWorldQuaternion(_cq).invert();
+  _hv.copy(dir).applyQuaternion(_cq); // in the viewer's eyes
+  if (Math.hypot(_hv.x, _hv.y) < 0.15) return; // pointing straight at the viewer: keep the last angle
+  sprite.material.rotation = Math.atan2(-_hv.x, _hv.y);
+}
 const gest = { L: null, R: null }; // the gesture each hand is making right now (null: the usual reach / grab / point)
 const GKEYS = { Digit1: 'thumbs', Digit2: 'peace', Digit3: 'rock', Digit4: 'ok', Digit5: 'wave', Digit6: 'cross' };
 addEventListener('keydown', e => { const g = GKEYS[e.code]; if (g && !xrOn) gest.L = gest.R = g; });
@@ -2023,6 +2034,7 @@ function armUpdate(dt) {
     s.position.copy(h.last);
     const k = gest[h.right ? 'R' : 'L'] || (h.colliding ? 'fist' : (h.held ? 'open' : 'point'));
     s.material.map = handTx(k, h.right);
+    rollHand(s, xrOn && h.grip ? gripDir(h.grip, h.dir || (h.dir = new THREE.Vector3())) : null);
   });
 }
 function resetHand(h) {
@@ -2270,7 +2282,8 @@ function applyPeers(peers) {
       pos, yaw: num(s.yaw, 1000), hl: vec3(s.hl) || pos, hr: vec3(s.hr) || pos,
       pl: POSES.includes(s.pl) ? s.pl : 'point', pr: POSES.includes(s.pr) ? s.pr : 'point',
       hs: (typeof s.hs === 'number' && s.hs >= 0.5 && s.hs <= 1.2) ? s.hs : 1, // a player in VR is short like a gorilla
-      inf: !!s.inf
+      inf: !!s.inf,
+      hd: (Array.isArray(s.hd) && s.hd.length === 6 && s.hd.every(v => typeof v === 'number' && isFinite(v))) ? s.hd : null // which way each hand points
     };
     seen.add(p.peer);
   }
@@ -2298,7 +2311,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), hd: (xrOn && HL.grip && HR.grip) ? [...gripDir(HL.grip, _a).toArray(), ...gripDir(HR.grip, _b).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -2326,7 +2339,7 @@ function updateRemotes(dt) {
       const s = Math.sin(g.rotation.y), c = Math.cos(g.rotation.y), sc = g.scale.x, y = g.position.y + 1.0 * sc;
       r.hands[0].position.set(g.position.x - c * 1.15 * sc, y, g.position.z + s * 1.15 * sc);
       r.hands[1].position.set(g.position.x + c * 1.15 * sc, y, g.position.z - s * 1.15 * sc);
-      r.hands[0].material.map = handTx('open', false); r.hands[1].material.map = handTx('open', true);
+      r.hands[0].material.map = handTx('open', false); r.hands[1].material.map = handTx('open', true); r.hands[0].material.rotation = r.hands[1].material.rotation = 0;
       if (!r.eyes) { r.eyes = new THREE.Sprite(eyesMat); scene.add(r.eyes); }
       g.userData.head.getWorldPosition(_ha); camera.getWorldPosition(_wd); _wd.sub(_ha); _wd.y = 0; _wd.normalize();
       r.eyes.position.copy(_ha).addScaledVector(_wd, HEAD_R * sc + 0.04); r.eyes.scale.set(0.62 * sc, 0.6 * sc, 1);
@@ -2336,6 +2349,8 @@ function updateRemotes(dt) {
     if (r.eyes) r.eyes.visible = false;
     r.hands[0].material.map = handTx(t.pl, false);
     r.hands[1].material.map = handTx(t.pr, true);
+    rollHand(r.hands[0], t.hd ? _wd.set(t.hd[0], t.hd[1], t.hd[2]) : null);
+    rollHand(r.hands[1], t.hd ? _wd.set(t.hd[3], t.hd[4], t.hd[5]) : null);
   }
 }
 
