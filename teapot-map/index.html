@@ -52,6 +52,7 @@ body.touch.armmode #stick,body.touch.armmode #jump{display:none}
 #who{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;font-size:13px;background:rgba(10,8,40,.55);padding:5px 12px;border-radius:10px;pointer-events:none;display:none;white-space:nowrap}
 body.playing #who{display:block}
 body.touch #who{bottom:auto;top:66px}
+#scare{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;z-index:50;display:none;pointer-events:none}
 #tagline{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;font:bold 15px sans-serif;color:#ff5cff;background:rgba(0,0,0,.6);padding:5px 14px;border-radius:10px;pointer-events:none;display:none;white-space:nowrap;text-shadow:0 1px 0 #000}
 #tagline.big{font-size:22px;padding:8px 18px}
 body.playing #hud{display:block}
@@ -80,7 +81,7 @@ body.touch #hud{display:none!important}
 </div>
 <button id="vr" hidden>Enter VR</button>
 <div id="hud">WASD to walk · Shift to run · Space to jump (twice to double jump) · V to switch view · Esc to pause</div>
-<div id="who"></div><div id="tagline"></div>
+<div id="who"></div><img id="scare" src="event/scare.webp" alt=""><div id="tagline"></div>
 <div id="pops"></div>
 <canvas id="melt"></canvas>
 <canvas id="infected"></canvas>
@@ -97,6 +98,9 @@ body.touch #hud{display:none!important}
 import * as THREE from 'three';
 import { TeapotGeometry } from 'three/addons/geometries/TeapotGeometry.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+// lets the whole world turn black and white for the silence event (a material recompiles with EV_GREY set)
+if (THREE.ShaderChunk && !THREE.ShaderChunk.colorspace_fragment.includes('EV_GREY'))
+  THREE.ShaderChunk.colorspace_fragment += '\n#ifdef EV_GREY\n gl_FragColor.rgb = vec3(dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)));\n#endif\n';
 {
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -1418,6 +1422,7 @@ const tagWordTex = (() => {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
   return t;
 })();
+const evTime = { value: 0 }; // shared clock for the static
 function buildJelly(hex) {
   const jellyColor = new THREE.Color(hex), jelly = new THREE.Group();
   // candy shading like the glossy figures: deep color at the top and rim, glowing almost white near the
@@ -1431,7 +1436,7 @@ function buildJelly(hex) {
   const edge = deep.clone().multiplyScalar(0.45);
   const jellyMat = (y0, y1, hotAt) => new THREE.ShaderMaterial({
     transparent: true,
-    uniforms: { uDeep: { value: deep }, uMid: { value: jellyColor }, uHot: { value: hot }, uEdge: { value: edge }, uY: { value: new THREE.Vector3(y0, y1, hotAt) }, uChk: { value: 0 }, uChkN: { value: new THREE.Vector2(18, 9) }, uWord: { value: tagWordTex }, uWordOn: { value: 0 } },
+    uniforms: { uDeep: { value: deep }, uMid: { value: jellyColor }, uHot: { value: hot }, uEdge: { value: edge }, uY: { value: new THREE.Vector3(y0, y1, hotAt) }, uChk: { value: 0 }, uChkN: { value: new THREE.Vector2(18, 9) }, uWord: { value: tagWordTex }, uWordOn: { value: 0 }, uStatic: { value: 0 }, uTime: evTime },
     vertexShader: `
       varying vec3 vN; varying vec3 vV; varying float vY; varying vec2 vUv;
       void main() {
@@ -1441,7 +1446,7 @@ function buildJelly(hex) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
-      uniform vec3 uDeep, uMid, uHot, uEdge, uY; uniform float uChk; uniform vec2 uChkN; uniform sampler2D uWord; uniform float uWordOn;
+      uniform vec3 uDeep, uMid, uHot, uEdge, uY; uniform float uChk; uniform vec2 uChkN; uniform sampler2D uWord; uniform float uWordOn; uniform float uStatic, uTime;
       varying vec3 vN; varying vec3 vV; varying float vY; varying vec2 vUv;
       void main() {
         vec3 n = normalize(vN), v = normalize(vV);
@@ -1454,6 +1459,15 @@ function buildJelly(hex) {
         col = mix(col, uHot, glow * 0.9);
         col = mix(col, uDeep, smoothstep(0.45, 0.85, rim) * 0.8);
         col = mix(col, uEdge, smoothstep(0.82, 0.95, rim));
+        if (uStatic > 0.5) { // the silence event: covered in moving TV static
+          vec2 sp = floor(gl_FragCoord.xy / 3.0) + floor(uTime * 24.0) * vec2(37.0, 91.0);
+          float s = fract(sin(dot(sp, vec2(12.9898, 78.233))) * 43758.5453);
+          vec3 sc = vec3(step(0.5, s));
+          sc = mix(sc, vec3(0.0), smoothstep(0.85, 0.97, rim));
+          gl_FragColor = vec4(sc, 1.0);
+          #include <colorspace_fragment>
+          return;
+        }
         if (uChk > 0.5) { // infected in tag: magenta and black squares, still shaded and glossy
           vec2 q = floor(vUv * uChkN);
           vec3 chk = mod(q.x + q.y, 2.0) < 0.5 ? vec3(1.0, 0.0, 1.0) : vec3(0.0);
@@ -2471,6 +2485,20 @@ function updateRemotes(dt) {
     }
     g.scale.setScalar(g.scale.x + ((t.hs || 1) - g.scale.x) * k);
     jiggle(g, g.position.x, g.position.y, g.position.z, g.rotation.y, dt, 0);
+    if (ev.phase === 2 && !t.inf) { // the silence event, phase 2: on your screen only, they T-pose and back away from you
+      if (!r.evPos) r.evPos = g.position.clone();
+      _wd.set(r.evPos.x - P.x, 0, r.evPos.z - P.z); const dd = _wd.length();
+      if (dd < 4.5 && dd > 0.01) r.evPos.addScaledVector(_wd.normalize(), Math.min(4.5 - dd, 2.6 * dt));
+      if (Math.hypot(r.evPos.x, r.evPos.z) > curR - 2) r.evPos.multiplyScalar((curR - 2) / Math.hypot(r.evPos.x, r.evPos.z));
+      g.position.copy(r.evPos); g.rotation.y = Math.atan2(P.x - g.position.x, P.z - g.position.z) + Math.PI;
+      const s = Math.sin(g.rotation.y), c = Math.cos(g.rotation.y), sc = g.scale.x, y = g.position.y + 1.0 * sc;
+      r.hands[0].position.set(g.position.x - c * 1.15 * sc, y, g.position.z + s * 1.15 * sc);
+      r.hands[1].position.set(g.position.x + c * 1.15 * sc, y, g.position.z - s * 1.15 * sc);
+      r.hands[0].material.map = handTx('open', false); r.hands[1].material.map = handTx('open', true); r.hands[0].material.rotation = r.hands[1].material.rotation = 0;
+      r.hands[0].visible = r.hands[1].visible = true; if (r.hm) r.hm[0].visible = r.hm[1].visible = false;
+      if (r.eyes) r.eyes.visible = false;
+      continue;
+    } else if (r.evPos) r.evPos = null;
     if (t.inf) setChecker(g, false); // caught (grey) wins over tag
     if (t.inf) { // caught: stiff T-pose, open hands straight out to the sides, the eyes on its head
       const s = Math.sin(g.rotation.y), c = Math.cos(g.rotation.y), sc = g.scale.x, y = g.position.y + 1.0 * sc;
@@ -2629,6 +2657,82 @@ function setChecker(g, on) {
   g.traverse(o => { const u = o.material && o.material.uniforms; if (u && u.uChk) u.uChk.value = on ? 1 : 0; });
 }
 frameHooks.push(tagUpdate);
+
+// ---------- the silence: a rare event only you see ----------
+// After 20 minutes in a world with other players, there's a 1 in 10 chance (rolled once). On your screen only:
+// the world goes black and white, everyone's voices and every sound stop and only static plays, and the others are
+// covered in TV static but keep doing what they're really doing (10 s). Then they T-pose and back away whenever you
+// get close (10 s). Then the user's staring eyes picture fills your view with a loud burst, and everything goes back to normal. Nobody else sees any of it.
+// Test it: add ?event=now to the address (it starts 4 seconds in, even alone).
+const EV = { need: 1200, chance: 0.1, a: 10, b: 10, scare: 1.6 };
+const ev = { phase: 0, t: 0, with: 0, rolled: false, forced: false, ctx: null, noise: null, gain: null, red: null, grey: false };
+try { if (new URLSearchParams(location.search).get('event') === 'now') { ev.forced = true; ev.with = EV.need - 4; } } catch (_) {}
+const evScream = new Audio('mimic/scream.mp3'); evScream.preload = 'auto';
+const scareTex = new THREE.Texture(); // the user's staring eyes picture
+loadTex('event/scare.webp').then(o => { scareTex.image = o.t.image; scareTex.colorSpace = THREE.SRGBColorSpace; scareTex.needsUpdate = true; }).catch(() => {});
+function evGrey(on) { // black and white world: every material recompiles once with or without EV_GREY
+  if (ev.grey === on) return; ev.grey = on;
+  scene.traverse(o => { const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) {
+    m.defines = m.defines || {}; if (on) m.defines.EV_GREY = ''; else delete m.defines.EV_GREY; m.needsUpdate = true; } });
+}
+function evStatic(on) { // the remote players covered in static
+  for (const r of remotes.values()) r.group.traverse(o => { const u = o.material && o.material.uniforms; if (u && u.uStatic) u.uStatic.value = on ? 1 : 0; });
+}
+function evNoise(vol) { // client-side static hiss
+  try {
+    if (!ev.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      ev.ctx = new AC();
+      const len = ev.ctx.sampleRate * 2, buf = ev.ctx.createBuffer(1, len, ev.ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      ev.noise = ev.ctx.createBufferSource(); ev.noise.buffer = buf; ev.noise.loop = true;
+      const bp = ev.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.5;
+      ev.gain = ev.ctx.createGain(); ev.gain.gain.value = 0;
+      ev.noise.connect(bp); bp.connect(ev.gain); ev.gain.connect(ev.ctx.destination); ev.noise.start();
+    }
+    if (ev.ctx.state === 'suspended') ev.ctx.resume();
+    ev.gain.gain.setTargetAtTime(vol, ev.ctx.currentTime, 0.05);
+  } catch (_) {}
+}
+function evStart() {
+  if (ev.phase || caught) return;
+  ev.phase = 1; ev.t = 0;
+  evGrey(true); evStatic(true); evNoise(0.22);
+}
+function evEnd() {
+  ev.phase = 0; ev.t = 0;
+  evGrey(false); evStatic(false); evNoise(0);
+  if (ev.red) camera.remove(ev.red);
+  { const el = $('scare'); if (el) el.style.display = 'none'; }
+  try { evScream.pause(); evScream.currentTime = 0; } catch (_) {}
+}
+function evUpdate(dt) {
+  evTime.value += dt;
+  if (!ev.phase) {
+    if (!playing || caught) return;
+    if (roomPeers > 1 || ev.forced) ev.with += dt;
+    if (!ev.rolled && ev.with >= EV.need) { ev.rolled = true; if (ev.forced || Math.random() < EV.chance) evStart(); }
+    return;
+  }
+  if (caught) { evEnd(); return; }
+  ev.t += dt;
+  evStatic(true); // players who show up mid-event get the static too
+  if (ev.phase === 1 && ev.t >= EV.a) { ev.phase = 2; ev.t = 0; evNoise(0.3); }
+  else if (ev.phase === 2 && ev.t >= EV.b) { // the jump scare: the user's staring eyes picture fills your whole view, loud
+    ev.phase = 3; ev.t = 0; evGrey(false); evNoise(0.9);
+    if (!ev.red) {
+      ev.red = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.MeshBasicMaterial({ map: scareTex, depthTest: false, depthWrite: false, fog: false }));
+      ev.red.renderOrder = 1000; ev.red.position.set(0, 0, -0.45);
+    }
+    camera.add(ev.red); ev.red.visible = !!scareTex.image;
+    const el = $('scare'); if (el) el.style.display = 'block';
+    try { evScream.currentTime = 0; evScream.volume = 1; evScream.play().catch(() => {}); } catch (_) {}
+  } else if (ev.phase === 3) {
+    if (ev.red) { const k = 1 + 0.06 * Math.sin(ev.t * 40); ev.red.scale.set(k, k, 1); ev.red.position.x = (Math.random() - 0.5) * 0.02; } // a little shake
+    if (ev.t >= EV.scare) evEnd();
+  }
+}
+frameHooks.push(evUpdate);
 
 // ---------- the mimic: a rare horror surprise ----------
 // After 5 minutes of play, once a minute there's a chance a mimic turns up: 1 in 1000 alone, 1 in 500 with another player
@@ -2822,10 +2926,10 @@ for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, 
 renderer.xr.addEventListener?.('sessionstart', () => { try { renderer.xr.getSession().addEventListener('selectstart', musicPlay); } catch (_) {} musicPlay(); });
 function updateMusic(dt) {
   if ((musicTry -= dt) < 0 && !(musicOk && music3Ok)) { musicTry = 2; musicPlay(); } // the Android app lets it start by itself
-  const want = (curMap === 1 && !caught && !melt.on) ? (screamOn ? MUSIC_VOL * 0.3 : MUSIC_VOL) : 0;
+  const want = (curMap === 1 && !caught && !melt.on && !ev.phase) ? (screamOn ? MUSIC_VOL * 0.3 : MUSIC_VOL) : 0;
   const v = music.volume + Math.max(-dt * 0.25, Math.min(dt * 0.1, want - music.volume)); // fade in slowly, out a bit faster
   music.volume = Math.max(0, Math.min(1, v));
-  const want3 = (curMap === 3 && !caught && !melt.on) ? (screamOn ? MUSIC_VOL * 0.3 : MUSIC_VOL) : 0;
+  const want3 = (curMap === 3 && !caught && !melt.on && !ev.phase) ? (screamOn ? MUSIC_VOL * 0.3 : MUSIC_VOL) : 0;
   music3.volume = Math.max(0, Math.min(1, music3.volume + Math.max(-dt * 0.25, Math.min(dt * 0.1, want3 - music3.volume))));
 }
 
@@ -2947,7 +3051,7 @@ try {
     setInterval(() => {
       for (const [id, pa] of voices) {
         const r = remotes.get(id), head = (r && r.ready && !caught) ? r.group.userData.head : null;
-        if (head) { if (pa.parent !== head) head.add(pa); pa.setVolume(1); }
+        if (head) { if (pa.parent !== head) head.add(pa); pa.setVolume(ev.phase ? 0 : 1); } // the silence event: nobody's voice
         else { if (pa.parent) pa.parent.remove(pa); pa.setVolume(0); }
       }
     }, 200);
@@ -2976,7 +3080,7 @@ try {
   window.__talk = { levels, meter }; // lets a test feed in a pretend voice
   frameHooks.push(dt => {
     for (const [id, r] of remotes) {
-      const m = levels.get(id), waves = (m && r.ready && !caught) ? loudness(m, dt) : 0;
+      const m = levels.get(id), waves = (m && r.ready && !caught && !ev.phase) ? loudness(m, dt) : 0;
       if (waves || r.talk) talkIcon(r, waves, r.group.userData.head, r.group.scale.x);
     }
     // your own icon, when you can see your jelly (third person)
