@@ -1580,7 +1580,27 @@ const LOOK_BY = new Map(LOOKS.map(l => [l[1], l]));
 // its spiked throat (the throat repeats, and you're quietly moved back up so it never ends). Only the mouth's rim can be
 // grabbed or stood on. Built after the user's pit picture; the walls wear that picture. ----------
 const map4Root = new THREE.Group(); map4Root.visible = false; scene.add(map4Root);
-const platforms4 = [], solids4 = [], R4 = 8.5, HELL_SEG = 12, HELL_WRAP = 48;
+const platforms4 = [], solids4 = [], arm4 = [], R4 = 8.5, HELL_SEG = 12, HELL_WRAP = 48;
+// you arrive at the far end of a long, narrow flesh corridor that leads to the mouth, with the monster right behind you
+const HC = { half: 1.5, h: 4, z0: 8.6, z1: 70 };
+// the user's pulsing flesh gif, as one picture of 24 frames: every fleshy surface shows the same moving frame
+const fleshU = { uCell: { value: new THREE.Vector2(0, 0.75) }, uCellSize: { value: new THREE.Vector2(1 / 6, 1 / 4) } };
+const fleshMats = [];
+function fleshy(mat, rx, ry) { mat.userData.rep = [rx, ry]; fleshMats.push(mat); return mat; }
+loadTex('hell/flesh-anim.webp').then(({ t }) => {
+  t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  for (const m of fleshMats) {
+    const tx = t.clone(); tx.repeat.set(...m.userData.rep); tx.needsUpdate = true; m.map = tx; m.color.setHex(0xffffff);
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uCell = fleshU.uCell; sh.uniforms.uCellSize = fleshU.uCellSize;
+      sh.fragmentShader = 'uniform vec2 uCell, uCellSize;\n' + sh.fragmentShader.replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );',
+        'vec4 sampledDiffuseColor = texture2D( map, uCell + clamp( fract( vMapUv ), 0.004, 0.996 ) * uCellSize );');
+    };
+    m.needsUpdate = true;
+  }
+}).catch(() => {});
+let skyTex4ready = null;
+loadTex('hell/sky.webp').then(({ t }) => { skyTex4ready = t; if (curMap === 4) { sky.material.map = t; sky.material.needsUpdate = true; } }).catch(() => {});
 const skyTex4 = makeSky([40, 0, 2], 0, [120, 4, 12]);
 let floor4;
 {
@@ -1596,15 +1616,28 @@ let floor4;
   const fleshMat = new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.45, metalness: 0.05, color: 0xffffff });
   // the rim you stand on, with the mouth's hole in the middle
   const ringTex = flesh.clone(); ringTex.repeat.set(6, 6); ringTex.needsUpdate = true;
-  floor4 = new THREE.Mesh(new THREE.RingGeometry(3, R4 + 0.5, 64, 1), new THREE.MeshStandardMaterial({ map: ringTex, roughness: 0.4, side: THREE.DoubleSide }));
+  floor4 = new THREE.Mesh(new THREE.RingGeometry(3, R4 + 0.5, 64, 1), fleshy(new THREE.MeshStandardMaterial({ map: ringTex, roughness: 0.4, side: THREE.DoubleSide }), 4, 4));
   floor4.rotation.x = -Math.PI / 2; floor4.position.y = 0.05; map4Root.add(floor4); platforms4.push(floor4);
   // the walls of the mouth around the rim
-  const outer = new THREE.Mesh(new THREE.CylinderGeometry(R4 + 0.5, R4 + 0.5, 7, 48, 1, true), fleshMat.clone());
-  outer.material.side = THREE.BackSide; outer.material.map = flesh.clone(); outer.material.map.repeat.set(8, 2); outer.material.map.needsUpdate = true;
+  const gap = 2 * Math.asin(HC.half / (R4 + 0.5)); // an opening where the corridor comes in
+  const outer = new THREE.Mesh(new THREE.CylinderGeometry(R4 + 0.5, R4 + 0.5, 7, 48, 1, true, gap / 2, Math.PI * 2 - gap), fleshy(fleshMat.clone(), 8, 2));
+  outer.material.side = THREE.DoubleSide; outer.material.map = flesh.clone(); outer.material.map.repeat.set(8, 2); outer.material.map.needsUpdate = true;
   outer.position.y = 3.5; map4Root.add(outer);
+  // the corridor: floor, two walls and a ceiling, all flesh; the floor and walls can be grabbed and pushed off
+  const len = HC.z1 - HC.z0, zc = (HC.z0 + HC.z1) / 2;
+  const cFloor = new THREE.Mesh(new THREE.PlaneGeometry(HC.half * 2, len), fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 }), 1, len / 3));
+  cFloor.rotation.x = -Math.PI / 2; cFloor.position.set(0, 0.05, zc); map4Root.add(cFloor); platforms4.push(cFloor); arm4.push(cFloor);
+  for (const sx of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(len, HC.h), fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 }), len / 3, 1.3));
+    w.rotation.y = sx * -Math.PI / 2; w.position.set(sx * HC.half, HC.h / 2, zc); map4Root.add(w); arm4.push(w);
+  }
+  const cTop = new THREE.Mesh(new THREE.PlaneGeometry(HC.half * 2, len), fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 }), 1, len / 3));
+  cTop.rotation.x = Math.PI / 2; cTop.position.set(0, HC.h, zc); map4Root.add(cTop);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(HC.half * 2, HC.h), fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 }), 1, 1.3));
+  back.rotation.y = Math.PI; back.position.set(0, HC.h / 2, HC.z1); map4Root.add(back);
+  { const pl = new THREE.PointLight(0xff3020, 6, 30); pl.position.set(0, 3.5, 40); map4Root.add(pl); }
   // the throat: the user's pit picture on the walls, segment after segment
-  const pitMat = new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.5, side: THREE.BackSide });
-  loadTex('hell/pit.webp').then(({ t }) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1); pitMat.map = t; pitMat.needsUpdate = true; }).catch(() => {});
+  const pitMat = fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.5, side: THREE.BackSide }), 4, 2);
   const segGeo = new THREE.CylinderGeometry(3.1, 3.1, HELL_SEG, 32, 1, true);
   const NSEG = 12;
   for (let i = 0; i < NSEG; i++) { const m = new THREE.Mesh(segGeo, pitMat); m.position.y = -HELL_SEG * (i + 0.5); map4Root.add(m); }
@@ -2541,7 +2574,7 @@ function setMap(n) {
     1: { S: solids1, PL: platforms1, arm: [floor, cone, ...platforms1], sky: skyTex, R: PLAY_R, at: { x: 0, z: 24, pitch: 0 } },
     2: { S: solids2, PL: platforms2, arm: [floor2, ...platforms2], sky: skyTex2, R: R2, at: { x: 0, z: 40, pitch: 0.05 } },
     3: { S: solids3, PL: platforms3, arm: [floor3, ...platforms3], sky: skyTex3, R: R3, at: { x: 0, z: 52, pitch: 0.12 } },
-    4: { S: solids4, PL: platforms4, arm: [floor4], sky: skyTex4, R: R4, at: { x: 0, z: 6.5, pitch: 0.35 } }
+    4: { S: solids4, PL: platforms4, arm: [floor4, ...arm4], sky: skyTex4ready || skyTex4, R: 80, at: { x: 0, z: HC.z1 - 1.6, pitch: 0 } }
   }[n];
   scene.fog = n === 4 ? new THREE.FogExp2(0x2a0003, 0.045) : null; // forever hell fades into dark red
   solids.splice(0, Infinity, ...M.S);
@@ -2670,6 +2703,7 @@ function dropRemote(key) {
   if (r.eyes) scene.remove(r.eyes);
   if (r.talk) scene.remove(r.talk);
   if (r.hm) for (const m of r.hm) scene.remove(m);
+  if (r.cubes) for (const c of r.cubes) { try { if (c.userData.snd && c.userData.snd.isPlaying) c.userData.snd.stop(); } catch (_) {} map4Root.remove(c); const k = handCubes.indexOf(c); if (k >= 0) handCubes.splice(k, 1); }
   remotes.delete(key);
 }
 function remoteFor(key, color) {
@@ -3065,8 +3099,18 @@ function hellUpdate(dt) {
     hell.t += dt;
     hellFlashDraw();
     if (hell.t >= HELL.flash) { hellFlashStop(); hell.phase = 3; setMap(4); }
-  } else if (hell.phase === 3 && curMap === 4) { // falling forever
-    curR = P.y < -0.4 ? 2.2 : R4;
+  } else if (hell.phase === 3 && curMap === 4) {
+    // keep you inside: the corridor, the mouth's rim, then the throat
+    let moved = false;
+    const inCorr = P.z > HC.z0 - 0.3 && P.y > -0.4;
+    if (P.y < -0.4) { const r = Math.hypot(P.x, P.z); if (r > 2.2) { P.x *= 2.2 / r; P.z *= 2.2 / r; moved = true; } }
+    else if (inCorr && Math.abs(P.x) < HC.half + 0.5) {
+      const lim = HC.half - 0.35; if (Math.abs(P.x) > lim) { P.x = Math.sign(P.x) * lim; moved = true; }
+      if (P.z > HC.z1 - 0.4) { P.z = HC.z1 - 0.4; moved = true; }
+    } else { const r = Math.hypot(P.x, P.z); if (r > R4) { P.x *= R4 / r; P.z *= R4 / r; moved = true; } }
+    if (moved) syncRig();
+    hellChase(dt);
+    // falling forever
     if (V.y < -16) V.y = -16; if (P.vy < -16) P.vy = -16;
     if (P.y < -(HELL_WRAP + 14)) { // quietly back up a few segments: the throat looks the same, so the fall never ends
       P.y += HELL_WRAP; lastPos.y += HELL_WRAP; lastHead.y += HELL_WRAP;
@@ -3075,6 +3119,121 @@ function hellUpdate(dt) {
     }
   }
 }
+// the monster in the corridor: the user's 2D window creature, cut out of its grey checker background. It starts 2 feet
+// behind you and chases you down the corridor with its scream. It can't leave the corridor, so reaching the mouth's rim
+// saves you from it. If it catches you, it fills your view for a moment with a loud scream and you're back at the start
+// of the corridor with it right behind you again.
+const monMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
+loadTex('hell/monster.png').then(o => { monMat.map = o.t; monMat.needsUpdate = true; monMat.userData.aspect = o.aspect; }).catch(() => {});
+const monSnd = new Audio('hell/monster.mp3'); monSnd.loop = true; monSnd.preload = 'auto'; monSnd.volume = 0;
+const mon = { spr: null, on: false, x: 0, z: 0, t: 0, scare: 0, sndOn: false };
+function hellChaseStart() {
+  if (!mon.spr) { mon.spr = new THREE.Sprite(monMat); map4Root.add(mon.spr); }
+  mon.on = true; mon.t = 0; mon.scare = 0;
+  mon.x = P.x; mon.z = P.z + 0.6; // two feet behind you (you face down the corridor)
+  if (!mon.sndOn) { mon.sndOn = true; try { monSnd.currentTime = 0; const pr = monSnd.play(); if (pr && pr.catch) pr.catch(() => { mon.sndOn = false; }); } catch (_) {} }
+}
+function hellChase(dt) {
+  if (!mon.spr) hellChaseStart();
+  const asp = monMat.userData.aspect || 0.9, H2 = 2.7;
+  mon.spr.scale.set(H2 * asp, H2, 1);
+  if (mon.scare > 0) { // caught: it fills your view, then back to the start
+    mon.scare -= dt;
+    hellScareDraw();
+    if (mon.scare <= 0) {
+      hellFlashStop();
+      Object.assign(P, { x: 0, z: HC.z1 - 1.6, y: 0, vy: 0, yaw: 0 }); V.set(0, 0, 0);
+      if (armMode) setArmMode(true); syncRig();
+      hellChaseStart();
+    }
+    return;
+  }
+  if (P.z < HC.z0 - 0.5 || P.y < -0.4) { // out of the corridor: it waits at the end, and the scream fades
+    mon.on = false;
+    monSnd.volume = Math.max(0, monSnd.volume - dt * 0.4);
+    if (monSnd.volume <= 0.01 && mon.sndOn) { try { monSnd.pause(); } catch (_) {} mon.sndOn = false; }
+  } else {
+    if (!mon.on) hellChaseStart();
+    mon.t += dt;
+    const sp = mon.t < 1.2 ? 0 : Math.min(3.2, 1.2 + (mon.t - 1.2) * 0.18); // a moment to start running, then it keeps up the pressure
+    const dx = P.x - mon.x, dz = P.z - mon.z, d = Math.hypot(dx, dz);
+    if (d > 0.01) { const st = Math.min(d, sp * dt); mon.x += dx / d * st; mon.z += dz / d * st; }
+    mon.z = Math.max(HC.z0 + 0.4, mon.z);
+    monSnd.volume = Math.min(1, Math.max(0.25, 1.1 - d / 25));
+    if (!mon.sndOn) { mon.sndOn = true; try { const pr = monSnd.play(); if (pr && pr.catch) pr.catch(() => { mon.sndOn = false; }); } catch (_) {} }
+    if (d < 0.45 && mon.t > 1.5) { mon.scare = 0.9; monSnd.volume = 1; try { evScream.currentTime = 0; evScream.volume = 1; evScream.play().catch(() => {}); } catch (_) {} }
+  }
+  mon.spr.position.set(mon.x, 1.35, mon.z);
+  mon.spr.visible = !!monMat.map;
+}
+function hellScareDraw() { // the monster over your whole view
+  if (!hell.cv) hellFlashDraw();
+  const c = hell.ctx, im = monMat.map && monMat.map.image;
+  if (c && c.fillRect) { c.fillStyle = '#300000'; c.fillRect(0, 0, 640, 480); if (im) c.drawImage(im, 80 + (Math.random() - 0.5) * 20, -10 + (Math.random() - 0.5) * 20, 480, 520); }
+  hell.cv.style.display = 'block';
+  if (xrOn && hell.plane) { hell.plane.visible = true; hell.tex.needsUpdate = true; }
+}
+// in forever hell your hands (and everyone's there) are cubes of the user's moving flesh-finger gif, each one faintly
+// making the user's sound in 3D. Normal hands come back when you leave.
+const handCubeTex = new THREE.Texture();
+const handCubeMat = new THREE.MeshBasicMaterial({ map: handCubeTex, fog: false });
+loadTex('hell/hand-anim.webp').then(({ t }) => { handCubeTex.image = t.image; handCubeTex.colorSpace = THREE.SRGBColorSpace; handCubeTex.repeat.set(1 / 5, 1 / 5); handCubeTex.needsUpdate = true; handCubeMat.color.setHex(0xffffff); }).catch(() => {});
+handCubeMat.color.setHex(0x8a2020); // a flesh colour until the gif loads
+const handCubeGeo = new THREE.BoxGeometry(0.15, 0.15, 0.15);
+const handCubes = [];
+let hellListener = null, hellBuf = null, hellBufLoading = false;
+function hellHandCube() {
+  const m = new THREE.Mesh(handCubeGeo, handCubeMat); m.visible = false; map4Root.add(m);
+  if (hellBuf && hellListener) hellCubeSound(m);
+  handCubes.push(m); return m;
+}
+function hellCubeSound(m) {
+  if (m.userData.snd || !hellBuf || !hellListener) return;
+  try { const s = new THREE.PositionalAudio(hellListener); s.setBuffer(hellBuf); s.setLoop(true); s.setRefDistance(0.4); s.setMaxDistance(12); s.setDistanceModel('linear'); s.setVolume(0.35); m.add(s); m.userData.snd = s; } catch (_) {}
+}
+function hellSounds(on) { // start or stop every cube's sound
+  if (on && !hellListener) {
+    try { hellListener = new THREE.AudioListener(); camera.add(hellListener); } catch (_) { hellListener = null; }
+  }
+  if (on && hellListener && !hellBuf && !hellBufLoading) {
+    hellBufLoading = true;
+    try { new THREE.AudioLoader().load('hell/hands.mp3', b => { hellBuf = b; for (const c of handCubes) hellCubeSound(c); hellSounds(curMap === 4); }, undefined, () => {}); } catch (_) {}
+  }
+  for (const c of handCubes) { const s = c.userData.snd; if (!s) continue;
+    try { if (on && c.visible && !s.isPlaying) { if (hellListener.context.state === 'suspended') hellListener.context.resume(); s.play(); } else if ((!on || !c.visible) && s.isPlaying) s.stop(); } catch (_) {} }
+}
+const myCubes = [null, null];
+let handCubeT = 0;
+frameHooks.push(dt => {
+  const inHell = curMap === 4 && !caught;
+  if (inHell) {
+    handCubeT += dt; const f = Math.floor(handCubeT / 0.08) % 25;
+    handCubeTex.offset.set((f % 5) / 5, 1 - (Math.floor(f / 5) + 1) / 5);
+  }
+  for (let i = 0; i < 2; i++) { // yours
+    if (inHell && !myCubes[i]) myCubes[i] = hellHandCube();
+    const c = myCubes[i]; if (!c) continue;
+    c.visible = inHell && (armMode || xrOn);
+    if (c.visible) { c.position.copy(HANDS[i].last); if (xrOn && HANDS[i].grip) HANDS[i].grip.getWorldQuaternion(c.quaternion); else c.rotation.set(0.3, handCubeT * 0.5, 0); }
+  }
+  if (inHell) { // hide the usual hands
+    for (const s of armSprites) s.visible = false;
+    for (const s of fpHands) s.visible = false;
+    for (const m of handMeshes) if (m) m.visible = false;
+  }
+  for (const r of remotes.values()) { // theirs, while you're both in forever hell
+    if (!r.cubes && inHell) r.cubes = [hellHandCube(), hellHandCube()];
+    if (!r.cubes) continue;
+    for (let i = 0; i < 2; i++) {
+      const c = r.cubes[i]; c.visible = inHell && r.ready && !(r.tgt && r.tgt.inf);
+      if (c.visible) { c.position.copy(r.hands[i].position); c.rotation.set(0.3, handCubeT * 0.5 + i, 0); r.hands[i].visible = false; if (r.hm) r.hm[i].visible = false; }
+    }
+  }
+  hellSounds(inHell);
+});
+// the flesh walls move like the user's gif: one frame every 50 ms, shared by every fleshy surface
+let fleshT = 0;
+frameHooks.push(dt => { if (curMap !== 4) return; fleshT += dt; const f = Math.floor(fleshT / 0.05) % 24; fleshU.uCell.value.set((f % 6) / 6, 1 - (Math.floor(f / 6) + 1) / 4); });
 const _hellP = new THREE.Vector3();
 frameHooks.push(hellUpdate);
 // the fake loading screen in VR: the same picture, filling your view, until it's done
