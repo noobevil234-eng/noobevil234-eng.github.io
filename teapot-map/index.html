@@ -1586,7 +1586,7 @@ const HC = { half: 1.5, h: 4, z0: 8.6, z1: 70 };
 // the user's pulsing flesh gif, as one picture of 24 frames: every fleshy surface shows the same moving frame
 const fleshU = { uCell: { value: new THREE.Vector2(0, 0.75) }, uCellSize: { value: new THREE.Vector2(1 / 6, 1 / 4) } };
 const fleshMats = [];
-function fleshy(mat, rx, ry) { mat.userData.rep = [rx, ry]; fleshMats.push(mat); return mat; }
+function fleshy(mat) { mat.userData.rep = [1, 1]; fleshMats.push(mat); return mat; } // the gif stretched end to end over each surface (the user asked), not tiled
 loadTex('hell/flesh-anim.webp').then(({ t }) => {
   t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   for (const m of fleshMats) {
