@@ -1,1 +1,1 @@
-# Teapot Map Quest app (Bubblewrap). Build 2: online multiplayer on the GitHub site, player to player through PeerJS like Lizar.
+# Teapot Map Quest app (Bubblewrap). Build 3: the rare mimic, shorter body with longer arms in VR, world one music, dice clip in the corner of your view.
