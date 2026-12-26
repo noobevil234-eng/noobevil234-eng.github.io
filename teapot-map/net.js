@@ -4,7 +4,7 @@
 // The first player to arrive becomes the hub: everyone sends the hub their jelly's state, and the hub sends
 // everyone's state back out ten times a second. If the hub leaves, the next player to reconnect takes over.
 // It looks to the game exactly like the Claude page's room: peers(), presence(state) and onPeers(change, end).
-// Voice chat rides on the same connections: setMic(stream) sends your mic, setVolumes(fn) sets how loud each player is.
+// Voice chat rides on the same connections: setMic(stream) sends your mic, onVoice(add, gone) hands each player's voice to the game.
 (function () {
   const HUB = 'teapotmap-v1-hub';
   const MAX = 16;            // players in the room at once
@@ -37,6 +37,7 @@
     // or silence if they have no mic, and each player's voice plays from an audio element
     let micStream = null, silent = null;
     const calls = new Map(); // id -> { call, audio }
+    const voiceCbs = [], voiceGoneCbs = [];
     function outStream() {
       if (micStream) return micStream;
       if (!silent) { try { const ac = new (window.AudioContext || window.webkitAudioContext)(); silent = ac.createMediaStreamDestination().stream; } catch (_) { silent = null; } }
@@ -45,9 +46,12 @@
     function hookCall(c) {
       const entry = calls.get(c.peer) || {}; entry.call = c; calls.set(c.peer, entry);
       c.on('stream', st => {
-        if (!entry.audio) { entry.audio = document.createElement('audio'); entry.audio.autoplay = true; entry.audio.playsInline = true; entry.audio.volume = 0; document.body.appendChild(entry.audio); }
+        // the game plays the voice in 3D from that player's head; this muted element only keeps Chrome / the Quest
+        // browser pulling the voice data through
+        if (!entry.audio) { entry.audio = document.createElement('audio'); entry.audio.muted = true; entry.audio.playsInline = true; document.body.appendChild(entry.audio); }
         entry.audio.srcObject = st;
         try { const pr = entry.audio.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (_) {}
+        for (const cb of voiceCbs) try { cb(c.peer, st); } catch (_) {}
       });
       const gone = () => { if (calls.get(c.peer) === entry) dropCall(c.peer); };
       c.on('close', gone); c.on('error', gone);
@@ -55,6 +59,7 @@
     function dropCall(id) {
       const e = calls.get(id); if (!e) return;
       calls.delete(id);
+      for (const cb of voiceGoneCbs) try { cb(id); } catch (_) {}
       try { e.call && e.call.close(); } catch (_) {}
       if (e.audio) { try { e.audio.pause(); e.audio.srcObject = null; e.audio.remove(); } catch (_) {} }
     }
@@ -175,7 +180,7 @@
         const tr = stream && stream.getAudioTracks()[0];
         if (tr) for (const e of calls.values()) { try { const snd = e.call.peerConnection.getSenders().find(x => x.track && x.track.kind === 'audio'); if (snd) snd.replaceTrack(tr); } catch (_) {} }
       },
-      setVolumes(fn) { for (const [id, e] of calls) if (e.audio) { const v = Math.max(0, Math.min(1, fn(id) || 0)); if (Math.abs(e.audio.volume - v) > 0.02) e.audio.volume = v; } },
+      onVoice(add, gone) { if (add) voiceCbs.push(add); if (gone) voiceGoneCbs.push(gone); }, // a player's voice arrived / left
       get voices() { return calls.size; },
       leave() { dead = true; clearTimeout(retryT); cleanup(); },
       get hub() { return isHub; }
