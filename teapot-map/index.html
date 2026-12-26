@@ -1637,17 +1637,7 @@ let floor4;
     floor4 = new THREE.Mesh(g, fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4, side: THREE.DoubleSide })));
   }
   floor4.rotation.x = -Math.PI / 2; floor4.position.y = 0.05; map4Root.add(floor4); platforms4.push(floor4);
-  // chunky, blocky red flesh around the edge of the hole
-  { const blockMat = fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.35, color: 0xffffff }));
-    for (let side = 0; side < 4; side++) for (let k = 0; k < 7; k++) {
-      const w = 0.7 + Math.random() * 0.6, hgt = 0.2 + Math.random() * 0.35, along = -SQ - 0.4 + (k + 0.5) * (2 * SQ + 0.8) / 7, out = SQ + 0.35 + Math.random() * 0.3;
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, 0.6 + Math.random() * 0.4), blockMat);
-      const ang = side * Math.PI / 2; b.position.set(Math.cos(ang) * out - Math.sin(ang) * along, 0.05 + hgt / 2, Math.sin(ang) * out + Math.cos(ang) * along);
-      b.rotation.y = -ang + (Math.random() - 0.5) * 0.3;
-      if (Math.abs(b.position.x) < HC.half + 0.4 && b.position.z > 0 && side === 1) continue; // keep the corridor's way in clear
-      map4Root.add(b); platforms4.push(b); arm4.push(b);
-    }
-  }
+  // (the blocks that were around the hole were taken out: the user asked)
   // the walls of the mouth around the rim
   const gap = 2 * Math.asin(HC.half / (R4 + 0.5)); // an opening where the corridor comes in
   const outer = new THREE.Mesh(new THREE.CylinderGeometry(R4 + 0.5, R4 + 0.5, 7, 48, 1, true, gap / 2, Math.PI * 2 - gap), fleshy(fleshMat.clone(), 8, 2));
