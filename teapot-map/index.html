@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Teapot map</title>
 <script src="net.js"></script><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#2b25e8">
-<meta name="claude:search" content="A walkable 3D game map built from a classic ray-traced test scene. Walk in first person across an endless-looking black and white checkerboard floor, as a glossy jelly character in a random color with floating pixel-art hands, past glossy blue, red and other teapots tilted at random angles, some floating and some sunk in the floor, that you can jump on top of, while joke pop-up windows appear and vanish around you, on a big round floor ringed by a thick forest wall of pixel-art trees made of skull leaves, or switch to an arm mode and climb by grabbing with your hands, also in VR, with a small flat old beige computer showing a sky-and-checkerboard picture hidden at the forest's edge that takes you through a skull screen-melt to a second map of shiny checker floor, pyramids and tilted cubes with two red dice hidden around it that, once you grab both, take you on to a third world, a casino floating in space under a red sky with blue clouds, on a glossy floor made from a green octagon card-table top swirled and stretched out, with big chess, Texas hold'em poker and blackjack tables all around it that you sit at and play right on the felt against the computer for play chips, a glossy pink checker floor, giant dice and playing cards you can stand on, card towers, a spinning wheel overhead and a curving navy walkway, and everyone else who has the map open showing up as their own jelly, and a shiny purple cone, under a vivid blue sky orb with pink and white clouds that slowly orbits on its own. Works with WASD and mouse on a computer, with a joystick and drag-to-look on a phone, and with full controller support in VR: arm-swing movement, turning, and laser pointers.">
+<meta name="claude:search" content="A walkable 3D game map built from a classic ray-traced test scene. Walk in first person across an endless-looking black and white checkerboard floor, as a glossy jelly character in a random color with floating pixel-art hands, past glossy blue, red and other teapots tilted at random angles, some floating and some sunk in the floor, that you can jump on top of, while joke pop-up windows appear and vanish around you, on a big round floor ringed by a thick forest wall of pixel-art trees made of skull leaves, or switch to an arm mode and climb by grabbing with your hands, also in VR, with a small flat old beige computer showing a sky-and-checkerboard picture hidden at the forest's edge that takes you through a skull screen-melt to a second map of shiny checker floor, pyramids and tilted cubes with two red dice hidden around it that, once you grab both, take you on to a third world, a casino floating in space under a sky made of old casino pop-up ads, on a glossy floor made from a green octagon card-table top swirled and stretched out, with big chess, Texas hold'em poker and blackjack tables all around it that you sit at and play right on the felt against the computer for play chips, a glossy pink checker floor, giant dice and playing cards you can stand on, card towers, a spinning wheel overhead and a curving navy walkway, and everyone else who has the map open showing up as their own jelly, and a shiny purple cone, under a vivid blue sky orb with pink and white clouds that slowly orbits on its own. Works with WASD and mouse on a computer, with a joystick and drag-to-look on a phone, and with full controller support in VR: arm-swing movement, turning, and laser pointers.">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -1006,9 +1006,20 @@ const map3Root = new THREE.Group();
 map3Root.visible = false;
 scene.add(map3Root);
 const solids3 = [], platforms3 = [], R3 = 72, spin3 = [];
-// the casino sky is the teapot map's orbiting sky, recolored red with blue clouds
-const skyTex3 = makeSky([175, 6, 14], 0, [40, 100, 255]);
+// the casino sky starts as the teapot map's orbiting sky recolored red with blue clouds, then the user's ad collage replaces it
+let skyTex3 = makeSky([175, 6, 14], 0, [40, 100, 255]);
 const env3 = (() => { const t = skyTex3.clone(); t.mapping = THREE.EquirectangularReflectionMapping; t.needsUpdate = true; const pm = new THREE.PMREMGenerator(renderer); const e = pm.fromEquirectangular(t).texture; pm.dispose(); return e; })();
+// the user's collage of old casino pop-up ads becomes the casino sky (mirrored tiles so it wraps with no seams, brand names smeared);
+// the red sky shows until it loads, and the shiny things in the casino reflect the new sky too
+loadTex('casino/sky.webp').then(({ t }) => {
+  const old = skyTex3; skyTex3 = t; // a new texture: the old one can't change size
+  if (sky.material.map === old) { sky.material.map = t; sky.material.needsUpdate = true; }
+  try {
+    const c = t.clone(); c.mapping = THREE.EquirectangularReflectionMapping; c.needsUpdate = true;
+    const pm = new THREE.PMREMGenerator(renderer), e = pm.fromEquirectangular(c).texture; pm.dispose();
+    if (e) map3Root.traverse(o => { const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) if (m.envMap === env3) { m.envMap = e; m.needsUpdate = true; } });
+  } catch (_) {}
+}).catch(() => {});
 map3Root.add(new THREE.HemisphereLight(0xff7ab0, 0x3a0a40, 1.1));
 { // glossy floor: the user's table top, warped (a pink checker until it loads)
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
@@ -1446,13 +1457,15 @@ function buildJelly(hex) {
         if (uChk > 0.5) { // infected in tag: magenta and black squares, still shaded and glossy
           vec2 q = floor(vUv * uChkN);
           vec3 chk = mod(q.x + q.y, 2.0) < 0.5 ? vec3(1.0, 0.0, 1.0) : vec3(0.0);
-          col = chk * (0.8 + 0.35 * glow);
-          col = mix(col, chk * 0.5, smoothstep(0.45, 0.85, rim) * 0.7);
-          col = mix(col, vec3(0.0), smoothstep(0.85, 0.97, rim));
+          col = chk; // flat and matte: no glow, no gloss, just a thin dark edge so the shape still reads
+          col = mix(col, vec3(0.0), smoothstep(0.88, 0.98, rim));
           if (uWordOn > 0.5) { // the word, in a band around the middle of the body
             float wv = (vUv.y - 0.27) / 0.42;
-            if (wv > 0.0 && wv < 1.0) { vec4 w = texture2D(uWord, vec2(vUv.x, wv)); col = mix(col, w.rgb * (0.85 + 0.3 * glow), w.a); }
+            if (wv > 0.0 && wv < 1.0) { vec4 w = texture2D(uWord, vec2(vUv.x, wv)); col = mix(col, w.rgb, w.a); }
           }
+          gl_FragColor = vec4(col, 0.97);
+          #include <colorspace_fragment>
+          return;
         }
         // gloss fixed to the upper left of the view, like a studio light
         vec3 g = normalize(vec3(-0.55, 0.65, 0.55));
@@ -2794,21 +2807,26 @@ function applyRemoteMims(peers) {
   for (const [k, r] of [...remoteMims]) if (!seen.has(k)) { mimDrop(r); remoteMims.delete(k); }
 }
 
-// ---------- world one music: the user's own track, quiet and looping, only in world one ----------
+// ---------- music: the user's own tracks, quiet and looping: one in world one, another in the casino ----------
 const MUSIC_VOL = 0.16;
 const music = new Audio('music1.mp3'); music.loop = true; music.preload = 'auto'; music.volume = 0;
+const music3 = new Audio('music3.mp3'); music3.loop = true; music3.preload = 'auto'; music3.volume = 0;
+let music3Ok = false;
 let musicOk = false, musicTry = 0;
 function musicPlay() { // browsers only allow sound after a touch, click or key, so this runs again on each until it works
-  if (musicOk || caught) return;
+  if ((musicOk && music3Ok) || caught) return;
   try { const pr = music.play(); if (pr && pr.then) pr.then(() => { musicOk = true; }, () => {}); else musicOk = true; } catch (_) {}
+  if (!music3Ok) try { const pr = music3.play(); if (pr && pr.then) pr.then(() => { music3Ok = true; }, () => {}); else music3Ok = true; } catch (_) {}
 }
 for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, musicPlay, { passive: true });
 renderer.xr.addEventListener?.('sessionstart', () => { try { renderer.xr.getSession().addEventListener('selectstart', musicPlay); } catch (_) {} musicPlay(); });
 function updateMusic(dt) {
-  if ((musicTry -= dt) < 0 && !musicOk) { musicTry = 2; musicPlay(); } // the Android app lets it start by itself
+  if ((musicTry -= dt) < 0 && !(musicOk && music3Ok)) { musicTry = 2; musicPlay(); } // the Android app lets it start by itself
   const want = (curMap === 1 && !caught && !melt.on) ? (screamOn ? MUSIC_VOL * 0.3 : MUSIC_VOL) : 0;
   const v = music.volume + Math.max(-dt * 0.25, Math.min(dt * 0.1, want - music.volume)); // fade in slowly, out a bit faster
   music.volume = Math.max(0, Math.min(1, v));
+  const want3 = (curMap === 3 && !caught && !melt.on) ? (screamOn ? MUSIC_VOL * 0.3 : MUSIC_VOL) : 0;
+  music3.volume = Math.max(0, Math.min(1, music3.volume + Math.max(-dt * 0.25, Math.min(dt * 0.1, want3 - music3.volume))));
 }
 
 // ---------- WE INFECTED YOU ----------
@@ -2868,7 +2886,7 @@ function infected() {
   caught = true; playing = false;
   for (const h of HANDS) releaseHand(h);
   if (screamOn) { scream.pause(); screamOn = false; }
-  try { music.pause(); } catch (_) {}
+  try { music.pause(); music3.pause(); } catch (_) {}
   document.body.classList.remove('playing'); document.body.classList.add('infected');
   try { document.exitPointerLock?.(); } catch (_) {}
   infSquare = xrOn;
