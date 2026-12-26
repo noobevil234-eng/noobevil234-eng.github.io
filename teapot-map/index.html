@@ -2105,7 +2105,7 @@ try {
   if (ON_QUEST && IN_APP) navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => {
     if (!ok) return;
     const tryVR = n => setTimeout(() => { if (xrOn) return; $('vr').click(); if (n < 6) setTimeout(() => { if (!xrOn) tryVR(n + 1); }, 2500); }, n ? 0 : 600);
-    const waitLoad = () => { if ($('go').disabled) setTimeout(waitLoad, 300); else tryVR(0); };
+    const waitLoad = () => { if ($('go').disabled) setTimeout(waitLoad, 300); else Promise.race([window.__askMic ? window.__askMic() : 0, new Promise(r => setTimeout(r, 12000))]).finally(() => tryVR(0)); }; // mic first, then VR
     waitLoad();
   }).catch(() => {});
 }
@@ -2263,7 +2263,7 @@ function drawMelt(dt) {
 const remotes = new Map();
 const eyesMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false }); // a caught player's face
 loadTex('mimic/eyes.webp').then(o => { eyesMat.map = o.t; eyesMat.needsUpdate = true; }).catch(() => {});
-let room = null, lastSend = 0, lastSent = '', roomPeers = 0, netTrying = false;
+let room = null, lastSend = 0, lastSent = '', roomPeers = 0, netTrying = false, micAsked = false, voiceStream = null;
 const POSES = ['point', 'open', 'fist', ...GESTURES];
 const num = (v, lim) => (typeof v === 'number' && isFinite(v)) ? Math.max(-lim, Math.min(lim, v)) : 0;
 const vec3 = (a) => Array.isArray(a) && a.length === 3 ? [num(a[0], 300), num(a[1], 300), num(a[2], 300)] : null;
@@ -2318,7 +2318,7 @@ function applyPeers(peers) {
 }
 function showWho() {
   const base = 'You are ' + (/^[aeiou]/.test(pick[0]) ? 'an ' : 'a ') + pick[0] + ' jelly';
-  $('who').textContent = !room ? base + (window.claude ? '' : netTrying ? ' · going online…' : ' · single player') : roomPeers <= 1 ? base + ' · just you here' : base + ' · ' + roomPeers + ' playing here';
+  $('who').textContent = (!room ? base + (window.claude ? '' : netTrying ? ' · going online…' : ' · single player') : roomPeers <= 1 ? base + ' · just you here' : base + ' · ' + roomPeers + ' playing here') + (room && voiceStream ? ' · mic on' : '');
 }
 const _ha = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _wd = new THREE.Vector3();
 function sendMe(now) {
@@ -2672,8 +2672,20 @@ try {
   if (use) use('room').then(joinRoom).catch(() => {});
   else if (window.TeapotP2P && /github\.io$/.test(location.hostname)) { // the GitHub site: go online player to player, like Lizar and Shattered Static
     netTrying = true; showWho();
-    window.TeapotP2P.join().then(joinRoom).catch(() => {}).finally(() => { netTrying = false; showWho(); });
+    window.TeapotP2P.join().then(rm => { joinRoom(rm); if (rm && voiceStream && rm.setMic) rm.setMic(voiceStream); }).catch(() => {}).finally(() => { netTrying = false; showWho(); });
+    // voice chat: ask for the mic on your first tap, click or key (or when the Quest app opens); without it you still hear everyone
+    for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, () => window.__askMic(), { once: true, passive: true });
+    // voices are full volume up close and fade out by 40 m; players in other worlds aren't heard
+    setInterval(() => { if (room && room.setVolumes) room.setVolumes(id => { const r = remotes.get(id); if (!r || !r.ready || caught) return 0; const d = Math.hypot(r.group.position.x - P.x, r.group.position.z - P.z); return d < 4 ? 1 : 1 - (d - 4) / 36; }); }, 200);
   }
+  window.__askMic = async () => {
+    if (micAsked || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return; micAsked = true;
+    try {
+      voiceStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      if (room && room.setMic) room.setMic(voiceStream);
+    } catch (_) { voiceStream = null; }
+    showWho();
+  };
 } catch (_) {}
 
 // ---------- joke pop-ups: the user's own pictures, shown flat and unchanged at random spots in the world ----------

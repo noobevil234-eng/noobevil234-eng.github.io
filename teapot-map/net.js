@@ -4,6 +4,7 @@
 // The first player to arrive becomes the hub: everyone sends the hub their jelly's state, and the hub sends
 // everyone's state back out ten times a second. If the hub leaves, the next player to reconnect takes over.
 // It looks to the game exactly like the Claude page's room: peers(), presence(state) and onPeers(change, end).
+// Voice chat rides on the same connections: setMic(stream) sends your mic, setVolumes(fn) sets how loud each player is.
 (function () {
   const HUB = 'teapotmap-v1-hub';
   const MAX = 16;            // players in the room at once
@@ -32,13 +33,49 @@
     const conns = new Map();       // hub only: id -> connection
     const changeCbs = [], endCbs = [];
     let tick = null, retryT = null, ready = null;
+    // voice chat: everyone calls everyone (the player with the smaller id makes the call), sending their mic,
+    // or silence if they have no mic, and each player's voice plays from an audio element
+    let micStream = null, silent = null;
+    const calls = new Map(); // id -> { call, audio }
+    function outStream() {
+      if (micStream) return micStream;
+      if (!silent) { try { const ac = new (window.AudioContext || window.webkitAudioContext)(); silent = ac.createMediaStreamDestination().stream; } catch (_) { silent = null; } }
+      return silent;
+    }
+    function hookCall(c) {
+      const entry = calls.get(c.peer) || {}; entry.call = c; calls.set(c.peer, entry);
+      c.on('stream', st => {
+        if (!entry.audio) { entry.audio = document.createElement('audio'); entry.audio.autoplay = true; entry.audio.playsInline = true; entry.audio.volume = 0; document.body.appendChild(entry.audio); }
+        entry.audio.srcObject = st;
+        try { const pr = entry.audio.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (_) {}
+      });
+      const gone = () => { if (calls.get(c.peer) === entry) dropCall(c.peer); };
+      c.on('close', gone); c.on('error', gone);
+    }
+    function dropCall(id) {
+      const e = calls.get(id); if (!e) return;
+      calls.delete(id);
+      try { e.call && e.call.close(); } catch (_) {}
+      if (e.audio) { try { e.audio.pause(); e.audio.srcObject = null; e.audio.remove(); } catch (_) {} }
+    }
+    function syncCalls() { // call new players, hang up on ones who left
+      if (!peer || !myId) return;
+      for (const id of [...calls.keys()]) if (!states.has(id)) dropCall(id);
+      const out = outStream(); if (!out) return;
+      for (const id of states.keys()) {
+        if (id === myId || calls.has(id) || !(myId < id)) continue;
+        try { const c = peer.call(id, out); if (c) hookCall(c); } catch (_) {}
+      }
+    }
+    function onCall(c) { const out = outStream(); try { c.answer(out || undefined); } catch (_) {} hookCall(c); }
 
     const list = () => [{ kind: 'viewer', peer: myId || 'me', sameTab: true, presence: myPresence },
       ...[...states].filter(([k]) => k !== myId).map(([k, v]) => ({ kind: 'viewer', peer: k, sameTab: false, presence: v.p }))];
-    const emit = () => { const peers = list(); for (const cb of changeCbs) try { cb({ peers }); } catch (_) {} };
+    const emit = () => { const peers = list(); for (const cb of changeCbs) try { cb({ peers }); } catch (_) {} syncCalls(); };
 
     function cleanup() {
       clearInterval(tick); tick = null;
+      for (const id of [...calls.keys()]) dropCall(id);
       for (const c of conns.values()) try { c.close(); } catch (_) {}
       conns.clear();
       try { hubConn && hubConn.close(); } catch (_) {}
@@ -67,6 +104,7 @@
 
     function becomeHub(p) {
       isHub = true; myId = HUB; fails = 0;
+      p.on('call', onCall);
       p.on('connection', c => {
         c.on('open', () => {
           if (conns.size >= MAX - 1) { try { c.send({ t: 'full' }); } catch (_) {} setTimeout(() => { try { c.close(); } catch (_) {} }, 300); return; }
@@ -82,6 +120,7 @@
     function becomeClient() {
       const p = new Peer(undefined, { config: ICE });
       peer = p;
+      p.on('call', onCall);
       p.on('open', id => {
         myId = id;
         const c = p.connect(HUB, { reliable: false, serialization: 'json' });
@@ -130,6 +169,14 @@
         return Promise.resolve();
       },
       onPeers(change, end) { if (change) changeCbs.push(change); if (end) endCbs.push(end); },
+      // your mic: swapped into every call that's already open, and sent in every new one
+      setMic(stream) {
+        micStream = stream;
+        const tr = stream && stream.getAudioTracks()[0];
+        if (tr) for (const e of calls.values()) { try { const snd = e.call.peerConnection.getSenders().find(x => x.track && x.track.kind === 'audio'); if (snd) snd.replaceTrack(tr); } catch (_) {} }
+      },
+      setVolumes(fn) { for (const [id, e] of calls) if (e.audio) { const v = Math.max(0, Math.min(1, fn(id) || 0)); if (Math.abs(e.audio.volume - v) > 0.02) e.audio.volume = v; } },
+      get voices() { return calls.size; },
       leave() { dead = true; clearTimeout(retryT); cleanup(); },
       get hub() { return isHub; }
     };
