@@ -2302,7 +2302,9 @@ function mimGround(x, z, y) {
 }
 function mimBody(m, red) {
   if (m.group) { scene.remove(m.group); for (const h of m.hands) scene.remove(h); }
-  m.group = buildJelly(red ? 0x8a0008 : m.color); scene.add(m.group);
+  m.group = buildJelly(red ? 0xb00010 : m.color); scene.add(m.group);
+  if (red) m.group.traverse(o => { const u = o.material && o.material.uniforms; if (u && u.uMid) {
+    u.uMid.value.setHex(0xb0000c); u.uDeep.value.setHex(0x4a0002); u.uHot.value.setHex(0xff3030); u.uEdge.value.setHex(0x1a0000); } });
   m.hands = [makeHand(false, false), makeHand(true, false)];
   for (const h of m.hands) { h.scale.set(0.5 * h.userData.asp, 0.5, 1); scene.add(h); }
   if (!m.face) { m.face = new THREE.Sprite(faceMat); m.face.renderOrder = 3; }
@@ -2346,7 +2348,10 @@ function mimDress(m, dt, k) { // size, hands and face from its position and how 
   if (m.face) {
     m.face.visible = m.phase === 2 && !!faceMat.map;
     const head = g.userData.head; head.getWorldPosition(_ha);
-    m.face.position.copy(_ha); m.face.scale.set(0.95 * (1 + 0.4 * (m.grow || 0)), 0.97 * (1 + 0.4 * (m.grow || 0)), 1);
+    const fs = 1 + 0.6 * (m.grow || 0);
+    camera.getWorldPosition(_wd); _wd.sub(_ha); _wd.y = 0; _wd.normalize(); // toward whoever is looking
+    m.face.position.copy(_ha).addScaledVector(_wd, HEAD_R * (1 + 0.25 * (m.grow || 0)) + 0.06);
+    m.face.scale.set(1.05 * fs, 1.08 * fs, 1);
   }
 }
 function mimTargets() { // everyone it could chase on this map: you and the other jellies
@@ -2779,8 +2784,8 @@ const VR = (() => {
   // ----- the hand clips on your right hand -----
   const clipTex = new THREE.Texture(); clipTex.colorSpace = THREE.SRGBColorSpace;
   // the dice hand clip floats in the lower right of your view (fixed to your head, not your hand)
-  const clipMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.25), new THREE.MeshBasicMaterial({ map: clipTex, transparent: true, alphaTest: 0.2, depthTest: false, depthWrite: false }));
-  clipMesh.position.set(0.34, -0.2, -0.75); clipMesh.rotation.y = -0.4; clipMesh.renderOrder = 998; clipMesh.visible = false;
+  const clipMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: clipTex, transparent: true, alphaTest: 0.2, depthTest: false, depthWrite: false }));
+  clipMesh.position.set(0.46, -0.24, -0.7); clipMesh.rotation.y = -0.55; clipMesh.renderOrder = 998; clipMesh.visible = false;
   let clipFor = -1;
   function clipFrame(i, f) {
     if (!xrOn || i === null || i === undefined) { clipMesh.visible = false; return; }
