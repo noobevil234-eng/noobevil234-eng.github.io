@@ -1914,7 +1914,7 @@ function handGeo(k) { // one mesh per pose, 1 unit tall, built from the pose's p
   if (handGeoCache[k]) return handGeoCache[k];
   const tex = (handTexs[k] || handTexs.point)[0], img = tex && tex.image;
   if (!img || !img.width) return null;
-  const step = HAND[k] ? 8 : img.height / 22; // the drawn hands are 8 px per pixel; the gesture art is about 22 pixels tall
+  const step = HAND[k] ? 8 : img.height / 55; // the drawn hands are exactly 8 px per pixel; the gesture art (about 4.4 px per pixel) is read finely so its shapes come out clean
   const gw = Math.round(img.width / step), gh = Math.round(img.height / step);
   const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
   const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
@@ -1925,7 +1925,7 @@ function handGeo(k) { // one mesh per pose, 1 unit tall, built from the pose's p
     const px = Math.min(img.width - 1, Math.floor((x + 0.5) * step)), py = Math.min(img.height - 1, Math.floor((y + 0.5) * step)), i = (py * img.width + px) * 4;
     return d[i + 3] < 128 ? 0 : (d[i] > 128 ? 1 : 2);
   };
-  const S = 1 / gh, Z = 0.8 / gh, pos = [], col = [];
+  const S = 1 / gh, Z = 0.036, pos = [], col = []; // the same thickness for every pose
   const quad = (a, b, c, e, k2) => { for (const v of [a, b, c, a, c, e]) { pos.push(...v); col.push(k2, k2, k2); } };
   for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
     const v = cell(x, y); if (!v) continue;
