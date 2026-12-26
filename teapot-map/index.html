@@ -54,6 +54,7 @@ body.playing #who{display:block}
 body.touch #who{bottom:auto;top:66px}
 #scare{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;z-index:50;display:none;pointer-events:none}
 #boot{position:fixed;inset:0;width:100vw;height:100vh;z-index:80;background:#04028a;image-rendering:pixelated;touch-action:none}
+#hellflash{position:fixed;inset:0;width:100vw;height:100vh;z-index:70;display:none;pointer-events:none;object-fit:cover}
 #tagline{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;font:bold 15px sans-serif;color:#ff5cff;background:rgba(0,0,0,.6);padding:5px 14px;border-radius:10px;pointer-events:none;display:none;white-space:nowrap;text-shadow:0 1px 0 #000}
 #tagline.big{font-size:22px;padding:8px 18px}
 body.playing #hud{display:block}
@@ -1442,6 +1443,57 @@ const PALETTE = LOOKS.map(l => [l[0], l[1]]);
 const LOOK_BY = new Map(LOOKS.map(l => [l[1], l]));
 // one look per log in: picked at random when the game opens and kept for the whole visit (every world, VR on and off,
 // reconnects). It only survives a live update of this page while you're playing, so that doesn't count as a new log in.
+// ---------- the fourth world, "forever hell": a fleshy red mouth lined with pale teeth. Jump in and you fall forever down
+// its spiked throat (the throat repeats, and you're quietly moved back up so it never ends). Only the mouth's rim can be
+// grabbed or stood on. Built after the user's pit picture; the walls wear that picture. ----------
+const map4Root = new THREE.Group(); map4Root.visible = false; scene.add(map4Root);
+const platforms4 = [], solids4 = [], R4 = 8.5, HELL_SEG = 12, HELL_WRAP = 48;
+const skyTex4 = makeSky([40, 0, 2], 0, [120, 4, 12]);
+let floor4;
+{
+  map4Root.add(new THREE.HemisphereLight(0xff6050, 0x300000, 1.3));
+  const fleshCv = document.createElement('canvas'); fleshCv.width = fleshCv.height = 256;
+  const fc = fleshCv.getContext('2d');
+  if (fc && fc.fillRect) {
+    fc.fillStyle = '#5a0608'; fc.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 260; i++) { const r = 4 + Math.random() * 18; fc.fillStyle = `rgba(${150 + Math.random() * 80 | 0},${Math.random() * 30 | 0},${Math.random() * 25 | 0},0.55)`; fc.beginPath(); fc.arc(Math.random() * 256, Math.random() * 256, r, 0, 7); fc.fill(); }
+    for (let i = 0; i < 90; i++) { fc.strokeStyle = 'rgba(255,190,190,0.25)'; fc.lineWidth = 1 + Math.random() * 2; fc.beginPath(); fc.moveTo(Math.random() * 256, Math.random() * 256); fc.lineTo(Math.random() * 256, Math.random() * 256); fc.stroke(); }
+  }
+  const flesh = new THREE.CanvasTexture(fleshCv); flesh.colorSpace = THREE.SRGBColorSpace; flesh.wrapS = flesh.wrapT = THREE.RepeatWrapping;
+  const fleshMat = new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.45, metalness: 0.05, color: 0xffffff });
+  // the rim you stand on, with the mouth's hole in the middle
+  const ringTex = flesh.clone(); ringTex.repeat.set(6, 6); ringTex.needsUpdate = true;
+  floor4 = new THREE.Mesh(new THREE.RingGeometry(3, R4 + 0.5, 64, 1), new THREE.MeshStandardMaterial({ map: ringTex, roughness: 0.4, side: THREE.DoubleSide }));
+  floor4.rotation.x = -Math.PI / 2; floor4.position.y = 0.05; map4Root.add(floor4); platforms4.push(floor4);
+  // the walls of the mouth around the rim
+  const outer = new THREE.Mesh(new THREE.CylinderGeometry(R4 + 0.5, R4 + 0.5, 7, 48, 1, true), fleshMat.clone());
+  outer.material.side = THREE.BackSide; outer.material.map = flesh.clone(); outer.material.map.repeat.set(8, 2); outer.material.map.needsUpdate = true;
+  outer.position.y = 3.5; map4Root.add(outer);
+  // the throat: the user's pit picture on the walls, segment after segment
+  const pitMat = new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.5, side: THREE.BackSide });
+  loadTex('hell/pit.webp').then(({ t }) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1); pitMat.map = t; pitMat.needsUpdate = true; }).catch(() => {});
+  const segGeo = new THREE.CylinderGeometry(3.1, 3.1, HELL_SEG, 32, 1, true);
+  const NSEG = 12;
+  for (let i = 0; i < NSEG; i++) { const m = new THREE.Mesh(segGeo, pitMat); m.position.y = -HELL_SEG * (i + 0.5); map4Root.add(m); }
+  // pale teeth around the mouth and spikes pointing in from the throat walls
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0xe6d6cc, roughness: 0.35 });
+  const cone = new THREE.ConeGeometry(0.28, 1.5, 6).translate(0, 0.75, 0);
+  const TEETH = 30, SPIKES = NSEG * 11;
+  const teeth = new THREE.InstancedMesh(cone, toothMat, TEETH + SPIKES);
+  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
+  for (let i = 0; i < TEETH; i++) {
+    const a = i / TEETH * Math.PI * 2;
+    e.set(0, -a, 0, 'YXZ'); q.setFromEuler(e); const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.55); q.multiply(tilt);
+    mtx.compose(pos.set(Math.sin(a) * 3.25, 0, Math.cos(a) * 3.25), q, sc.set(1.3, 0.8 + Math.random() * 0.6, 1.3)); teeth.setMatrixAt(i, mtx);
+  }
+  for (let i = 0; i < SPIKES; i++) { // spikes leave the middle clear so you fall past them
+    const a = Math.random() * Math.PI * 2, y = -1 - Math.random() * (NSEG * HELL_SEG - 2);
+    const inward = new THREE.Vector3(-Math.sin(a), -0.35 - Math.random() * 0.4, -Math.cos(a)).normalize();
+    q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), inward);
+    mtx.compose(pos.set(Math.sin(a) * 3.05, y, Math.cos(a) * 3.05), q, sc.set(1.1, 1 + Math.random() * 0.4, 1.1)); teeth.setMatrixAt(TEETH + i, mtx);
+  }
+  teeth.instanceMatrix.needsUpdate = true; teeth.frustumCulled = false; map4Root.add(teeth);
+}
 Math.random = realRandom; // the shared world is built; from here on random is yours alone
 const pick = (() => { const k = window.claude?.hot?.data?.look; return (Number.isInteger(k) && PALETTE[k]) || PALETTE[Math.floor(Math.random() * PALETTE.length)]; })();
 const HEAD_R = 0.34; // the original head size
@@ -1905,7 +1957,7 @@ function groundAt() {
     _n.copy(h.face.normal).transformDirection(h.object.matrixWorld);
     if (_n.y > 0.35 && h.point.y > 0) return { y: h.point.y, mesh: h.object };
   }
-  return { y: 0, mesh: null };
+  return { y: curMap === 4 ? -1e9 : 0, mesh: null }; // forever hell has no bottom
 }
 function collide(above) {
   const feet = P.y, head = P.y + EYE + 0.2;
@@ -2354,12 +2406,14 @@ function setMap(n) {
   const M = {
     1: { S: solids1, PL: platforms1, arm: [floor, cone, ...platforms1], sky: skyTex, R: PLAY_R, at: { x: 0, z: 24, pitch: 0 } },
     2: { S: solids2, PL: platforms2, arm: [floor2, ...platforms2], sky: skyTex2, R: R2, at: { x: 0, z: 40, pitch: 0.05 } },
-    3: { S: solids3, PL: platforms3, arm: [floor3, ...platforms3], sky: skyTex3, R: R3, at: { x: 0, z: 52, pitch: 0.12 } }
+    3: { S: solids3, PL: platforms3, arm: [floor3, ...platforms3], sky: skyTex3, R: R3, at: { x: 0, z: 52, pitch: 0.12 } },
+    4: { S: solids4, PL: platforms4, arm: [floor4], sky: skyTex4, R: R4, at: { x: 0, z: 6.5, pitch: 0.35 } }
   }[n];
+  scene.fog = n === 4 ? new THREE.FogExp2(0x2a0003, 0.045) : null; // forever hell fades into dark red
   solids.splice(0, Infinity, ...M.S);
   platforms.splice(0, Infinity, ...M.PL);
   armTargets.splice(0, Infinity, ...M.arm);
-  map1Root.visible = n === 1; map2Root.visible = n === 2; map3Root.visible = n === 3;
+  map1Root.visible = n === 1; map2Root.visible = n === 2; map3Root.visible = n === 3; map4Root.visible = n === 4;
   sky.material.map = M.sky; sky.material.needsUpdate = true;
   curR = M.R;
   Object.assign(P, { y: 0, yaw: 0, vy: 0 }, M.at);
@@ -2374,6 +2428,7 @@ let nearComp = false;
 // teapot map: the computer takes you to world two. World two: either hidden die takes you to the casino.
 // Casino: set both dice down on the table at the top of the walkway to go home to the teapot map.
 function nearComputer() {
+  if (curMap === 4) return false; // nothing to use in forever hell
   if (curMap === 1) return Math.hypot(P.x - COMP.x, P.z - COMP.z) < 2.8;
   if (curMap === 2) return DICE.some(o => !o.got && Math.hypot(P.x - o.x, P.z - o.z) < 2.6);
   nearGame = P.y < 1 ? Tables.near(P.x, P.z) : null;
@@ -2409,7 +2464,7 @@ function grabDie() {
   else if (got === 1) playHand(0);
 }
 function useComputer() {
-  if (!nearComp || melt.on) return;
+  if (!nearComp || melt.on || curMap === 4) return;
   if (curMap === 2) { grabDie(); return; }
   if (curMap === 3) { if (nearGame) openGame(nearGame); else placeDice(); return; }
   startMelt(curMap === 1 ? 2 : curMap === 2 ? 3 : 1);
@@ -2493,7 +2548,7 @@ function remoteFor(key, color) {
   }
   return r;
 }
-const mapOf = (s) => (s && (s.m === 2 || s.m === 3)) ? s.m : 1;
+const mapOf = (s) => (s && (s.m === 2 || s.m === 3 || s.m === 4)) ? s.m : 1;
 function applyPeers(peers) {
   const seen = new Set();
   const me = peers.find(p => p.sameTab); if (me && typeof me.peer === 'string') tag.me = me.peer;
@@ -2816,6 +2871,73 @@ function evUpdate(dt) {
 }
 frameHooks.push(evUpdate);
 frameHooks.push(updateMemes);
+
+// ---------- "be quiet." and forever hell ----------
+// After 20 minutes in the second world, the user's "be quiet." picture floats around you for 3 minutes. Only you see it.
+// If you talk during those 3 minutes (your own mic, so it only happens where voice chat works: the GitHub site and the
+// Quest app), the user's four pictures flash over your whole view for 7 seconds, then you're sent to forever hell.
+// The pictures change 3 times a second at most, the usual limit for flashing that's safe for photosensitive players.
+// Test it: ?hell=now (flashing, then hell), ?hell=quiet (the 3 minutes start now), ?hell=world (straight to hell).
+const HELL = { need: 1200, quiet: 180, flash: 7, rate: 3, talkLvl: 0.05, talkFor: 0.4 };
+const hell = { t2: 0, phase: 0, t: 0, talk: 0, spr: null, cv: null, ctx: null, tex: null, plane: null, imgs: [] };
+for (let i = 1; i <= 4; i++) { const im = new Image(); im.src = 'hell/flash' + i + '.webp'; hell.imgs.push(im); }
+const quietMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false });
+loadTex('hell/quiet.webp').then(o => { quietMat.map = o.t; quietMat.needsUpdate = true; quietMat.userData.aspect = o.aspect; }).catch(() => {});
+{ const q = (() => { try { return new URLSearchParams(location.search).get('hell') || ''; } catch (_) { return ''; } })();
+  if (q === 'now') hell.start = 'flash'; else if (q === 'quiet') hell.start = 'quiet'; else if (q === 'world') hell.start = 'world'; }
+function hellFlashDraw() {
+  if (!hell.cv) {
+    hell.cv = document.createElement('canvas'); hell.cv.width = 640; hell.cv.height = 480; hell.cv.id = 'hellflash';
+    document.body.appendChild(hell.cv); hell.ctx = hell.cv.getContext('2d');
+  }
+  const k = Math.floor(hell.t * HELL.rate) % 4, im = hell.imgs[k], c = hell.ctx;
+  if (c && c.fillRect) { c.fillStyle = '#000'; c.fillRect(0, 0, 640, 480); if (im.complete && im.naturalWidth) c.drawImage(im, 0, 0, 640, 480); }
+  hell.cv.style.display = 'block';
+  if (xrOn) {
+    if (!hell.plane) {
+      hell.tex = new THREE.CanvasTexture(hell.cv); hell.tex.colorSpace = THREE.SRGBColorSpace;
+      hell.plane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.0), new THREE.MeshBasicMaterial({ map: hell.tex, depthTest: false, depthWrite: false, fog: false }));
+      hell.plane.renderOrder = 1002; hell.plane.position.set(0, 0, -0.5); camera.add(hell.plane);
+    }
+    hell.plane.visible = true; hell.tex.needsUpdate = true;
+  }
+}
+function hellFlashStop() { if (hell.cv) hell.cv.style.display = 'none'; if (hell.plane) hell.plane.visible = false; }
+function hellQuietStop() { if (hell.spr) hell.spr.visible = false; }
+function hellUpdate(dt) {
+  if (caught) { hellFlashStop(); hellQuietStop(); return; }
+  if (hell.start && playing) { const s = hell.start; hell.start = null;
+    if (s === 'quiet') { hell.phase = 1; hell.t = 0; } else if (s === 'flash') { hell.phase = 2; hell.t = 0; } else { hell.phase = 3; setMap(4); } }
+  if (hell.phase === 0) {
+    if (playing && curMap === 2 && !ev.phase) hell.t2 += dt;
+    if (hell.t2 >= HELL.need) { hell.phase = 1; hell.t = 0; hell.talk = 0; }
+  } else if (hell.phase === 1) { // "be quiet." floats around you
+    hell.t += dt;
+    if (!hell.spr) { hell.spr = new THREE.Sprite(quietMat); hell.spr.renderOrder = 5; scene.add(hell.spr); }
+    const asp = quietMat.userData.aspect || 1.25, a = Math.PI + hell.t * 0.35; // starts in front of you
+    camera.getWorldPosition(_hellP);
+    hell.spr.position.set(_hellP.x + Math.sin(a) * 2.4, _hellP.y + Math.sin(hell.t * 0.8) * 0.35, _hellP.z + Math.cos(a) * 2.4);
+    hell.spr.scale.set(1.3 * asp, 1.3, 1); hell.spr.visible = !!quietMat.map;
+    const lvl = window.__myTalkLvl ? window.__myTalkLvl() : 0;
+    hell.talk = lvl > HELL.talkLvl ? hell.talk + dt : Math.max(0, hell.talk - dt * 2);
+    if (hell.talk >= HELL.talkFor) { hellQuietStop(); hell.phase = 2; hell.t = 0; } // you talked
+    else if (hell.t >= HELL.quiet || curMap !== 2 && hell.t > 1) { hellQuietStop(); hell.phase = 0; hell.t2 = 0; } // you stayed quiet (or left): it can come back after another 20 minutes there
+  } else if (hell.phase === 2) { // the flashing pictures
+    hell.t += dt;
+    hellFlashDraw();
+    if (hell.t >= HELL.flash) { hellFlashStop(); hell.phase = 3; setMap(4); }
+  } else if (hell.phase === 3 && curMap === 4) { // falling forever
+    curR = P.y < -0.4 ? 2.2 : R4;
+    if (V.y < -16) V.y = -16; if (P.vy < -16) P.vy = -16;
+    if (P.y < -(HELL_WRAP + 14)) { // quietly back up a few segments: the throat looks the same, so the fall never ends
+      P.y += HELL_WRAP; lastPos.y += HELL_WRAP; lastHead.y += HELL_WRAP;
+      for (const hd of HANDS) hd.last.y += HELL_WRAP;
+      syncRig();
+    }
+  }
+}
+const _hellP = new THREE.Vector3();
+frameHooks.push(hellUpdate);
 // the fake loading screen in VR: the same picture, filling your view, until it's done
 let bootPlane = null, bootTex = null;
 frameHooks.push(() => {
@@ -3174,6 +3296,7 @@ try {
   }
   let myMeter = null;
   window.__talk = { levels, meter }; // lets a test feed in a pretend voice
+  window.__myTalkLvl = () => (myMeter && voiceStream && !caught) ? myMeter.lvl : 0;
   frameHooks.push(dt => {
     for (const [id, r] of remotes) {
       const m = levels.get(id), waves = (m && r.ready && !caught && !ev.phase) ? loudness(m, dt) : 0;
@@ -3181,7 +3304,8 @@ try {
     }
     // your own icon, when you can see your jelly (third person)
     if (voiceStream && !myMeter && audioListener) myMeter = meter(voiceStream);
-    const mine = (myMeter && thirdPerson && !xrOn && !caught) ? loudness(myMeter, dt) : 0;
+    const myW = myMeter ? loudness(myMeter, dt) : 0; // your own mic level, also for the "be quiet." event
+    const mine = (thirdPerson && !xrOn && !caught) ? myW : 0;
     if (mine || jelly.talk) talkIcon(jelly, mine, jelly.userData.head, jelly.scale.x);
   });
   window.__askMic = async () => {
