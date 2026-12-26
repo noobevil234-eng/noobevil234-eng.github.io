@@ -1,1 +1,2 @@
 # Teapot Map Quest app (Bubblewrap). Build 4: voice chat, so the app asks for the microphone when it opens.
+Build 5 (Dec 26): everything current on the site (3D hands, tag, minesweeper, forever hell, events, music). The app loads the live site and caches it for offline play after the first load.
