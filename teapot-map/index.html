@@ -372,7 +372,7 @@ const floor2 = new THREE.Mesh(new THREE.CircleGeometry(260, 128),
   new THREE.MeshPhongMaterial({ map: checker2(260 / 4), transparent: true, opacity: 0.6, specular: 0xccccff, shininess: 160 }));
 floor2.rotation.x = -Math.PI / 2; floor2.position.y = 0.02;
 floor2.receiveShadow = true;
-floor2.userData.slip = 0.08; // a little slippery for hands in arm mode too
+floor2.userData.slip = 0.03; // not slippery (the user asked for no slipping in any world)
 map2Root.add(floor2);
 const checkMat = (rep) => new THREE.MeshPhysicalMaterial({ map: checker2(rep), roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, envMap: env2, envMapIntensity: 1.25 });
 function pyramid(x, z, base, h) {
@@ -1464,6 +1464,42 @@ function handTex(rows, flip) {
 }
 const handTexs = {};
 for (const k in HAND) handTexs[k] = [handTex(HAND[k], false), handTex(HAND[k], true)];
+// extra gestures, cut from the user's pixel hand picture: thumbs up, peace, rock, OK, wave, crossed fingers
+const GESTURES = ['thumbs', 'peace', 'rock', 'ok', 'wave', 'cross'];
+{
+  const im = new Image();
+  im.onload = () => {
+    const cw = im.naturalWidth / GESTURES.length, ch = im.naturalHeight;
+    GESTURES.forEach((g, i) => {
+      const mk = flip => {
+        const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const c = cv.getContext('2d');
+        if (flip) { c.translate(cw, 0); c.scale(-1, 1); }
+        c.drawImage(im, i * cw, 0, cw, ch, 0, 0, cw, ch);
+        const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+      };
+      handTexs[g] = [mk(false), mk(true)];
+    });
+  };
+  fetch('hands/gestures.png').then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { im.src = URL.createObjectURL(b); }).catch(() => {});
+}
+const handTx = (k, right) => (handTexs[k] || handTexs.point)[right ? 0 : 1];
+const gest = { L: null, R: null }; // the gesture each hand is making right now (null: the usual reach / grab / point)
+const GKEYS = { Digit1: 'thumbs', Digit2: 'peace', Digit3: 'rock', Digit4: 'ok', Digit5: 'wave', Digit6: 'cross' };
+addEventListener('keydown', e => { const g = GKEYS[e.code]; if (g && !xrOn) gest.L = gest.R = g; });
+addEventListener('keyup', e => { if (GKEYS[e.code] && !xrOn && gest.L === GKEYS[e.code]) gest.L = gest.R = null; });
+function gestFrom(gp) { // VR buttons: trigger point, grip fist, both thumbs up, A/X peace, B/Y rock, stick OK, A+B wave, grip+A crossed
+  if (!gp) return null;
+  const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), t = b(0), g = b(1), s = b(3), a = b(4), bb = b(5);
+  if (a && bb) return 'wave';
+  if (g && a) return 'cross';
+  if (t && g) return 'thumbs';
+  if (a) return 'peace';
+  if (bb) return 'rock';
+  if (s) return 'ok';
+  if (g) return 'fist';
+  if (t) return 'point';
+  return null;
+}
 function makeHand(right, fp) {
   const m = new THREE.SpriteMaterial({ map: handTexs.point[right ? 0 : 1], transparent: true, depthTest: !fp, depthWrite: false });
   const sp = new THREE.Sprite(m);
@@ -1780,7 +1816,7 @@ const ARM = {
 const ARM_EYE = 1.1; // crouched like a gorilla, so your hands reach the floor
 floor.userData.slip = ARM.defaultSlideFactor;
 cone.userData.slip = ARM.defaultSlideFactor;
-for (const m of platforms) m.userData.slip = 0.1; // teapots are a little slippery
+for (const m of platforms) m.userData.slip = ARM.defaultSlideFactor; // nothing is slippery
 scene.updateMatrixWorld(true);
 const armTargets = [floor, cone, ...platforms];
 const armRay = new THREE.Raycaster();
@@ -1863,13 +1899,23 @@ let vrYaw = 0, vrThird = false; // which way your play space faces, and whether 
 // In VR you're short like a gorilla, so you hit the floor without bending. Hands hang about 53% of your headset
 // height below it, and your arms reach VR_ARM times further, so with your eyes at vrEye() above the ground your
 // hands hanging at your sides sit just inside the floor and grab it, whether you're short or tall.
-const VR_ARM = 1.15, VR_SINK = 0.06;
-let vrStand = 0;
+// Relaxed hands rest just above the floor (VR_SINK below zero), so standing still doesn't drag you around, and the
+// smallest reach down grabs it. Your standing height is measured steadily: the usual top of your headset height over
+// the last several seconds, ignoring the first moments while the headset goes on.
+const VR_ARM = 1.15, VR_SINK = -0.07; // hand spheres are 5 cm, so this leaves about 2 cm of air under relaxed hands
+let vrStand = 0, vrT0 = 0, vrLast = 0;
+const vrSamp = [];
 const vrEye = () => Math.max(0.55, 0.53 * VR_ARM * (vrStand || 1.65) - VR_SINK);
 function vrDrop() {
   const hy = camera.position.y; // headset height above your real floor
-  if (hy > vrStand && hy < 2.3) vrStand = hy; // your standing height: the highest we've seen
-  let d = Math.max(0, vrStand - vrEye());
+  const now = performance.now();
+  if (!vrT0) vrT0 = now;
+  if (now - vrT0 > 1500 && hy > 0.9 && hy < 2.1 && now - vrLast > 15) {
+    vrLast = now; vrSamp.push(hy); if (vrSamp.length > 900) vrSamp.shift();
+    if (vrSamp.length % 20 === 0) { const s = [...vrSamp].sort((a, b) => a - b); vrStand = Math.max(vrStand, s[Math.floor(s.length * 0.9)]); }
+  }
+  const stand = vrStand || (hy > 0.9 && hy < 2.1 ? hy : 1.65);
+  let d = Math.max(0, stand - Math.max(0.55, 0.53 * VR_ARM * stand - VR_SINK));
   try { if (Tables.seated) d = Math.max(0, d - 0.35); } catch (_) {} // sit a bit taller at a table
   return d;
 }
@@ -1887,7 +1933,7 @@ function armStep(dt) {
   const g = groundAt();
   if (P.y <= g.y) {
     P.y = g.y; if (V.y < 0) V.y = 0;
-    const fr = (curMap === 2 && !g.mesh) ? 0.985 : 0.92; // slippery glossy floor on the second map
+    const fr = 0.92; // the same grip on every floor
     V.x *= fr; V.z *= fr;
   }
   collide(g.mesh);
@@ -1975,8 +2021,8 @@ function armUpdate(dt) {
   armSprites.forEach((s, i) => {
     const h = HANDS[i];
     s.position.copy(h.last);
-    const k = h.colliding ? 'fist' : (h.held ? 'open' : 'point');
-    s.material.map = handTexs[k][h.right ? 0 : 1];
+    const k = gest[h.right ? 'R' : 'L'] || (h.colliding ? 'fist' : (h.held ? 'open' : 'point'));
+    s.material.map = handTx(k, h.right);
   });
 }
 function resetHand(h) {
@@ -2033,7 +2079,7 @@ $('vr').addEventListener('click', async () => {
     const ses = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
     renderer.xr.setReferenceSpaceType('local-floor');
     await renderer.xr.setSession(ses);
-    armBeforeVR = armMode; xrOn = true; thirdPerson = false; vrYaw = 0; vrThird = false; vrStand = 0;
+    armBeforeVR = armMode; xrOn = true; thirdPerson = false; vrYaw = 0; vrThird = false; vrStand = 0; vrT0 = 0; vrSamp.length = 0;
     camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0);
     syncRig();
     playing = true; $('ov').classList.add('hide'); document.body.classList.add('playing');
@@ -2179,14 +2225,17 @@ function drawMelt(dt) {
 
 // ---------- multiplayer: everyone who has this page open right now shows up as their own jelly ----------
 const remotes = new Map();
+const eyesMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false }); // a caught player's face
+loadTex('mimic/eyes.webp').then(o => { eyesMat.map = o.t; eyesMat.needsUpdate = true; }).catch(() => {});
 let room = null, lastSend = 0, lastSent = '', roomPeers = 0, netTrying = false;
-const POSES = ['point', 'open', 'fist'];
+const POSES = ['point', 'open', 'fist', ...GESTURES];
 const num = (v, lim) => (typeof v === 'number' && isFinite(v)) ? Math.max(-lim, Math.min(lim, v)) : 0;
 const vec3 = (a) => Array.isArray(a) && a.length === 3 ? [num(a[0], 300), num(a[1], 300), num(a[2], 300)] : null;
 const r2 = (v) => Math.round(v * 100) / 100;
 function dropRemote(key) {
   const r = remotes.get(key); if (!r) return;
   scene.remove(r.group); for (const h of r.hands) scene.remove(h);
+  if (r.eyes) scene.remove(r.eyes);
   remotes.delete(key);
 }
 function remoteFor(key, color) {
@@ -2215,12 +2264,13 @@ function applyPeers(peers) {
     if (mapOf(s) !== curMap) continue; // on another map
     const pos = vec3(s.p);
     if (!pos) continue;
-    const color = (typeof s.c === 'number' && s.c >= 0 && s.c <= 0xffffff) ? Math.floor(s.c) : 0xffffff;
+    const color = s.inf ? 0x8c8c8c : (typeof s.c === 'number' && s.c >= 0 && s.c <= 0xffffff) ? Math.floor(s.c) : 0xffffff; // caught: grey
     const r = remoteFor(p.peer, color);
     r.tgt = {
       pos, yaw: num(s.yaw, 1000), hl: vec3(s.hl) || pos, hr: vec3(s.hr) || pos,
       pl: POSES.includes(s.pl) ? s.pl : 'point', pr: POSES.includes(s.pr) ? s.pr : 'point',
-      hs: (typeof s.hs === 'number' && s.hs >= 0.5 && s.hs <= 1.2) ? s.hs : 1 // a player in VR is short like a gorilla
+      hs: (typeof s.hs === 'number' && s.hs >= 0.5 && s.hs <= 1.2) ? s.hs : 1, // a player in VR is short like a gorilla
+      inf: !!s.inf
     };
     seen.add(p.peer);
   }
@@ -2242,13 +2292,13 @@ function sendMe(now) {
   let hl, hr, pl, pr;
   if (armMode || xrOn) {
     hl = HL.last.toArray(); hr = HR.last.toArray();
-    const ps = h => h.colliding ? 'fist' : (h.held ? 'open' : 'point');
+    const ps = h => gest[h.right ? 'R' : 'L'] || (h.colliding ? 'fist' : (h.held ? 'open' : 'point'));
     pl = ps(HL); pr = ps(HR);
   } else {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -2272,13 +2322,26 @@ function updateRemotes(dt) {
     }
     g.scale.setScalar(g.scale.x + ((t.hs || 1) - g.scale.x) * k);
     jiggle(g, g.position.x, g.position.y, g.position.z, g.rotation.y, dt, 0);
-    r.hands[0].material.map = handTexs[t.pl][1];
-    r.hands[1].material.map = handTexs[t.pr][0];
+    if (t.inf) { // caught: stiff T-pose, open hands straight out to the sides, the eyes on its head
+      const s = Math.sin(g.rotation.y), c = Math.cos(g.rotation.y), sc = g.scale.x, y = g.position.y + 1.0 * sc;
+      r.hands[0].position.set(g.position.x - c * 1.15 * sc, y, g.position.z + s * 1.15 * sc);
+      r.hands[1].position.set(g.position.x + c * 1.15 * sc, y, g.position.z - s * 1.15 * sc);
+      r.hands[0].material.map = handTx('open', false); r.hands[1].material.map = handTx('open', true);
+      if (!r.eyes) { r.eyes = new THREE.Sprite(eyesMat); scene.add(r.eyes); }
+      g.userData.head.getWorldPosition(_ha); camera.getWorldPosition(_wd); _wd.sub(_ha); _wd.y = 0; _wd.normalize();
+      r.eyes.position.copy(_ha).addScaledVector(_wd, HEAD_R * sc + 0.04); r.eyes.scale.set(0.62 * sc, 0.6 * sc, 1);
+      r.eyes.visible = !!eyesMat.map;
+      continue;
+    }
+    if (r.eyes) r.eyes.visible = false;
+    r.hands[0].material.map = handTx(t.pl, false);
+    r.hands[1].material.map = handTx(t.pr, true);
   }
 }
 
 // ---------- the mimic: a rare horror surprise ----------
-// After 5 minutes of play, once a minute there's a 1 in 1000 chance a mimic turns up. For 5 minutes it looks and moves
+// After 5 minutes of play, once a minute there's a chance a mimic turns up: 1 in 1000 alone, 1 in 500 with another player
+// within 15 m, 1 in 100 with 4 or more. For 5 minutes it looks and moves
 // like just another jelly player. Then it grows tall, turns blood red, wears the face picture and chases the
 // nearest player with the scream playing. Whoever it catches gets the WE INFECTED YOU screen and the game ends.
 // Each player's game rolls its own mimic, and it's shared: other players on the same map see it and can be caught by it.
@@ -2364,7 +2427,13 @@ function updateMimic(dt) {
   if (caught) return;
   if (playing && !melt.on) {
     mim.play += dt;
-    if (!mim.phase && mim.play >= mim.nextRoll) { mim.nextRoll += MIMIC.roll; if (Math.random() < MIMIC.chance) mimSpawn(false); }
+    if (!mim.phase && mim.play >= mim.nextRoll) {
+      mim.nextRoll += MIMIC.roll;
+      let near = 0; // other players within 15 m of you
+      for (const r of remotes.values()) if (r.ready && Math.hypot(r.group.position.x - P.x, r.group.position.z - P.z) < 15) near++;
+      const chance = near >= 4 ? 1 / 100 : near >= 1 ? 1 / 500 : MIMIC.chance;
+      if (Math.random() < chance) mimSpawn(false);
+    }
   }
   if (mim.phase) {
     if (mim.map !== curMap) { mimPlace(mim); } // it follows you to the next world
@@ -2473,10 +2542,11 @@ const SKULL = [
   '....XX.XX.XX.XX.....', '....XXXXXXXXXXXX....', '....X.XX.XX.XX.X....', '.....XXXXXXXXXX.....'];
 const GLYPHS = '0123456789ABCDEF<>/\\|=+-_{}[]#%&*';
 function drawInfected(t) {
-  const W = infCv.width = 960, H = infCv.height = 540, c = infCtx;
+  const sq = infSquare; // in a headset it's square, so it fills your whole view
+  const W = infCv.width = sq ? 900 : 960, H = infCv.height = sq ? 900 : 540, c = infCtx;
   c.fillStyle = '#5fc3c6'; c.fillRect(0, 0, W, H);
   const cw = 9, ch = 13, cols = Math.ceil(W / cw), rows = Math.ceil(H / ch);
-  const sx = W / 2 - 10 * 19, sy = 30, cell = 19; // skull grid: 20 x 19 cells
+  const cell = Math.floor(Math.min((H - 60) / 19, W * 0.6 / 20)), sx = W / 2 - 10 * cell, sy = Math.floor((H - 19 * cell) / 2); // skull grid: 20 x 19 cells
   c.font = 'bold 12px monospace'; c.textBaseline = 'top';
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     const x = i * cw, y = j * ch;
@@ -2493,7 +2563,9 @@ function drawInfected(t) {
   }
   // the words, white with a split red and cyan edge
   const txt = 'WE INFECTED YOU', fy = sy + cell * 10.2;
-  c.font = 'bold 64px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  let fsz = 64; c.font = `bold ${fsz}px monospace`;
+  const tw = c.measureText(txt).width; if (tw > W * 0.86) { fsz = Math.floor(fsz * W * 0.86 / tw); c.font = `bold ${fsz}px monospace`; }
+  c.textAlign = 'center'; c.textBaseline = 'middle';
   const j = () => (Math.random() - 0.5) * 6;
   c.fillStyle = 'rgba(255,40,60,0.85)'; c.fillText(txt, W / 2 - 4 + j(), fy + j());
   c.fillStyle = 'rgba(40,255,255,0.85)'; c.fillText(txt, W / 2 + 4 + j(), fy + j());
@@ -2501,7 +2573,7 @@ function drawInfected(t) {
   for (let k = 0; k < 3; k++) { const y = fy - 30 + Math.random() * 60, h = 3 + Math.random() * 7; c.drawImage(infCv, 0, y, W, h, (Math.random() - 0.5) * 40, y, W, h); }
   c.textAlign = 'left';
 }
-let infMesh = null, infTex = null;
+let infMesh = null, infTex = null, infSquare = false;
 function infected() {
   if (caught) return;
   caught = true; playing = false;
@@ -2510,20 +2582,22 @@ function infected() {
   try { music.pause(); } catch (_) {}
   document.body.classList.remove('playing'); document.body.classList.add('infected');
   try { document.exitPointerLock?.(); } catch (_) {}
+  infSquare = xrOn;
   drawInfected(0);
   infCv.style.display = 'block';
   const glitch = setInterval(() => { drawInfected(0); if (infTex) infTex.needsUpdate = true; }, 90);
+  // everyone else sees you grey and T-posed with the eyes until you're kicked, 15 seconds after you're caught
+  setTimeout(() => { try { if (room) room.presence({ gone: 1 }).catch?.(() => {}); } catch (_) {} setTimeout(() => { try { if (room && room.leave) room.leave(); } catch (_) {} }, 1500); }, 15000);
   const stopGame = () => {
     renderer.setAnimationLoop(null); // the game stops for good and stays on this screen
-    try { if (room && room.leave) room.leave(); } catch (_) {}
     try { window.TeapotApp && window.TeapotApp.quit(); } catch (_) {} // the Android app closes itself
     setTimeout(() => { clearInterval(glitch); }, 60000);
   };
   if (xrOn) { // show it inside the headset first, then leave VR
     infTex = new THREE.CanvasTexture(infCv); infTex.colorSpace = THREE.SRGBColorSpace;
-    infMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.9), new THREE.MeshBasicMaterial({ map: infTex, depthTest: false, depthWrite: false }));
+    infMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), new THREE.MeshBasicMaterial({ map: infTex, transparent: true, depthTest: false, depthWrite: false }));
     infMesh.position.set(0, 0, -0.7); infMesh.renderOrder = 1000; camera.add(infMesh);
-    setTimeout(() => { try { renderer.xr.getSession()?.end(); } catch (_) {} setTimeout(stopGame, 400); }, 4500);
+    setTimeout(() => { try { renderer.xr.getSession()?.end(); } catch (_) {} setTimeout(() => { stopGame(); infTex = null; infSquare = false; }, 400); }, 4500);
   } else setTimeout(stopGame, 4500);
 }
 // test it fast: ?mimic=now (turns after 20 s), ?mimic=chase, or type the word mimic
@@ -2806,6 +2880,7 @@ const VR = (() => {
     meltMesh.visible = xrOn && melt.on; if (meltMesh.visible) meltTex.needsUpdate = true;
     if (!xrOn) { wrist.mesh.visible = false; tpanel.mesh.visible = false; clipMesh.visible = false; return; }
     const p = pads(), L = p.left, R = p.right, eL = edges('left', L), eR = edges('right', R);
+    gest.L = gestFrom(L); gest.R = gestFrom(R);
     camera.getWorldDirection(_dir); P.yaw = Math.atan2(-_dir.x, -_dir.z); // walk where you look
     if (!Tables.seated && !melt.on) {
       if (R) {
