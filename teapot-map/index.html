@@ -1340,7 +1340,9 @@ const LOOKS = [
 ];
 const PALETTE = LOOKS.map(l => [l[0], l[1]]);
 const LOOK_BY = new Map(LOOKS.map(l => [l[1], l]));
-const pick = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+// one look per log in: picked at random when the game opens and kept for the whole visit (every world, VR on and off,
+// reconnects). It only survives a live update of this page while you're playing, so that doesn't count as a new log in.
+const pick = (() => { const k = window.claude?.hot?.data?.look; return (Number.isInteger(k) && PALETTE[k]) || PALETTE[Math.floor(Math.random() * PALETTE.length)]; })();
 const HEAD_R = 0.34; // the original head size
 const HEAD_Y = 1.13 + 0.07 + HEAD_R; // body top + gap + head radius
 // jelly physics: squash on landing, stretch on jumps, bend into the way it moves and lag back when it stops,
@@ -1572,7 +1574,7 @@ let playing = false, lookDragging = false;
 function applyState(d) {
   if (d && typeof d.x === 'number') Object.assign(P, { x: d.x, z: d.z, yaw: d.yaw || 0, pitch: d.pitch || 0 });
 }
-window.claude?.hot?.snapshot?.(() => ({ x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch }));
+window.claude?.hot?.snapshot?.(() => ({ x: P.x, z: P.z, yaw: P.yaw, pitch: P.pitch, look: PALETTE.indexOf(pick) }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(applyState); else applyState(window.claude?.hot?.data);
 
 function look(dx, dy, k) {
