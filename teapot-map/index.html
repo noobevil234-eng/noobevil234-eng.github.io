@@ -2588,7 +2588,18 @@ function drawInfected(t) {
   for (let k = 0; k < 3; k++) { const y = fy - 30 + Math.random() * 60, h = 3 + Math.random() * 7; c.drawImage(infCv, 0, y, W, h, (Math.random() - 0.5) * 40, y, W, h); }
   c.textAlign = 'left';
 }
-let infMesh = null, infTex = null, infSquare = false;
+let infMesh = null, infTex = null, infSquare = false, infBgTex = null;
+const infBgCv = document.createElement('canvas'); infBgCv.width = infBgCv.height = 1024;
+function drawInfBg() { // the code wall that fills the rest of your view in a headset, edge to edge
+  const c = infBgCv.getContext('2d'), W = 1024, H = 1024, cw = 9, ch = 13;
+  c.fillStyle = '#5fc3c6'; c.fillRect(0, 0, W, H);
+  c.font = 'bold 12px monospace'; c.textBaseline = 'top';
+  for (let y = 0; y < H; y += ch) for (let x = 0; x < W; x += cw) {
+    c.fillStyle = Math.random() < 0.5 ? '#2a7477' : '#9fe0e2';
+    c.fillText(GLYPHS[(Math.random() * GLYPHS.length) | 0], x + 1, y);
+  }
+  for (let k = 0; k < 8; k++) { const y = (Math.random() * H) | 0, hh = 4 + (Math.random() * 22) | 0; c.drawImage(infBgCv, 0, y, W, hh, ((Math.random() - 0.5) * 60) | 0, y, W, hh); }
+}
 function infected() {
   if (caught) return;
   caught = true; playing = false;
@@ -2600,7 +2611,8 @@ function infected() {
   infSquare = xrOn;
   drawInfected(0);
   infCv.style.display = 'block';
-  const glitch = setInterval(() => { drawInfected(0); if (infTex) infTex.needsUpdate = true; }, 90);
+  let gl = 0;
+  const glitch = setInterval(() => { drawInfected(0); if (infTex) infTex.needsUpdate = true; if (infBgTex && ++gl % 5 === 0) { drawInfBg(); infBgTex.needsUpdate = true; } }, 90);
   // everyone else sees you grey and T-posed with the eyes until you're kicked, 15 seconds after you're caught
   setTimeout(() => { try { if (room) room.presence({ gone: 1 }).catch?.(() => {}); } catch (_) {} setTimeout(() => { try { if (room && room.leave) room.leave(); } catch (_) {} }, 1500); }, 15000);
   const stopGame = () => {
@@ -2612,7 +2624,10 @@ function infected() {
     infTex = new THREE.CanvasTexture(infCv); infTex.colorSpace = THREE.SRGBColorSpace;
     infMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), new THREE.MeshBasicMaterial({ map: infTex, transparent: true, depthTest: false, depthWrite: false }));
     infMesh.position.set(0, 0, -0.7); infMesh.renderOrder = 1000; camera.add(infMesh);
-    setTimeout(() => { try { renderer.xr.getSession()?.end(); } catch (_) {} setTimeout(() => { stopGame(); infTex = null; infSquare = false; }, 400); }, 4500);
+    drawInfBg(); infBgTex = new THREE.CanvasTexture(infBgCv); infBgTex.colorSpace = THREE.SRGBColorSpace;
+    const bg = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: infBgTex, transparent: true, depthTest: false, depthWrite: false }));
+    bg.position.set(0, 0, -0.75); bg.renderOrder = 999; camera.add(bg); // covers the whole view, nothing of the world shows
+    setTimeout(() => { try { renderer.xr.getSession()?.end(); } catch (_) {} setTimeout(() => { stopGame(); infTex = null; infBgTex = null; infSquare = false; }, 400); }, 4500);
   } else setTimeout(stopGame, 4500);
 }
 // test it fast: ?mimic=now (turns after 20 s), ?mimic=chase, or type the word mimic
