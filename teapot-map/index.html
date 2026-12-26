@@ -1389,6 +1389,24 @@ function jiggle(j, x, y, z, yaw, dt, bob) {
   h.scale.set(1 / Math.sqrt(hs), hs, 1 / Math.sqrt(hs));
   h.position.set(s.hx, 1.13 * s.sy + (HEAD_Y - 1.13) + (bob || 0), s.hz);
 }
+// "T@GG3D" in red, stretched around an infected jelly's body four times so it reads from any side
+const tagWordTex = (() => {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 256;
+  const x = c.getContext('2d');
+  if (x && x.fillText) {
+    x.clearRect(0, 0, 2048, 256); x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (const cx of [256, 768, 1280, 1792]) { // front, back and both sides each get a whole word
+      x.font = '900 210px Impact, "Arial Black", sans-serif';
+      const tw = (x.measureText && x.measureText('T@GG3D').width) || 500;
+      x.save(); x.translate(cx, 128); x.scale(480 / tw, 1); // squeezed or stretched to fill its quarter of the way round
+      x.lineJoin = 'round'; x.lineWidth = 18; x.strokeStyle = '#000'; x.strokeText('T@GG3D', 0, 6);
+      x.fillStyle = '#ff1010'; x.fillText('T@GG3D', 0, 6);
+      x.restore();
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
+  return t;
+})();
 function buildJelly(hex) {
   const jellyColor = new THREE.Color(hex), jelly = new THREE.Group();
   // candy shading like the glossy figures: deep color at the top and rim, glowing almost white near the
@@ -1402,7 +1420,7 @@ function buildJelly(hex) {
   const edge = deep.clone().multiplyScalar(0.45);
   const jellyMat = (y0, y1, hotAt) => new THREE.ShaderMaterial({
     transparent: true,
-    uniforms: { uDeep: { value: deep }, uMid: { value: jellyColor }, uHot: { value: hot }, uEdge: { value: edge }, uY: { value: new THREE.Vector3(y0, y1, hotAt) }, uChk: { value: 0 }, uChkN: { value: new THREE.Vector2(18, 9) } },
+    uniforms: { uDeep: { value: deep }, uMid: { value: jellyColor }, uHot: { value: hot }, uEdge: { value: edge }, uY: { value: new THREE.Vector3(y0, y1, hotAt) }, uChk: { value: 0 }, uChkN: { value: new THREE.Vector2(18, 9) }, uWord: { value: tagWordTex }, uWordOn: { value: 0 } },
     vertexShader: `
       varying vec3 vN; varying vec3 vV; varying float vY; varying vec2 vUv;
       void main() {
@@ -1412,7 +1430,7 @@ function buildJelly(hex) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
-      uniform vec3 uDeep, uMid, uHot, uEdge, uY; uniform float uChk; uniform vec2 uChkN;
+      uniform vec3 uDeep, uMid, uHot, uEdge, uY; uniform float uChk; uniform vec2 uChkN; uniform sampler2D uWord; uniform float uWordOn;
       varying vec3 vN; varying vec3 vV; varying float vY; varying vec2 vUv;
       void main() {
         vec3 n = normalize(vN), v = normalize(vV);
@@ -1431,6 +1449,10 @@ function buildJelly(hex) {
           col = chk * (0.8 + 0.35 * glow);
           col = mix(col, chk * 0.5, smoothstep(0.45, 0.85, rim) * 0.7);
           col = mix(col, vec3(0.0), smoothstep(0.85, 0.97, rim));
+          if (uWordOn > 0.5) { // the word, in a band around the middle of the body
+            float wv = (vUv.y - 0.27) / 0.42;
+            if (wv > 0.0 && wv < 1.0) { vec4 w = texture2D(uWord, vec2(vUv.x, wv)); col = mix(col, w.rgb * (0.85 + 0.3 * glow), w.a); }
+          }
         }
         // gloss fixed to the upper left of the view, like a studio light
         vec3 g = normalize(vec3(-0.55, 0.65, 0.55));
@@ -1443,6 +1465,7 @@ function buildJelly(hex) {
   });
   const prof = [[0, 0], [0.5, 0.02], [0.6, 0.12], [0.63, 0.35], [0.57, 0.68], [0.44, 0.94], [0.26, 1.08], [0, 1.13]].map(([x, y]) => new THREE.Vector2(x, y));
   const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 64), jellyMat(0, 1.13, 0.22));
+  body.material.uniforms.uWordOn.value = 1;
   body.castShadow = true;
   body.matrixAutoUpdate = false; // squash, stretch and bend are written straight into its matrix
   const head = new THREE.Group();
