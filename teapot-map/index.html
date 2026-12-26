@@ -1590,7 +1590,7 @@ const fleshU = { uCell: { value: new THREE.Vector2(0, 0.75) }, uCellSize: { valu
 loadTex('hell/veins.webp').then(({ t }) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; fleshU.uVein.value = t; }).catch(() => {});
 const fleshMats = [];
 const deepGlow = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); if (x && x.createRadialGradient) { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,250,235,1)'); g.addColorStop(0.3, 'rgba(255,200,170,0.6)'); g.addColorStop(1, 'rgba(255,120,90,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); } const t = new THREE.CanvasTexture(c); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); s.scale.set(1.6, 1.6, 1); return s; })(); // the small light deep inside the mouth
-function fleshy(mat) { mat.userData.rep = [1, 1]; fleshMats.push(mat); return mat; } // the gif stretched end to end over each surface (the user asked), not tiled
+function fleshy(mat) { mat.userData.rep = [1, 1]; mat.roughness = 1; mat.metalness = 0; fleshMats.push(mat); return mat; } // matte, no shine (the user asked) // the gif stretched end to end over each surface (the user asked), not tiled
 loadTex('hell/flesh-anim.webp').then(({ t }) => {
   t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   for (const m of fleshMats) {
@@ -1627,7 +1627,7 @@ let floor4;
     for (let i = 0; i < 90; i++) { fc.strokeStyle = 'rgba(255,190,190,0.25)'; fc.lineWidth = 1 + Math.random() * 2; fc.beginPath(); fc.moveTo(Math.random() * 256, Math.random() * 256); fc.lineTo(Math.random() * 256, Math.random() * 256); fc.stroke(); }
   }
   const flesh = new THREE.CanvasTexture(fleshCv); flesh.colorSpace = THREE.SRGBColorSpace; flesh.wrapS = flesh.wrapT = THREE.RepeatWrapping;
-  const fleshMat = new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.45, metalness: 0.05, color: 0xffffff });
+  const fleshMat = new THREE.MeshStandardMaterial({ map: flesh, roughness: 1, metalness: 0, color: 0xffffff });
   // the floor you stand on, round, with the mouth's square hole in the middle (like the user's pit picture)
   const SQ = 3;
   { const shp = new THREE.Shape(); shp.absarc(0, 0, R4 + 0.5, 0, Math.PI * 2, false);
@@ -1674,7 +1674,7 @@ let floor4;
   }
   // long, pale, slightly dirty teeth jutting in from every wall toward the middle, layer after layer going down,
   // leaving the very middle clear so you fall past them; more teeth around the edge of the hole
-  const toothMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, flatShading: true }); // flat sides, so each face of the five shows
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, flatShading: true }); // flat sides, so each face of the five shows
   const cone = new THREE.ConeGeometry(0.26, 1.5, 5).translate(0, 0.75, 0); // a pentagon narrowing to a point (the user asked)
   const RIMT = 24, LAYERS = Math.floor(NSEG * HELL_SEG / 2.4), PER = 2, SPIKES = LAYERS * 4 * PER;
   const teeth = new THREE.InstancedMesh(cone, toothMat, RIMT + SPIKES);
