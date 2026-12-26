@@ -6,8 +6,9 @@
 // It looks to the game exactly like the Claude page's room: peers(), presence(state) and onPeers(change, end).
 // Voice chat rides on the same connections: setMic(stream) sends your mic, onVoice(add, gone) hands each player's voice to the game.
 (function () {
-  const HUB = 'teapotmap-v1-hub';
-  const MAX = 16;            // players in the room at once
+  const HUB1 = 'teapotmap-v1-hub';
+  const MAX = 16;            // players in a server at once; when it's full you go into the next one
+  const ROOMS = 30;          // how many servers to try
   const STALE = 6000;        // drop someone we haven't heard from in this long (ms)
   const SRC = ['../peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'];
   const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }] };
@@ -28,6 +29,8 @@
     const Peer = opts.Peer || window.Peer;
     const now = opts.now || (() => Date.now());
     let myId = '', peer = null, hubConn = null, isHub = false, dead = false, fails = 0;
+    let roomNo = 1; // server 1, 2, 3...: each has its own hub
+    const hubId = () => roomNo === 1 ? HUB1 : HUB1 + '-' + roomNo;
     let myPresence = {};
     const states = new Map();      // id -> { p: presence, t: last heard }
     const conns = new Map();       // hub only: id -> connection
@@ -108,7 +111,7 @@
     }
 
     function becomeHub(p) {
-      isHub = true; myId = HUB; fails = 0;
+      isHub = true; myId = hubId(); fails = 0;
       p.on('call', onCall);
       p.on('connection', c => {
         c.on('open', () => {
@@ -128,7 +131,7 @@
       p.on('call', onCall);
       p.on('open', id => {
         myId = id;
-        const c = p.connect(HUB, { reliable: false, serialization: 'json' });
+        const c = p.connect(hubId(), { reliable: false, serialization: 'json' });
         hubConn = c;
         const timeout = setTimeout(() => { if (!c.open) retry('hub did not answer'); }, 9000);
         c.on('open', () => {
@@ -139,7 +142,11 @@
         });
         c.on('data', d => {
           if (!d) return;
-          if (d.t === 'full') { dead = true; cleanup(); for (const cb of endCbs) try { cb('full'); } catch (_) {} return; }
+          if (d.t === 'full') { // this server has 16 players: go into the next one
+            cleanup(); states.clear(); emit();
+            if (roomNo >= ROOMS) { dead = true; for (const cb of endCbs) try { cb('full'); } catch (_) {} return; }
+            roomNo++; fails = 0; clearTimeout(retryT); retryT = setTimeout(start, 200); return;
+          }
           if (d.t !== 'all' || !Array.isArray(d.s)) return;
           states.clear();
           const t = now();
@@ -156,7 +163,7 @@
     function start() {
       if (dead) return;
       // try to be the hub first; if someone already is, join them
-      const p = new Peer(HUB, { config: ICE });
+      const p = new Peer(hubId(), { config: ICE });
       peer = p;
       p.on('open', () => { becomeHub(p); if (ready) { ready(); ready = null; } });
       p.on('error', e => {
@@ -183,7 +190,8 @@
       onVoice(add, gone) { if (add) voiceCbs.push(add); if (gone) voiceGoneCbs.push(gone); }, // a player's voice arrived / left
       get voices() { return calls.size; },
       leave() { dead = true; clearTimeout(retryT); cleanup(); },
-      get hub() { return isHub; }
+      get hub() { return isHub; },
+      get number() { return roomNo; } // which server you're in
     };
     const firstConnect = new Promise((res, rej) => {
       ready = res;
