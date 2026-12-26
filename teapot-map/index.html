@@ -210,6 +210,14 @@ const _box = new THREE.Box3();
 function teapot(color, x, y, z, rot, size, bobs) {
   const g = new TeapotGeometry(size, 12);
   const m = new THREE.Mesh(g, gloss(color));
+  // collisions use a simpler copy of the same teapot (about 1,000 triangles instead of 9,000), so standing on or
+  // grabbing teapots doesn't lag; what you see stays the detailed one
+  const proxy = new THREE.Mesh(new TeapotGeometry(size, 4), m.material), hits = [];
+  m.raycast = function (rc, out) {
+    proxy.matrixWorld.copy(this.matrixWorld); hits.length = 0;
+    THREE.Mesh.prototype.raycast.call(proxy, rc, hits);
+    for (const hh of hits) { hh.object = this; out.push(hh); }
+  };
   m.castShadow = true; m.receiveShadow = true;
   m.position.set(x, y, z); m.rotation.copy(rot);
   m.updateMatrixWorld(true);
@@ -1315,11 +1323,17 @@ function animate3(t, dt) {
 }
 
 // ---------- player character: an original glossy jelly gumdrop, random color each load ----------
-const PALETTE = [
-  ['red', 0xff1a2a], ['orange', 0xff7a10], ['pink', 0xff6fb0], ['yellow', 0xffd21a], ['lime', 0xa6f030],
-  ['green', 0x22c23a], ['teal', 0x18c8c0], ['blue', 0x2a6cff], ['purple', 0x8a3cff], ['magenta', 0xe8189a],
-  ['white', 0xeef2ff], ['silver', 0x9aa3b4], ['black', 0x1a1a22]
+// 20 jelly looks from the user's colour picture: [name, middle colour, top/rim colour, bottom glow colour].
+// The middle colour is what other players receive; it picks the whole look on their side too.
+const LOOKS = [
+  ['crimson', 0xd0101e, 0x7a0008, 0xff6060], ['fire', 0xff4a10, 0xc0102a, 0xffd040], ['sunset', 0xff7a6a, 0xe0206e, 0xffe680], ['rose', 0xffa0aa, 0xf06a7a, 0xfff0f2],
+  ['orange', 0xffa010, 0xf07000, 0xfff070], ['yellow', 0xffd840, 0xf0b000, 0xfffbe0], ['lime', 0xc8ec8a, 0x9ed04a, 0xf4ffe4], ['green', 0x5cc828, 0x2a8a10, 0xd8ff9a],
+  ['mint', 0x6ad840, 0x18a888, 0xe8ff80], ['teal', 0x3ad8c8, 0x12a8a8, 0xd8fff4], ['sky blue', 0x4aa0ff, 0x1a5cf0, 0xd8f0ff], ['ocean', 0x1a8ad8, 0x0a3aa0, 0x60f0ff],
+  ['galaxy', 0x8a8af0, 0x8a2ad8, 0x7affff], ['violet', 0x9a7aff, 0x6a40f0, 0xf0e8ff], ['berry', 0xe0187a, 0x6a10a0, 0xff90c8], ['candy', 0xe8a8e8, 0xd070c8, 0x9affff],
+  ['pink', 0xff94b0, 0xff5a80, 0xfff0f4], ['clear', 0xe8f0f4, 0xc8d8e0, 0xffffff], ['silver', 0x9aa0a8, 0x505860, 0xf4f6f8], ['black', 0x2a2a32, 0x08080c, 0xb8b8c0]
 ];
+const PALETTE = LOOKS.map(l => [l[0], l[1]]);
+const LOOK_BY = new Map(LOOKS.map(l => [l[1], l]));
 const pick = PALETTE[Math.floor(Math.random() * PALETTE.length)];
 const HEAD_R = 0.34; // the original head size
 const HEAD_Y = 1.13 + 0.07 + HEAD_R; // body top + gap + head radius
@@ -1373,6 +1387,8 @@ function buildJelly(hex) {
   const deep = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.1), hsl.l * 0.55);
   const dark = hsl.l < 0.15;
   const hot = jellyColor.clone().lerp(new THREE.Color(0xffffff), dark ? 0.35 : 0.72);
+  const look = LOOK_BY.get(hex); // one of the picture's looks: its own top and glow colours (two-tone ones too)
+  if (look) { deep.setHex(look[2]); hot.setHex(look[3]); }
   const edge = deep.clone().multiplyScalar(0.45);
   const jellyMat = (y0, y1, hotAt) => new THREE.ShaderMaterial({
     transparent: true,
