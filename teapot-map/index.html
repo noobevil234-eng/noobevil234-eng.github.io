@@ -2712,9 +2712,7 @@ function tagUpdate(dt) {
   for (const m of handMeshes) if (m) m.material = it ? handMat3dInf : handMat3d;
   // what's going on, at the top of the screen (and in front of you in VR)
   tag.noteT = Math.max(0, tag.noteT - dt);
-  let line = '';
-  if (tag.r && n >= 2) line = (it ? "You're infected · " : 'Run! · ') + tag.infN + ' of ' + n + ' infected';
-  const big = tag.noteT > 0 ? tag.note : '';
+  const line = '', big = ''; // tag shows no text at all, on screen or in VR (the user asked)
   const el = $('tagline');
   if (el) { el.textContent = big || line; el.style.display = (big || line) ? 'block' : 'none'; el.classList.toggle('big', !!big); }
   const vrText = xrOn ? (big || '') : '';
