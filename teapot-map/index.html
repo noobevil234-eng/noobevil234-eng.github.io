@@ -1834,22 +1834,58 @@ const pick = (() => {
 const NAME_A = ['Wobbly', 'Sneaky', 'Crispy', 'Soggy', 'Turbo', 'Spooky', 'Mega', 'Tiny', 'Funky', 'Salty', 'Lucky', 'Cosmic', 'Grumpy', 'Shiny', 'Sleepy', 'Wiggly', 'Zesty', 'Fuzzy', 'Bouncy', 'Sticky'];
 const NAME_B = ['Teapot', 'Gumdrop', 'Pickle', 'Noodle', 'Biscuit', 'Dice', 'Jelly', 'Muffin', 'Waffle', 'Goblin', 'Pudding', 'Bean', 'Toast', 'Taco', 'Nugget', 'Blob', 'Pretzel', 'Sprout', 'Donut', 'Marble'];
 const randName = (r = Math.random) => NAME_A[Math.floor(r() * NAME_A.length)] + NAME_B[Math.floor(r() * NAME_B.length)] + Math.floor(10 + r() * 90);
+// ---------- the owner: one headset gets a gold "knatsag" badge that everyone sees. The owner opens the game once with
+// their private owner link; the device keeps the key and from then on signs its player id, and every other player
+// checks that signature against the public key below, so nobody else can fake the gold badge. Only the public half of
+// the key is in this file. ----------
+const OWNER_PUB = { kty: 'EC', crv: 'P-256', x: 'LK-6hLBNGxiSW7Qfs-TxVnDa1IY8uoSjSNV3JuFyzUo', y: '_YgQ-8ss_w6-o5dNoHhsGnVhN4hdN0N6oIYH14aUCOQ' }, OWNER_NAME = 'knatsag';
+const owner = { d: null, sig: null, signedFor: '', ok: new Map(), checking: new Set(), pubKey: null };
+(() => {
+  try {
+    const u = new URL(location.href), q = u.searchParams.get('owner');
+    if (q && /^[A-Za-z0-9_-]{40,50}$/.test(q)) { localStorage.setItem('teapot-owner', q); u.searchParams.delete('owner'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); }
+    const d = localStorage.getItem('teapot-owner'); if (d && /^[A-Za-z0-9_-]{40,50}$/.test(d)) owner.d = d;
+  } catch (_) {}
+})();
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function ownerSign(id) { // the owner's device signs its player id for this visit
+  try {
+    const key = await crypto.subtle.importKey('jwk', { ...OWNER_PUB, d: owner.d, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode('teapot-owner:' + id));
+    owner.sig = b64u(sig); owner.signedFor = id; ownerCheck(id, owner.sig); // also check our own, so a wrong link shows no gold
+  } catch (_) { owner.d = null; }
+}
+async function ownerCheck(id, sig) { // is this player really the owner?
+  const key = id + '|' + sig; if (owner.ok.has(key) || owner.checking.has(key)) return; owner.checking.add(key);
+  try {
+    owner.pubKey = owner.pubKey || await crypto.subtle.importKey('jwk', OWNER_PUB, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    owner.ok.set(key, await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, owner.pubKey, unb64u(sig), new TextEncoder().encode('teapot-owner:' + id)));
+  } catch (_) { owner.ok.set(key, false); }
+}
+const isOwner = (id, sig) => !!(id && sig && owner.ok.get(id + '|' + sig));
 const myName = (() => { try { const s = localStorage.getItem('teapot-name'); if (s && /^[A-Za-z0-9]{3,20}$/.test(s)) return s; } catch (_) {} const n = randName(); try { localStorage.setItem('teapot-name', n); } catch (_) {} return n; })();
 const cleanName = (s) => typeof s === 'string' ? s.replace(/[^A-Za-z0-9]/g, '').slice(0, 20) : '';
 const nameTexCache = new Map();
-function nameMat(name, color) { // a floating name tag: white letters with a dark outline and a stripe in the player's colour
-  const key = name + '|' + color; if (nameTexCache.has(key)) return nameTexCache.get(key);
+function nameMat(name, color, gold) { // a name tag: white letters with a dark outline and a stripe in the player's colour (the owner's is gold)
+  const key = name + '|' + color + '|' + (gold ? 1 : 0); if (nameTexCache.has(key)) return nameTexCache.get(key);
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const c = cv.getContext('2d');
   c.font = 'bold 56px system-ui, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
   const w = Math.min(500, c.measureText(name).width + 40);
-  c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(256 - w / 2, 8, w, 80);
-  c.fillStyle = '#' + color.toString(16).padStart(6, '0'); c.fillRect(256 - w / 2, 80, w, 8);
-  c.lineWidth = 8; c.strokeStyle = '#000'; c.strokeText(name, 256, 46); c.fillStyle = '#fff'; c.fillText(name, 256, 46);
+  if (gold) { // a shiny gold owner badge
+    const g = c.createLinearGradient(0, 8, 0, 88); g.addColorStop(0, '#fff3a8'); g.addColorStop(0.45, '#f5c518'); g.addColorStop(0.55, '#c88a00'); g.addColorStop(1, '#ffd84a');
+    c.fillStyle = g; c.fillRect(256 - w / 2, 8, w, 80); c.lineWidth = 5; c.strokeStyle = '#7a5200'; c.strokeRect(256 - w / 2 + 2, 10, w - 4, 76);
+    c.lineWidth = 6; c.strokeStyle = '#5a3a00'; c.strokeText(name, 256, 48); c.fillStyle = '#fffbe6'; c.fillText(name, 256, 48);
+  } else {
+    c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(256 - w / 2, 8, w, 80);
+    c.fillStyle = '#' + color.toString(16).padStart(6, '0'); c.fillRect(256 - w / 2, 80, w, 8);
+    c.lineWidth = 8; c.strokeStyle = '#000'; c.strokeText(name, 256, 46); c.fillStyle = '#fff'; c.fillText(name, 256, 46);
+  }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); nameTexCache.set(key, m); return m;
 }
 const nameGeo = new THREE.PlaneGeometry(1, 0.1875);
-function nameTag(holder, name, color, group) { // a jelly's name printed across its chest, facing forward
+function nameTag(holder, name, color, group, gold) { // a jelly's name printed across its chest, facing forward
   const body = group && (group.userData.body || group);
   if (!name || !body) { if (holder.nameSpr) holder.nameSpr.visible = false; return; }
   if (!holder.nameSpr || holder.nameSpr.parent !== body) {
@@ -1858,7 +1894,7 @@ function nameTag(holder, name, color, group) { // a jelly's name printed across 
     holder.nameSpr.renderOrder = 3; body.add(holder.nameSpr);
     holder.nameSpr.position.set(-0.25, 0.76, -0.63); holder.nameSpr.rotation.set(-0.22, Math.PI - 0.3, 0); holder.nameSpr.scale.setScalar(0.55); // a flat badge on the upper right of the chest (as you face them)
   }
-  const s = holder.nameSpr, m = nameMat(name, color); if (s.material.map !== m.map) { s.material.map = m.map; s.material.needsUpdate = true; } s.visible = true;
+  const s = holder.nameSpr, m = nameMat(name, color, gold); if (s.material.map !== m.map) { s.material.map = m.map; s.material.needsUpdate = true; } s.visible = true;
 }
 const HEAD_R = 0.34; // the original head size
 const HEAD_Y = 1.13 + 0.07 + HEAD_R; // body top + gap + head radius
@@ -3080,7 +3116,7 @@ function applyPeers(peers) {
       inf: !!s.inf,
       hd: (Array.isArray(s.hd) && s.hd.length === 6 && s.hd.every(v => typeof v === 'number' && isFinite(v))) ? s.hd : null, // which way each hand points
       hq: (Array.isArray(s.hq) && s.hq.length === 8 && s.hq.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) <= 1.01)) ? s.hq : null, // full hand rotations (VR players)
-      tg: tagRead(s.tg), nm: cleanName(s.nm), sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
+      tg: tagRead(s.tg), nm: cleanName(s.nm), ow: typeof s.ow === 'string' && s.ow.length < 140 ? s.ow : '', peer: p.peer, sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
       hm: Array.isArray(s.hm) && s.hm.length === 6 && s.hm.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e4) ? s.hm : null, fc: Number.isInteger(s.fc) && s.fc >= 0 && s.fc < 6 ? s.fc : null,
       ch: (typeof s.ch === 'number' && isFinite(s.ch) && s.ch >= 0) ? Math.min(1e9, Math.floor(s.ch)) : null, // their play chips, for the leaderboard
       bj: (Array.isArray(s.bj) && s.bj.length === 7 && s.bj.every(v => typeof v === 'number' && isFinite(v))) ? s.bj.map((v, i) => i === 2 ? Math.floor(v) : Math.max(-1, Math.min(i === 3 ? 1000 : 99, Math.floor(v)))) : null // their blackjack seat and play
@@ -3096,7 +3132,7 @@ function applyPeers(peers) {
   showWho();
 }
 function showWho() {
-  const base = 'You are ' + myName + ', ' + (/^[aeiou]/.test(pick[0]) ? 'an ' : 'a ') + pick[0] + ' jelly';
+  const base = 'You are ' + (owner.d ? OWNER_NAME : myName) + ', ' + (/^[aeiou]/.test(pick[0]) ? 'an ' : 'a ') + pick[0] + ' jelly';
   const rp = roomPeers + mimFakeN; // a mimic that's still pretending counts as a player
   $('who').textContent = (!room ? base + (window.claude ? '' : netTrying ? ' · going online…' : ' · single player') : rp <= 1 ? base + ' · just you here' : base + ' · ' + rp + ' playing here') + (room && room.number > 1 ? ' · server ' + room.number : '') + (room && voiceStream ? ' · mic on' : '');
 }
@@ -3115,7 +3151,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: myName, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: owner.sig ? OWNER_NAME : myName, ow: owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -3634,8 +3670,16 @@ function updateFun(dt) {
 frameHooks.push(updateFun);
 const jellyTag = {};
 frameHooks.push(() => { // name tags on other players' chests, and over a mimic that's pretending (it has a made-up name of its own)
-  for (const r of remotes.values()) { const ok = r.ready && r.group.visible && r.tgt; nameTag(r, ok ? r.tgt.nm : '', r.color, r.group); }
-  nameTag(jellyTag, myName, pick[1], jelly); // your own, seen in third person
+  if (owner.d && tag.me && tag.me !== 'me' && owner.signedFor !== tag.me && !owner.signing) { owner.signing = true; ownerSign(tag.me).finally(() => { owner.signing = false; }); }
+  for (const r of remotes.values()) {
+    const ok = r.ready && r.group.visible && r.tgt; if (!ok) { nameTag(r, '', r.color, r.group); continue; }
+    if (r.tgt.ow) ownerCheck(r.tgt.peer, r.tgt.ow);
+    const gold = isOwner(r.tgt.peer, r.tgt.ow);
+    let nm = r.tgt.nm; if (!gold && nm.toLowerCase() === OWNER_NAME) nm = 'NotTheOwner'; // only the real owner may wear that name
+    nameTag(r, gold ? OWNER_NAME : nm, r.color, r.group, gold);
+  }
+  const meGold = !!owner.sig && isOwner(owner.signedFor, owner.sig);
+  nameTag(jellyTag, meGold || (owner.d && !owner.sig) ? OWNER_NAME : myName, pick[1], jelly, meGold); // your own, seen in third person
   if (mim.group && mim.phase === 1 && mim.map === curMap) { if (!mim.name) mim.name = randName(); nameTag(mim, mim.name, mim.color, mim.group); }
   else if (mim.nameSpr) mim.nameSpr.visible = false;
   for (const r of remoteMims.values()) { if (r.group && r.phase === 1 && r.tgt && r.tgt.nm) nameTag(r, r.tgt.nm, r.color, r.group); else if (r.nameSpr) r.nameSpr.visible = false; }
