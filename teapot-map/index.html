@@ -1824,7 +1824,36 @@ let floor4;
   }
 }
 Math.random = realRandom; // the shared world is built; from here on random is yours alone
-const pick = (() => { const k = window.claude?.hot?.data?.look; return (Number.isInteger(k) && PALETTE[k]) || PALETTE[Math.floor(Math.random() * PALETTE.length)]; })();
+// each headset (each device) keeps its own colour and its own name: picked at random the first time, then saved
+const pick = (() => {
+  const k = window.claude?.hot?.data?.look; if (Number.isInteger(k) && PALETTE[k]) return PALETTE[k];
+  try { const s = +localStorage.getItem('teapot-look'); if (Number.isInteger(s) && s > 0 && PALETTE[s - 1]) return PALETTE[s - 1]; } catch (_) {}
+  const i = Math.floor(Math.random() * PALETTE.length); try { localStorage.setItem('teapot-look', String(i + 1)); } catch (_) {}
+  return PALETTE[i];
+})();
+const NAME_A = ['Wobbly', 'Sneaky', 'Crispy', 'Soggy', 'Turbo', 'Spooky', 'Mega', 'Tiny', 'Funky', 'Salty', 'Lucky', 'Cosmic', 'Grumpy', 'Shiny', 'Sleepy', 'Wiggly', 'Zesty', 'Fuzzy', 'Bouncy', 'Sticky'];
+const NAME_B = ['Teapot', 'Gumdrop', 'Pickle', 'Noodle', 'Biscuit', 'Dice', 'Jelly', 'Muffin', 'Waffle', 'Goblin', 'Pudding', 'Bean', 'Toast', 'Taco', 'Nugget', 'Blob', 'Pretzel', 'Sprout', 'Donut', 'Marble'];
+const randName = (r = Math.random) => NAME_A[Math.floor(r() * NAME_A.length)] + NAME_B[Math.floor(r() * NAME_B.length)] + Math.floor(10 + r() * 90);
+const myName = (() => { try { const s = localStorage.getItem('teapot-name'); if (s && /^[A-Za-z0-9]{3,20}$/.test(s)) return s; } catch (_) {} const n = randName(); try { localStorage.setItem('teapot-name', n); } catch (_) {} return n; })();
+const cleanName = (s) => typeof s === 'string' ? s.replace(/[^A-Za-z0-9]/g, '').slice(0, 20) : '';
+const nameTexCache = new Map();
+function nameMat(name, color) { // a floating name tag: white letters with a dark outline and a stripe in the player's colour
+  const key = name + '|' + color; if (nameTexCache.has(key)) return nameTexCache.get(key);
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const c = cv.getContext('2d');
+  c.font = 'bold 56px system-ui, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const w = Math.min(500, c.measureText(name).width + 40);
+  c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(256 - w / 2, 8, w, 80);
+  c.fillStyle = '#' + color.toString(16).padStart(6, '0'); c.fillRect(256 - w / 2, 80, w, 8);
+  c.lineWidth = 8; c.strokeStyle = '#000'; c.strokeText(name, 256, 46); c.fillStyle = '#fff'; c.fillText(name, 256, 46);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); nameTexCache.set(key, m); return m;
+}
+function nameTag(holder, name, color, headObj, sc) { // keep a name tag over a jelly's head
+  if (!name) { if (holder.nameSpr) holder.nameSpr.visible = false; return; }
+  if (!holder.nameSpr) { holder.nameSpr = new THREE.Sprite(nameMat(name, color)); holder.nameSpr.renderOrder = 4; scene.add(holder.nameSpr); }
+  const s = holder.nameSpr; s.material = nameMat(name, color); s.visible = true;
+  headObj.getWorldPosition(s.position); s.position.y += (HEAD_R + 0.95) * sc; s.scale.set(1.6 * sc, 0.3 * sc, 1);
+}
 const HEAD_R = 0.34; // the original head size
 const HEAD_Y = 1.13 + 0.07 + HEAD_R; // body top + gap + head radius
 // jelly physics: squash on landing, stretch on jumps, bend into the way it moves and lag back when it stops,
@@ -3004,6 +3033,7 @@ function dropRemote(key) {
   if (r.hm) for (const m of r.hm) scene.remove(m);
   if (r.cubes) for (const c of r.cubes) { try { if (c.userData.snd && c.userData.snd.isPlaying) c.userData.snd.stop(); } catch (_) {} map4Root.remove(c); const k = handCubes.indexOf(c); if (k >= 0) handCubes.splice(k, 1); }
   if (r.hmFig) map4Root.remove(r.hmFig);
+  if (r.nameSpr) scene.remove(r.nameSpr);
   if (r.snHand) scene.remove(r.snHand);
   if (r.flies) { try { if (r.flies.snd && r.flies.snd.isPlaying) r.flies.snd.stop(); } catch (_) {} map4Root.remove(r.flies.g); }
   remotes.delete(key);
@@ -3045,7 +3075,7 @@ function applyPeers(peers) {
       inf: !!s.inf,
       hd: (Array.isArray(s.hd) && s.hd.length === 6 && s.hd.every(v => typeof v === 'number' && isFinite(v))) ? s.hd : null, // which way each hand points
       hq: (Array.isArray(s.hq) && s.hq.length === 8 && s.hq.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) <= 1.01)) ? s.hq : null, // full hand rotations (VR players)
-      tg: tagRead(s.tg), sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
+      tg: tagRead(s.tg), nm: cleanName(s.nm), sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
       hm: Array.isArray(s.hm) && s.hm.length === 6 && s.hm.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e4) ? s.hm : null, fc: Number.isInteger(s.fc) && s.fc >= 0 && s.fc < 6 ? s.fc : null,
       ch: (typeof s.ch === 'number' && isFinite(s.ch) && s.ch >= 0) ? Math.min(1e9, Math.floor(s.ch)) : null, // their play chips, for the leaderboard
       bj: (Array.isArray(s.bj) && s.bj.length === 7 && s.bj.every(v => typeof v === 'number' && isFinite(v))) ? s.bj.map((v, i) => i === 2 ? Math.floor(v) : Math.max(-1, Math.min(i === 3 ? 1000 : 99, Math.floor(v)))) : null // their blackjack seat and play
@@ -3061,7 +3091,7 @@ function applyPeers(peers) {
   showWho();
 }
 function showWho() {
-  const base = 'You are ' + (/^[aeiou]/.test(pick[0]) ? 'an ' : 'a ') + pick[0] + ' jelly';
+  const base = 'You are ' + myName + ', ' + (/^[aeiou]/.test(pick[0]) ? 'an ' : 'a ') + pick[0] + ' jelly';
   const rp = roomPeers + mimFakeN; // a mimic that's still pretending counts as a player
   $('who').textContent = (!room ? base + (window.claude ? '' : netTrying ? ' · going online…' : ' · single player') : rp <= 1 ? base + ' · just you here' : base + ' · ' + rp + ' playing here') + (room && room.number > 1 ? ' · server ' + room.number : '') + (room && voiceStream ? ' · mic on' : '');
 }
@@ -3080,7 +3110,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: myName, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -3597,6 +3627,12 @@ function updateFun(dt) {
   if ((fun.boardT -= dt) < 0) { fun.boardT = 1; drawBoard(); }
 }
 frameHooks.push(updateFun);
+frameHooks.push(() => { // name tags over other players, and over a mimic that's pretending (it has a made-up name of its own)
+  for (const r of remotes.values()) { const ok = r.ready && r.group.visible && r.tgt; nameTag(r, ok ? r.tgt.nm : '', r.color, r.group.userData.head, r.group.scale.x); }
+  if (mim.group && mim.phase === 1 && mim.map === curMap) { if (!mim.name) mim.name = randName(); nameTag(mim, mim.name, mim.color, mim.group.userData.head, 1); }
+  else if (mim.nameSpr) mim.nameSpr.visible = false;
+  for (const r of remoteMims.values()) { if (r.group && r.phase === 1 && r.tgt && r.tgt.nm) nameTag(r, r.tgt.nm, r.color, r.group.userData.head, 1); else if (r.nameSpr) r.nameSpr.visible = false; }
+});
 function slotPresence() { const m = fun.mySpin; return curMap === 3 && m && performance.now() - m.t < 2500 ? [m.i, m.n, ...m.r] : undefined; }
 frameHooks.push(() => { // other players' slot spins: the same machine spins for you, showing their result (their chips, not yours)
   if (curMap !== 3) return;
@@ -4168,6 +4204,7 @@ function mimBody(m, red) {
   m.red = red;
 }
 function mimDrop(m) {
+  if (m.nameSpr) { scene.remove(m.nameSpr); m.nameSpr = null; }
   if (m.group) scene.remove(m.group);
   for (const h of m.hands || []) scene.remove(h);
   if (m.face) scene.remove(m.face);
@@ -4182,7 +4219,7 @@ function mimPlace(m) { // somewhere out of sight, toward the edge of the map
 }
 function mimSpawn(chaseNow) {
   if (mim.phase || caught) return;
-  mim.phase = 1; mim.t = 0;
+  mim.phase = 1; mim.t = 0; mim.name = randName();
   mim.color = PALETTE[Math.floor(Math.random() * PALETTE.length)][1];
   mimBody(mim, false); mimPlace(mim);
   if (chaseNow) mim.calm = 3;
@@ -4420,7 +4457,7 @@ function brainPresence() { return brainShare.on > 0 && brainShare.clip ? brainSh
 function brainRead(peers) { for (const p of peers) { if (p.sameTab) continue; const c = p.presence && p.presence.mb; if (c && typeof c.id === 'string' && c.id.length < 40 && !brain.seen.has(c.id)) brainAdd({ id: c.id, m: c.m, f: c.f }); } }
 function mimPresence() { // what other players need to draw your mimic
   if (!mim.phase || mim.map !== curMap) return undefined;
-  return { p: [r2(mim.x), r2(mim.y), r2(mim.z)], yaw: r2(mim.yaw), ph: mim.phase, g: r2(mim.grow), c: mim.color, h: mim.phase === 1 && mim.lh ? mim.lh.map(r2) : undefined, hp: mim.phase === 1 && mim.lp ? mim.lp : undefined };
+  return { p: [r2(mim.x), r2(mim.y), r2(mim.z)], yaw: r2(mim.yaw), ph: mim.phase, g: r2(mim.grow), c: mim.color, nm: mim.phase === 1 ? mim.name : undefined, h: mim.phase === 1 && mim.lh ? mim.lh.map(r2) : undefined, hp: mim.phase === 1 && mim.lp ? mim.lp : undefined };
 }
 function applyRemoteMims(peers) {
   const seen = new Set();
@@ -4430,7 +4467,7 @@ function applyRemoteMims(peers) {
     if (!mm || mapOf(s) !== curMap || !vec3(mm.p)) continue;
     let r = remoteMims.get(p.peer);
     if (!r) { r = { color: (typeof mm.c === 'number' ? mm.c : 0xffffff), group: null, hands: [], face: null, ready: false }; mimBody(r, mm.ph === 2); remoteMims.set(p.peer, r); }
-    r.tgt = { p: vec3(mm.p), yaw: num(mm.yaw, 1000), ph: mm.ph === 2 ? 2 : 1, g: Math.max(0, Math.min(1, num(mm.g, 1))), h: Array.isArray(mm.h) && mm.h.length === 6 && mm.h.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 300) ? mm.h : null, hp: Array.isArray(mm.hp) && mm.hp.length === 2 && mm.hp.every(v => POSES.includes(v)) ? mm.hp : null };
+    r.tgt = { p: vec3(mm.p), yaw: num(mm.yaw, 1000), ph: mm.ph === 2 ? 2 : 1, g: Math.max(0, Math.min(1, num(mm.g, 1))), h: Array.isArray(mm.h) && mm.h.length === 6 && mm.h.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 300) ? mm.h : null, hp: Array.isArray(mm.hp) && mm.hp.length === 2 && mm.hp.every(v => POSES.includes(v)) ? mm.hp : null, nm: cleanName(mm.nm) };
     seen.add(p.peer);
   }
   for (const [k, r] of [...remoteMims]) if (!seen.has(k)) { mimDrop(r); remoteMims.delete(k); }
