@@ -2850,7 +2850,7 @@ const frameHooks = []; // extra per-frame work (the GitHub version adds the talk
 const remotes = new Map();
 const eyesMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false }); // a caught player's face
 loadTex('mimic/eyes.webp').then(o => { eyesMat.map = o.t; eyesMat.needsUpdate = true; }).catch(() => {});
-let room = null, lastSend = 0, lastSent = '', roomPeers = 0, netTrying = false, micAsked = false, voiceStream = null;
+let room = null, lastSend = 0, lastSent = '', roomPeers = 0, serverPeers = 0, mimFakeN = 0, netTrying = false, micAsked = false, voiceStream = null;
 const audioListener = (() => { try { const l = new THREE.AudioListener(); camera.add(l); return l; } catch (_) { return null; } })(); // your ears, on your head in VR too
 const voices = new Map(); // player id -> their 3D voice
 const POSES = ['point', 'open', 'fist', ...GESTURES];
@@ -2913,12 +2913,14 @@ function applyPeers(peers) {
   for (const k of [...remotes.keys()]) if (!seen.has(k)) dropRemote(k);
   applyRemoteMims(peers);
   roomPeers = n;
+  serverPeers = peers.filter(p => p.kind === 'viewer').length;
   tagPeers();
   showWho();
 }
 function showWho() {
   const base = 'You are ' + (/^[aeiou]/.test(pick[0]) ? 'an ' : 'a ') + pick[0] + ' jelly';
-  $('who').textContent = (!room ? base + (window.claude ? '' : netTrying ? ' · going online…' : ' · single player') : roomPeers <= 1 ? base + ' · just you here' : base + ' · ' + roomPeers + ' playing here') + (room && room.number > 1 ? ' · server ' + room.number : '') + (room && voiceStream ? ' · mic on' : '');
+  const rp = roomPeers + mimFakeN; // a mimic that's still pretending counts as a player
+  $('who').textContent = (!room ? base + (window.claude ? '' : netTrying ? ' · going online…' : ' · single player') : rp <= 1 ? base + ' · just you here' : base + ' · ' + rp + ' playing here') + (room && room.number > 1 ? ' · server ' + room.number : '') + (room && voiceStream ? ' · mic on' : '');
 }
 const _ha = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _wd = new THREE.Vector3();
 function sendMe(now) {
@@ -3686,7 +3688,7 @@ frameHooks.push(() => {
 });
 
 // ---------- the mimic: a rare horror surprise ----------
-// After 5 minutes of play, once a minute there's a chance a mimic turns up: 1 in 1000 alone, 1 in 500 with another player
+// The first player into an empty server always gets one. After 5 minutes of play, once a minute there's a chance a mimic turns up: 1 in 1000 alone, 1 in 500 with another player
 // within 15 m, 1 in 100 with 4 or more. For 5 minutes it looks and moves
 // like just another jelly player. Then it grows tall, turns blood red, wears the face picture and chases the
 // nearest player with the scream playing. Whoever it catches gets the WE INFECTED YOU screen and the game ends.
@@ -3966,6 +3968,16 @@ function infected() {
     setTimeout(() => { try { renderer.xr.getSession()?.end(); } catch (_) {} setTimeout(() => { stopGame(); infTex = null; infBgTex = null; infSquare = false; }, 400); }, 4500);
   } else setTimeout(stopGame, 4500);
 }
+// the first one into an empty server gets a mimic straight away (the user asked): it plays like a normal player for
+// the usual 5 minutes, then turns. Checked once, a few seconds after joining, so the server's player list has arrived.
+const mimFirst = { t0: 0, most: 0, done: false };
+frameHooks.push(() => {
+  mimFakeN = (mim.phase === 1 && mim.map === curMap) ? 1 : 0;
+  if (!room || mimFirst.done) return;
+  const now = performance.now(); if (!mimFirst.t0) mimFirst.t0 = now;
+  mimFirst.most = Math.max(mimFirst.most, serverPeers);
+  if (now - mimFirst.t0 > 6000) { mimFirst.done = true; if (mimFirst.most <= 1 && !caught) mimSpawn(false); }
+});
 // test it fast: ?mimic=now (turns after 20 s), ?mimic=chase, or type the word mimic
 {
   const q = new URLSearchParams(location.search).get('mimic');
@@ -3992,7 +4004,7 @@ try {
         const pa = new THREE.PositionalAudio(audioListener);
         try { pa.setMediaStreamSource(st); } catch (_) { return; }
         pa.setRefDistance(2); pa.setMaxDistance(25); pa.setRolloffFactor(1); pa.setDistanceModel('linear'); pa.setVolume(0);
-        voices.set(id, pa);
+        voices.set(id, pa); voiceStreams.set(id, st);
         const m = meter(st); if (m) levels.set(id, m);
       }, dropVoice);
     }).catch(() => {}).finally(() => { netTrying = false; showWho(); });
@@ -4008,7 +4020,57 @@ try {
     }, 200);
     for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, () => { try { if (audioListener && audioListener.context.state === 'suspended') audioListener.context.resume(); } catch (_) {} }, { passive: true });
   }
-  function dropVoice(id) { const pa = voices.get(id); if (!pa) return; voices.delete(id); try { pa.disconnect(); } catch (_) {} if (pa.parent) pa.parent.remove(pa); levels.delete(id); }
+  function dropVoice(id) { const pa = voices.get(id); if (!pa) return; voices.delete(id); voiceStreams.delete(id); try { pa.disconnect(); } catch (_) {} if (pa.parent) pa.parent.remove(pa); levels.delete(id); }
+  // mimics copy the voices they hear (the user asked): when someone talks within 10 m of a mimic you can see, your game
+  // keeps a short clip of it, only in memory and only for this visit (nothing is saved or sent anywhere), and the
+  // mimic plays those clips back from its own head now and then, deeper and slower once it has turned.
+  const voiceStreams = new Map(); // player id -> their incoming voice
+  const mimClips = []; // decoded clips, newest last, at most 8
+  const mimRec = new Map(); // speaker id -> { rec, chunks, t }
+  const _mvA = new THREE.Vector3();
+  function mimicsHere() { // every mimic on this map: yours and other players'
+    const out = []; if (mim.phase && mim.map === curMap && mim.group) out.push(mim.group);
+    for (const r of remoteMims.values()) if (r.group && r.ready !== false) out.push(r.group);
+    return out;
+  }
+  function mimHears(pos) { for (const g of mimicsHere()) if (g.position.distanceTo(pos) < 10) return true; return false; }
+  function mimRecord(id, st, talking, pos) {
+    let R0 = mimRec.get(id);
+    if (talking && !R0 && pos && mimHears(pos) && window.MediaRecorder) {
+      try { const rec = new MediaRecorder(st); R0 = { rec, chunks: [], t: 0 }; rec.ondataavailable = e => { if (e.data && e.data.size) R0.chunks.push(e.data); };
+        rec.onstop = async () => { mimRec.delete(id); if (R0.t < 0.5 || !R0.chunks.length) return;
+          try { const buf = await audioListener.context.decodeAudioData(await new Blob(R0.chunks, { type: rec.mimeType }).arrayBuffer()); mimClips.push(buf); while (mimClips.length > 8) mimClips.shift(); } catch (_) {} };
+        rec.start(); mimRec.set(id, R0); } catch (_) {}
+    }
+    return R0;
+  }
+  let mimTalkT = 8 + Math.random() * 10;
+  frameHooks.push(dt => {
+    if (!audioListener) return;
+    // listen: other players' voices, and yours
+    for (const [id, st] of voiceStreams) {
+      const r = remotes.get(id), m = levels.get(id), talking = !!(m && m.hold > 0 && r && r.ready);
+      const R0 = mimRecord(id, st, talking, r && r.ready ? r.group.position : null);
+      if (R0) { R0.t += dt; if ((!talking && R0.t > 0.6) || R0.t > 4) { try { R0.rec.stop(); } catch (_) { mimRec.delete(id); } } }
+    }
+    if (voiceStream && myMeter) {
+      const talking = myMeter.hold > 0 && !caught, R0 = mimRecord('me', voiceStream, talking, _mvA.set(P.x, P.y, P.z));
+      if (R0) { R0.t += dt; if ((!talking && R0.t > 0.6) || R0.t > 4) { try { R0.rec.stop(); } catch (_) { mimRec.delete('me'); } } }
+    }
+    // speak: a random copied clip from a mimic now and then
+    mimTalkT -= dt;
+    if (mimTalkT <= 0) {
+      mimTalkT = 12 + Math.random() * 18;
+      const ms = mimicsHere();
+      if (mimClips.length && ms.length && !ev.phase) {
+        const g = ms[Math.floor(Math.random() * ms.length)], buf = mimClips[Math.floor(Math.random() * mimClips.length)];
+        try { const pa = new THREE.PositionalAudio(audioListener); pa.setBuffer(buf); pa.setRefDistance(2); pa.setMaxDistance(25); pa.setDistanceModel('linear');
+          const red = g === mim.group ? mim.phase === 2 : [...remoteMims.values()].some(r => r.group === g && r.red);
+          pa.setPlaybackRate(red ? 0.78 : 1); pa.position.y = 1.3; g.add(pa); pa.play(); pa.source.onended = () => { try { g.remove(pa); pa.disconnect(); } catch (_) {} };
+        } catch (_) {}
+      }
+    }
+  });
   // talking icon: the user's speaker picture (white) floats over a player's head while they talk; 1, 2 or 3 waves by how loud
   const levels = new Map(); // player id -> { an, buf, lvl, hold }
   const talkMats = [1, 2, 3].map(n => { const m = new THREE.SpriteMaterial({ transparent: true, depthWrite: false }); loadTex('hands/talk' + n + '.png').then(o => { m.map = o.t; m.needsUpdate = true; }).catch(() => {}); return m; });
