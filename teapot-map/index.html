@@ -1834,36 +1834,73 @@ const pick = (() => {
 const NAME_A = ['Wobbly', 'Sneaky', 'Crispy', 'Soggy', 'Turbo', 'Spooky', 'Mega', 'Tiny', 'Funky', 'Salty', 'Lucky', 'Cosmic', 'Grumpy', 'Shiny', 'Sleepy', 'Wiggly', 'Zesty', 'Fuzzy', 'Bouncy', 'Sticky'];
 const NAME_B = ['Teapot', 'Gumdrop', 'Pickle', 'Noodle', 'Biscuit', 'Dice', 'Jelly', 'Muffin', 'Waffle', 'Goblin', 'Pudding', 'Bean', 'Toast', 'Taco', 'Nugget', 'Blob', 'Pretzel', 'Sprout', 'Donut', 'Marble'];
 const randName = (r = Math.random) => NAME_A[Math.floor(r() * NAME_A.length)] + NAME_B[Math.floor(r() * NAME_B.length)] + Math.floor(10 + r() * 90);
-// ---------- the owner: one headset gets a gold "knatsag" badge that everyone sees. The owner opens the game once with
-// their private owner link; the device keeps the key and from then on signs its player id, and every other player
-// checks that signature against the public key below, so nobody else can fake the gold badge. Only the public half of
-// the key is in this file. ----------
+// ---------- the owner: one player gets a gold "knatsag" badge that everyone sees. Press the menu button and type the
+// owner code. The code unlocks the owner key, which is kept here only locked with that code (the code itself isn't in
+// this file). The first device that unlocks it makes a signed claim with the time; every player remembers the earliest
+// claim it has seen and shows the gold badge only for that one device, so a second person who types the code later is
+// refused. Each visit the owner's device also signs its player id, so nobody can copy the badge from the network. ----------
 const OWNER_PUB = { kty: 'EC', crv: 'P-256', x: 'LK-6hLBNGxiSW7Qfs-TxVnDa1IY8uoSjSNV3JuFyzUo', y: '_YgQ-8ss_w6-o5dNoHhsGnVhN4hdN0N6oIYH14aUCOQ' }, OWNER_NAME = 'knatsag';
-const owner = { d: null, sig: null, signedFor: '', ok: new Map(), checking: new Set(), pubKey: null };
+const OWNER_BOX = {"s": "hBGwxN1X16_KKj_ElchmvA", "iv": "WAyq8xx8AvX-Pnw0", "ct": "DICxl0H9AJARu2ZI2h8oa_wG2MMdAZe7Wy2YBor0gSU7zd9gBI44G_b9Yp0ndlNAdCmOW9BmRL1Sk5Q", "it": 1500000}; // the owner key, locked with the owner code
+const owner = { d: null, claim: null, sig: null, signedFor: '', ok: new Map(), checking: new Set(), pubKey: null, first: null, busy: false, fails: 0, waitTill: 0 };
 (() => {
   try {
-    const u = new URL(location.href), q = u.searchParams.get('owner');
-    if (q && /^[A-Za-z0-9_-]{40,50}$/.test(q)) { localStorage.setItem('teapot-owner', q); u.searchParams.delete('owner'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); }
-    const d = localStorage.getItem('teapot-owner'); if (d && /^[A-Za-z0-9_-]{40,50}$/.test(d)) owner.d = d;
+    localStorage.removeItem('teapot-owner'); // the old owner link is gone; the code replaces it
+    const u = new URL(location.href); if (u.searchParams.has('owner')) { u.searchParams.delete('owner'); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); }
+    const c = JSON.parse(localStorage.getItem('teapot-owner2') || 'null');
+    if (c && typeof c.d === 'string' && typeof c.dev === 'string' && typeof c.t === 'number' && typeof c.cs === 'string') { owner.d = c.d; owner.claim = { dev: c.dev, t: c.t, cs: c.cs }; }
+    const f = JSON.parse(localStorage.getItem('teapot-owner-first') || 'null');
+    if (f && typeof f.dev === 'string' && typeof f.t === 'number') owner.first = f;
   } catch (_) {}
 })();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const ownerTx = (s) => new TextEncoder().encode(s);
+async function ownerKey() { return crypto.subtle.importKey('jwk', { ...OWNER_PUB, d: owner.d, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']); }
+async function ownerPub() { return owner.pubKey = owner.pubKey || await crypto.subtle.importKey('jwk', OWNER_PUB, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); }
+const ownerSigAlg = { name: 'ECDSA', hash: 'SHA-256' };
+function ownerNote(dev, t) { // remember the earliest claim ever seen: that device is the one owner
+  if (owner.first && (owner.first.dev === dev || owner.first.t <= t)) return;
+  owner.first = { dev, t }; try { localStorage.setItem('teapot-owner-first', JSON.stringify(owner.first)); } catch (_) {}
+}
 async function ownerSign(id) { // the owner's device signs its player id for this visit
   try {
-    const key = await crypto.subtle.importKey('jwk', { ...OWNER_PUB, d: owner.d, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode('teapot-owner:' + id));
-    owner.sig = b64u(sig); owner.signedFor = id; ownerCheck(id, owner.sig); // also check our own, so a wrong link shows no gold
-  } catch (_) { owner.d = null; }
+    const c = owner.claim, ps = await crypto.subtle.sign(ownerSigAlg, await ownerKey(), ownerTx('teapot-owner:' + id + ':' + c.dev));
+    owner.sig = [c.dev, c.t, c.cs, b64u(ps)].join('.'); owner.signedFor = id;
+  } catch (_) { owner.d = null; owner.claim = null; }
 }
-async function ownerCheck(id, sig) { // is this player really the owner?
-  const key = id + '|' + sig; if (owner.ok.has(key) || owner.checking.has(key)) return; owner.checking.add(key);
+async function ownerCheck(id, ow) { // is this player's claim real, and signed for this player?
+  const key = id + '|' + ow; if (owner.ok.has(key) || owner.checking.has(key)) return; owner.checking.add(key);
   try {
-    owner.pubKey = owner.pubKey || await crypto.subtle.importKey('jwk', OWNER_PUB, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    owner.ok.set(key, await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, owner.pubKey, unb64u(sig), new TextEncoder().encode('teapot-owner:' + id)));
+    const [dev, ts, cs, ps] = ow.split('.'), t = +ts, pub = await ownerPub();
+    const good = !!dev && t > 0 && await crypto.subtle.verify(ownerSigAlg, pub, unb64u(cs), ownerTx('teapot-claim:' + dev + ':' + t))
+      && await crypto.subtle.verify(ownerSigAlg, pub, unb64u(ps), ownerTx('teapot-owner:' + id + ':' + dev));
+    owner.ok.set(key, good ? { dev, t } : false); if (good) ownerNote(dev, t);
   } catch (_) { owner.ok.set(key, false); }
 }
-const isOwner = (id, sig) => !!(id && sig && owner.ok.get(id + '|' + sig));
+const isOwner = (id, ow) => { const r = id && ow && owner.ok.get(id + '|' + ow); return !!(r && owner.first && r.dev === owner.first.dev); };
+const meOwner = () => !!(owner.claim && owner.first && owner.first.dev === owner.claim.dev);
+async function tryOwnerCode(code) { // returns a message for whoever typed it
+  if (meOwner()) return 'This device already has the owner badge.';
+  if (owner.first) return 'Someone already has the owner badge. Only one person can.';
+  if (owner.busy) return 'Checking…';
+  const now = Date.now(); if (now < owner.waitTill) return 'Too many tries. Wait ' + Math.ceil((owner.waitTill - now) / 1000) + ' seconds.';
+  owner.busy = true;
+  try {
+    const base = await crypto.subtle.importKey('raw', ownerTx(String(code).trim()), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64u(OWNER_BOX.s), iterations: OWNER_BOX.it, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    let d; try { d = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64u(OWNER_BOX.iv) }, key, unb64u(OWNER_BOX.ct))); }
+    catch (_) { if (++owner.fails >= 3) { owner.fails = 0; owner.waitTill = Date.now() + 30000; } return 'Wrong code.'; }
+    if (owner.first) return 'Someone already has the owner badge. Only one person can.'; // a claim may have shown up while we checked
+    owner.d = d;
+    const dev = b64u(crypto.getRandomValues(new Uint8Array(9))), t = Date.now();
+    const cs = b64u(await crypto.subtle.sign(ownerSigAlg, await ownerKey(), ownerTx('teapot-claim:' + dev + ':' + t)));
+    owner.claim = { dev, t, cs }; owner.sig = null; owner.signedFor = '';
+    try { localStorage.setItem('teapot-owner2', JSON.stringify({ d, dev, t, cs })); } catch (_) {}
+    ownerNote(dev, t);
+    return 'ok';
+  } catch (_) { return 'Something went wrong. Try again.'; }
+  finally { owner.busy = false; }
+}
 const myName = (() => { try { const s = localStorage.getItem('teapot-name'); if (s && /^[A-Za-z0-9]{3,20}$/.test(s)) return s; } catch (_) {} const n = randName(); try { localStorage.setItem('teapot-name', n); } catch (_) {} return n; })();
 const cleanName = (s) => typeof s === 'string' ? s.replace(/[^A-Za-z0-9]/g, '').slice(0, 20) : '';
 const nameTexCache = new Map();
@@ -2342,7 +2379,30 @@ function pause() {
   HV.x = HV.z = 0;
 }
 $('go').addEventListener('click', start);
-$('menu').addEventListener('click', () => { if (playing) pause(); });
+$('menu').addEventListener('click', () => { if (playing) pause(); if (isTouch) openCodeBox(); });
+// ---------- the owner code box (menu button on phones, the pause screen on computers, the menu button in VR) ----------
+const codeBox = (() => {
+  const st = document.createElement('style');
+  st.textContent = '#codebox{position:fixed;inset:0;z-index:7;display:none;place-items:center;background:rgba(0,0,0,.55)}#codebox.on{display:grid}#codebox .cb{background:#120c38;color:#fff;border-radius:18px;padding:20px;width:min(320px,90vw);font:16px system-ui,sans-serif;text-align:center}#codebox input{width:100%;box-sizing:border-box;font-size:22px;padding:10px;border-radius:10px;border:0;margin:12px 0;text-align:center}#codebox button{min-height:44px;padding:0 16px;margin:4px;border-radius:12px;border:0;font-weight:700}#codebox .ok{background:#f0c040;color:#2a1a00}#codebox .x{background:rgba(255,255,255,.2);color:#fff}#codebox .m{min-height:22px;color:#f0c040}#codebtn{margin-top:10px;background:rgba(255,255,255,.18);color:#fff}';
+  document.head.appendChild(st);
+  const el = document.createElement('div'); el.id = 'codebox';
+  el.innerHTML = '<div class="cb"><b>Owner code</b><input id="codein" type="password" autocomplete="off" inputmode="text" maxlength="40"><div class="m" id="codemsg"></div><button class="ok" id="codeok">Enter</button><button class="x" id="codex">Close</button></div>';
+  document.body.appendChild(el);
+  const inp = $('codein'), msg = $('codemsg');
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') go(); });
+  inp.addEventListener('keyup', e => e.stopPropagation());
+  async function go() {
+    msg.textContent = 'Checking…'; const r = await tryOwnerCode(inp.value); inp.value = '';
+    msg.textContent = r === 'ok' ? 'You are the owner now. Your badge is gold.' : r;
+  }
+  $('codeok').addEventListener('click', go);
+  $('codex').addEventListener('click', () => el.classList.remove('on'));
+  const b = document.createElement('button'); b.id = 'codebtn'; b.textContent = 'Owner code'; $('go').after(b);
+  b.addEventListener('click', () => openCodeBox());
+  return { el, inp, msg };
+})();
+function openCodeBox() { codeBox.msg.textContent = meOwner() ? 'This device has the owner badge.' : ''; codeBox.el.classList.add('on'); setTimeout(() => codeBox.inp.focus(), 50); }
+if (isTouch) { $('menu').hidden = false; $('menu').textContent = '☰'; }
 $('view').addEventListener('click', () => { if (playing) toggleView(); });
 
 
@@ -3132,7 +3192,7 @@ function applyPeers(peers) {
   showWho();
 }
 function showWho() {
-  const base = 'You are ' + (owner.d ? OWNER_NAME : myName) + ', ' + (/^[aeiou]/.test(pick[0]) ? 'an ' : 'a ') + pick[0] + ' jelly';
+  const base = 'You are ' + (meOwner() ? OWNER_NAME : myName) + ', ' + (/^[aeiou]/.test(pick[0]) ? 'an ' : 'a ') + pick[0] + ' jelly';
   const rp = roomPeers + mimFakeN; // a mimic that's still pretending counts as a player
   $('who').textContent = (!room ? base + (window.claude ? '' : netTrying ? ' · going online…' : ' · single player') : rp <= 1 ? base + ' · just you here' : base + ' · ' + rp + ' playing here') + (room && room.number > 1 ? ' · server ' + room.number : '') + (room && voiceStream ? ' · mic on' : '');
 }
@@ -3151,7 +3211,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: owner.sig ? OWNER_NAME : myName, ow: owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: meOwner() ? OWNER_NAME : myName, ow: meOwner() && owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -3670,7 +3730,7 @@ function updateFun(dt) {
 frameHooks.push(updateFun);
 const jellyTag = {};
 frameHooks.push(() => { // name tags on other players' chests, and over a mimic that's pretending (it has a made-up name of its own)
-  if (owner.d && tag.me && tag.me !== 'me' && owner.signedFor !== tag.me && !owner.signing) { owner.signing = true; ownerSign(tag.me).finally(() => { owner.signing = false; }); }
+  if (owner.claim && tag.me && tag.me !== 'me' && owner.signedFor !== tag.me && !owner.signing) { owner.signing = true; ownerSign(tag.me).finally(() => { owner.signing = false; }); }
   for (const r of remotes.values()) {
     const ok = r.ready && r.group.visible && r.tgt; if (!ok) { nameTag(r, '', r.color, r.group); continue; }
     if (r.tgt.ow) ownerCheck(r.tgt.peer, r.tgt.ow);
@@ -3678,8 +3738,8 @@ frameHooks.push(() => { // name tags on other players' chests, and over a mimic 
     let nm = r.tgt.nm; if (!gold && nm.toLowerCase() === OWNER_NAME) nm = 'NotTheOwner'; // only the real owner may wear that name
     nameTag(r, gold ? OWNER_NAME : nm, r.color, r.group, gold);
   }
-  const meGold = !!owner.sig && isOwner(owner.signedFor, owner.sig);
-  nameTag(jellyTag, meGold || (owner.d && !owner.sig) ? OWNER_NAME : myName, pick[1], jelly, meGold); // your own, seen in third person
+  const meGold = meOwner();
+  nameTag(jellyTag, meGold ? OWNER_NAME : myName, pick[1], jelly, meGold); // your own, seen in third person
   if (mim.group && mim.phase === 1 && mim.map === curMap) { if (!mim.name) mim.name = randName(); nameTag(mim, mim.name, mim.color, mim.group); }
   else if (mim.nameSpr) mim.nameSpr.visible = false;
   for (const r of remoteMims.values()) { if (r.group && r.phase === 1 && r.tgt && r.tgt.nm) nameTag(r, r.tgt.nm, r.color, r.group); else if (r.nameSpr) r.nameSpr.visible = false; }
@@ -5013,6 +5073,34 @@ const VR = (() => {
     p.tex.needsUpdate = true;
   }
   function onHud(spec) { tSpec = spec; if (xrOn) drawTable(); }
+  // ----- the owner code keypad, opened with the menu button -----
+  const kpad = panel(640, 720, 0.34); kpad.mesh.visible = false;
+  const kp = { code: '', msg: '', open: false, menuPrev: false, sticksPrev: false };
+  function drawKpad() {
+    const p = kpad, c = p.ctx; p.buttons = [];
+    c.clearRect(0, 0, p.w, p.h);
+    c.fillStyle = 'rgba(18,12,56,.94)'; rr(c, 4, 4, p.w - 8, p.h - 8, 28); c.fill();
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = 'bold 36px system-ui,sans-serif'; c.fillText('Owner code', p.w / 2, 58);
+    c.fillStyle = 'rgba(255,255,255,.15)'; rr(c, 40, 80, p.w - 80, 70, 14); c.fill();
+    c.fillStyle = '#fff'; c.font = 'bold 44px system-ui,sans-serif'; c.fillText('•'.repeat(kp.code.length) || ' ', p.w / 2, 132);
+    c.fillStyle = '#f0c040'; c.font = '24px system-ui,sans-serif'; c.fillText(kp.msg.length > 46 ? kp.msg.slice(0, 45) + '…' : kp.msg, p.w / 2, 186);
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '!', '0', '⌫'];
+    keys.forEach((k, i) => {
+      const x = 40 + (i % 3) * 190, y = 210 + Math.floor(i / 3) * 100;
+      button(p, x, y, 170, 84, k, () => { if (k === '⌫') kp.code = kp.code.slice(0, -1); else if (kp.code.length < 20) kp.code += k; kp.msg = ''; drawKpad(); }, { ghost: true });
+    });
+    button(p, 40, 616, 270, 80, 'Enter', async () => { kp.msg = 'Checking…'; drawKpad(); const r = await tryOwnerCode(kp.code); kp.code = ''; kp.msg = r === 'ok' ? 'You are the owner now. Your badge is gold.' : r; drawKpad(); });
+    button(p, 330, 616, 270, 80, 'Close', () => { kp.open = false; kpad.mesh.visible = false; }, { ghost: true });
+    p.tex.needsUpdate = true;
+  }
+  function openKpad() {
+    kp.open = true; kp.code = ''; kp.msg = meOwner() ? 'This device has the owner badge.' : '';
+    if (kpad.mesh.parent !== rig) rig.add(kpad.mesh);
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
+    kpad.mesh.position.copy(camera.position).addScaledVector(f, 0.5); kpad.mesh.position.y -= 0.12;
+    kpad.mesh.rotation.set(-0.25, Math.atan2(-f.x, -f.z), 0, 'YXZ');
+    kpad.mesh.visible = true; drawKpad();
+  }
   // ----- lasers -----
   const ctrls = [0, 1].map(i => {
     const c = renderer.xr.getController(i);
@@ -5030,6 +5118,7 @@ const VR = (() => {
   function targets() {
     const t = [];
     if (wrist.mesh.visible && wrist.mesh.parent) t.push(wrist.mesh);
+    if (kp.open && kpad.mesh.visible) t.push(kpad.mesh);
     if (Tables.seated) { if (tpanel.mesh.parent) t.push(tpanel.mesh); const b = Tables.board(); if (b) t.push(b); }
     return t;
   }
@@ -5082,8 +5171,14 @@ const VR = (() => {
   function input(dt) {
     st.move.f = st.move.s = 0; st.move.run = false;
     meltMesh.visible = xrOn && melt.on; if (meltMesh.visible) meltTex.needsUpdate = true;
-    if (!xrOn) { wrist.mesh.visible = false; tpanel.mesh.visible = false; clipMesh.visible = false; return; }
+    if (!xrOn) { wrist.mesh.visible = false; tpanel.mesh.visible = false; clipMesh.visible = false; kpad.mesh.visible = kp.open = false; return; }
     const p = pads(), L = p.left, R = p.right, eL = edges('left', L), eR = edges('right', R);
+    { // the menu button on the left controller (where the headset lets the game see it), or both sticks pressed in together, opens the code keypad
+      let menu = false; if (L) for (let i = 6; i < L.buttons.length; i++) if (L.buttons[i] && L.buttons[i].pressed) menu = true;
+      const sticks = down(L, 3) && down(R, 3);
+      if ((menu && !kp.menuPrev) || (sticks && !kp.sticksPrev)) { if (kp.open) { kp.open = false; kpad.mesh.visible = false; } else openKpad(); }
+      kp.menuPrev = menu; kp.sticksPrev = sticks;
+    }
     gest.L = gestFrom(L); gest.R = gestFrom(R);
     camera.getWorldDirection(_dir); P.yaw = Math.atan2(-_dir.x, -_dir.z); // walk where you look
     if (!Tables.seated && !melt.on) {
@@ -5102,7 +5197,7 @@ const VR = (() => {
     drawWrist(false);
     for (const o of ctrls) aim(o);
   }
-  return { input, move: st.move, onHud, clipFrame, get turn() { return st.turn; }, wrist, tpanel, test: { press, release, ctrls, drawWrist, turnBy } };
+  return { input, move: st.move, onHud, clipFrame, get turn() { return st.turn; }, wrist, tpanel, kpad, test: { press, release, ctrls, drawWrist, turnBy, openKpad, kp } };
 })();
 
 Tables.setHudHook(VR.onHud);
