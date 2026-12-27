@@ -3365,6 +3365,33 @@ frameHooks.push(() => {
   faceOn(jelly, inZone && (thirdPerson || vrThird) ? myFace : -1);
   for (const r of remotes.values()) { const fc = r.tgt && r.tgt.fc; faceOn(r.group, inZone && Number.isInteger(fc) ? fc : -1); }
 });
+// ---------- meme rain (MLG zone): the user's four rage-comic pictures fall from the sky all around you, turning a little
+// as they fall, and vanish when they reach the floor ----------
+const rainMats = ['umad', 'stick', 'suits2', 'suits6'].map(n => { const m = new THREE.SpriteMaterial({ transparent: true, depthWrite: false }); m.userData.asp = 1.5;
+  new THREE.TextureLoader().load(`casino/rain/${n}.webp`, t => { t.colorSpace = THREE.SRGBColorSpace; m.map = t; m.userData.asp = t.image.width / t.image.height; m.needsUpdate = true; }); return m; });
+const memeRain = { list: [], t: 0 };
+frameHooks.push(dt => {
+  const on = curMap === 5;
+  if (!on) { for (const d of memeRain.list) d.s.visible = false; return; }
+  memeRain.t -= dt;
+  while (memeRain.t <= 0) { // about five a second
+    memeRain.t += 0.2;
+    let d = memeRain.list.find(x => !x.s.visible);
+    if (!d && memeRain.list.length < 40) { d = { s: new THREE.Sprite(rainMats[0].clone()), v: 0, spin: 0, mi: 0 }; map5Root.add(d.s); memeRain.list.push(d); }
+    if (!d) break;
+    const mi = Math.floor(Math.random() * rainMats.length), src = rainMats[mi];
+    d.s.material.map = src.map; d.s.material.needsUpdate = true; d.mi = mi;
+    const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 28, h = 1.4 + Math.random() * 1.4;
+    d.h = h; d.s.position.set(P.x + Math.cos(a) * r, 28 + Math.random() * 12, P.z + Math.sin(a) * r);
+    d.v = 5 + Math.random() * 4; d.spin = (Math.random() - 0.5) * 2.5; d.s.material.rotation = Math.random() * 6.3; d.s.visible = true;
+  }
+  for (const d of memeRain.list) {
+    if (!d.s.visible) continue;
+    const asp = rainMats[d.mi].userData.asp || 1.5; d.s.scale.set(d.h * asp, d.h, 1);
+    d.s.position.y -= d.v * dt; d.s.material.rotation += d.spin * dt;
+    if (d.s.position.y - d.h * 0.5 <= 0) d.s.visible = false; // gone the moment it touches the floor
+  }
+});
 const SYM = ['cherry', 'bell', 'bar', 'diamond', 'seven', 'skull'];
 const SYM_W = [30, 22, 18, 12, 6, 12]; // how often each turns up
 const PAY3 = { seven: 500, diamond: 250, bar: 100, bell: 60, cherry: 40, skull: 0 };
