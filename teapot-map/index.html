@@ -1736,6 +1736,19 @@ const fleshU = { uCell: { value: new THREE.Vector2(0, 0.75) }, uCellSize: { valu
 // the user's veiny strands picture: the base of every fleshy surface, slowly crawling
 loadTex('hell/veins.webp').then(({ t }) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; fleshU.uVein.value = t; }).catch(() => {});
 const fleshMats = [];
+// the user's breathing flesh gif (50 frames, 40 ms each) as one picture, for the maze walls and floor
+const breathTex = new THREE.Texture(); breathTex.colorSpace = THREE.SRGBColorSpace; breathTex.repeat.set(1 / 10, 1 / 5); breathTex.offset.set(0, 0.8);
+loadTex('hell/breath-anim.webp').then(({ t }) => { breathTex.image = t.image; breathTex.needsUpdate = true; breathWallMat.color.setHex(0xffffff); breathFloorMat.color.setHex(0xffffff); }).catch(() => {});
+const breathU = { uBreath: { value: 0 } };
+const breathWallMat = new THREE.MeshStandardMaterial({ map: breathTex, roughness: 1, metalness: 0, color: 0x6a1a14 });
+const breathFloorMat = new THREE.MeshStandardMaterial({ map: breathTex, roughness: 1, metalness: 0, color: 0x6a1a14 });
+breathFloorMat.onBeforeCompile = sh => { // the floor heaves in slow swells
+  sh.uniforms.uBreath = breathU.uBreath;
+  sh.vertexShader = 'uniform float uBreath;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    float br = sin( uBreath * 1.5708 + ( position.x + position.y ) * 0.12 );
+    transformed.z += ( 0.5 + 0.5 * br ) * 0.22 * ( 0.6 + 0.4 * sin( position.x * 0.5 + uBreath ) * sin( position.y * 0.45 - uBreath * 0.7 ) );`);
+};
+const breathWalls = [];
 function fleshy(mat) { mat.userData.rep = [1, 1]; mat.roughness = 1; mat.metalness = 0; fleshMats.push(mat); return mat; } // matte, no shine (the user asked) // the gif stretched end to end over each surface (the user asked), not tiled
 loadTex('hell/flesh-anim.webp').then(({ t }) => {
   t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -1777,17 +1790,18 @@ let floor4;
   // the maze: a flesh floor and flesh walls laid out like the user's picture, open to the sky; floor and walls can be grabbed.
   // The mouth is gone (the user asked) and the maze never ends: its way out leads into the next copy of the same maze,
   // and its way in comes from the one before, so three copies are built and you're quietly moved back a copy as you cross.
+  // The walls and floor wear the user's moving flesh gif, one whole copy on each wall face and on each floor, and they
+  // breathe: the walls swell and shrink and the floor heaves up and down (the user asked).
   { const S = MAZE.N * MAZE.C, g = new THREE.Group();
-    const mf = new THREE.Mesh(new THREE.PlaneGeometry(S, S), fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 })));
+    const mf = new THREE.Mesh(new THREE.PlaneGeometry(S, S, 32, 32), breathFloorMat);
     mf.rotation.x = -Math.PI / 2; mf.position.set(MAZE.X0 + S / 2, 0.05, MAZE.Z0 + S / 2); g.add(mf);
-    const wallMat = fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 }));
     for (const w of MAZE.baseWalls) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w.x1 - w.x0, HC.h, w.z1 - w.z0), wallMat);
-      m.position.set((w.x0 + w.x1) / 2, HC.h / 2, (w.z0 + w.z1) / 2); g.add(m);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w.x1 - w.x0, HC.h, w.z1 - w.z0), breathWallMat);
+      m.position.set((w.x0 + w.x1) / 2, HC.h / 2, (w.z0 + w.z1) / 2); m.userData.thinX = (w.x1 - w.x0) < (w.z1 - w.z0); g.add(m);
     }
     for (const k of [-1, 0, 1]) {
       const c = k ? g.clone() : g; c.position.set(k * MAZE.SX, 0, k * MAZE.SZ); map4Root.add(c); c.updateMatrixWorld(true);
-      c.children.forEach((m, i) => { arm4.push(m); if (i === 0) { platforms4.push(m); if (!k) floor4 = m; } });
+      c.children.forEach((m, i) => { arm4.push(m); if (i === 0) { platforms4.push(m); if (!k) floor4 = m; } else breathWalls.push(m); });
     }
   }
 }
@@ -3596,6 +3610,14 @@ frameHooks.push(dt => {
     handCubeT += dt; const f = Math.floor(handCubeT / 0.08) % 25;
     handCubeTex.offset.set((f % 5) / 5, 1 - (Math.floor(f / 5) + 1) / 5);
     fleshU.uCell2.value.copy(handCubeTex.offset); fleshU.uFT.value = handCubeT; // the walls' finger patches move with the same gif
+    const bf = Math.floor(handCubeT / 0.04) % 50; breathTex.offset.set((bf % 10) / 10, 1 - (Math.floor(bf / 10) + 1) / 5); // the gif plays on every wall and floor
+    breathU.uBreath.value = handCubeT;
+    for (const m of breathWalls) { // breathing in and out, a slow wave running through the maze
+      const ph = Math.sin(handCubeT * 1.5708 + (m.position.x + m.position.z + m.parent.position.x + m.parent.position.z) * 0.12);
+      const th = 1 + 0.75 * ph, hy = 1 + 0.08 * ph;
+      if (m.userData.thinX) m.scale.set(th, hy, 1 + 0.03 * ph); else m.scale.set(1 + 0.03 * ph, hy, th);
+      m.position.y = HC.h * hy / 2;
+    }
   }
   for (let i = 0; i < 2; i++) { // yours
     if (inHell && !myCubes[i]) myCubes[i] = hellHandCube();
