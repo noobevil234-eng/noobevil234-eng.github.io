@@ -3519,7 +3519,7 @@ function hellScareDraw() { // the monster over your whole view
 // the user's pictures flying around you everywhere in forever hell: eight at a time, drifting and turning slowly,
 // each fading in, staying a while, fading out and coming back as another picture somewhere else around you
 const hellFly = { mats: [], list: [] };
-for (let i = 1; i <= 15; i++) { const m = new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthWrite: false }); m.userData.aspect = 1; hellFly.mats.push(m);
+for (let i = 1; i <= 16; i++) { const m = new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthWrite: false }); m.userData.aspect = 1; hellFly.mats.push(m);
   loadTex(`hell/fly/f${String(i).padStart(2, '0')}.webp`).then(({ t, aspect }) => { m.map = t; m.userData.aspect = aspect; m.needsUpdate = true; }).catch(() => {}); }
 function hellFlyPlace(f, first) {
   f.k = Math.floor(realRandom() * hellFly.mats.length); if (f.s.material) f.s.material.dispose(); f.s.material = hellFly.mats[f.k].clone(); f.s.material.opacity = 0;
