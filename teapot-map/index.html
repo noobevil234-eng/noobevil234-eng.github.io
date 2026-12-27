@@ -1848,11 +1848,17 @@ function nameMat(name, color) { // a floating name tag: white letters with a dar
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); nameTexCache.set(key, m); return m;
 }
-function nameTag(holder, name, color, headObj, sc) { // keep a name tag over a jelly's head
-  if (!name) { if (holder.nameSpr) holder.nameSpr.visible = false; return; }
-  if (!holder.nameSpr) { holder.nameSpr = new THREE.Sprite(nameMat(name, color)); holder.nameSpr.renderOrder = 4; scene.add(holder.nameSpr); }
-  const s = holder.nameSpr; s.material = nameMat(name, color); s.visible = true;
-  headObj.getWorldPosition(s.position); s.position.y += (HEAD_R + 0.95) * sc; s.scale.set(1.6 * sc, 0.3 * sc, 1);
+const nameGeo = new THREE.PlaneGeometry(1, 0.1875);
+function nameTag(holder, name, color, group) { // a jelly's name printed across its chest, facing forward
+  const body = group && (group.userData.body || group);
+  if (!name || !body) { if (holder.nameSpr) holder.nameSpr.visible = false; return; }
+  if (!holder.nameSpr || holder.nameSpr.parent !== body) {
+    if (holder.nameSpr && holder.nameSpr.parent) holder.nameSpr.parent.remove(holder.nameSpr);
+    holder.nameSpr = new THREE.Mesh(nameGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    holder.nameSpr.renderOrder = 3; body.add(holder.nameSpr);
+    holder.nameSpr.position.set(-0.25, 0.76, -0.63); holder.nameSpr.rotation.set(-0.22, Math.PI - 0.3, 0); holder.nameSpr.scale.setScalar(0.55); // a flat badge on the upper right of the chest (as you face them)
+  }
+  const s = holder.nameSpr, m = nameMat(name, color); if (s.material.map !== m.map) { s.material.map = m.map; s.material.needsUpdate = true; } s.visible = true;
 }
 const HEAD_R = 0.34; // the original head size
 const HEAD_Y = 1.13 + 0.07 + HEAD_R; // body top + gap + head radius
@@ -3033,7 +3039,6 @@ function dropRemote(key) {
   if (r.hm) for (const m of r.hm) scene.remove(m);
   if (r.cubes) for (const c of r.cubes) { try { if (c.userData.snd && c.userData.snd.isPlaying) c.userData.snd.stop(); } catch (_) {} map4Root.remove(c); const k = handCubes.indexOf(c); if (k >= 0) handCubes.splice(k, 1); }
   if (r.hmFig) map4Root.remove(r.hmFig);
-  if (r.nameSpr) scene.remove(r.nameSpr);
   if (r.snHand) scene.remove(r.snHand);
   if (r.flies) { try { if (r.flies.snd && r.flies.snd.isPlaying) r.flies.snd.stop(); } catch (_) {} map4Root.remove(r.flies.g); }
   remotes.delete(key);
@@ -3627,11 +3632,13 @@ function updateFun(dt) {
   if ((fun.boardT -= dt) < 0) { fun.boardT = 1; drawBoard(); }
 }
 frameHooks.push(updateFun);
-frameHooks.push(() => { // name tags over other players, and over a mimic that's pretending (it has a made-up name of its own)
-  for (const r of remotes.values()) { const ok = r.ready && r.group.visible && r.tgt; nameTag(r, ok ? r.tgt.nm : '', r.color, r.group.userData.head, r.group.scale.x); }
-  if (mim.group && mim.phase === 1 && mim.map === curMap) { if (!mim.name) mim.name = randName(); nameTag(mim, mim.name, mim.color, mim.group.userData.head, 1); }
+const jellyTag = {};
+frameHooks.push(() => { // name tags on other players' chests, and over a mimic that's pretending (it has a made-up name of its own)
+  for (const r of remotes.values()) { const ok = r.ready && r.group.visible && r.tgt; nameTag(r, ok ? r.tgt.nm : '', r.color, r.group); }
+  nameTag(jellyTag, myName, pick[1], jelly); // your own, seen in third person
+  if (mim.group && mim.phase === 1 && mim.map === curMap) { if (!mim.name) mim.name = randName(); nameTag(mim, mim.name, mim.color, mim.group); }
   else if (mim.nameSpr) mim.nameSpr.visible = false;
-  for (const r of remoteMims.values()) { if (r.group && r.phase === 1 && r.tgt && r.tgt.nm) nameTag(r, r.tgt.nm, r.color, r.group.userData.head, 1); else if (r.nameSpr) r.nameSpr.visible = false; }
+  for (const r of remoteMims.values()) { if (r.group && r.phase === 1 && r.tgt && r.tgt.nm) nameTag(r, r.tgt.nm, r.color, r.group); else if (r.nameSpr) r.nameSpr.visible = false; }
 });
 function slotPresence() { const m = fun.mySpin; return curMap === 3 && m && performance.now() - m.t < 2500 ? [m.i, m.n, ...m.r] : undefined; }
 frameHooks.push(() => { // other players' slot spins: the same machine spins for you, showing their result (their chips, not yours)
@@ -4177,7 +4184,7 @@ let caught = false;
 const remoteMims = new Map();
 const faceMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
 loadTex('mimic/face.webp').then(o => { faceMat.map = o.t; faceMat.needsUpdate = true; }).catch(() => {});
-const scream = new Audio('mimic/scream-mix.mp3'); scream.loop = true; scream.preload = 'auto'; scream.volume = 0; // the user's two scream sounds mixed together
+const scream = new Audio('mimic/scream-mix2.mp3'); scream.loop = true; scream.preload = 'auto'; scream.volume = 0; // the user's three scream sounds mixed together
 let screamOn = false;
 let screamGain = null;
 function screamBoost() { // play the scream through a gain stage, so it can go louder than full volume
@@ -4204,7 +4211,7 @@ function mimBody(m, red) {
   m.red = red;
 }
 function mimDrop(m) {
-  if (m.nameSpr) { scene.remove(m.nameSpr); m.nameSpr = null; }
+  if (m.nameSpr) { if (m.nameSpr.parent) m.nameSpr.parent.remove(m.nameSpr); m.nameSpr = null; }
   if (m.group) scene.remove(m.group);
   for (const h of m.hands || []) scene.remove(h);
   if (m.face) scene.remove(m.face);
