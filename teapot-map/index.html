@@ -3212,11 +3212,13 @@ frameHooks.push(dt => {
 // A headshot kills, two body shots within 10 seconds kill. A hit plays the user's hit marker clip, a kill plays their
 // OH clip over the screen with its sound, and whoever you kill drops back at the MLG zone's spawn. ----------
 const sniperTex = new THREE.TextureLoader().load('casino/sniper.webp'); sniperTex.colorSpace = THREE.SRGBColorSpace; sniperTex.anisotropy = 4;
-const sniperMat = new THREE.MeshStandardMaterial({ map: sniperTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.45, metalness: 0.35 });
+const sniperMat = new THREE.MeshStandardMaterial({ map: sniperTex, alphaTest: 0.5, side: THREE.FrontSide, roughness: 0.45, metalness: 0.35 });
 const sniperGeo = new THREE.PlaneGeometry(1, 0.248);
+const sniperBack = new THREE.MeshStandardMaterial({ map: sniperTex, color: 0x080808, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.3 }); // same outline, all black
 function makeSniper() { // origin at the pistol grip, muzzle along -z, scope up
   const g = new THREE.Group(), inner = new THREE.Group(); inner.rotation.y = -Math.PI / 2; inner.position.set(0, 0.07, -0.18);
-  for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(sniperGeo, sniperMat); m.position.z = (i - 2.5) * 0.008; m.castShadow = true; inner.add(m); }
+  // the photo on the front, and a solid black body and back behind it, packed tight so no see-through spots show
+  for (let i = 0; i < 9; i++) { const front = i === 8, m = new THREE.Mesh(sniperGeo, front ? sniperMat : sniperBack); m.position.z = (i - 4) * 0.005 + (front ? 0.0015 : 0); m.castShadow = true; inner.add(m); }
   g.add(inner); return g;
 }
 const SN_MUZZLE = new THREE.Vector3(0, 0.1, -0.68);
