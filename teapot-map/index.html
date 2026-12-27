@@ -3968,6 +3968,22 @@ function infected() {
     setTimeout(() => { try { renderer.xr.getSession()?.end(); } catch (_) {} setTimeout(() => { stopGame(); infTex = null; infBgTex = null; infSquare = false; }, 400); }, 4500);
   } else setTimeout(stopGame, 4500);
 }
+// the user's drawing of a tall, thin, blocky stone figure with a narrow head and two black eyes, built in 3D from
+// stone blocks that wear the drawing's own grey stone (the head's front is the drawing's face). Not placed anywhere yet.
+const stoneTex = new THREE.TextureLoader().load('models/stone.webp'); stoneTex.colorSpace = THREE.SRGBColorSpace;
+const stoneFaceTex = new THREE.TextureLoader().load('models/stone-face.webp'); stoneFaceTex.colorSpace = THREE.SRGBColorSpace;
+const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.95, metalness: 0 });
+const stoneFaceMat = new THREE.MeshStandardMaterial({ map: stoneFaceTex, roughness: 0.95, metalness: 0 });
+function stoneFigure() { // about 3.4 m tall, feet at its origin, facing +z
+  const g = new THREE.Group(), box = (w, hh, d, x, y, z, rz = 0, mats = stoneMat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mats); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = true; g.add(m); return m; };
+  box(0.24, 1.0, 0.22, -0.13, 1.55, 0, 0.02); box(0.22, 1.02, 0.22, 0.13, 1.53, 0, -0.01); // upper legs
+  box(0.22, 1.02, 0.2, -0.11, 0.51, 0.01, -0.03); box(0.21, 1.02, 0.2, 0.13, 0.51, 0.01, 0); // lower legs
+  box(0.48, 0.92, 0.3, 0, 2.5, 0); // body
+  box(0.2, 0.82, 0.18, -0.37, 2.52, 0, 0.02); box(0.21, 0.82, 0.18, 0.38, 2.5, 0, -0.03); // upper arms
+  box(0.19, 1.0, 0.17, -0.39, 1.62, 0.01, 0.01); box(0.2, 1.0, 0.17, 0.41, 1.6, 0.01, -0.02); // forearms
+  box(0.2, 0.44, 0.2, 0.03, 3.19, 0, 0, [stoneMat, stoneMat, stoneMat, stoneMat, stoneFaceMat, stoneMat]); // the narrow head, the drawing's face on the front
+  return g;
+}
 // the first one into an empty server gets a mimic straight away (the user asked): it plays like a normal player for
 // the usual 5 minutes, then turns. Checked once, a few seconds after joining, so the server's player list has arrived.
 const mimFirst = { t0: 0, most: 0, done: false };
