@@ -3160,6 +3160,9 @@ function airHorn() {
 }
 function hitTick() { beep(1800, 0, 0.05, 'square', 0.05); beep(3200, 0.01, 0.04, 'triangle', 0.03); }
 const mlg = { horn: 0, hit: 0, beat: 0, beatT: 0, marks: [], inT: 0, was: false };
+// the user's chosen music loops in the background of the MLG zone (it replaces our wub beat once it's playing)
+const mlgMusic = new Audio('casino/mlg-music.mp3'); mlgMusic.loop = true; mlgMusic.preload = 'auto'; mlgMusic.volume = 0;
+let mlgMusicOn = false, mlgMusicTry = 0;
 const hitTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineCap = 'square'; for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { c.beginPath(); c.moveTo(32 + a * 9, 32 + b * 9); c.lineTo(32 + a * 24, 32 + b * 24); c.stroke(); } const t = new THREE.CanvasTexture(cv); return t; })();
 function wubStep() { // one beat: a kick, and on every other beat a wobbling bass note
   const c = cAudio(); if (!c) return;
@@ -3185,6 +3188,12 @@ frameHooks.push(dt => {
     if (curMap === 3 && near(PORTAL5, 1.4)) { startMelt(5); }
     else if (curMap === 5 && mlg.inT > 3 && near(BACK5, 0.3)) { startMelt(3); }
   }
+  { // fade the music in while you're in the zone, out when you leave or get caught
+    const want = curMap === 5 && !caught && !melt.on ? 0.55 : 0;
+    mlgMusic.volume = Math.max(0, Math.min(1, mlgMusic.volume + Math.max(-dt * 0.6, Math.min(dt * 0.3, want - mlgMusic.volume))));
+    if (want > 0 && mlgMusic.paused && (mlgMusicTry -= dt) <= 0) { mlgMusicTry = 1.5; try { const pr = mlgMusic.play(); if (pr && pr.then) pr.then(() => { mlgMusicOn = true; }, () => {}); else mlgMusicOn = true; } catch (_) {} }
+    if (want === 0 && mlgMusic.volume <= 0.01 && !mlgMusic.paused) { try { mlgMusic.pause(); } catch (_) {} }
+  }
   if (curMap !== 5) { if (mlg.was) { mlg.was = false; for (const m of mlg.marks) m.s.visible = false; } return; }
   if (!mlg.was) { mlg.was = true; mlg.inT = 0; mlg.horn = 0.8; }
   mlg.inT += dt;
@@ -3195,7 +3204,7 @@ frameHooks.push(dt => {
   // air horn now and then
   if ((mlg.horn -= dt) <= 0) { airHorn(); mlg.horn = 18 + Math.random() * 16; }
   // the beat, about 140 bpm
-  mlg.beatT -= dt; if (mlg.beatT <= 0) { wubStep(); mlg.beatT += 60 / 140; if (mlg.beatT < 0) mlg.beatT = 0.1; }
+  mlg.beatT -= dt; if (mlg.beatT <= 0 && !(mlgMusicOn && !mlgMusic.paused)) { wubStep(); mlg.beatT += 60 / 140; if (mlg.beatT < 0) mlg.beatT = 0.1; }
   // hitmarkers pop up around you: at most about 2 a second, each gone in a quarter second
   if ((mlg.hit -= dt) <= 0) {
     mlg.hit = 0.45 + Math.random() * 1.2;
