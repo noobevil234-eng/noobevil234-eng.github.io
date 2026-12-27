@@ -3044,6 +3044,7 @@ function applyPeers(peers) {
   }
   for (const k of [...remotes.keys()]) if (!seen.has(k)) dropRemote(k);
   applyRemoteMims(peers);
+  brainRead(peers); // pieces of what other players' mimics learned
   roomPeers = n;
   serverPeers = peers.filter(p => p.kind === 'viewer').length;
   tagPeers();
@@ -3069,7 +3070,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), sn: snPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -3190,7 +3191,7 @@ frameHooks.push(dt => {
     else if (curMap === 5 && mlg.inT > 3 && near(BACK5, 0.3)) { startMelt(3); }
   }
   { // fade the music in while you're in the zone, out when you leave or get caught
-    const want = curMap === 5 && !caught && !melt.on ? 0.55 : 0;
+    const want = curMap === 5 && !caught && !melt.on ? 0.22 : 0; // quieter (the user asked)
     mlgMusic.volume = Math.max(0, Math.min(1, mlgMusic.volume + Math.max(-dt * 0.6, Math.min(dt * 0.3, want - mlgMusic.volume))));
     if (want > 0 && mlgMusic.paused && (mlgMusicTry -= dt) <= 0) { mlgMusicTry = 1.5; try { const pr = mlgMusic.play(); if (pr && pr.then) pr.then(() => { mlgMusicOn = true; }, () => {}); else mlgMusicOn = true; } catch (_) {} }
     if (want === 0 && mlgMusic.volume <= 0.01 && !mlgMusic.paused) { try { mlgMusic.pause(); } catch (_) {} }
@@ -3234,7 +3235,7 @@ function makeSniper() { // origin at the pistol grip, muzzle along -z, scope up
   g.add(inner); return g;
 }
 const SN_MUZZLE = new THREE.Vector3(0, 0.1, -0.68);
-const sn = { n: 0, kid: 0, o: [0, 0, 0], d: [0, 0, -1], kills: [], hits: new Map(), cool: 0, hand: null, viewT: 0, fxKill: -1, fxHit: -1 };
+const sn = { mims: [], n: 0, kid: 0, o: [0, 0, 0], d: [0, 0, -1], kills: [], hits: new Map(), cool: 0, hand: null, viewT: 0, fxKill: -1, fxHit: -1 };
 function slingOnBack(gun) { gun.position.set(0.05, 0.7, 0.74); gun.rotation.set(0, 0, 0.95); gun.rotateY(Math.PI / 2); } // diagonal across the back
 const backGun = makeSniper(); slingOnBack(backGun); jelly.add(backGun); backGun.visible = false;
 const handGun = makeSniper(); handGun.visible = false; scene.add(handGun);
@@ -3274,7 +3275,13 @@ function snShoot(o, d) {
     const tb = raySphere(o, d, _snC.copy(r.group.position).add(_snV.set(0, 0.6 * sc, 0)), 0.58 * sc);
     if (tb >= 0 && tb < best) { best = tb; who = k; head = false; }
   }
+  // the mimic: shoot one that's pretending to be a player and it shows its true form
+  let mimHit = null;
+  const mimTest = (x, y, z, key) => { const tb = raySphere(o, d, _snC.set(x, y + 0.6, z), 0.62), th = raySphere(o, d, _snC.set(x, y + HEAD_Y, z), HEAD_R * 1.2); const t = Math.min(tb < 0 ? 1e9 : tb, th < 0 ? 1e9 : th); if (t < best) { best = t; mimHit = key; who = null; } };
+  if (mim.phase === 1 && mim.map === curMap && mim.group) mimTest(mim.x, mim.y, mim.z, 'mine');
+  for (const [k, r] of remoteMims) if (r.phase === 1 && r.group) mimTest(r.x, r.y, r.z, k);
   snTracer(o, _snC.copy(d).multiplyScalar(best).add(o));
+  if (mimHit) { sn.fxHit = 0; playSnd(snFx.hitSnd); if (mimHit === 'mine') mimTurn(); else { sn.kid++; sn.mims.push({ k: mimHit, id: sn.kid, t: performance.now() }); } return; }
   if (!who) return;
   const now = performance.now(), prev = sn.hits.get(who);
   const kill = head || (prev && now - prev < 10000);
@@ -3284,13 +3291,14 @@ function snShoot(o, d) {
 }
 function snPresence() {
   if (curMap !== 5) return undefined;
-  const now = performance.now(); sn.kills = sn.kills.filter(x => now - x.t < 3000);
-  return { n: sn.n, o: sn.o, d: sn.d, k: sn.kills.length ? sn.kills.map(x => [x.k, x.id]) : undefined, h: sn.hand === 'left' ? 1 : sn.hand === 'right' ? 2 : undefined, a: sn.hand ? sn.aim : undefined };
+  const now = performance.now(); sn.kills = sn.kills.filter(x => now - x.t < 3000); sn.mims = sn.mims.filter(x => now - x.t < 3000);
+  return { mt: sn.mims.length ? sn.mims.map(x => [x.k, x.id]) : undefined, n: sn.n, o: sn.o, d: sn.d, k: sn.kills.length ? sn.kills.map(x => [x.k, x.id]) : undefined, h: sn.hand === 'left' ? 1 : sn.hand === 'right' ? 2 : undefined, a: sn.hand ? sn.aim : undefined };
 }
 function snRead(s) {
   if (!s || typeof s !== 'object') return null;
   const k = Array.isArray(s.k) ? s.k.filter(x => Array.isArray(x) && typeof x[0] === 'string' && Number.isInteger(x[1])).slice(0, 16).map(x => [x[0].slice(0, 64), x[1]]) : [];
-  return { n: Number.isInteger(s.n) && s.n >= 0 ? s.n : 0, o: vec3(s.o), d: vec3(s.d), k, h: s.h === 1 || s.h === 2 ? s.h : 0, a: vec3(s.a) };
+  const mt = Array.isArray(s.mt) ? s.mt.filter(x => Array.isArray(x) && typeof x[0] === 'string' && Number.isInteger(x[1])).slice(0, 8) : [];
+  return { mt, n: Number.isInteger(s.n) && s.n >= 0 ? s.n : 0, o: vec3(s.o), d: vec3(s.d), k, h: s.h === 1 || s.h === 2 ? s.h : 0, a: vec3(s.a) };
 }
 function snDie() { // someone sniped you: back to the MLG zone's spawn
   Object.assign(P, { x: 0, z: 31, y: 0, vy: 0, yaw: 0 }); V.set(0, 0, 0); HV.x = HV.z = 0;
@@ -3338,9 +3346,10 @@ frameHooks.push(dt => {
     r.snGun.visible = on && !held; r.snHand.visible = !!held;
     if (held) { const hp = r.hands[s.h === 1 ? 0 : 1].position; r.snHand.position.copy(hp); r.snHand.lookAt(_snC.copy(hp).sub(_snV.set(s.a[0], s.a[1], s.a[2]))); }
     if (!s || !inZone) continue;
-    if (r.snN === undefined) { r.snN = s.n; r.snKid = s.k.reduce((m, x) => Math.max(m, x[1]), 0); continue; }
+    if (r.snN === undefined) { r.snN = s.n; r.snKid = s.k.reduce((m, x) => Math.max(m, x[1]), 0); r.snMid = s.mt.reduce((m, x) => Math.max(m, x[1]), 0); continue; }
     if (s.n > r.snN && s.o && s.d) { r.snN = s.n; const o = new THREE.Vector3(...s.o), d = new THREE.Vector3(...s.d).normalize(); _snRay.set(o, d); _snRay.far = 200; const w = _snRay.intersectObjects(armTargets, false)[0]; snTracer(o, d.clone().multiplyScalar(w ? w.distance : 200).add(o)); shotCrack(Math.max(0.04, 0.22 - o.distanceTo(_snH.set(P.x, P.y, P.z)) / 300)); }
     for (const [vk, id] of s.k) if (id > r.snKid) { r.snKid = id; if (vk === tag.me) snDie(); }
+    for (const [mk, id] of s.mt) if (id > (r.snMid || 0)) { r.snMid = id; if (mk === tag.me && mim.phase === 1) mimTurn(); } // someone shot your mimic
   }
   // the clips over your view
   const showKill = sn.fxKill >= 0, showHit = sn.fxHit >= 0;
@@ -4155,6 +4164,10 @@ function mimDress(m, dt, k) { // size, hands and face from its position and how 
   m.hands[0].position.set(m.x - c * 0.95 - s * (reach + Math.sin(sw) * 0.25), hy + (m.phase === 2 ? 0.5 : 0), m.z + s * 0.95 - c * (reach + Math.sin(sw) * 0.25));
   m.hands[1].position.set(m.x + c * 0.95 - s * (reach - Math.sin(sw) * 0.25), hy + (m.phase === 2 ? 0.5 : 0), m.z - s * 0.95 - c * (reach - Math.sin(sw) * 0.25));
   for (const [i, h] of m.hands.entries()) h.material.map = handTexs[m.phase === 2 ? 'open' : 'point'][i ? 0 : 1];
+  if (m.phase === 1 && m.lh) { // hands and poses it learned from players
+    m.hands[0].position.set(m.lh[0], m.lh[1], m.lh[2]); m.hands[1].position.set(m.lh[3], m.lh[4], m.lh[5]);
+    if (m.lp) { m.hands[0].material.map = handTx(m.lp[0], false); m.hands[1].material.map = handTx(m.lp[1], true); }
+  }
   jiggle(g, g.position.x, g.position.y, g.position.z, g.rotation.y, dt, 0);
   if (m.face) {
     m.face.visible = m.phase === 2 && !!faceMat.map;
@@ -4187,25 +4200,27 @@ function updateMimic(dt) {
     if (mim.map !== curMap) { mimPlace(mim); } // it follows you to the next world
     mim.t += dt;
     if (mim.phase === 1) {
-      // acts like a player: little bursts of arm-swinging toward a spot, a pause, another spot
-      if (mim.pause > 0) mim.pause -= dt;
-      else {
-        if (!mim.goal || mim.goT <= 0) {
-          const a = Math.random() * Math.PI * 2, r = Math.random() * curR * 0.7;
-          mim.goal = { x: Math.cos(a) * r, z: Math.sin(a) * r }; mim.goT = 6 + Math.random() * 8;
-        }
-        mim.goT -= dt;
-        const dx = mim.goal.x - mim.x, dz = mim.goal.z - mim.z, d = Math.hypot(dx, dz);
-        if (d < 1.5) { mim.goal = null; mim.pause = 1 + Math.random() * 3; }
+      if (!brainDrive(mim, dt)) {
+        // acts like a player: little bursts of arm-swinging toward a spot, a pause, another spot
+        if (mim.pause > 0) mim.pause -= dt;
         else {
-          const burst = Math.max(0, Math.sin(mim.t * 3.1)), sp = 1.2 + burst * 3.2;
-          mim.x += dx / d * sp * dt; mim.z += dz / d * sp * dt; mim.yaw = Math.atan2(-dx, -dz);
-          mim.swing = (mim.swing || 0) + dt * 6;
+          if (!mim.goal || mim.goT <= 0) {
+            const a = Math.random() * Math.PI * 2, r = Math.random() * curR * 0.7;
+            mim.goal = { x: Math.cos(a) * r, z: Math.sin(a) * r }; mim.goT = 6 + Math.random() * 8;
+          }
+          mim.goT -= dt;
+          const dx = mim.goal.x - mim.x, dz = mim.goal.z - mim.z, d = Math.hypot(dx, dz);
+          if (d < 1.5) { mim.goal = null; mim.pause = 1 + Math.random() * 3; }
+          else {
+            const burst = Math.max(0, Math.sin(mim.t * 3.1)), sp = 1.2 + burst * 3.2;
+            mim.x += dx / d * sp * dt; mim.z += dz / d * sp * dt; mim.yaw = Math.atan2(-dx, -dz);
+            mim.swing = (mim.swing || 0) + dt * 6;
+          }
         }
+        const gy = mimGround(mim.x, mim.z, mim.y);
+        mim.vy -= 9.8 * dt; mim.y += mim.vy * dt;
+        if (mim.y <= gy) { mim.y = gy; mim.vy = mim.pause > 0 || Math.random() > 0.004 ? 0 : 4.5; }
       }
-      const gy = mimGround(mim.x, mim.z, mim.y);
-      mim.vy -= 9.8 * dt; mim.y += mim.vy * dt;
-      if (mim.y <= gy) { mim.y = gy; mim.vy = mim.pause > 0 || Math.random() > 0.004 ? 0 : 4.5; }
       if (mim.t >= mim.calm) mimTurn();
     } else {
       mim.grow = Math.min(1, mim.grow + dt / 3);
@@ -4234,6 +4249,7 @@ function updateMimic(dt) {
     r.x += (s.p[0] - r.x) * k; r.y += (s.p[1] - r.y) * k; r.z += (s.p[2] - r.z) * k; r.yaw = s.yaw; r.grow = s.g; r.phase = s.ph;
     r.swing = (r.swing || 0) + dt * (s.ph === 2 ? 11 : 4);
     if ((s.ph === 2) !== !!r.red) mimBody(r, s.ph === 2);
+    r.lh = s.ph === 1 ? s.h : null; r.lp = s.hp;
     r.group.position.set(r.x, r.y, r.z); r.group.rotation.y = r.yaw; mimDress(r, dt);
     if (s.ph === 2 && !caught && Math.hypot(P.x - r.x, P.z - r.z) < 1.0 && Math.abs(P.y - r.y) < 2.4) { infected(); return; }
   }
@@ -4246,9 +4262,129 @@ function updateMimic(dt) {
     scream.volume = Math.max(0.12, Math.min(1, 1.1 - near / 60));
   } else if (screamOn) { screamOn = false; scream.pause(); }
 }
+// ---------- the mimic's brain: it watches how real players move and learns from them ----------
+// Every few seconds it records a short clip of a player (you, or anyone near you on the same map): how they move and
+// turn, jump, where their hands go and which hand poses they make. It also notes which spots of each world players
+// like. A pretending mimic then plays back what it learned, strung together and steered toward the popular spots, so the
+// more people it watches, the more it moves like a person. What it learns is saved on this device and kept for every
+// visit and every server, and players pass bits of what their mimic learned to each other, so it spreads between
+// servers too. It never keeps anyone's voice (that stays as it was: only for the current visit).
+const BRAIN_KEY = 'teapot-mimic-brain-v1', BRAIN_MAX = 60, CLIP_N = 15, CLIP_DT = 0.2;
+const brain = (() => {
+  try { const b = JSON.parse(localStorage.getItem(BRAIN_KEY) || 'null'); if (b && b.v === 1 && Array.isArray(b.clips)) { b.seen = new Set(b.seenL || []); return b; } } catch (_) {}
+  return { v: 1, clips: [], spots: {}, gest: {}, xp: 0, seen: new Set() };
+})();
+let brainDirty = false;
+function brainSave() {
+  if (!brainDirty) return; brainDirty = false;
+  try { const o = { v: 1, clips: brain.clips, spots: brain.spots, gest: brain.gest, xp: Math.round(brain.xp), seenL: [...brain.seen].slice(-300) }; localStorage.setItem(BRAIN_KEY, JSON.stringify(o)); } catch (_) {}
+}
+setInterval(brainSave, 20000); addEventListener('pagehide', brainSave); addEventListener('visibilitychange', () => { if (document.hidden) brainSave(); });
+const okClip = (c) => c && Array.isArray(c.f) && c.f.length === CLIP_N && c.f.every(fr => Array.isArray(fr) && fr.length === 12 && fr.every((v, i) => typeof v === 'number' && isFinite(v) && Math.abs(v) < (i < 3 ? 40 : 20)));
+function brainAdd(c) { // keep up to BRAIN_MAX clips, with a mix of moving and standing ones; the least used make way
+  if (!okClip(c)) return;
+  c.id = c.id || (Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36)); if (brain.seen.has(c.id)) return; brain.seen.add(c.id);
+  c.m = c.m ? 1 : 0; c.n = c.n || 0;
+  if (brain.clips.length >= BRAIN_MAX) {
+    const same = brain.clips.filter(x => x.m === c.m), pool = same.length > BRAIN_MAX / 3 ? same : brain.clips;
+    let worst = pool[0]; for (const x of pool) if ((x.n || 0) + Math.random() < (worst.n || 0) + Math.random()) worst = x;
+    brain.clips.splice(brain.clips.indexOf(worst), 1);
+  }
+  brain.clips.push(c); brainDirty = true;
+}
+const toLocal = (wx, wz, yaw) => [wx * Math.cos(yaw) - wz * Math.sin(yaw), wx * Math.sin(yaw) + wz * Math.cos(yaw)];
+const toWorld = (lx, lz, yaw) => [lx * Math.cos(yaw) + lz * Math.sin(yaw), -lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+const poseIdx = (p) => Math.max(0, POSES.indexOf(p));
+const watching = new Map(); // subject key -> the clip being recorded
+let watchT = 0, spotT = 0;
+function subjects() { // everyone it can watch right now: you, and other players on this map who aren't caught
+  const out = [];
+  if (playing && !caught && !melt.on && !Tables.seated) {
+    const hand = (h, side) => (armMode || xrOn) ? h.last : _brV.set(P.x + toWorld(side * 0.6, -0.2, P.yaw)[0], P.y + 0.7, P.z + toWorld(side * 0.6, -0.2, P.yaw)[1]);
+    const l = hand(HL, -1).clone(), r = hand(HR, 1).clone();
+    out.push({ k: 'me', x: P.x, y: P.y, z: P.z, yaw: xrOn ? vrYaw : P.yaw, l, r, pl: gest.L || (HL.colliding ? 'fist' : 'point'), pr: gest.R || (HR.colliding ? 'fist' : 'point') });
+  }
+  for (const [k, rm] of remotes) if (rm.ready && rm.tgt && !rm.tgt.inf && rm.group.visible) out.push({ k, x: rm.group.position.x, y: rm.group.position.y, z: rm.group.position.z, yaw: rm.group.rotation.y, l: rm.hands[0].position, r: rm.hands[1].position, pl: rm.tgt.pl, pr: rm.tgt.pr });
+  return out;
+}
+const _brV = new THREE.Vector3();
+frameHooks.push(dt => {
+  if (curMap === 4) { watching.clear(); return; } // nothing to learn in forever hell
+  watchT -= dt; spotT -= dt;
+  if (watchT <= 0) {
+    watchT += CLIP_DT; if (watchT < 0) watchT = CLIP_DT;
+    const subs = subjects(), now = new Set();
+    for (const s of subs) {
+      now.add(s.k);
+      let w = watching.get(s.k);
+      if (!w) { w = { x0: s.x, y0: s.y, z0: s.z, yaw0: s.yaw, f: [], map: curMap, px: s.x, pz: s.z }; watching.set(s.k, w); }
+      if (w.map !== curMap || Math.hypot(s.x - w.px, s.z - w.pz) > 3) { watching.delete(s.k); continue; } // teleported: start over
+      w.px = s.x; w.pz = s.z;
+      const [dx, dz] = toLocal(s.x - w.x0, s.z - w.z0, w.yaw0), [lx, lz] = toLocal(s.l.x - s.x, s.l.z - s.z, s.yaw), [rx, rz] = toLocal(s.r.x - s.x, s.r.z - s.z, s.yaw);
+      const r2c = v => Math.round(v * 100) / 100;
+      w.f.push([r2c(dx), r2c(s.y - w.y0), r2c(dz), r2c(Math.atan2(Math.sin(s.yaw - w.yaw0), Math.cos(s.yaw - w.yaw0))), r2c(lx), r2c(s.l.y - s.y), r2c(lz), r2c(rx), r2c(s.r.y - s.y), r2c(rz), poseIdx(s.pl), poseIdx(s.pr)]);
+      if (w.f.length >= CLIP_N) {
+        const last = w.f[CLIP_N - 1], moved = Math.hypot(last[0], last[2]);
+        // keep it if something happened: they moved, turned, jumped or used their hands (not a player standing still and idle)
+        const lively = moved > 0.4 || Math.abs(last[3]) > 0.4 || w.f.some(fr => fr[1] > 0.3 || fr[10] > 2 || fr[11] > 2) || w.f.some((fr, i) => i && Math.hypot(fr[4] - w.f[i - 1][4], fr[5] - w.f[i - 1][5], fr[6] - w.f[i - 1][6]) > 0.12);
+        if (lively && Math.random() < (s.k === 'me' ? 0.25 : 0.4)) { brainAdd({ f: w.f, m: moved > 1.5 ? 1 : 0 }); brain.xp += CLIP_N * CLIP_DT; }
+        for (const fr of w.f) { const a = POSES[fr[10]], b = POSES[fr[11]]; if (fr[10] > 2) brain.gest[a] = (brain.gest[a] || 0) + 1; if (fr[11] > 2) brain.gest[b] = (brain.gest[b] || 0) + 1; }
+        watching.delete(s.k);
+      }
+    }
+    for (const k of [...watching.keys()]) if (!now.has(k)) watching.delete(k);
+  }
+  if (spotT <= 0) { // the places players like to be, on a 6 m grid for each world
+    spotT = 2;
+    for (const s of subjects()) { const key = `${curMap}:${Math.round(s.x / 6)},${Math.round(s.z / 6)}`; brain.spots[key] = Math.min(9999, (brain.spots[key] || 0) + 1); }
+    const keys = Object.keys(brain.spots); if (keys.length > 500) { keys.sort((a, b) => brain.spots[a] - brain.spots[b]); for (const k of keys.slice(0, keys.length - 400)) delete brain.spots[k]; }
+    brainDirty = true;
+  }
+});
+function brainSpot() { // a place players like on this map (or anywhere, if it hasn't learned this map yet)
+  const pre = curMap + ':', list = Object.entries(brain.spots).filter(([k]) => k.startsWith(pre));
+  if (list.length && Math.random() < 0.75) {
+    let sum = 0; for (const [, n] of list) sum += Math.sqrt(n);
+    let r = Math.random() * sum; for (const [k, n] of list) { r -= Math.sqrt(n); if (r <= 0) { const [x, z] = k.slice(pre.length).split(',').map(Number); return { x: x * 6 + (Math.random() - 0.5) * 4, z: z * 6 + (Math.random() - 0.5) * 4 }; } }
+  }
+  const a = Math.random() * Math.PI * 2, r = Math.random() * curR * 0.7; return { x: Math.cos(a) * r, z: Math.sin(a) * r };
+}
+// play back what it learned: one clip after another, each turned so it carries the mimic toward its goal
+function brainDrive(m, dt) {
+  if (brain.clips.length < 4) { m.lh = null; return false; } // not enough learned yet: it moves the old way
+  if (!m.clip || m.ct >= (CLIP_N - 1) * CLIP_DT) {
+    if (!m.goal || Math.hypot(m.goal.x - m.x, m.goal.z - m.z) < 2) m.goal = brainSpot();
+    const gx = m.goal.x - m.x, gz = m.goal.z - m.z, far = Math.hypot(gx, gz) > 3;
+    const pool = brain.clips.filter(c => c.m === (far && Math.random() < 0.8 ? 1 : 0)), list = pool.length ? pool : brain.clips;
+    const c = list[Math.floor(Math.random() * list.length)]; c.n = (c.n || 0) + 1; brainDirty = true;
+    const last = c.f[CLIP_N - 1];
+    // turn the clip so its overall movement points at the goal
+    let yaw0 = m.yaw;
+    if (Math.hypot(last[0], last[2]) > 0.5 && far) { const want = Math.atan2(-gx, -gz), clipDir = Math.atan2(-last[0], -last[2]); yaw0 = want - clipDir; }
+    m.clip = c; m.ct = 0; m.cx = m.x; m.cz = m.z; m.cyaw = yaw0; m.cy0 = m.y;
+  }
+  m.ct += dt;
+  const u = Math.min(CLIP_N - 1, m.ct / CLIP_DT), i = Math.floor(u), j = Math.min(CLIP_N - 1, i + 1), k = u - i, A = m.clip.f[i], B = m.clip.f[j];
+  const L = (n) => A[n] + (B[n] - A[n]) * k;
+  const [wx, wz] = toWorld(L(0), L(2), m.cyaw);
+  m.x = Math.max(-curR * 0.95, Math.min(curR * 0.95, m.cx + wx)); m.z = Math.max(-curR * 0.95, Math.min(curR * 0.95, m.cz + wz));
+  m.yaw = m.cyaw + L(3);
+  const gy = mimGround(m.x, m.z, m.y + 1); m.y = gy + Math.max(0, L(1)); m.vy = 0;
+  const [hlx, hlz] = toWorld(L(4), L(6), m.yaw), [hrx, hrz] = toWorld(L(7), L(9), m.yaw);
+  m.lh = [m.x + hlx, m.y + L(5), m.z + hlz, m.x + hrx, m.y + L(8), m.z + hrz]; m.lp = [POSES[(k < 0.5 ? A : B)[10]] || 'point', POSES[(k < 0.5 ? A : B)[11]] || 'point'];
+  return true;
+}
+// pass a piece of what your mimic learned to the players you meet, and learn from theirs (a clip every 12 seconds)
+const brainShare = { t: 0, clip: null, on: 0 };
+frameHooks.push(dt => {
+  brainShare.t -= dt; brainShare.on -= dt;
+  if (brainShare.t <= 0) { brainShare.t = 12; if (brain.clips.length) { const c = brain.clips[Math.floor(Math.random() * brain.clips.length)]; brainShare.clip = { id: c.id, m: c.m, f: c.f }; brainShare.on = 1.6; } }
+});
+function brainPresence() { return brainShare.on > 0 && brainShare.clip ? brainShare.clip : undefined; }
+function brainRead(peers) { for (const p of peers) { if (p.sameTab) continue; const c = p.presence && p.presence.mb; if (c && typeof c.id === 'string' && c.id.length < 40 && !brain.seen.has(c.id)) brainAdd({ id: c.id, m: c.m, f: c.f }); } }
 function mimPresence() { // what other players need to draw your mimic
   if (!mim.phase || mim.map !== curMap) return undefined;
-  return { p: [r2(mim.x), r2(mim.y), r2(mim.z)], yaw: r2(mim.yaw), ph: mim.phase, g: r2(mim.grow), c: mim.color };
+  return { p: [r2(mim.x), r2(mim.y), r2(mim.z)], yaw: r2(mim.yaw), ph: mim.phase, g: r2(mim.grow), c: mim.color, h: mim.phase === 1 && mim.lh ? mim.lh.map(r2) : undefined, hp: mim.phase === 1 && mim.lp ? mim.lp : undefined };
 }
 function applyRemoteMims(peers) {
   const seen = new Set();
@@ -4258,7 +4394,7 @@ function applyRemoteMims(peers) {
     if (!mm || mapOf(s) !== curMap || !vec3(mm.p)) continue;
     let r = remoteMims.get(p.peer);
     if (!r) { r = { color: (typeof mm.c === 'number' ? mm.c : 0xffffff), group: null, hands: [], face: null, ready: false }; mimBody(r, mm.ph === 2); remoteMims.set(p.peer, r); }
-    r.tgt = { p: vec3(mm.p), yaw: num(mm.yaw, 1000), ph: mm.ph === 2 ? 2 : 1, g: Math.max(0, Math.min(1, num(mm.g, 1))) };
+    r.tgt = { p: vec3(mm.p), yaw: num(mm.yaw, 1000), ph: mm.ph === 2 ? 2 : 1, g: Math.max(0, Math.min(1, num(mm.g, 1))), h: Array.isArray(mm.h) && mm.h.length === 6 && mm.h.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 300) ? mm.h : null, hp: Array.isArray(mm.hp) && mm.hp.length === 2 && mm.hp.every(v => POSES.includes(v)) ? mm.hp : null };
     seen.add(p.peer);
   }
   for (const [k, r] of [...remoteMims]) if (!seen.has(k)) { mimDrop(r); remoteMims.delete(k); }
