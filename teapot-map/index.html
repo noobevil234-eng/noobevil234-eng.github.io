@@ -219,6 +219,8 @@ scene.add(sky);
 const ORBIT_SPEED = 0.045; // radians per second
 const orbitAxis = new THREE.Vector3(0.35, 1, 0.2).normalize(), orbitQ = new THREE.Quaternion();
 
+// VR: stretch a head-locked picture so it fills the whole headset view, edge to edge (wider than the lenses can see)
+function vrFill(mesh, d) { const p = mesh.geometry.parameters; mesh.position.set(0, 0, -d); mesh.scale.set(2 * d * 1.6 / p.width, 2 * d * 1.45 / p.height, 1); }
 // ---------- floor ----------
 const HALF = 110, SQUARE = 4; // HALF is the radius of the round floor
 const PLAY_R = 78; // open ground; the forest ring starts just past here
@@ -3235,7 +3237,7 @@ snCv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit
 document.body.appendChild(snCv);
 const snCtx = snCv.getContext('2d'), snTex = new THREE.CanvasTexture(snCv); snTex.colorSpace = THREE.SRGBColorSpace;
 const snPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.68), new THREE.MeshBasicMaterial({ map: snTex, transparent: true, depthTest: false, depthWrite: false }));
-snPlane.position.set(0, 0, -0.6); snPlane.renderOrder = 1000; snPlane.visible = false; camera.add(snPlane);
+vrFill(snPlane, 0.6); snPlane.renderOrder = 1000; snPlane.visible = false; camera.add(snPlane);
 const playSnd = (a) => { try { a.currentTime = 0; a.volume = 1; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (_) {} };
 function shotCrack(vol = 0.25) { // a sharp rifle crack, made here
   const c = cAudio(); if (!c) return;
@@ -3369,6 +3371,11 @@ frameHooks.push(() => {
 // as they fall, and vanish when they reach the floor ----------
 const rainMats = ['umad', 'stick', 'suits2', 'suits6'].map(n => { const m = new THREE.SpriteMaterial({ transparent: true, depthWrite: false }); m.userData.asp = 1.5;
   new THREE.TextureLoader().load(`casino/rain/${n}.webp`, t => { t.colorSpace = THREE.SRGBColorSpace; m.map = t; m.userData.asp = t.image.width / t.image.height; m.needsUpdate = true; }); return m; });
+// VR: while a full-view picture is up (jump scare, loading screen, hell flashes, WE INFECTED YOU), a black shell around your
+// head blocks out the world completely, so nothing shows through or around the picture
+const vrBlack = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false }));
+vrBlack.renderOrder = 990; vrBlack.visible = false; camera.add(vrBlack);
+frameHooks.push(() => { vrBlack.visible = xrOn && [ev.red, hell.plane, bootPlane, infMesh].some(m => m && m.visible && m.parent === camera); });
 const memeRain = { list: [], t: 0 };
 frameHooks.push(dt => {
   const on = curMap === 5;
@@ -3740,7 +3747,7 @@ function evUpdate(dt) {
     ev.phase = 3; ev.t = 0; evGrey(false); evNoise(0.9);
     if (!ev.red) {
       ev.red = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.MeshBasicMaterial({ map: scareTex, depthTest: false, depthWrite: false, fog: false }));
-      ev.red.renderOrder = 1000; ev.red.position.set(0, 0, -0.45);
+      ev.red.renderOrder = 1000; vrFill(ev.red, 0.45);
     }
     camera.add(ev.red); ev.red.visible = !!scareTex.image;
     const el = $('scare'); if (el) el.style.display = 'block';
@@ -3779,7 +3786,7 @@ function hellFlashDraw() {
     if (!hell.plane) {
       hell.tex = new THREE.CanvasTexture(hell.cv); hell.tex.colorSpace = THREE.SRGBColorSpace;
       hell.plane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.0), new THREE.MeshBasicMaterial({ map: hell.tex, depthTest: false, depthWrite: false, fog: false }));
-      hell.plane.renderOrder = 1002; hell.plane.position.set(0, 0, -0.5); camera.add(hell.plane);
+      hell.plane.renderOrder = 1002; vrFill(hell.plane, 0.5); camera.add(hell.plane);
     }
     hell.plane.visible = true; hell.tex.needsUpdate = true;
   }
@@ -4055,7 +4062,7 @@ frameHooks.push(() => {
   if (show && !bootPlane) {
     bootTex = new THREE.CanvasTexture(B.cv); bootTex.colorSpace = THREE.SRGBColorSpace; bootTex.magFilter = THREE.NearestFilter;
     bootPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6 * 311 / 640 * 1.9), new THREE.MeshBasicMaterial({ map: bootTex, depthTest: false, depthWrite: false, fog: false }));
-    bootPlane.renderOrder = 1001; bootPlane.position.set(0, 0, -0.5); camera.add(bootPlane);
+    bootPlane.renderOrder = 1001; vrFill(bootPlane, 0.5); camera.add(bootPlane);
   }
   if (bootPlane) { bootPlane.visible = show; if (show) bootTex.needsUpdate = true; else if (!B.on) { camera.remove(bootPlane); bootPlane = null; window.__boot = null; } }
 });
@@ -4334,10 +4341,10 @@ function infected() {
   if (xrOn) { // show it inside the headset first, then leave VR
     infTex = new THREE.CanvasTexture(infCv); infTex.colorSpace = THREE.SRGBColorSpace;
     infMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), new THREE.MeshBasicMaterial({ map: infTex, transparent: true, depthTest: false, depthWrite: false }));
-    infMesh.position.set(0, 0, -0.7); infMesh.renderOrder = 1000; camera.add(infMesh);
+    vrFill(infMesh, 0.7); infMesh.renderOrder = 1000; camera.add(infMesh);
     drawInfBg(); infBgTex = new THREE.CanvasTexture(infBgCv); infBgTex.colorSpace = THREE.SRGBColorSpace;
-    const bg = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: infBgTex, transparent: true, depthTest: false, depthWrite: false }));
-    bg.position.set(0, 0, -0.75); bg.renderOrder = 999; camera.add(bg); // covers the whole view, nothing of the world shows
+    const bg = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: infBgTex, depthTest: false, depthWrite: false }));
+    vrFill(bg, 0.75); bg.renderOrder = 999; camera.add(bg); // covers the whole view, nothing of the world shows
     setTimeout(() => { try { renderer.xr.getSession()?.end(); } catch (_) {} setTimeout(() => { stopGame(); infTex = null; infBgTex = null; infSquare = false; }, 400); }, 4500);
   } else setTimeout(stopGame, 4500);
 }
@@ -4766,7 +4773,7 @@ const VR = (() => {
   // ----- the skull melt in front of your eyes -----
   const meltTex = new THREE.CanvasTexture(meltCv); meltTex.colorSpace = THREE.SRGBColorSpace;
   const meltMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), new THREE.MeshBasicMaterial({ map: meltTex, transparent: true, depthTest: false, depthWrite: false }));
-  meltMesh.position.set(0, 0, -0.45); meltMesh.renderOrder = 999; meltMesh.visible = false; camera.add(meltMesh);
+  vrFill(meltMesh, 0.45); meltMesh.renderOrder = 999; meltMesh.visible = false; camera.add(meltMesh);
   // ----- every frame -----
   function input(dt) {
     st.move.f = st.move.s = 0; st.move.run = false;
