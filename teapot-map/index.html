@@ -148,6 +148,11 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 // Chicago), not each player's own dice roll. Things that are yours alone (your look, the mimic's rolls, card deals,
 // the silence event) still use real random numbers once the world is built. ----------
 const realRandom = Math.random;
+// the shared clock: every player's game reads the same time, so timed things (sky, pop-ups, floating pictures, rain,
+// air horns, beats) happen at the same moment and place for everyone in a server. sr() gives the same "random" number
+// to everyone for the same inputs.
+const ST = () => Date.now() / 1000;
+const sr = (...k) => { let h = (2166136261 ^ (typeof WORLD_SEED === 'number' ? WORLD_SEED : 0)) >>> 0; for (const v of k) { h = Math.imul(h ^ ((v * 2654435761) | 0), 16777619); h ^= h >>> 15; } h = Math.imul(h ^ (h >>> 16), 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 const WORLD_DAY = Math.floor((Date.now() / 1000 / 3600 - 10) / 24);
 const WORLD_SEED = (() => { try { const q = new URLSearchParams(location.search).get('world'); if (q && /^\d{1,9}$/.test(q)) return +q; } catch (_) {} return WORLD_DAY; })();
 Math.random = (() => { let a = (WORLD_SEED * 2654435761) >>> 0 || 1; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
@@ -1185,29 +1190,27 @@ for (let i = 0; i < 6; i++) { // six at once, sharing the four pictures
   const s = new THREE.Sprite(memes.mats[i % 4].clone()); s.visible = false; map3Root.add(s);
   memes.list.push({ s, k: i % 4, t: -i * 1.35, vx: 0, vz: 0, y0: 0 });
 }
-function memePlace(m) {
-  const a = realRandom() * Math.PI * 2, d = 22 + realRandom() * 22; // kept out of the middle, where minesweeper is
-  m.s.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); m.y0 = 4 + realRandom() * 7;
-  m.k = Math.floor(realRandom() * 4); m.s.material.map = memes.mats[m.k].map; m.s.material.needsUpdate = true;
-  const va = realRandom() * Math.PI * 2, sp = 0.6 + realRandom() * 0.9; m.vx = Math.cos(va) * sp; m.vz = Math.sin(va) * sp;
-  const asp = memes.mats[m.k].userData.aspect || 1, hgt = 6 + realRandom() * 2.5; m.s.scale.set(hgt * asp, hgt, 1);
+function memePlace(m, i, c) { // where picture slot i shows up in its cycle c: the same for everyone
+  const a = sr(c, i, 1) * Math.PI * 2, d = 22 + sr(c, i, 2) * 22; // kept out of the middle, where minesweeper is
+  m.x0 = Math.cos(a) * d; m.z0 = Math.sin(a) * d; m.y0 = 4 + sr(c, i, 3) * 7;
+  m.k = Math.floor(sr(c, i, 4) * 4); m.s.material.map = memes.mats[m.k].map; m.s.material.needsUpdate = true;
+  const va = sr(c, i, 5) * Math.PI * 2, sp = 0.6 + sr(c, i, 6) * 0.9; m.vx = Math.cos(va) * sp; m.vz = Math.sin(va) * sp;
+  const asp = memes.mats[m.k].userData.aspect || 1, hgt = 6 + sr(c, i, 7) * 2.5; m.s.scale.set(hgt * asp, hgt, 1);
 }
 function updateMemes(dt) {
   if (curMap !== 3) return;
-  for (const m of memes.list) {
-    m.t += dt;
-    if (m.t >= 8) m.t -= 8;
-    const inWin = m.t >= 0 && m.t < 5;
-    if (inWin && !m.placed) { memePlace(m); m.placed = true; } // a new spot each time it comes back
-    if (!inWin) m.placed = false;
+  const now = ST();
+  memes.list.forEach((m, i) => {
+    const tt = now + i * 1.35, c = Math.floor(tt / 8); m.t = tt - c * 8; // each shown 5 seconds, gone 3, on the shared clock
+    const inWin = m.t < 5;
+    if (inWin && m.cyc !== c) { memePlace(m, i, c); m.cyc = c; }
     const on = inWin && !!memes.mats[m.k].map;
     m.s.visible = on;
-    if (!on) continue;
+    if (!on) return;
     m.s.material.opacity = Math.min(1, m.t / 0.3, (5 - m.t) / 0.3);
-    m.s.position.x += m.vx * dt; m.s.position.z += m.vz * dt;
-    m.s.position.y = m.y0 + Math.sin(m.t * 1.3 + m.k) * 0.6; // float and drift
+    m.s.position.set(m.x0 + m.vx * m.t, m.y0 + Math.sin(m.t * 1.3 + m.k) * 0.6, m.z0 + m.vz * m.t); // float and drift
     m.s.material.rotation = Math.sin(m.t * 0.9 + m.k) * 0.12;
-  }
+  });
 }
 // ----- decorative cards: the user's own card faces and red ornate back, from the casino card atlas -----
 const cardEdge = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.5 });
@@ -1645,13 +1648,14 @@ function updateTable(dt) {
 function animate3(t, dt) {
   if (!map3Root.visible) return;
   updateTable(dt);
-  sparkle.uniforms.time.value = t;
+  const tS = ST() % 3600; // the shared clock, so the wheel and floating things match for everyone
+  sparkle.uniforms.time.value = tS;
   if (reduce) return;
-  wheel.rotation.y += dt * 0.12;
+  wheel.rotation.y = tS * 0.12;
   for (const s of spin3) {
-    if (s.m.isSprite) s.m.material.rotation += s.az * dt; // flat pictures turn in place
-    else { s.m.rotation.x += s.ax * dt; s.m.rotation.y += s.ay * dt; s.m.rotation.z += s.az * dt; }
-    s.m.position.y = s.y0 + Math.sin(t * 0.4 + s.ph) * 1.2;
+    if (s.m.isSprite) s.m.material.rotation = s.az * tS + s.ph; // flat pictures turn in place
+    else { s.m.rotation.set(s.ax * tS + s.ph, s.ay * tS, s.az * tS - s.ph); }
+    s.m.position.y = s.y0 + Math.sin(tS * 0.4 + s.ph) * 1.2;
   }
 }
 
@@ -2311,7 +2315,7 @@ function collide(above) {
 const clock = new THREE.Clock();
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, tS = ST() % 86400; // tS: the shared clock
   VR.input(dt);
   if (armMode) { if (playing) armUpdate(dt); moving = 0; running = false; }
   else {
@@ -2381,12 +2385,12 @@ function frame() {
   }
   if (Tables.seated && !xrOn) Tables.seatCam(camera);
   sun.target.position.set(P.x, 0, P.z); sun.position.set(P.x - 14, 40, P.z + 14);
-  if (!reduce) { orbitQ.setFromAxisAngle(orbitAxis, ORBIT_SPEED * dt); sky.quaternion.premultiply(orbitQ); }
+  if (!reduce) sky.quaternion.setFromAxisAngle(orbitAxis, (tS * ORBIT_SPEED) % (Math.PI * 2)); // the sky is where everyone else sees it
   camera.getWorldPosition(sky.position);
 
   if (!reduce) {
     for (const f of floaters) {
-      const y = f.base + Math.sin(t * f.speed + f.phase) * 0.35;
+      const y = f.base + Math.sin(tS * f.speed + f.phase) * 0.35; // bobbing teapots move the same for everyone
       f.m.position.y = y; f.solid.y0 = y + f.solid.d0; f.solid.y1 = y + f.solid.d1;
     }
   }
@@ -2734,6 +2738,8 @@ function updateHandVis() {
 // picture on the far card tower in the casino. Our own take on a meme-montage look: rainbow checker floor whose colours
 // drift slowly, spinning outlined words, spinning nacho-style chips and pixel shades, hitmarkers popping with a tick,
 // our own synthesized air horn, and a wub beat. Nothing flashes more than 3 times a second. ----------
+const _mlgRand = Math.random; // the MLG zone is built from the shared world seed, so its boxes and ledges are in the same places for everyone
+{ let a = ((WORLD_SEED ^ 0x5bd1e995) * 2654435761) >>> 0 || 1; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const map5Root = new THREE.Group(); map5Root.visible = false; scene.add(map5Root);
 const solids5 = [], platforms5 = [], R5 = 42;
 const stopImg = { mat: null, list: [] };
@@ -2841,6 +2847,7 @@ for (let i = 0; i < 22; i++) {
 }
 // the way back to the casino: the same card, standing behind where you arrive
 const BACK5 = stopCard(map5Root, 0, 2.1, 34.5, Math.PI);
+Math.random = _mlgRand;
 
 // ---------- moving between the two maps ----------
 let curMap = 1;
@@ -2996,6 +3003,8 @@ function dropRemote(key) {
   if (r.talk) scene.remove(r.talk);
   if (r.hm) for (const m of r.hm) scene.remove(m);
   if (r.cubes) for (const c of r.cubes) { try { if (c.userData.snd && c.userData.snd.isPlaying) c.userData.snd.stop(); } catch (_) {} map4Root.remove(c); const k = handCubes.indexOf(c); if (k >= 0) handCubes.splice(k, 1); }
+  if (r.hmFig) map4Root.remove(r.hmFig);
+  if (r.snHand) scene.remove(r.snHand);
   if (r.flies) { try { if (r.flies.snd && r.flies.snd.isPlaying) r.flies.snd.stop(); } catch (_) {} map4Root.remove(r.flies.g); }
   remotes.delete(key);
 }
@@ -3036,7 +3045,8 @@ function applyPeers(peers) {
       inf: !!s.inf,
       hd: (Array.isArray(s.hd) && s.hd.length === 6 && s.hd.every(v => typeof v === 'number' && isFinite(v))) ? s.hd : null, // which way each hand points
       hq: (Array.isArray(s.hq) && s.hq.length === 8 && s.hq.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) <= 1.01)) ? s.hq : null, // full hand rotations (VR players)
-      tg: tagRead(s.tg), sn: snRead(s.sn), fc: Number.isInteger(s.fc) && s.fc >= 0 && s.fc < 6 ? s.fc : null,
+      tg: tagRead(s.tg), sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
+      hm: Array.isArray(s.hm) && s.hm.length === 6 && s.hm.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e4) ? s.hm : null, fc: Number.isInteger(s.fc) && s.fc >= 0 && s.fc < 6 ? s.fc : null,
       ch: (typeof s.ch === 'number' && isFinite(s.ch) && s.ch >= 0) ? Math.min(1e9, Math.floor(s.ch)) : null, // their play chips, for the leaderboard
       bj: (Array.isArray(s.bj) && s.bj.length === 7 && s.bj.every(v => typeof v === 'number' && isFinite(v))) ? s.bj.map((v, i) => i === 2 ? Math.floor(v) : Math.max(-1, Math.min(i === 3 ? 1000 : 99, Math.floor(v)))) : null // their blackjack seat and play
     };
@@ -3070,7 +3080,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -3182,7 +3192,7 @@ function wubStep() { // one beat: a kick, and on every other beat a wobbling bas
   mlg.beat++;
 }
 frameHooks.push(dt => {
-  const t = performance.now() / 1000;
+  const t = ST() % 86400; // the shared clock
   // the portal card on the far casino tower, and the way back: walk into it and you phase through
   for (const o of stopImg.list) o.m.material.emissiveIntensity = 0.25 + 0.15 * Math.sin(t * 2); // a slow glow, not a flash
   if (!melt.on && !caught) {
@@ -3201,12 +3211,12 @@ frameHooks.push(dt => {
   mlg.inT += dt;
   // colours drift slowly around the rainbow
   mlgFloorMat.color.setHSL((t * 0.04) % 1, 0.35, 0.78); mlgHemi.color.setHSL((t * 0.05 + 0.5) % 1, 1, 0.6);
-  for (const w of mlgWords) { w.a += w.sp * dt; w.s.position.set(Math.cos(w.a) * w.r, w.y + Math.sin(t * 0.9 + w.ph) * 1.2, Math.sin(w.a) * w.r); w.s.material.rotation += w.spin * dt; }
-  for (const s of mlgSpin) { s.m.rotation.x += s.ax * dt; s.m.rotation.y += s.ay * dt; s.m.position.y = s.y0 + Math.sin(t + s.ph) * 0.8; }
+  for (const w of mlgWords) { const ang = w.a + w.sp * t; w.s.position.set(Math.cos(ang) * w.r, w.y + Math.sin(t * 0.9 + w.ph) * 1.2, Math.sin(ang) * w.r); w.s.material.rotation = w.spin * t; }
+  for (const s of mlgSpin) { s.m.rotation.x = s.ax * t + s.ph; s.m.rotation.y = s.ay * t; s.m.position.y = s.y0 + Math.sin(t + s.ph) * 0.8; }
   // air horn now and then
-  if ((mlg.horn -= dt) <= 0 && !screamOn) { airHorn(); mlg.horn = 18 + Math.random() * 16; }
+  { const hs = Math.floor(t / 26); if (mlg.hornSlot !== undefined && hs !== mlg.hornSlot && !screamOn) airHorn(); mlg.hornSlot = hs; } // the air horn goes off for everyone at once
   // the beat, about 140 bpm
-  mlg.beatT -= dt; if (mlg.beatT <= 0 && !screamOn && !(mlgMusicOn && !mlgMusic.paused)) { wubStep(); mlg.beatT += 60 / 140; if (mlg.beatT < 0) mlg.beatT = 0.1; }
+  { const bi = Math.floor(t * 140 / 60); if (bi !== mlg.bi) { mlg.bi = bi; if (!screamOn && !(mlgMusicOn && !mlgMusic.paused)) { mlg.beat = bi; wubStep(); } } } // beats on the shared clock
   // hitmarkers pop up around you: at most about 2 a second, each gone in a quarter second
   if ((mlg.hit -= dt) <= 0) {
     mlg.hit = 0.45 + Math.random() * 1.2;
@@ -3405,29 +3415,27 @@ frameHooks.push(dt => {
   if (now - vrTouchT > 3000 && vrExtra < 0.9) { vrExtra = Math.min(0.9, vrExtra + 0.06 * dt); syncRig(); }
 });
 frameHooks.push(() => { vrBlack.visible = xrOn && [ev.red, hell.plane, bootPlane, infMesh].some(m => m && m.visible && m.parent === camera); });
-const memeRain = { list: [], t: 0 };
-frameHooks.push(dt => {
+const memeRain = { list: [] };
+// on the shared clock: every 0.2 s a picture starts falling from a spot over the zone that everyone shares
+frameHooks.push(() => {
   const on = curMap === 5;
-  if (!on) { for (const d of memeRain.list) d.s.visible = false; return; }
-  memeRain.t -= dt;
-  while (memeRain.t <= 0) { // about five a second
-    memeRain.t += 0.2;
-    let d = memeRain.list.find(x => !x.s.visible);
-    if (!d && memeRain.list.length < 40) { d = { s: new THREE.Sprite(rainMats[0].clone()), v: 0, spin: 0, mi: 0 }; map5Root.add(d.s); memeRain.list.push(d); }
-    if (!d) break;
-    const mi = Math.floor(Math.random() * rainMats.length), src = rainMats[mi];
-    d.s.material.map = src.map; d.s.material.needsUpdate = true; d.mi = mi;
-    const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 28, h = 1.4 + Math.random() * 1.4;
-    d.h = h; d.s.position.set(P.x + Math.cos(a) * r, 28 + Math.random() * 12, P.z + Math.sin(a) * r);
-    d.v = 5 + Math.random() * 4; d.spin = (Math.random() - 0.5) * 2.5; d.s.material.rotation = Math.random() * 6.3; d.s.visible = true;
+  if (!on) { for (const d of memeRain.list) d.visible = false; return; }
+  while (memeRain.list.length < 45) { const sp = new THREE.Sprite(rainMats[0].clone()); sp.visible = false; map5Root.add(sp); memeRain.list.push(sp); }
+  const now = ST(), j1 = Math.floor(now / 0.2);
+  for (const d of memeRain.list) d.used = false;
+  for (let j = j1 - 44; j <= j1; j++) {
+    const t0 = j * 0.2, y0 = 28 + sr(j, 21) * 12, v = 5 + sr(j, 22) * 4, h = 1.4 + sr(j, 23) * 1.4, y = y0 - v * (now - t0);
+    if (y - h * 0.5 <= 0 || now < t0) continue; // gone the moment it touches the floor
+    const d = memeRain.list[((j % 45) + 45) % 45]; d.used = true;
+    const mi = Math.floor(sr(j, 24) * rainMats.length), src = rainMats[mi];
+    if (d.material.map !== src.map) { d.material.map = src.map; d.material.needsUpdate = true; }
+    const a = sr(j, 25) * Math.PI * 2, r = Math.sqrt(sr(j, 26)) * (R5 - 2), asp = src.userData.asp || 1.5;
+    d.position.set(Math.cos(a) * r, y, Math.sin(a) * r); d.scale.set(h * asp, h, 1);
+    d.material.rotation = sr(j, 27) * 6.3 + (sr(j, 28) - 0.5) * 2.5 * (now - t0); d.visible = !!src.map;
   }
-  for (const d of memeRain.list) {
-    if (!d.s.visible) continue;
-    const asp = rainMats[d.mi].userData.asp || 1.5; d.s.scale.set(d.h * asp, d.h, 1);
-    d.s.position.y -= d.v * dt; d.s.material.rotation += d.spin * dt;
-    if (d.s.position.y - d.h * 0.5 <= 0) d.s.visible = false; // gone the moment it touches the floor
-  }
+  for (const d of memeRain.list) if (!d.used) d.visible = false;
 });
+
 const SYM = ['cherry', 'bell', 'bar', 'diamond', 'seven', 'skull'];
 const SYM_W = [30, 22, 18, 12, 6, 12]; // how often each turns up
 const PAY3 = { seven: 500, diamond: 250, bar: 100, bell: 60, cherry: 40, skull: 0 };
@@ -3492,6 +3500,7 @@ function slotSpin(s) {
   s.free = free; s.reels = [symPick(), symPick(), symPick()];
   if (realRandom() < 0.12) s.reels[2] = s.reels[1] = s.reels[0]; // a little extra luck so the big wins do come
   s.spin = 0; s.stopAt = [0.9, 1.35, 1.8]; s.msg = ''; s.win = 0;
+  fun.mySpin = { i: fun.slots.indexOf(s), n: (fun.mySpin ? fun.mySpin.n : 0) + 1, r: s.reels.slice(), t: performance.now() }; // others see your spin
 }
 function slotSettle(s) {
   const [a, b, c] = s.reels.map(i => SYM[i]);
@@ -3560,7 +3569,7 @@ function updateFun(dt) {
       if (Math.floor(s.spin * 12) !== Math.floor(prev * 12)) beep(900 + Math.random() * 300, 0, 0.03, 'square', 0.025);
       for (const st of s.stopAt) if (prev < st && s.spin >= st) beep(330, 0, 0.08, 'square', 0.05);
       drawSlot(s, s.spin);
-      if (s.spin >= s.stopAt[2]) { s.spin = -1; slotSettle(s); drawSlot(s, t); }
+      if (s.spin >= s.stopAt[2]) { s.spin = -1; if (s.remote) { s.remote = false; s.msg = 'Another player spun'; s.win = 0; } else slotSettle(s); drawSlot(s, t); }
     } else if (s.flash > 0 || fun.lastChips !== Tables.bank || Math.floor(t * 2) !== Math.floor((t - dt) * 2)) drawSlot(s, t);
   }
   for (let i = fun.fountain.length - 1; i >= 0; i--) {
@@ -3571,12 +3580,16 @@ function updateFun(dt) {
   fun.luckyT -= dt;
   if (!fun.lucky) { fun.lucky = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.07, 24), luckyMat); fun.lucky.visible = false; map3Root.add(fun.lucky); }
   const L = fun.lucky;
-  if (!L.visible && fun.luckyT < 0) { const a = realRandom() * Math.PI * 2, d = 10 + realRandom() * 20; L.position.set(Math.cos(a) * d, 0.9, Math.sin(a) * d); L.visible = true; fun.luckyT = 45 + realRandom() * 45; }
+  { // one turns up in each minute, at a time and spot everyone shares; whoever touches it first in their game gets it
+    const now = ST(), k = Math.floor(now / 60), on = now >= k * 60 + 10 + sr(k, 41) * 25 && fun.luckyGot !== k;
+    if (on) { const a = sr(k, 42) * Math.PI * 2, d = 10 + sr(k, 43) * 20; L.position.x = Math.cos(a) * d; L.position.z = Math.sin(a) * d; }
+    L.visible = on; L.userData.k = k;
+  }
   if (L.visible) {
     L.rotation.set(Math.PI / 2, 0, t * 3); L.position.y = 0.9 + Math.sin(t * 2.5) * 0.2;
     const touch = [P.x, P.z, HL.last, HR.last];
     const hit = Math.hypot(P.x - L.position.x, P.z - L.position.z) < 1.1 || [HL, HR].some(h => h.last.distanceTo(L.position) < 0.6);
-    if (hit) { L.visible = false; Tables.addChips(25); jingle(false); chipFountain(L.position, 10); }
+    if (hit) { L.visible = false; fun.luckyGot = L.userData.k; Tables.addChips(25); jingle(false); chipFountain(L.position, 10); }
   }
   // minesweeper: clearing a board pays everyone 200 chips (once per board)
   if (ms.won && fun.paidKey !== WORLD_SEED + ':' + ms.g) { fun.paidKey = WORLD_SEED + ':' + ms.g; try { localStorage.setItem('teapot-mspaid', fun.paidKey); } catch (_) {} Tables.addChips(200); jingle(true); chipFountain({ x: MS.cx, z: MS.cz }, 40); }
@@ -3584,6 +3597,17 @@ function updateFun(dt) {
   if ((fun.boardT -= dt) < 0) { fun.boardT = 1; drawBoard(); }
 }
 frameHooks.push(updateFun);
+function slotPresence() { const m = fun.mySpin; return curMap === 3 && m && performance.now() - m.t < 2500 ? [m.i, m.n, ...m.r] : undefined; }
+frameHooks.push(() => { // other players' slot spins: the same machine spins for you, showing their result (their chips, not yours)
+  if (curMap !== 3) return;
+  for (const r of remotes.values()) {
+    const v = r.tgt && r.tgt.sl; if (!v) continue;
+    if (r.slN === undefined) { r.slN = v[1]; continue; }
+    if (v[1] === r.slN) continue; r.slN = v[1];
+    const s = fun.slots[v[0]]; if (!s || s.spin >= 0) continue;
+    s.reels = v.slice(2, 5); s.spin = 0; s.stopAt = [0.9, 1.35, 1.8]; s.msg = ''; s.win = 0; s.remote = true;
+  }
+});
 // shared blackjack: who is at which table comes from everyone's presence
 Tables.setBJPeers(() => [...remotes].filter(([, r]) => r.tgt && r.tgt.bj).map(([k, r]) => ({ key: k, color: r.color, bj: r.tgt.bj })), () => tag.me || '');
 for (const T of Tables.list) if (T.kind === 'blackjack') T.onWin = pay => { jingle(pay >= 200); chipFountain({ x: T.x, z: T.z }, pay >= 200 ? 30 : 12); };
@@ -3918,8 +3942,18 @@ function hellChase(dt) {
     if (d < 0.9 && mon.t > 1.8) { mon.scare = 0.9; monSnd.volume = 1; try { evScream.currentTime = 0; evScream.volume = 1; evScream.play().catch(() => {}); } catch (_) {} }
   }
   mon.spr.position.set(mon.x, 0.05, mon.z); mon.spr.rotation.y = mon.yaw;
-  stonePose(mon.spr, Math.max(0, Math.min(1, (mon.t - 1.2) / 0.5)), mon.p); // the sudden drop onto all fours, then the gallop
+  mon.k = Math.max(0, Math.min(1, (mon.t - 1.2) / 0.5)); stonePose(mon.spr, mon.k, mon.p); // the sudden drop onto all fours, then the gallop
 }
+function hellMonPresence() { return curMap === 4 && mon.on && mon.spr ? [r2(mon.x), r2(mon.spr.position.y), r2(mon.z), r2(mon.yaw), r2(mon.p % 100), r2(mon.k || 0)] : undefined; }
+// other players' monsters: you see the stone figure chasing them through the maze too
+frameHooks.push(() => {
+  for (const r of remotes.values()) {
+    const v = curMap === 4 && r.tgt && r.tgt.hm;
+    if (!v) { if (r.hmFig) r.hmFig.visible = false; continue; }
+    if (!r.hmFig) { r.hmFig = stoneFigure(); r.hmFig.scale.setScalar(0.8); map4Root.add(r.hmFig); }
+    const f = r.hmFig; f.visible = true; f.position.set(v[0], v[1], v[2]); f.rotation.y = v[3]; stonePose(f, v[5], v[4]);
+  }
+});
 function hellScareDraw() { // the monster over your whole view
   if (!hell.cv) hellFlashDraw();
   const c = hell.ctx, im = monScareImg.complete && monScareImg.naturalWidth ? monScareImg : null;
@@ -3932,26 +3966,23 @@ function hellScareDraw() { // the monster over your whole view
 const hellFly = { mats: [], list: [] };
 for (let i = 1; i <= 16; i++) { const m = new THREE.SpriteMaterial({ transparent: true, opacity: 0, depthWrite: false }); m.userData.aspect = 1; hellFly.mats.push(m);
   loadTex(`hell/fly/f${String(i).padStart(2, '0')}.webp`).then(({ t, aspect }) => { m.map = t; m.userData.aspect = aspect; m.needsUpdate = true; }).catch(() => {}); }
-function hellFlyPlace(f, first) {
-  f.k = Math.floor(realRandom() * hellFly.mats.length); if (f.s.material) f.s.material.dispose(); f.s.material = hellFly.mats[f.k].clone(); f.s.material.opacity = 0;
-  const a = realRandom() * Math.PI * 2, d = 2.5 + realRandom() * 3.5; // close, so walls rarely hide them
-  f.ox = Math.cos(a) * d; f.oz = Math.sin(a) * d; f.oy = 1 + realRandom() * 4;
-  f.va = (realRandom() - 0.5) * 0.5; f.t = first ? -realRandom() * 6 : 0; f.life = 5 + realRandom() * 4;
-  const h = 1.6 + realRandom() * 1.6, asp = hellFly.mats[f.k].userData.aspect || 1; f.s.scale.set(h * asp, h, 1); f.spin = (realRandom() - 0.5) * 0.4;
-}
-frameHooks.push(dt => {
+// on the shared clock and in the maze itself, so everyone in the same part of the maze sees the same pictures
+frameHooks.push(() => {
   if (curMap !== 4) { for (const f of hellFly.list) f.s.visible = false; return; }
-  if (!hellFly.list.length) for (let i = 0; i < 8; i++) { const f = { s: new THREE.Sprite(hellFly.mats[0].clone()) }; map4Root.add(f.s); hellFlyPlace(f, true); hellFly.list.push(f); }
-  for (const f of hellFly.list) {
-    f.t += dt;
-    if (f.t > f.life) { hellFlyPlace(f, false); continue; }
-    const c = Math.cos(f.va * dt), s = Math.sin(f.va * dt), ox = f.ox * c - f.oz * s; f.oz = f.ox * s + f.oz * c; f.ox = ox; // circling around you
-    f.s.position.set(P.x + f.ox, P.y + f.oy + Math.sin(f.t * 1.3 + f.k) * 0.3, P.z + f.oz);
-    if (!f.s.material.map && hellFly.mats[f.k].map) { f.s.material.map = hellFly.mats[f.k].map; f.s.material.needsUpdate = true; }
-    f.s.material.rotation += f.spin * dt;
-    const fade = f.t < 0 ? 0 : Math.min(1, f.t / 0.8, (f.life - f.t) / 0.8);
-    f.s.material.opacity = fade * 0.92; f.s.visible = fade > 0.01 && !!hellFly.mats[f.k].map;
-  }
+  if (!hellFly.list.length) for (let i = 0; i < 8; i++) { const f = { s: new THREE.Sprite(hellFly.mats[0].clone()), k: -1 }; map4Root.add(f.s); hellFly.list.push(f); }
+  const now = ST(), tile = MAZE.tileOf(P.x, P.z) ?? 0, cx = MAZE.toX(MAZE.N / 2) + tile * MAZE.SX, cz = (MAZE.toZ(0) + MAZE.toZ(MAZE.N)) / 2 + tile * MAZE.SZ;
+  hellFly.list.forEach((f, i) => {
+    const tt = now + i * 1.13, c = Math.floor(tt / 9), ft = tt - c * 9, life = 5 + sr(c, i, 31) * 4;
+    const k = Math.floor(sr(c, i, 32) * hellFly.mats.length);
+    if (f.k !== k) { f.k = k; f.s.material.dispose(); f.s.material = hellFly.mats[k].clone(); f.s.material.opacity = 0; }
+    if (!f.s.material.map && hellFly.mats[k].map) { f.s.material.map = hellFly.mats[k].map; f.s.material.needsUpdate = true; }
+    const a = sr(c, i, 33) * Math.PI * 2 + (sr(c, i, 34) - 0.5) * 0.5 * ft, d = 1.5 + sr(c, i, 35) * 9;
+    const hh = 1.6 + sr(c, i, 36) * 1.6, asp = hellFly.mats[k].userData.aspect || 1; f.s.scale.set(hh * asp, hh, 1);
+    f.s.position.set(cx + Math.cos(a) * d, 1 + sr(c, i, 37) * 4 + Math.sin(ft * 1.3 + k) * 0.3, cz + Math.sin(a) * d);
+    f.s.material.rotation = (sr(c, i, 38) - 0.5) * 0.4 * ft;
+    const fade = ft > life ? 0 : Math.min(1, ft / 0.8, (life - ft) / 0.8);
+    f.s.material.opacity = fade * 0.92; f.s.visible = fade > 0.01 && !!hellFly.mats[k].map;
+  });
 });
 // flies buzzing around every player's head in forever hell: the user's fly pictures, cut out, darting about, with a buzz
 // that comes from each player's swarm in 3D (the sound from the user's clip, which they chose)
@@ -4110,7 +4141,7 @@ let caught = false;
 const remoteMims = new Map();
 const faceMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
 loadTex('mimic/face.webp').then(o => { faceMat.map = o.t; faceMat.needsUpdate = true; }).catch(() => {});
-const scream = new Audio('mimic/scream.mp3'); scream.loop = true; scream.preload = 'auto'; scream.volume = 0;
+const scream = new Audio('mimic/scream-mix.mp3'); scream.loop = true; scream.preload = 'auto'; scream.volume = 0; // the user's two scream sounds mixed together
 let screamOn = false;
 let screamGain = null;
 function screamBoost() { // play the scream through a gain stage, so it can go louder than full volume
@@ -4702,15 +4733,23 @@ try {
 
 // ---------- joke pop-ups: the user's own pictures, shown flat and unchanged at random spots in the world ----------
 const POP_FILES = ['popups/p1.jpg', 'popups/p2.jpg', 'popups/p3.jpg', 'popups/p4.jpg', 'popups/p5.jpg'];
-const popImgs = [];
-for (const f of POP_FILES) {
+const popImgs = [], popByFile = [];
+for (const [fi, f] of POP_FILES.entries()) {
   fetch(f).then(r => { if (!r.ok) throw 0; return r.blob(); })
     .then(b => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(b); }))
-    .then(im => popImgs.push({ src: im.src, aspect: im.naturalWidth / im.naturalHeight }))
+    .then(im => { const o = { src: im.src, aspect: im.naturalWidth / im.naturalHeight }; popImgs.push(o); popByFile[fi] = o; })
     .catch(() => {});
 }
 const pops = [], popBox = $('pops'), _pv = new THREE.Vector3();
-let nextPop = rnd(30, 60); // a pop-up burst every 30 seconds to a minute
+let nextPop = rnd(30, 60); // (old local timer, no longer used)
+let popLast = 0;
+// pop-ups on the shared clock: in every 45 seconds there's one burst at a moment and place everyone shares
+function sharedPop(t, k, j) {
+  const pic = popByFile[Math.floor(sr(k, j, 3) * POP_FILES.length)]; if (!pic) return;
+  const a = sr(k, j, 4) * Math.PI * 2, d = 8 + sr(k, j, 5) * (PLAY_R - 12);
+  const el = document.createElement('img'); el.src = pic.src; el.alt = ''; el.draggable = false; popBox.appendChild(el);
+  pops.push({ el, aspect: pic.aspect, pos: new THREE.Vector3(Math.cos(a) * d, 2.5 + sr(k, j, 6) * 6.5, Math.sin(a) * d), h: 2.6 + sr(k, j, 7) * 1.9, born: t + j * 0.25, life: 3 + sr(k, j, 8) * 3 });
+}
 function spawnPop(t) {
   if (!popImgs.length) return;
   const pic = popImgs[Math.floor(Math.random() * popImgs.length)];
@@ -4734,12 +4773,9 @@ function vrPop(p, k) { // a flat picture standing in the world, since the page o
 }
 function updatePops(t, dt) {
   if (playing && curMap === 1 && !melt.on) {
-    nextPop -= dt;
-    if (nextPop <= 0) {
-      spawnPop(t);
-      if (Math.random() < 0.5) spawnPop(t + 0.25); // sometimes a second one right after
-      nextPop = rnd(30, 60);
-    }
+    const now = ST(), k = Math.floor(now / 45), e = k * 45 + 5 + sr(k, 1) * 35;
+    if (popLast && popLast < e && now >= e) { sharedPop(t, k, 0); if (sr(k, 2) < 0.5) sharedPop(t, k, 1); } // sometimes a second one right after
+    popLast = now;
   }
   camera.updateMatrixWorld();
   const focal = innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
