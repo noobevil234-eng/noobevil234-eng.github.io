@@ -917,45 +917,123 @@ const Tables = (() => {
       { label: 'All in', ghost: true, off: T.raises >= 4 || room <= 0, fn: () => pokerAct(T, 0, 'raise', room) }];
   }
   function pokerInfo(T) { return T.P.map((p, i) => `${p.name}${i === T.dealer && T.handOn ? ' (D)' : ''}: ${p.chips}${p.say ? ' · ' + p.say : ''}`).join('   ') + (T.pot ? `   Pot: ${T.pot}` : ''); }
-  // ----- blackjack: you against the dealer across the table -----
-  function initBJ(T) { T.shoe = deck(6); T.bet = 0; T.lastBet = 0; T.you = []; T.dl = []; T.phase = 'bet'; T.msg = 'Tap a chip to bet, then Deal. Dealer stands on 17. Blackjack pays 3 to 2.'; drawBJ(T); }
-  const bjDraw = T => { if (T.shoe.length < 80) T.shoe = deck(6); return T.shoe.pop(); };
+  // ----- blackjack, shared: up to 4 players at a table against one dealer. Rounds run on the clock, and every card
+  // comes from a deck shuffled the same way for everyone at that table, so all players see the same dealer and hands.
+  // Each player only sends their seat, bet and what they did (hits, stand, double); everyone works out the cards.
+  const BJ = { ROUND: 30, BET: 10, PLAY: 25, SEATS: [-1.5, -0.5, 0.5, 1.5], peers: () => [], me: () => '' };
+  const bjClock = () => { const t = Date.now() / 1000; return { r: Math.floor(t / BJ.ROUND), ph: t % BJ.ROUND }; };
+  function bjDeck(T, r) { // two decks, shuffled from the table and round number
+    let a = (Math.imul(r, 2654435761) ^ Math.imul(T.idx + 1, 40503) ^ 0x5bd1e995) >>> 0 || 1;
+    const rng = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const d = []; for (let k = 0; k < 2; k++) for (let s = 0; s < 4; s++) for (let rr = 2; rr <= 14; rr++) d.push({ r: rr, s });
+    for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+    return d;
+  }
   function bjTotal(h) { let t = 0, a = 0; for (const c of h) { if (c.r === 14) { a++; t += 11; } else t += Math.min(10, c.r); } while (t > 21 && a) { t -= 10; a--; } return t; }
   const isBJ = h => h.length === 2 && bjTotal(h) === 21;
+  const seatHand = (D, seat, hits) => D.slice(seat * 13, seat * 13 + 2 + Math.min(10, hits));
+  function dealerHand(D) { const h = [D[60], D[61]]; let k = 62; while (bjTotal(h) < 17 && k < 80) h.push(D[k++]); return h; }
+  const bjDone = s => s.stood || bjTotal(s.hand) >= 21 || s.dbl; // a hand that takes no more cards
+  function initBJ(T) {
+    T.idx = list.filter(t => t.kind === 'blackjack').length; // the same number on every player's screen
+    T.my = { r: -1, seat: -1, bet: 0, hits: 0, stood: false, dbl: false, paid: -1, active: false };
+    T.lastBet = 0; T.msg = ''; T.sig = '';
+    drawBJ(T);
+  }
+  function bjSeats(T) { // everyone at this table in this round: you and the others
+    const { r } = bjClock(), out = [];
+    for (const p of BJ.peers()) { const b = p.bj; if (!b || b[0] !== T.idx || b[2] !== r || b[1] < 0 || b[1] > 3) continue; out.push({ key: p.key, color: p.color, seat: b[1], bet: b[3], hits: b[4], stood: !!b[5], dbl: !!b[6] }); }
+    if (T.my.seat >= 0 && T.my.r === r) out.push({ me: true, seat: T.my.seat, bet: T.my.bet, hits: T.my.hits, stood: T.my.stood, dbl: T.my.dbl });
+    return out;
+  }
+  function bjState(T) {
+    const { r, ph } = bjClock(), D = bjDeck(T, r);
+    const seats = bjSeats(T); for (const s of seats) s.hand = seatHand(D, s.seat, s.hits);
+    const dealt = ph >= BJ.BET, active = seats.filter(s => s.bet > 0 && dealt);
+    const dl = dealerHand(D);
+    const reveal = dealt && (isBJ(dl.slice(0, 2)) || ph >= BJ.PLAY || (active.length > 0 && active.every(bjDone)));
+    return { r, ph, D, seats, dealt, active, dl, reveal };
+  }
+  function bjResult(hand, bet, dbl, dl) { // what comes back to you, and what to say
+    const b = bet * (dbl ? 2 : 1), p = bjTotal(hand), d = bjTotal(dl);
+    if (isBJ(hand) && !dbl && !isBJ(dl)) return [b + Math.floor(b * 1.5), `Blackjack! You win ${Math.floor(b * 1.5)}.`];
+    if (isBJ(dl) && !isBJ(hand)) return [0, 'Dealer has blackjack.'];
+    if (p > 21) return [0, 'Bust. The dealer takes your bet.'];
+    if (d > 21) return [b * 2, `Dealer busts with ${d}. You win ${b}.`];
+    if (p > d) return [b * 2, `${p} beats ${d}. You win ${b}.`];
+    if (p === d) return [b, `Push at ${p}. You get your bet back.`];
+    return [0, `Dealer wins, ${d} to ${p}.`];
+  }
+  function bjPickSeat(T) {
+    const taken = new Set(bjSeats(T).filter(s => !s.me).map(s => s.seat));
+    const free = [0, 1, 2, 3].filter(i => !taken.has(i));
+    return free.length ? free[0] : -1;
+  }
+  function bjSit(T) { T.my.seat = bjPickSeat(T); T.my.r = bjClock().r; T.my.bet = 0; T.my.hits = 0; T.my.stood = T.my.dbl = false; }
+  function bjSeatPos(T) { // where you stand for your seat, in the world
+    const lx = BJ.SEATS[Math.max(0, T.my.seat)], lz = T.SZ + 1.0;
+    const v = new THREE.Vector3(lx, 0, lz).applyAxisAngle(new THREE.Vector3(0, 1, 0), T.rot);
+    return { x: T.x + v.x, z: T.z + v.z };
+  }
+  // runs every frame for each blackjack table: the clock, your bet, the payout, and redrawing when anything changes
+  function bjUpdate(T) {
+    const S = bjState(T), m = T.my;
+    if (m.seat >= 0 && m.r !== S.r) { // a new round
+      if (seated === T) { m.r = S.r; m.bet = 0; m.hits = 0; m.stood = m.dbl = false; } else m.seat = -1;
+    }
+    if (seated === T && m.seat >= 0) { // someone with an earlier key took your seat at the same time: move over
+      const clash = S.seats.find(s => !s.me && s.seat === m.seat && String(s.key) < String(BJ.me()));
+      if (clash) { const ns = bjPickSeat(T); if (ns >= 0) m.seat = ns; }
+    }
+    const mine = S.seats.find(s => s.me);
+    if (mine && mine.bet > 0 && S.dealt && !bjDone(mine) && S.ph >= BJ.PLAY - 0.2) m.stood = true; // out of time: stand
+    if (mine && mine.bet > 0 && S.reveal && m.paid !== S.r) { // settle your own hand once
+      m.paid = S.r; const [pay, say] = bjResult(mine.hand, mine.bet, mine.dbl, S.dl);
+      setBank(bank + pay); T.result = say; T.resultR = S.r; if (pay > m.bet * (m.dbl ? 2 : 1) && T.onWin) T.onWin(pay);
+    }
+    // what to say
+    const left = Math.ceil((S.dealt ? (S.reveal ? BJ.ROUND : BJ.PLAY) : BJ.BET) - S.ph);
+    if (!S.dealt) T.msg = (m.bet ? `Your bet: ${m.bet}. ` : 'Tap a chip to bet. ') + `Cards in ${left}s` + (S.seats.length > 1 ? ` · ${S.seats.length} at the table` : '');
+    else if (mine && mine.bet > 0 && !S.reveal) T.msg = bjDone(mine) ? `You have ${bjTotal(mine.hand)}. Waiting for the others (${left}s)` : `You have ${bjTotal(mine.hand)}. Dealer shows ${bjTotal([S.dl[0]])}. ${left}s to play`;
+    else if (S.reveal && T.resultR === S.r) T.msg = `${T.result} Next round in ${left}s`;
+    else if (S.reveal) T.msg = `Dealer has ${bjTotal(S.dl)}. Next round in ${left}s`;
+    else T.msg = `Hand in play. You join next round, in ${left}s`;
+    const sig = [S.r, S.dealt, S.reveal, T.msg, ...S.seats.map(s => [s.seat, s.bet, s.hits, s.stood, s.dbl].join(':'))].join('|');
+    if (sig !== T.sig) { T.sig = sig; T.S = S; drawBJ(T); if (seated === T) hud(); }
+  }
   function drawBJ(T) {
     clearGroup(T.dyn); T.dyn.position.y = T.TOP + 0.01;
-    T.dl.forEach((c, k) => { const m = cardMesh(c, !(T.phase === 'play' && k === 1)); m.position.set((k - (T.dl.length - 1) / 2) * 0.58, 0.002 + k * 0.001, -0.85); T.dyn.add(m); });
-    T.you.forEach((c, k) => { const m = cardMesh(c); m.position.set((k - (T.you.length - 1) / 2) * 0.42, 0.002 + k * 0.002, 0.75 - k * 0.05); T.dyn.add(m); });
-    if (T.bet > 0) { const b = chipSprite(CHIP_OF[T.bet >= 100 ? 100 : T.bet >= 50 ? 50 : 20], 0.3); b.position.set(0, 0, 0.05); T.dyn.add(b); }
-    const shoe = cardMesh(null, false); shoe.position.set(1.6, 0.02, -0.9); shoe.rotation.y = 0.3; T.dyn.add(shoe);
+    const shoe = cardMesh(null, false); shoe.position.set(1.9, 0.02, -0.9); shoe.rotation.y = 0.3; T.dyn.add(shoe);
+    const S = T.S; if (!S) return;
+    if (S.dealt && S.active.length) {
+      const show = S.reveal ? S.dl : S.dl.slice(0, 2);
+      show.forEach((c, k) => { const m = cardMesh(c, S.reveal || k === 0); m.position.set((k - (show.length - 1) / 2) * 0.5, 0.002 + k * 0.001, -0.95); T.dyn.add(m); });
+    }
+    for (const s of S.seats) {
+      const x = BJ.SEATS[s.seat];
+      const dot = new THREE.Mesh(seatDotGeo, new THREE.MeshBasicMaterial({ color: s.me ? 0x50ff80 : (s.color || 0xffffff) })); dot.position.set(x, 0.003, 1.45); T.dyn.add(dot);
+      if (s.bet > 0) { const b = chipSprite(CHIP_OF[s.bet >= 100 ? 100 : s.bet >= 50 ? 50 : 20], s.dbl ? 0.3 : 0.24); b.position.set(x, 0, 1.0); T.dyn.add(b); }
+      if (S.dealt && s.bet > 0) s.hand.forEach((c, k) => { const m = cardMesh(c); m.scale.setScalar(0.8); m.position.set(x - 0.12 + k * 0.16, 0.002 + k * 0.002, 0.45 - k * 0.04); T.dyn.add(m); });
+    }
   }
-  function bjSettle(T) {
-    T.phase = 'done';
-    const p = bjTotal(T.you), d = bjTotal(T.dl); let pay = 0;
-    if (isBJ(T.you) && !isBJ(T.dl)) { pay = T.bet + Math.floor(T.bet * 1.5); T.msg = `Blackjack! You win ${Math.floor(T.bet * 1.5)}.`; }
-    else if (isBJ(T.dl) && !isBJ(T.you)) T.msg = 'Dealer has blackjack.';
-    else if (p > 21) T.msg = 'Bust. The dealer takes your bet.';
-    else if (d > 21) { pay = T.bet * 2; T.msg = `Dealer busts with ${d}. You win ${T.bet}.`; }
-    else if (p > d) { pay = T.bet * 2; T.msg = `${p} beats ${d}. You win ${T.bet}.`; }
-    else if (p === d) { pay = T.bet; T.msg = `Push at ${p}. You get your bet back.`; }
-    else T.msg = `Dealer wins, ${d} to ${p}.`;
-    setBank(bank + pay); T.bet = 0; drawBJ(T); hud();
-  }
-  function bjStand(T) { while (bjTotal(T.dl) < 17) T.dl.push(bjDraw(T)); bjSettle(T); }
+  const seatDotGeo = new THREE.CircleGeometry(0.09, 20).rotateX(-Math.PI / 2);
   function bjButtons(T) {
-    if (T.phase === 'bet') {
-      const b = [20, 50, 100].map(v => ({ chip: v, label: String(v), off: bank < v, fn: () => { T.bet += v; setBank(bank - v); T.msg = `Your bet: ${T.bet}`; drawBJ(T); hud(); } }));
-      b.push({ label: 'Clear', ghost: true, off: !T.bet, fn: () => { setBank(bank + T.bet); T.bet = 0; T.msg = 'Tap a chip to bet.'; drawBJ(T); hud(); } });
-      b.push({ label: 'Deal', off: !T.bet, fn: () => { T.lastBet = T.bet; T.you = [bjDraw(T), bjDraw(T)]; T.dl = [bjDraw(T), bjDraw(T)]; T.phase = 'play'; T.msg = `You have ${bjTotal(T.you)}. Dealer shows ${bjTotal([T.dl[0]])}.`; if (isBJ(T.you) || isBJ(T.dl)) return bjSettle(T); drawBJ(T); hud(); } });
-      if (!T.bet && bank < 20) b.push({ label: 'Take 1000 free chips', fn: () => { setBank(bank + 1000); hud(); } });
+    const S = T.S || bjState(T), m = T.my, mine = S.seats.find(s => s.me);
+    if (m.seat < 0) return [{ label: 'All 4 seats are taken', off: true, fn: () => {} }];
+    if (!S.dealt) {
+      const b = [20, 50, 100].map(v => ({ chip: v, label: String(v), off: bank < v || m.bet + v > 500, fn: () => { m.bet += v; m.r = S.r; setBank(bank - v); T.lastBet = m.bet; T.sig = ''; } }));
+      b.push({ label: 'Clear', ghost: true, off: !m.bet, fn: () => { setBank(bank + m.bet); m.bet = 0; T.sig = ''; } });
+      if (!m.bet && T.lastBet && bank >= T.lastBet) b.push({ label: `Same bet (${T.lastBet})`, fn: () => { m.bet = T.lastBet; m.r = S.r; setBank(bank - m.bet); T.sig = ''; } });
+      if (!m.bet && bank < 20) b.push({ label: 'Take 1000 free chips', fn: () => { setBank(bank + 1000); T.sig = ''; } });
       return b;
     }
-    if (T.phase === 'play') return [
-      { label: 'Hit', fn: () => { T.you.push(bjDraw(T)); const v = bjTotal(T.you); if (v > 21) return bjSettle(T); if (v === 21) return bjStand(T); T.msg = `You have ${v}. Dealer shows ${bjTotal([T.dl[0]])}.`; drawBJ(T); hud(); } },
-      { label: 'Stand', fn: () => bjStand(T) },
-      { label: 'Double', ghost: true, off: T.you.length !== 2 || bank < T.bet, fn: () => { setBank(bank - T.bet); T.bet *= 2; T.you.push(bjDraw(T)); if (bjTotal(T.you) > 21) return bjSettle(T); bjStand(T); } }];
-    return [{ label: 'Next hand', fn: () => { T.you = []; T.dl = []; T.phase = 'bet'; if (bank >= T.lastBet && T.lastBet) { T.bet = T.lastBet; setBank(bank - T.bet); T.msg = `Same bet again: ${T.bet}. Tap Deal, or change it.`; } else { T.bet = 0; T.msg = 'Tap a chip to bet.'; } drawBJ(T); hud(); } }];
+    if (mine && mine.bet > 0 && !S.reveal && !bjDone(mine)) return [
+      { label: 'Hit', fn: () => { m.hits++; T.sig = ''; } },
+      { label: 'Stand', fn: () => { m.stood = true; T.sig = ''; } },
+      { label: 'Double', ghost: true, off: mine.hand.length !== 2 || bank < m.bet, fn: () => { setBank(bank - m.bet); m.dbl = true; m.hits++; T.sig = ''; } }];
+    return [{ label: S.reveal ? 'Next round soon' : 'Waiting', off: true, fn: () => {} }];
   }
+  const bjPresence = () => { const T = seated || list.find(t => t.kind === 'blackjack' && t.my.seat >= 0); if (!T || T.kind !== 'blackjack' || T.my.seat < 0) return undefined; const m = T.my; return [T.idx, m.seat, m.r, m.bet, m.hits, m.stood ? 1 : 0, m.dbl ? 1 : 0]; };
   // ----- the bar at the bottom while you sit -----
   const bar = document.createElement('div'); bar.id = 'seatbar';
   bar.innerHTML = '<div id="sb-info"></div><div id="sb-msg"></div><div id="sb-btns"></div>';
@@ -1012,13 +1090,14 @@ body.seated #stick,body.seated #jump,body.seated #use,body.seated #usehint,body.
   function sit(T, stood) {
     seated = T; onStand = stood;
     if (T.kind === 'poker') T.P[0].chips = bank;
+    if (T.kind === 'blackjack') { bjSit(T); T.sig = ''; }
     document.body.classList.add('seated');
     hud();
   }
   function stand() {
     if (!seated) return;
     const T = seated; seated = null;
-    if (T.kind === 'blackjack' && T.phase === 'bet' && T.bet) { setBank(bank + T.bet); T.bet = 0; drawBJ(T); }
+    if (T.kind === 'blackjack') { const S = bjState(T); if (!S.dealt && T.my.bet) { setBank(bank + T.my.bet); T.my.bet = 0; } else if (!(T.my.bet > 0 && S.dealt)) T.my.seat = -1; T.sig = ''; } // a hand in play still settles after you stand up
     document.body.classList.remove('seated');
     if (hudHook) hudHook(null);
     const f = onStand; onStand = null; if (f) f(T);
@@ -1053,7 +1132,7 @@ body.seated #stick,body.seated #jump,body.seated #use,body.seated #usehint,body.
     return (c >= 0 && c < 8 && rr >= 0 && rr < 8) ? rr * 8 + c : -1;
   }
   function tapPoint(pt) { const i = squareAt(pt); if (i >= 0) chessTap(seated, i); return i; }
-  return { add, near, sit, stand, seatCam, tap, hud, squareAt, tapPoint, board: () => seated && seated.kind === 'chess' ? seated.board : null, setHudHook(f) { hudHook = f; }, get seated() { return seated; }, get bank() { return bank; }, addChips(v) { setBank(bank + v); if (seated) hud(); }, list, NAMES, cardMesh, cardGeo, cardMat, chipSprite, pieceSprite, cardsTex, test: { pokerNew, pokerAct, chessTap, bjButtons, pokerButtons, bjTotal } };
+  return { add, near, sit, stand, seatCam, tap, hud, squareAt, tapPoint, board: () => seated && seated.kind === 'chess' ? seated.board : null, setHudHook(f) { hudHook = f; }, get seated() { return seated; }, get bank() { return bank; }, addChips(v) { setBank(bank + v); if (seated) hud(); }, update() { for (const T of list) if (T.kind === 'blackjack') bjUpdate(T); }, bjPresence, bjSeatPos, setBJPeers(f, me) { BJ.peers = f; BJ.me = me; }, BJ, list, NAMES, cardMesh, cardGeo, cardMat, chipSprite, pieceSprite, cardsTex, test: { pokerNew, pokerAct, chessTap, bjButtons, pokerButtons, bjTotal, bjState, bjDeck } };
 })();
 
 // ---------- the third world: a casino floating in space. Deep red and purple sky with a glowing nebula and a sun,
@@ -1179,14 +1258,37 @@ for (const [x, z, s, red] of [[-50, -20, 8, 0], [52, 10, 6, 1], [-20, -48, 5, 1]
   solids3.push({ x, z, r: s * 0.62, y0: 0, y1: _box.max.y, mesh: m });
   platforms3.push(m);
 }
-// dice and cards drifting and tumbling high up
+// dice, cards, game pieces and coins drifting and tumbling high up: Kenney's free Board Game Pack (CC0, the user picked it)
+const BG = (() => {
+  const mk = (url, cols, rows) => { const A = { cols, rows, clones: [] }; A.t = new THREE.TextureLoader().load(url, () => { for (const c of A.clones) c.needsUpdate = true; }); A.t.colorSpace = THREE.SRGBColorSpace; return A; };
+  const cards = mk('casino/bg-cards.webp', 13, 5), dice = mk('casino/bg-dice.webp', 6, 2), pieces = mk('casino/bg-pieces.webp', 8, 1);
+  // each card, die face or piece is one cell of its sheet; the cells share the sheet's picture
+  const cellT = (A, c, r) => { const t = A.t.clone(); t.repeat.set(1 / A.cols, 1 / A.rows); t.offset.set(c / A.cols, 1 - (r + 1) / A.rows); if (A.t.image) t.needsUpdate = true; A.clones.push(t); return t; };
+  const cardGeoK = new THREE.PlaneGeometry(1, 141 / 105);
+  function card(w, faceUp = true) {
+    const g = new THREE.Group(), r = Math.floor(Math.random() * 4), k = Math.floor(Math.random() * 13), back = [3, 4, 5][Math.floor(Math.random() * 3)];
+    const front = new THREE.Mesh(cardGeoK, new THREE.MeshBasicMaterial({ map: cellT(cards, k, r), transparent: true, alphaTest: 0.3 }));
+    const rear = new THREE.Mesh(cardGeoK, new THREE.MeshBasicMaterial({ map: cellT(cards, back, 4), transparent: true, alphaTest: 0.3 })); rear.rotation.y = Math.PI;
+    if (!faceUp) front.rotation.y = Math.PI, rear.rotation.y = 0;
+    g.add(front, rear); g.scale.setScalar(w); return g;
+  }
+  const dieGeoK = new THREE.BoxGeometry(1, 1, 1);
+  function die(size, red) { // opposite faces add up to 7
+    const mats = [3, 4, 2, 5, 1, 6].map(n => new THREE.MeshBasicMaterial({ map: cellT(dice, n - 1, red ? 1 : 0) }));
+    const m = new THREE.Mesh(dieGeoK, mats); m.scale.setScalar(size); return m;
+  }
+  function piece(k, h) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cellT(pieces, k, 0), alphaTest: 0.3 })); s.scale.set(h * 0.89, h, 1); return s; }
+  let coinMat = null;
+  function coin(h) { if (!coinMat) coinMat = new THREE.SpriteMaterial({ map: cellT(pieces, 7, 0), alphaTest: 0.3 }); const s = new THREE.Sprite(coinMat); s.scale.set(h, h * 0.9, 1); return s; }
+  return { card, die, piece, coin, pieces };
+})();
 for (let i = 0; i < 26; i++) {
   const a = Math.random() * Math.PI * 2, d = rnd(26, 68);
   let m;
-  if (i < 10) { m = card(rnd(2.5, 5), Math.random() < 0.6); m.rotation.set(rnd(0, 6.3), rnd(0, 6.3), rnd(0, 6.3)); }
-  else if (i < 15) { m = Tables.chipSprite(i % 3, rnd(2.5, 4)); m.material = m.material.clone(); }
-  else if (i < 21) { m = Tables.pieceSprite('KQBNRPkqbnrp'[Math.floor(Math.random() * 12)], rnd(3, 5)); m.material = m.material.clone(); }
-  else { m = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: 0.4 })); const sz = rnd(2.5, 4); m.scale.set(sz, sz, 1); loadTex(`dice/die${1 + (i % 2)}.png`).then(({ t, aspect }) => { m.material.map = t; m.material.needsUpdate = true; m.scale.set(sz * aspect, sz, 1); }).catch(() => {}); }
+  if (i < 10) { m = BG.card(rnd(2.5, 4.5), Math.random() < 0.6); m.rotation.set(rnd(0, 6.3), rnd(0, 6.3), rnd(0, 6.3)); }
+  else if (i < 17) { m = BG.die(rnd(1.8, 3.2), i % 2); m.rotation.set(rnd(0, 6.3), rnd(0, 6.3), rnd(0, 6.3)); }
+  else if (i < 23) m = BG.piece(i % 7, rnd(3, 5));
+  else m = BG.piece(7, rnd(2.2, 3.2)); // a gold coin
   m.position.set(Math.cos(a) * d, rnd(15, 42), Math.sin(a) * d);
   map3Root.add(m);
   spin3.push({ m, ax: rnd(-0.35, 0.35), ay: rnd(-0.35, 0.35), az: rnd(-0.35, 0.35), y0: m.position.y, ph: rnd(0, 6.3) });
@@ -1335,7 +1437,7 @@ const sparkle = (() => {
 // Set your two dice down on it and the skull melt takes you back to the teapot map.
 const HOME = { x: TOWER.x, z: TOWER.z, y: TOWER.top, rot: TOWER.rot };
 // an oval casino table with green felt; deco draws on the felt
-function feltTable(x, y, z, rot, size, deco) {
+function feltTable(x, y, z, rot, size, deco, topY = 0.95) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 512;
   const c = cv.getContext('2d');
   c.fillStyle = '#0f6a34'; c.fillRect(0, 0, 512, 512);
@@ -1347,7 +1449,7 @@ function feltTable(x, y, z, rot, size, deco) {
   deco(c);
   const felt = new THREE.CanvasTexture(cv); felt.colorSpace = THREE.SRGBColorSpace; felt.anisotropy = 4;
   const g = new THREE.Group();
-  const SX = 0.95 * size, SZ = 0.62 * size, TOP = 0.95;
+  const SX = 0.95 * size, SZ = 0.62 * size, TOP = topY;
   const top = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({ map: felt, roughness: 0.9 }));
   top.rotation.x = -Math.PI / 2; top.scale.set(SX, SZ, 1); top.position.y = TOP + 0.001;
   const body = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.9, 0.12, 48), new THREE.MeshPhysicalMaterial({ color: 0x5a2a12, roughness: 0.25, clearcoat: 1, envMap: env3, envMapIntensity: 0.7 }));
@@ -1384,7 +1486,7 @@ for (const [kind, x, z, r] of GAME_SPOTS) {
     if (kind === 'chess') { c.fillText('CHESS', 256, 110); }
     else if (kind === 'poker') { c.fillText("TEXAS HOLD'EM", 256, 120); }
     else { c.lineWidth = 4; c.beginPath(); c.arc(256, 120, 230, 0.35 * Math.PI, 0.65 * Math.PI); c.stroke(); c.fillText('BLACKJACK', 256, 300); c.font = 'bold 22px Georgia, serif'; c.fillText('PAYS 3 TO 2 · DEALER STANDS ON 17', 256, 336); }
-  });
+  }, 0.62); // low enough for a jelly to see over (the user asked)
   Tables.add(null, kind, x, z, rot, tbl);
 }
 // ---------- minesweeper on the casino floor, shared by the whole server ----------
@@ -2646,6 +2748,7 @@ function openGame(T) {
   if (xrOn) { vrYaw = T.rot; vrThird = false; syncRig(); }
   jelly.visible = false; for (const h of fpHands) h.visible = false;
   Tables.sit(T, () => { if (armMode) setArmMode(true); updateHandVis(); if (xrOn) { playing = true; document.body.classList.add('playing'); } else start(); });
+  if (T.kind === 'blackjack') { const sp = Tables.bjSeatPos(T); P.x = sp.x; P.z = sp.z; if (xrOn) syncRig(); } // stand at your own seat, so others see where you sit
 }
 canvas.addEventListener('pointerdown', e => { if (Tables.seated) { e.preventDefault(); Tables.tap(e.clientX, e.clientY, camera, canvas); } });
 addEventListener('keydown', e => { if (e.code === 'Escape' && Tables.seated) Tables.stand(); });
@@ -2771,7 +2874,8 @@ function applyPeers(peers) {
       hd: (Array.isArray(s.hd) && s.hd.length === 6 && s.hd.every(v => typeof v === 'number' && isFinite(v))) ? s.hd : null, // which way each hand points
       hq: (Array.isArray(s.hq) && s.hq.length === 8 && s.hq.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) <= 1.01)) ? s.hq : null, // full hand rotations (VR players)
       tg: tagRead(s.tg),
-      ch: (typeof s.ch === 'number' && isFinite(s.ch) && s.ch >= 0) ? Math.min(1e9, Math.floor(s.ch)) : null // their play chips, for the leaderboard
+      ch: (typeof s.ch === 'number' && isFinite(s.ch) && s.ch >= 0) ? Math.min(1e9, Math.floor(s.ch)) : null, // their play chips, for the leaderboard
+      bj: (Array.isArray(s.bj) && s.bj.length === 7 && s.bj.every(v => typeof v === 'number' && isFinite(v))) ? s.bj.map((v, i) => i === 2 ? Math.floor(v) : Math.max(-1, Math.min(i === 3 ? 1000 : 99, Math.floor(v)))) : null // their blackjack seat and play
     };
     seen.add(p.peer);
   }
@@ -2800,7 +2904,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -2963,11 +3067,9 @@ function slotSettle(s) {
   } else { fun.streak = 0; s.msg = 'So close! Spin again'; beep(196, 0, 0.18, 'triangle', 0.05); beep(147, 0.16, 0.25, 'triangle', 0.05); }
 }
 // chips flying up out of a machine, or out of a lucky chip
-const chipGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.03, 14);
-const chipMats = [0xff2a2a, 0x2a6cff, 0x2ae05a, 0xffd21a, 0x111111].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.2 }));
 function chipFountain(at, n) {
   for (let i = 0; i < n; i++) {
-    const m = new THREE.Mesh(chipGeo, chipMats[i % chipMats.length]); m.position.set(at.x, 2.6, at.z); map3Root.add(m);
+    const m = BG.coin(0.32); m.position.set(at.x, 2.6, at.z); map3Root.add(m); // gold coins from the Board Game Pack
     const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 3;
     fun.fountain.push({ m, v: new THREE.Vector3(Math.cos(a) * sp, 5 + Math.random() * 5, Math.sin(a) * sp), spin: new THREE.Vector3(Math.random() * 10, Math.random() * 10, 0), t: 0 });
   }
@@ -2977,6 +3079,17 @@ const lbCv = document.createElement('canvas'); lbCv.width = 512; lbCv.height = 6
 const lbTex = new THREE.CanvasTexture(lbCv); lbTex.colorSpace = THREE.SRGBColorSpace;
 { const sign = new THREE.Mesh(new THREE.PlaneGeometry(4, 5), new THREE.MeshBasicMaterial({ map: lbTex, side: THREE.DoubleSide })); sign.position.set(0, 4.5, -19); map3Root.add(sign);
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.2, 8), new THREE.MeshStandardMaterial({ color: 0xffc21a, metalness: 0.6, roughness: 0.3 })); post.position.set(0, 1.1, -19); map3Root.add(post); }
+const pawnCache = new Map();
+function pawnFor(color) { // the Board Game Pack's white pawn, coloured like that player's jelly
+  const img = BG.pieces.t.image; if (!img || !img.width) return null;
+  if (pawnCache.has(color)) return pawnCache.get(color);
+  const cw = img.width / 8, cv = document.createElement('canvas'); cv.width = cw; cv.height = img.height; const c = cv.getContext('2d');
+  if (!c || !c.drawImage) return null;
+  c.drawImage(img, 2 * cw, 0, cw, img.height, 0, 0, cw, img.height);
+  c.globalCompositeOperation = 'multiply'; c.fillStyle = '#' + color.toString(16).padStart(6, '0'); c.fillRect(0, 0, cw, img.height);
+  c.globalCompositeOperation = 'destination-in'; c.drawImage(img, 2 * cw, 0, cw, img.height, 0, 0, cw, img.height);
+  pawnCache.set(color, cv); return cv;
+}
 function drawBoard() {
   const c = lbCv.getContext('2d'); if (!c || !c.fillRect) return;
   c.fillStyle = '#1a0030'; c.fillRect(0, 0, 512, 640); c.strokeStyle = '#ffc21a'; c.lineWidth = 10; c.strokeRect(5, 5, 502, 630);
@@ -2987,7 +3100,7 @@ function drawBoard() {
   rows.slice(0, 8).forEach((r, i) => {
     const y = 130 + i * 62;
     c.fillStyle = i === 0 ? '#ffd21a' : i === 1 ? '#d8d8e8' : i === 2 ? '#e08a4a' : '#ffffff'; c.font = 'bold 34px Arial'; c.textAlign = 'left'; c.fillText((i + 1) + '.', 26, y + 12);
-    c.fillStyle = '#' + r.color.toString(16).padStart(6, '0'); c.beginPath(); c.arc(100, y, 18, 0, 7); c.fill();
+    const pw = pawnFor(r.color); if (pw) c.drawImage(pw, 84, y - 26, 30, 50); else { c.fillStyle = '#' + r.color.toString(16).padStart(6, '0'); c.beginPath(); c.arc(100, y, 18, 0, 7); c.fill(); }
     c.fillStyle = r.me ? '#50ff80' : '#ffffff'; c.font = (r.me ? 'bold ' : '') + '30px Arial'; c.fillText(r.name.slice(0, 14), 130, y + 11);
     c.textAlign = 'right'; c.fillStyle = '#ffd21a'; c.fillText(String(r.ch), 486, y + 11);
   });
@@ -3031,6 +3144,10 @@ function updateFun(dt) {
   if ((fun.boardT -= dt) < 0) { fun.boardT = 1; drawBoard(); }
 }
 frameHooks.push(updateFun);
+// shared blackjack: who is at which table comes from everyone's presence
+Tables.setBJPeers(() => [...remotes].filter(([, r]) => r.tgt && r.tgt.bj).map(([k, r]) => ({ key: k, color: r.color, bj: r.tgt.bj })), () => tag.me || '');
+for (const T of Tables.list) if (T.kind === 'blackjack') T.onWin = pay => { jingle(pay >= 200); chipFountain({ x: T.x, z: T.z }, pay >= 200 ? 30 : 12); };
+frameHooks.push(() => { if (curMap === 3) Tables.update(); });
 function slotNear() { if (curMap !== 3) return null; for (const s of fun.slots) if (Math.hypot(P.x - s.x, P.z - s.z) < 2.6) return s; return null; }
 
 // ---------- infection tag: works in every world, starts by itself once 2 or more players are in the same world ----------
