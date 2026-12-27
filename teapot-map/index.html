@@ -2727,6 +2727,112 @@ function updateHandVis() {
   $('view').textContent = thirdPerson ? 'First person' : 'Third person';
 }
 
+// ---------- the MLG zone (the user's fourth map): reached by phasing through the card with the user's "STOP gambling"
+// picture on the far card tower in the casino. Our own take on a meme-montage look: rainbow checker floor whose colours
+// drift slowly, spinning outlined words, spinning nacho-style chips and pixel shades, hitmarkers popping with a tick,
+// our own synthesized air horn, and a wub beat. Nothing flashes more than 3 times a second. ----------
+const map5Root = new THREE.Group(); map5Root.visible = false; scene.add(map5Root);
+const solids5 = [], platforms5 = [], R5 = 42;
+const stopImg = { mat: null, list: [] };
+function stopCardTex() { // a white playing card with the user's picture in the middle
+  const cv = document.createElement('canvas'); cv.width = 300; cv.height = 420;
+  const c = cv.getContext('2d'), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const draw = (im) => {
+    c.fillStyle = '#fbfaf4'; c.fillRect(0, 0, 300, 420); c.strokeStyle = '#c4101e'; c.lineWidth = 10; c.strokeRect(10, 10, 280, 400);
+    c.fillStyle = '#111'; c.fillRect(30, 70, 240, 240);
+    if (im) c.drawImage(im, 30, 70, 240, 240);
+    c.fillStyle = '#c4101e'; c.font = 'bold 40px Georgia, serif'; c.fillText('A', 22, 56); c.save(); c.translate(278, 364); c.rotate(Math.PI); c.fillText('A', 0, 0); c.restore();
+    t.needsUpdate = true;
+  };
+  draw(null); const im = new Image(); im.onload = () => draw(im); im.src = 'casino/stop-gambling.webp';
+  return t;
+}
+const stopTex = stopCardTex();
+function stopCard(parent, x, y, z, faceYaw) { // a card you can walk through: it faces along faceYaw
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3, 4.2), new THREE.MeshStandardMaterial({ map: stopTex, emissiveMap: stopTex, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.4, side: THREE.DoubleSide }));
+  m.position.set(x, y, z); m.rotation.y = faceYaw; parent.add(m);
+  const o = { m, x, z, nx: Math.sin(faceYaw), nz: Math.cos(faceYaw) }; stopImg.list.push(o); return o;
+}
+// in the casino: on the far card tower (-40, 30), the bottom card that faces farthest from where you arrive (0, 52)
+const PORTAL5 = (() => {
+  const tx = -40, tz = 30, rot = 0.4; let best = null, bd = -1;
+  for (let k = 0; k < 4; k++) { const a = rot + k * Math.PI / 2, x = tx + Math.cos(a) * 1.5, z = tz + Math.sin(a) * 1.5, d = Math.hypot(x, z - 52); if (d > bd) { bd = d; best = { a, x, z }; } }
+  const ox = Math.cos(best.a), oz = Math.sin(best.a); // outward from the tower
+  return stopCard(map3Root, best.x + ox * 0.09, 2.1, best.z + oz * 0.09, Math.atan2(ox, oz));
+})();
+// the zone itself
+const mlgFloorMat = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d');
+  const cols = ['#ff2bd6', '#28f0ff', '#fff12b', '#36ff5a', '#ff7a1a', '#8a3bff', '#ffffff', '#ff2b2b'];
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { c.fillStyle = (i + j) % 2 ? '#101018' : cols[(i * 3 + j * 5) % 8]; c.fillRect(i * 32, j * 32, 32, 32); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(12, 12); t.magFilter = THREE.NearestFilter; t.anisotropy = 4;
+  return new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08, color: 0xffffff });
+})();
+const floor5 = new THREE.Mesh(new THREE.CircleGeometry(R5 + 4, 96), mlgFloorMat); floor5.rotation.x = -Math.PI / 2; floor5.receiveShadow = true;
+floor5.userData.slip = 0.03; map5Root.add(floor5);
+const skyTex5 = (() => { // a purple-to-cyan sky full of little sparkles and lightning-bolt zigzags
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const c = cv.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#2a0060'); g.addColorStop(0.45, '#c0189a'); g.addColorStop(0.55, '#ff7a1a'); g.addColorStop(1, '#00c8ff'); c.fillStyle = g; c.fillRect(0, 0, 1024, 512);
+  for (let i = 0; i < 260; i++) { c.fillStyle = `hsla(${Math.random() * 360},100%,80%,${0.4 + Math.random() * 0.6})`; const s = 1 + Math.random() * 3; c.fillRect(Math.random() * 1024, Math.random() * 512, s, s); }
+  c.lineWidth = 4; for (let i = 0; i < 14; i++) { c.strokeStyle = `hsl(${Math.random() * 360},100%,65%)`; let x = Math.random() * 1024, y = 40 + Math.random() * 160; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (k % 2 ? -14 : 18); y += 22; c.lineTo(x, y); } c.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const mlgHemi = new THREE.HemisphereLight(0xff66ee, 0x2200aa, 1.3); map5Root.add(mlgHemi);
+const mlgSun = new THREE.DirectionalLight(0xffffff, 1.6); mlgSun.position.set(-20, 40, 15); map5Root.add(mlgSun);
+// trickshot playground: glossy boxes, stairs, a tall sniper tower with a spiral of steps, and ramps
+const mlgBoxMats = ['#ff2bd6', '#28f0ff', '#fff12b', '#36ff5a', '#ff7a1a', '#8a3bff'].map(c => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.2, clearcoat: 1, metalness: 0.1 }));
+function mlgBox(x, y, z, w, h, d, ry = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mlgBoxMats[Math.floor(Math.random() * mlgBoxMats.length)]);
+  m.position.set(x, y + h / 2, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true;
+  map5Root.add(m); m.updateMatrixWorld(true); platforms5.push(m);
+  solids5.push({ x, z, r: Math.min(w, d) * 0.55, y0: y, y1: y + h, mesh: m });
+  return m;
+}
+mlgBox(0, 0, 0, 4, 12, 4); // the sniper tower in the middle
+for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 * 1.5, r = 4.2; mlgBox(Math.cos(a) * r, i * 0.75, Math.sin(a) * r, 2, 0.5, 2, -a); } // a spiral of steps up to it
+for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3, r = 16 + Math.random() * 10; mlgBox(Math.cos(a) * r, 0, Math.sin(a) * r, 3 + Math.random() * 3, 1 + Math.random() * 4, 3 + Math.random() * 3, Math.random() * 3); }
+for (let i = 0; i < 5; i++) mlgBox(-14 + i * 2.2, 0, -12, 2.2, 0.6 + i * 0.6, 2.2); // stairs
+for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2, r = 8 + Math.random() * 26; mlgBox(Math.cos(a) * r, 2 + Math.random() * 5, Math.sin(a) * r, 2.5, 0.4, 2.5, Math.random() * 3); } // floating ledges
+{ // ramps: tilted slabs you can run up
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + 0.8, r = 24, m = new THREE.Mesh(new THREE.BoxGeometry(4, 0.4, 9), mlgBoxMats[i]);
+    m.position.set(Math.cos(a) * r, 1.6, Math.sin(a) * r); m.rotation.set(0.38, -a + Math.PI / 2, 0, 'YXZ'); m.castShadow = m.receiveShadow = true;
+    map5Root.add(m); m.updateMatrixWorld(true); platforms5.push(m);
+  }
+}
+// spinning outlined words floating all around
+const MLG_WORDS = ['MLG', 'WOW', '360', 'NO SCOPE', 'REKT', 'GG', 'EZ', 'COMBO', '+100', 'SKILLZ', 'PRO', 'HEADSHOT', 'OOOH', 'x10', 'CLUTCH', 'NICE'];
+const mlgWords = MLG_WORDS.map((w, i) => {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 192; const c = cv.getContext('2d');
+  c.font = '900 120px Impact, "Arial Black", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const g = c.createLinearGradient(0, 30, 512, 170); for (let k = 0; k <= 6; k++) g.addColorStop(k / 6, `hsl(${(i * 47 + k * 60) % 360},100%,58%)`);
+  c.lineWidth = 14; c.strokeStyle = '#000'; c.strokeText(w, 256, 100, 490); c.fillStyle = g; c.fillText(w, 256, 100, 490);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(8, 3, 1);
+  const o = { s, a: Math.random() * 6.3, r: 10 + Math.random() * 26, y: 4 + Math.random() * 14, sp: (0.08 + Math.random() * 0.15) * (Math.random() < 0.5 ? -1 : 1), spin: (0.6 + Math.random() * 1.6) * (Math.random() < 0.5 ? -1 : 1), ph: Math.random() * 6.3 };
+  map5Root.add(s); return o;
+});
+// spinning chips and pixel shades
+const chipMat = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#ff8a1a'; c.fillRect(0, 0, 64, 64); for (let i = 0; i < 90; i++) { c.fillStyle = Math.random() < 0.5 ? '#e0360f' : '#ffd23a'; c.fillRect(Math.random() * 64, Math.random() * 64, 2, 2); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.7, side: THREE.DoubleSide }); })();
+const chipGeo = (() => { const s = new THREE.Shape(); s.moveTo(0, 0.6); s.quadraticCurveTo(0.08, 0, 0.55, -0.4); s.quadraticCurveTo(0, -0.45, -0.55, -0.4); s.quadraticCurveTo(-0.08, 0, 0, 0.6); return new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false }); })();
+const shadesGeo = (() => { // pixel sunglasses made of little boxes
+  const rows = ['XXXXXXXXXXXXXXXX', '.XXXXXX..XXXXXX.', '.XWWXXX..XWWXXX.', '..XXXX....XXXX..'], gs = [];
+  rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') { const b = new THREE.BoxGeometry(0.12, 0.12, 0.1); b.translate((i - 7.5) * 0.12, (1.5 - j) * 0.12, 0); gs.push(b); } }));
+  const pos = [], norm = []; for (const b of gs) { pos.push(...b.attributes.position.array); norm.push(...b.attributes.normal.array); }
+  const idx = []; let base = 0; for (const b of gs) { for (const k of b.index.array) idx.push(k + base); base += b.attributes.position.count; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3)); g.setIndex(idx); return g;
+})();
+const shadesMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.3, metalness: 0.6 });
+const mlgSpin = [];
+for (let i = 0; i < 22; i++) {
+  const sh = i % 3 === 0, m = new THREE.Mesh(sh ? shadesGeo : chipGeo, sh ? shadesMat : chipMat);
+  m.scale.setScalar(sh ? 1.6 : 1.4 + Math.random()); const a = Math.random() * 6.3, r = 6 + Math.random() * 30;
+  m.position.set(Math.cos(a) * r, 3 + Math.random() * 12, Math.sin(a) * r); map5Root.add(m);
+  mlgSpin.push({ m, y0: m.position.y, ax: (Math.random() - 0.5) * 3, ay: 1 + Math.random() * 3, ph: Math.random() * 6.3 });
+}
+// the way back to the casino: the same card, standing behind where you arrive
+const BACK5 = stopCard(map5Root, 0, 2.1, 34.5, Math.PI);
+
 // ---------- moving between the two maps ----------
 let curMap = 1;
 const solids1 = [], platforms1 = [];
@@ -2741,18 +2847,20 @@ function setMap(n) {
   if (hc.clip !== null && !(n === 3 && hc.pending === null && hc.clip === 1)) stopHand();
   document.body.classList.toggle('map2', n === 2);
   document.body.classList.toggle('map3', n === 3);
+  document.body.classList.toggle('map5', n === 5);
   if (Tables.seated) Tables.stand();
   const M = {
     1: { S: solids1, PL: platforms1, arm: [floor, cone, ...platforms1], sky: skyTex, R: PLAY_R, at: { x: 0, z: 24, pitch: 0 } },
     2: { S: solids2, PL: platforms2, arm: [floor2, ...platforms2], sky: skyTex2, R: R2, at: { x: 0, z: 40, pitch: 0.05 } },
     3: { S: solids3, PL: platforms3, arm: [floor3, ...platforms3], sky: skyTex3, R: R3, at: { x: 0, z: 52, pitch: 0.12 } },
-    4: { S: solids4, PL: platforms4, arm: [floor4, ...arm4], sky: skyTex4ready || skyTex4, R: 80, at: { x: MAZE.spawn.x, z: MAZE.spawn.z, yaw: MAZE.spawn.yaw, pitch: 0 } }
+    4: { S: solids4, PL: platforms4, arm: [floor4, ...arm4], sky: skyTex4ready || skyTex4, R: 80, at: { x: MAZE.spawn.x, z: MAZE.spawn.z, yaw: MAZE.spawn.yaw, pitch: 0 } },
+    5: { S: solids5, PL: platforms5, arm: [floor5, ...platforms5], sky: skyTex5, R: R5, at: { x: 0, z: 31, yaw: 0, pitch: 0.05 } }
   }[n];
   scene.fog = n === 4 ? new THREE.FogExp2(0x070001, 0.06) : null; // forever hell fades into near black
   solids.splice(0, Infinity, ...M.S);
   platforms.splice(0, Infinity, ...M.PL);
   armTargets.splice(0, Infinity, ...M.arm);
-  map1Root.visible = n === 1; map2Root.visible = n === 2; map3Root.visible = n === 3; map4Root.visible = n === 4;
+  map1Root.visible = n === 1; map2Root.visible = n === 2; map3Root.visible = n === 3; map4Root.visible = n === 4; map5Root.visible = n === 5;
   sky.material.map = M.sky; sky.material.color.setHex(n === 4 ? 0x2a2a2a : 0xffffff); sky.material.needsUpdate = true; // a dim sky in hell
   curR = M.R;
   Object.assign(P, { y: 0, yaw: 0, vy: 0 }, M.at);
@@ -2767,7 +2875,7 @@ let nearComp = false;
 // teapot map: the computer takes you to world two. World two: either hidden die takes you to the casino.
 // Casino: set both dice down on the table at the top of the walkway to go home to the teapot map.
 function nearComputer() {
-  if (curMap === 4) return false; // nothing to use in forever hell
+  if (curMap === 4 || curMap === 5) return false; // nothing to use in forever hell or the MLG zone
   if (curMap === 1) return Math.hypot(P.x - COMP.x, P.z - COMP.z) < 2.8;
   if (curMap === 2) return DICE.some(o => !o.got && Math.hypot(P.x - o.x, P.z - o.z) < 2.6);
   ms.target = msAim();
@@ -2808,7 +2916,7 @@ function grabDie() {
   else if (got === 1) playHand(0);
 }
 function useComputer() {
-  if (!nearComp || melt.on || curMap === 4) return;
+  if (!nearComp || melt.on || curMap === 4 || curMap === 5) return;
   if (curMap === 2) { grabDie(); return; }
   if (curMap === 3) { if (ms.target) { msAct(ms.target, 'd'); return; } if (fun.target) { slotSpin(fun.target); return; } if (nearGame) openGame(nearGame); else placeDice(); return; }
   startMelt(curMap === 1 ? 2 : curMap === 2 ? 3 : 1);
@@ -2895,7 +3003,7 @@ function remoteFor(key, color) {
   }
   return r;
 }
-const mapOf = (s) => (s && (s.m === 2 || s.m === 3 || s.m === 4)) ? s.m : 1;
+const mapOf = (s) => (s && (s.m === 2 || s.m === 3 || s.m === 4 || s.m === 5)) ? s.m : 1;
 function applyPeers(peers) {
   const seen = new Set();
   const me = peers.find(p => p.sameTab); if (me && typeof me.peer === 'string') tag.me = me.peer;
@@ -3036,6 +3144,62 @@ function beep(freq, t0, dur, type = 'square', vol = 0.06) {
   try { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(vol, c.currentTime + t0); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + t0 + dur); o.connect(g); g.connect(c.destination); o.start(c.currentTime + t0); o.stop(c.currentTime + t0 + dur + 0.02); } catch (_) {}
 }
 function jingle(big) { const notes = big ? [523, 659, 784, 1047, 1319, 1568, 2093] : [784, 988, 1319]; notes.forEach((f, i) => beep(f, i * (big ? 0.09 : 0.07), big ? 0.25 : 0.15, 'square', big ? 0.07 : 0.05)); if (big) for (let i = 0; i < 10; i++) beep(2400 + Math.random() * 1600, 0.65 + i * 0.05, 0.08, 'triangle', 0.03); }
+// MLG zone sounds, all made here: an air horn, hitmarker ticks and a wub beat
+function airHorn() {
+  const c = cAudio(); if (!c) return;
+  const blast = (t0, dur) => { for (const f of [233, 294, 349, 466]) { try { const o = c.createOscillator(), g = c.createGain(), fl = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.94, c.currentTime + t0); o.frequency.linearRampToValueAtTime(f, c.currentTime + t0 + 0.06); fl.type = 'lowpass'; fl.frequency.value = 2600; g.gain.setValueAtTime(0.0001, c.currentTime + t0); g.gain.linearRampToValueAtTime(0.05, c.currentTime + t0 + 0.03); g.gain.setValueAtTime(0.05, c.currentTime + t0 + dur - 0.05); g.gain.linearRampToValueAtTime(0.0001, c.currentTime + t0 + dur); o.connect(fl); fl.connect(g); g.connect(c.destination); o.start(c.currentTime + t0); o.stop(c.currentTime + t0 + dur + 0.05); } catch (_) {} } };
+  blast(0, 0.35); blast(0.45, 0.2); blast(0.75, 0.9);
+}
+function hitTick() { beep(1800, 0, 0.05, 'square', 0.05); beep(3200, 0.01, 0.04, 'triangle', 0.03); }
+const mlg = { horn: 0, hit: 0, beat: 0, beatT: 0, marks: [], inT: 0, was: false };
+const hitTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); c.strokeStyle = '#fff'; c.lineWidth = 6; c.lineCap = 'square'; for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { c.beginPath(); c.moveTo(32 + a * 9, 32 + b * 9); c.lineTo(32 + a * 24, 32 + b * 24); c.stroke(); } const t = new THREE.CanvasTexture(cv); return t; })();
+function wubStep() { // one beat: a kick, and on every other beat a wobbling bass note
+  const c = cAudio(); if (!c) return;
+  try {
+    const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(130, c.currentTime); o.frequency.exponentialRampToValueAtTime(40, c.currentTime + 0.18);
+    g.gain.setValueAtTime(0.18, c.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.22); o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.25);
+    if (mlg.beat % 2 === 1) {
+      const b = c.createOscillator(), bg = c.createGain(), f = c.createBiquadFilter(), l = c.createOscillator(), lg = c.createGain();
+      b.type = 'sawtooth'; b.frequency.value = [55, 55, 65.4, 49][(mlg.beat >> 1) % 4]; f.type = 'lowpass'; f.frequency.value = 600; f.Q.value = 8;
+      l.frequency.value = 6; lg.gain.value = 500; l.connect(lg); lg.connect(f.frequency);
+      bg.gain.setValueAtTime(0.06, c.currentTime); bg.gain.linearRampToValueAtTime(0.0001, c.currentTime + 0.42);
+      b.connect(f); f.connect(bg); bg.connect(c.destination); b.start(); l.start(); b.stop(c.currentTime + 0.45); l.stop(c.currentTime + 0.45);
+    }
+  } catch (_) {}
+  mlg.beat++;
+}
+frameHooks.push(dt => {
+  const t = performance.now() / 1000;
+  // the portal card on the far casino tower, and the way back: walk into it and you phase through
+  for (const o of stopImg.list) o.m.material.emissiveIntensity = 0.25 + 0.15 * Math.sin(t * 2); // a slow glow, not a flash
+  if (!melt.on && !caught) {
+    const near = (o, inFront) => { const dx = P.x - o.x, dz = P.z - o.z, dn = dx * o.nx + dz * o.nz, dl = Math.abs(dx * o.nz - dz * o.nx); return dn < inFront && dn > -1.5 && dl < 1.6 && P.y < 3.5; };
+    if (curMap === 3 && near(PORTAL5, 1.4)) { startMelt(5); }
+    else if (curMap === 5 && mlg.inT > 3 && near(BACK5, 0.3)) { startMelt(3); }
+  }
+  if (curMap !== 5) { if (mlg.was) { mlg.was = false; for (const m of mlg.marks) m.s.visible = false; } return; }
+  if (!mlg.was) { mlg.was = true; mlg.inT = 0; mlg.horn = 0.8; }
+  mlg.inT += dt;
+  // colours drift slowly around the rainbow
+  mlgFloorMat.color.setHSL((t * 0.04) % 1, 0.35, 0.78); mlgHemi.color.setHSL((t * 0.05 + 0.5) % 1, 1, 0.6);
+  for (const w of mlgWords) { w.a += w.sp * dt; w.s.position.set(Math.cos(w.a) * w.r, w.y + Math.sin(t * 0.9 + w.ph) * 1.2, Math.sin(w.a) * w.r); w.s.material.rotation += w.spin * dt; }
+  for (const s of mlgSpin) { s.m.rotation.x += s.ax * dt; s.m.rotation.y += s.ay * dt; s.m.position.y = s.y0 + Math.sin(t + s.ph) * 0.8; }
+  // air horn now and then
+  if ((mlg.horn -= dt) <= 0) { airHorn(); mlg.horn = 18 + Math.random() * 16; }
+  // the beat, about 140 bpm
+  mlg.beatT -= dt; if (mlg.beatT <= 0) { wubStep(); mlg.beatT += 60 / 140; if (mlg.beatT < 0) mlg.beatT = 0.1; }
+  // hitmarkers pop up around you: at most about 2 a second, each gone in a quarter second
+  if ((mlg.hit -= dt) <= 0) {
+    mlg.hit = 0.45 + Math.random() * 1.2;
+    let m = mlg.marks.find(k => !k.s.visible);
+    if (!m && mlg.marks.length < 4) { m = { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: hitTex, transparent: true, depthTest: false, depthWrite: false })), life: 0 }; m.s.renderOrder = 10; scene.add(m.s); mlg.marks.push(m); }
+    if (m) {
+      const yaw = xrOn ? vrYaw : P.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), d = 2.2, sx = (Math.random() - 0.5) * 1.6, sy = (Math.random() - 0.3) * 1.0;
+      m.s.position.set(P.x + fx * d + fz * sx, P.y + (xrOn ? vrEye() : (armMode ? ARM_EYE : EYE)) + sy, P.z + fz * d - fx * sx); m.s.scale.setScalar(0.35); m.s.visible = true; m.life = 0.25; hitTick();
+    }
+  }
+  for (const m of mlg.marks) if (m.s.visible && (m.life -= dt) <= 0) m.s.visible = false;
+});
 const SYM = ['cherry', 'bell', 'bar', 'diamond', 'seven', 'skull'];
 const SYM_W = [30, 22, 18, 12, 6, 12]; // how often each turns up
 const PAY3 = { seven: 500, diamond: 250, bar: 100, bell: 60, cherry: 40, skull: 0 };
@@ -4314,7 +4478,7 @@ const VR = (() => {
     c.clearRect(0, 0, p.w, p.h);
     c.fillStyle = 'rgba(12,8,40,.86)'; rr(c, 4, 4, p.w - 8, p.h - 8, 26); c.fill();
     c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    c.font = 'bold 34px system-ui,sans-serif'; c.fillText(['', 'Teapot map', 'Checker world', 'Casino'][curMap], 26, 52);
+    c.font = 'bold 34px system-ui,sans-serif'; c.fillText(['', 'Teapot map', 'Checker world', 'Casino', '', 'MLG zone'][curMap], 26, 52);
     c.font = '26px system-ui,sans-serif'; c.textAlign = 'right';
     c.fillText(dice >= 0 ? `Dice ${dice}/${DICE.length}` : curMap === 3 ? `Chips ${Tables.bank}` : '', p.w - 26, 52);
     c.textAlign = 'left'; c.fillStyle = '#f0c040'; c.font = 'bold 26px system-ui,sans-serif';
