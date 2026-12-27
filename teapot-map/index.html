@@ -2518,7 +2518,8 @@ let vrHandRest = 0; // where your hands really hang when relaxed, measured from 
 // eye height in the game: chosen so your relaxed hands hang about 1 cm above the game floor, so the smallest dip of
 // your hands hits it and you never have to bend down to reach it
 const vrEyeFor = (stand) => Math.max(0.55, -VR_SINK + VR_ARM * (stand - (vrHandRest || 0.47 * stand)));
-const vrEye = () => vrEyeFor(vrStand || 1.65);
+let vrExtra = 0, vrTouchT = 0; // extra drop, added while your hands can't reach the floor
+const vrEye = () => Math.max(0.45, vrEyeFor(vrStand || 1.65) - vrExtra);
 function vrDrop() {
   const hy = camera.position.y; // headset height above your real floor
   const now = performance.now();
@@ -2536,7 +2537,7 @@ function vrDrop() {
     }
   }
   const stand = vrStand || (hy > 0.9 && hy < 2.1 ? hy : 1.65);
-  let d = Math.max(0, stand - vrEyeFor(stand));
+  let d = Math.max(0, stand - vrEyeFor(stand) + vrExtra);
   try { if (Tables.seated) d = Math.max(0, d - 0.35); } catch (_) {} // sit a bit taller at a table
   return d;
 }
@@ -2708,7 +2709,7 @@ $('vr').addEventListener('click', async () => {
     const ses = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] });
     renderer.xr.setReferenceSpaceType('local-floor');
     await renderer.xr.setSession(ses);
-    armBeforeVR = armMode; xrOn = true; thirdPerson = false; vrYaw = 0; vrThird = false; vrStand = 0; vrT0 = 0; vrSamp.length = 0; vrHandSamp.length = 0; vrHandRest = 0;
+    armBeforeVR = armMode; xrOn = true; thirdPerson = false; vrYaw = 0; vrThird = false; vrStand = 0; vrT0 = 0; vrSamp.length = 0; vrHandSamp.length = 0; vrHandRest = 0; vrExtra = 0; vrTouchT = performance.now();
     camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0);
     syncRig();
     playing = true; $('ov').classList.add('hide'); document.body.classList.add('playing');
@@ -2785,7 +2786,7 @@ const mlgHemi = new THREE.HemisphereLight(0xff66ee, 0x2200aa, 1.3); map5Root.add
 const mlgSun = new THREE.DirectionalLight(0xffffff, 1.6); mlgSun.position.set(-20, 40, 15); map5Root.add(mlgSun);
 // trickshot playground: glossy boxes, stairs, a tall sniper tower with a spiral of steps, and ramps
 // the boxes wear the user's three meme-face collages (the second one's website mark cropped off), one picture per box
-const mlgMemeTex = [1, 2, 3].map(i => { const t = new THREE.TextureLoader().load(`casino/meme${i}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
+const mlgMemeTex = [1, 2, 3].map(i => { const t = new THREE.TextureLoader().load(`casino/mlg-box${i}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
 const mlgBoxMats = mlgMemeTex.map(t => new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.35, clearcoat: 0.6, metalness: 0 }));
 function mlgBox(x, y, z, w, h, d, ry = 0) {
   let mat = mlgBoxMats[Math.floor(Math.random() * mlgBoxMats.length)];
@@ -3384,6 +3385,16 @@ const rainMats = ['umad', 'stick', 'suits2', 'suits6'].map(n => { const m = new 
 // head blocks out the world completely, so nothing shows through or around the picture
 const vrBlack = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false }));
 vrBlack.renderOrder = 990; vrBlack.visible = false; camera.add(vrBlack);
+// VR: if your hands haven't touched the floor for a few seconds while you stand on it, you keep sinking a little at a
+// time until they do, so the floor is always within reach (it stops the moment a hand touches)
+frameHooks.push(dt => {
+  if (!xrOn || !HL.grip || !HR.grip) return;
+  const now = performance.now(), g = groundAt().y;
+  let touch = HL.colliding || HR.colliding;
+  for (const h of HANDS) { const c = handCur(h, _snL); if (c.y - g < 0.07) touch = true; }
+  if (touch || !grounded || Tables.seated || g < -100) { vrTouchT = now; return; }
+  if (now - vrTouchT > 3000 && vrExtra < 0.9) { vrExtra = Math.min(0.9, vrExtra + 0.06 * dt); syncRig(); }
+});
 frameHooks.push(() => { vrBlack.visible = xrOn && [ev.red, hell.plane, bootPlane, infMesh].some(m => m && m.visible && m.parent === camera); });
 const memeRain = { list: [], t: 0 };
 frameHooks.push(dt => {
