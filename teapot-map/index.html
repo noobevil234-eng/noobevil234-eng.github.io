@@ -57,6 +57,8 @@ body.touch #who{bottom:auto;top:66px}
 #hellflash{position:fixed;inset:0;width:100vw;height:100vh;z-index:70;display:none;pointer-events:none;object-fit:cover}
 #flagbtn{position:fixed;right:110px;bottom:140px;width:62px;height:62px;border-radius:50%;background:#ff3ea5;color:#fff;font-weight:700;z-index:4;display:none;touch-action:none}
 body.touch.playing.mineaim #flagbtn{display:block}
+#chips{position:fixed;right:14px;top:14px;z-index:3;font:bold 18px Arial,sans-serif;color:#ffd21a;background:rgba(30,0,50,.7);padding:6px 14px;border-radius:12px;border:2px solid #ffc21a;pointer-events:none;display:none}
+body.playing.map3 #chips{display:block}
 #tagline{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;font:bold 15px sans-serif;color:#ff5cff;background:rgba(0,0,0,.6);padding:5px 14px;border-radius:10px;pointer-events:none;display:none;white-space:nowrap;text-shadow:0 1px 0 #000}
 #tagline.big{font-size:22px;padding:8px 18px}
 body.playing #hud{display:block}
@@ -124,7 +126,7 @@ body.touch #hud{display:none!important}
 </div>
 <button id="vr" hidden>Enter VR</button>
 <div id="hud">WASD to walk · Shift to run · Space to jump (twice to double jump) · V to switch view · Esc to pause</div>
-<div id="who"></div><img id="scare" src="event/scare.webp" alt=""><div id="tagline"></div>
+<div id="who"></div><div id="chips"></div><img id="scare" src="event/scare.webp" alt=""><div id="tagline"></div>
 <div id="pops"></div>
 <canvas id="melt"></canvas>
 <canvas id="infected"></canvas>
@@ -1051,7 +1053,7 @@ body.seated #stick,body.seated #jump,body.seated #use,body.seated #usehint,body.
     return (c >= 0 && c < 8 && rr >= 0 && rr < 8) ? rr * 8 + c : -1;
   }
   function tapPoint(pt) { const i = squareAt(pt); if (i >= 0) chessTap(seated, i); return i; }
-  return { add, near, sit, stand, seatCam, tap, hud, squareAt, tapPoint, board: () => seated && seated.kind === 'chess' ? seated.board : null, setHudHook(f) { hudHook = f; }, get seated() { return seated; }, get bank() { return bank; }, list, NAMES, cardMesh, cardGeo, cardMat, chipSprite, pieceSprite, cardsTex, test: { pokerNew, pokerAct, chessTap, bjButtons, pokerButtons, bjTotal } };
+  return { add, near, sit, stand, seatCam, tap, hud, squareAt, tapPoint, board: () => seated && seated.kind === 'chess' ? seated.board : null, setHudHook(f) { hudHook = f; }, get seated() { return seated; }, get bank() { return bank; }, addChips(v) { setBank(bank + v); if (seated) hud(); }, list, NAMES, cardMesh, cardGeo, cardMat, chipSprite, pieceSprite, cardsTex, test: { pokerNew, pokerAct, chessTap, bjButtons, pokerButtons, bjTotal } };
 })();
 
 // ---------- the third world: a casino floating in space. Deep red and purple sky with a glowing nebula and a sun,
@@ -1103,7 +1105,7 @@ for (let i = 0; i < 6; i++) { // six at once, sharing the four pictures
   memes.list.push({ s, k: i % 4, t: -i * 1.35, vx: 0, vz: 0, y0: 0 });
 }
 function memePlace(m) {
-  const a = realRandom() * Math.PI * 2, d = 9 + realRandom() * 30;
+  const a = realRandom() * Math.PI * 2, d = 22 + realRandom() * 22; // kept out of the middle, where minesweeper is
   m.s.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); m.y0 = 4 + realRandom() * 7;
   m.k = Math.floor(realRandom() * 4); m.s.material.map = memes.mats[m.k].map; m.s.material.needsUpdate = true;
   const va = realRandom() * Math.PI * 2, sp = 0.6 + realRandom() * 0.9; m.vx = Math.cos(va) * sp; m.vz = Math.sin(va) * sp;
@@ -1168,20 +1170,13 @@ function die3(size, red) {
   return m;
 }
 // big dice resting on the floor: stand on them
-for (const [x, z, s, red] of [[-12, 8, 6, 0], [14, -10, 7, 1], [-50, -20, 8, 0], [52, 10, 6, 1], [8, 18, 4.5, 0], [-20, -48, 5, 1], [45, -45, 7, 0]]) {
+for (const [x, z, s, red] of [[-50, -20, 8, 0], [52, 10, 6, 1], [-20, -48, 5, 1], [45, -45, 7, 0]]) { // the middle is kept clear for minesweeper (the user asked)
   const m = die3(s, red);
   m.position.set(x, s / 2 - 0.15, z);
   m.rotation.set(rnd(-0.06, 0.06), rnd(0, 6.3), rnd(-0.06, 0.06));
   map3Root.add(m); m.updateMatrixWorld(true);
   _box.setFromObject(m);
   solids3.push({ x, z, r: s * 0.62, y0: 0, y1: _box.max.y, mesh: m });
-  platforms3.push(m);
-}
-// a few big cards floating low like steps, from the small die toward the white one
-for (const [x, y, z] of [[4.5, 5.4, 15.5], [0.5, 6.6, 13.5], [-3.5, 7.4, 11.5], [-7.5, 6.6, 9.5]]) {
-  const m = card(3);
-  m.position.set(x, y, z); m.rotation.set(-Math.PI / 2, 0, rnd(-0.6, 0.6));
-  map3Root.add(m); m.updateMatrixWorld(true);
   platforms3.push(m);
 }
 // dice and cards drifting and tumbling high up
@@ -1397,7 +1392,7 @@ for (const [kind, x, z, r] of GAME_SPOTS) {
 // game number, and every dig and flag is shared, so everyone sees the same reveals. Dig: look at a tile and press E (or
 // Use on a phone); flag: F (or Flag). In VR, touch a tile with your pointing finger (trigger) to dig, thumbs up
 // (trigger + grip) to flag. The face at the near edge starts a new game for everyone. Our own drawing, not the Windows look.
-const MS = { n: 12, mines: 20, cell: 1.0, cx: -6, cz: 37, px: 80, pad: 32, head: 176 };
+const MS = { n: 12, mines: 20, cell: 1.0, cx: 0, cz: 0, px: 80, pad: 32, head: 176 };
 MS.W = MS.pad * 2 + MS.n * MS.px; MS.H = MS.pad + MS.n * MS.px + 16 + MS.head; MS.k = MS.cell / MS.px;
 const ms = { g: 1, myD: [], myF: [], peers: new Map(), mine: null, rev: null, flag: null, lost: -1, won: false, dirty: true, target: null, players: 0 };
 const msCv = document.createElement('canvas'); msCv.width = MS.W; msCv.height = MS.H;
@@ -2263,10 +2258,10 @@ function frame() {
   }
   const prevGame = nearGame;
   const nc = playing && !melt.on && nearComputer();
-  const msOn = !!ms.target;
-  if (nc !== nearComp || (nc && nearGame !== prevGame) || msOn !== ms.wasOn) {
-    nearComp = nc; ms.wasOn = msOn; document.body.classList.toggle('nearcomp', nc); document.body.classList.toggle('mineaim', msOn);
-    if (nc) $('usehint').textContent = msOn ? (isTouch ? 'Use to dig · Flag to flag' : 'Press E to dig · F to flag') : (armMode ? 'Press E to ' : 'Press E or click to ') + (curMap === 1 ? 'use the computer' : (curMap === 2 ? 'grab the die' : (nearGame ? `sit down and play ${nearGame.kind}` : 'place your dice')));
+  const msOn = !!ms.target, slOn = !!fun.target;
+  if (nc !== nearComp || (nc && nearGame !== prevGame) || msOn !== ms.wasOn || slOn !== fun.wasOn) {
+    nearComp = nc; ms.wasOn = msOn; fun.wasOn = slOn; document.body.classList.toggle('nearcomp', nc); document.body.classList.toggle('mineaim', msOn);
+    if (nc) $('usehint').textContent = slOn ? (isTouch ? 'Use to pull the lever' : 'Press E to pull the lever') : msOn ? (isTouch ? 'Use to dig · Flag to flag' : 'Press E to dig · F to flag') : (armMode ? 'Press E to ' : 'Press E or click to ') + (curMap === 1 ? 'use the computer' : (curMap === 2 ? 'grab the die' : (nearGame ? `sit down and play ${nearGame.kind}` : 'place your dice')));
   }
   animate3(t, dt);
   updateHand(dt);
@@ -2629,7 +2624,9 @@ function nearComputer() {
   if (curMap === 1) return Math.hypot(P.x - COMP.x, P.z - COMP.z) < 2.8;
   if (curMap === 2) return DICE.some(o => !o.got && Math.hypot(P.x - o.x, P.z - o.z) < 2.6);
   ms.target = msAim();
-  if (ms.target) { nearGame = null; return true; }
+  if (ms.target) { nearGame = null; fun.target = null; return true; }
+  fun.target = slotNear();
+  if (fun.target) { nearGame = null; return true; }
   nearGame = P.y < 1 ? Tables.near(P.x, P.z) : null;
   if (nearGame) return true;
   return table.t < 0 && Math.hypot(P.x - HOME.x, P.z - HOME.z) < 2.6 && Math.abs(P.y - HOME.y) < 2.5;
@@ -2665,7 +2662,7 @@ function grabDie() {
 function useComputer() {
   if (!nearComp || melt.on || curMap === 4) return;
   if (curMap === 2) { grabDie(); return; }
-  if (curMap === 3) { if (ms.target) { msAct(ms.target, 'd'); return; } if (nearGame) openGame(nearGame); else placeDice(); return; }
+  if (curMap === 3) { if (ms.target) { msAct(ms.target, 'd'); return; } if (fun.target) { slotSpin(fun.target); return; } if (nearGame) openGame(nearGame); else placeDice(); return; }
   startMelt(curMap === 1 ? 2 : curMap === 2 ? 3 : 1);
 }
 addEventListener('keydown', e => { if (e.code === 'KeyE' && playing && !e.repeat) useComputer(); });
@@ -2773,7 +2770,8 @@ function applyPeers(peers) {
       inf: !!s.inf,
       hd: (Array.isArray(s.hd) && s.hd.length === 6 && s.hd.every(v => typeof v === 'number' && isFinite(v))) ? s.hd : null, // which way each hand points
       hq: (Array.isArray(s.hq) && s.hq.length === 8 && s.hq.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) <= 1.01)) ? s.hq : null, // full hand rotations (VR players)
-      tg: tagRead(s.tg)
+      tg: tagRead(s.tg),
+      ch: (typeof s.ch === 'number' && isFinite(s.ch) && s.ch >= 0) ? Math.min(1e9, Math.floor(s.ch)) : null // their play chips, for the leaderboard
     };
     seen.add(p.peer);
   }
@@ -2802,7 +2800,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -2874,6 +2872,166 @@ function updateRemotes(dt) {
     }
   }
 }
+
+// ---------- casino fun, for play chips only (no real money, nothing to buy) ----------
+// Slot machines around the minesweeper board: 10 chips a spin, a free spin once a day with double pay, a win streak that
+// raises the pay, chip fountains, flashing lights and jingles. A server leaderboard of everyone's chips, lucky golden
+// chips that turn up on the floor, and 200 chips for everyone when the server clears a minesweeper board.
+const casinoSnd = { ctx: null };
+function cAudio() { try { if (!casinoSnd.ctx) casinoSnd.ctx = new (window.AudioContext || window.webkitAudioContext)(); if (casinoSnd.ctx.state === 'suspended') casinoSnd.ctx.resume(); } catch (_) {} return casinoSnd.ctx; }
+function beep(freq, t0, dur, type = 'square', vol = 0.06) {
+  const c = cAudio(); if (!c) return;
+  try { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(vol, c.currentTime + t0); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + t0 + dur); o.connect(g); g.connect(c.destination); o.start(c.currentTime + t0); o.stop(c.currentTime + t0 + dur + 0.02); } catch (_) {}
+}
+function jingle(big) { const notes = big ? [523, 659, 784, 1047, 1319, 1568, 2093] : [784, 988, 1319]; notes.forEach((f, i) => beep(f, i * (big ? 0.09 : 0.07), big ? 0.25 : 0.15, 'square', big ? 0.07 : 0.05)); if (big) for (let i = 0; i < 10; i++) beep(2400 + Math.random() * 1600, 0.65 + i * 0.05, 0.08, 'triangle', 0.03); }
+const SYM = ['cherry', 'bell', 'bar', 'diamond', 'seven', 'skull'];
+const SYM_W = [30, 22, 18, 12, 6, 12]; // how often each turns up
+const PAY3 = { seven: 500, diamond: 250, bar: 100, bell: 60, cherry: 40, skull: 0 };
+function symPick() { let r = realRandom() * SYM_W.reduce((a, b) => a + b, 0); for (let i = 0; i < SYM.length; i++) { r -= SYM_W[i]; if (r < 0) return i; } return 0; }
+function drawSym(c, k, x, y, s) { // our own little symbols
+  c.save(); c.translate(x, y);
+  if (k === 'cherry') { c.strokeStyle = '#2a8a2a'; c.lineWidth = s * 0.06; c.beginPath(); c.moveTo(-s * 0.18, -s * 0.05); c.quadraticCurveTo(0, -s * 0.45, s * 0.12, -s * 0.38); c.moveTo(s * 0.18, 0); c.quadraticCurveTo(s * 0.15, -s * 0.3, s * 0.12, -s * 0.38); c.stroke(); c.fillStyle = '#e01030'; for (const dx of [-0.18, 0.18]) { c.beginPath(); c.arc(dx * s, s * 0.12, s * 0.17, 0, 7); c.fill(); } c.fillStyle = '#fff'; c.fillRect(-s * 0.26, s * 0.02, s * 0.05, s * 0.05); }
+  else if (k === 'bell') { c.fillStyle = '#ffd21a'; c.beginPath(); c.moveTo(-s * 0.3, s * 0.2); c.quadraticCurveTo(-s * 0.3, -s * 0.35, 0, -s * 0.36); c.quadraticCurveTo(s * 0.3, -s * 0.35, s * 0.3, s * 0.2); c.closePath(); c.fill(); c.beginPath(); c.arc(0, s * 0.24, s * 0.08, 0, 7); c.fill(); c.strokeStyle = '#8a5a00'; c.lineWidth = s * 0.03; c.stroke(); }
+  else if (k === 'bar') { c.fillStyle = '#111'; c.fillRect(-s * 0.38, -s * 0.16, s * 0.76, s * 0.32); c.fillStyle = '#fff'; c.font = `bold ${s * 0.26}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BAR', 0, s * 0.01); }
+  else if (k === 'diamond') { c.fillStyle = '#4ae0ff'; c.beginPath(); c.moveTo(0, -s * 0.36); c.lineTo(s * 0.3, -s * 0.05); c.lineTo(0, s * 0.36); c.lineTo(-s * 0.3, -s * 0.05); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.moveTo(0, -s * 0.36); c.lineTo(s * 0.1, -s * 0.05); c.lineTo(0, s * 0.2); c.lineTo(-s * 0.1, -s * 0.05); c.fill(); }
+  else if (k === 'seven') { c.fillStyle = '#ff2040'; c.strokeStyle = '#fff'; c.lineWidth = s * 0.04; c.font = `900 ${s * 0.78}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText('7', 0, s * 0.04); c.fillText('7', 0, s * 0.04); }
+  else { c.fillStyle = '#ddd'; c.beginPath(); c.arc(0, -s * 0.05, s * 0.26, 0, 7); c.fill(); c.fillRect(-s * 0.14, s * 0.12, s * 0.28, s * 0.16); c.fillStyle = '#111'; for (const dx of [-0.1, 0.1]) { c.beginPath(); c.arc(dx * s, -s * 0.06, s * 0.07, 0, 7); c.fill(); } }
+  c.restore();
+}
+const fun = { slots: [], target: null, streak: 0, daily: '', fountain: [], lucky: null, luckyT: 25 + Math.random() * 30, lastChips: -1, board: null, boardT: 0, paidG: 0 };
+try { fun.daily = localStorage.getItem('teapot-daily') || ''; fun.paidKey = localStorage.getItem('teapot-mspaid') || ''; } catch (_) {}
+const today = () => new Date().toISOString().slice(0, 10);
+function makeSlot(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(-x, -z); // its screen faces the board
+  const goldM = new THREE.MeshStandardMaterial({ color: 0xffc21a, roughness: 0.25, metalness: 0.6 });
+  const bodyM = new THREE.MeshStandardMaterial({ color: 0x7a1aff, roughness: 0.35, metalness: 0.2 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 1.1), bodyM); body.position.y = 1.2; g.add(body);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 1.1, 24, 1, false, 0, Math.PI), goldM); top.rotation.z = Math.PI / 2; top.rotation.y = Math.PI / 2; top.position.y = 2.4; g.add(top);
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 384;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.05), new THREE.MeshBasicMaterial({ map: tex })); scr.position.set(0, 1.65, 0.56); g.add(scr);
+  const lever = new THREE.Group(); lever.position.set(0.86, 1.3, 0); g.add(lever);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 8), goldM); rod.position.y = 0.45; lever.add(rod);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), new THREE.MeshStandardMaterial({ color: 0xff1030, roughness: 0.2 })); ball.position.y = 0.92; lever.add(ball);
+  const bulbs = []; for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff0a0 })); b.position.set(-0.7 + i * 0.175, 2.3, 0.57); g.add(b); bulbs.push(b); }
+  map3Root.add(g); solids3.push({ x, z, r: 0.95, y0: 0, y1: 2.9, mesh: body });
+  const s = { g, cv, tex, lever, bulbs, reels: [symPick(), symPick(), symPick()], spin: -1, stopAt: [0, 0, 0], msg: '', msgT: 0, win: 0, flash: 0, x, z };
+  fun.slots.push(s); drawSlot(s); return s;
+}
+for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; makeSlot(Math.cos(a) * 15, Math.sin(a) * 15); }
+function drawSlot(s, t = 0) {
+  const c = s.cv.getContext('2d'); if (!c || !c.fillRect) return;
+  c.fillStyle = s.flash > 0 && Math.floor(t * 12) % 2 ? '#ffe040' : '#14002a'; c.fillRect(0, 0, 512, 384);
+  c.fillStyle = '#fff'; c.font = 'bold 34px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const free = fun.daily !== today();
+  c.fillStyle = free ? '#50ff80' : '#ffd21a'; c.fillText(free ? 'FREE SPIN READY!' : 'SPIN 10 CHIPS', 256, 34);
+  for (let i = 0; i < 3; i++) {
+    const x = 40 + i * 150; c.fillStyle = '#fff'; c.fillRect(x, 70, 132, 190); c.strokeStyle = '#ffc21a'; c.lineWidth = 6; c.strokeRect(x, 70, 132, 190);
+    const spinning = s.spin >= 0 && t < s.stopAt[i];
+    if (spinning) { const off = (t * 900) % 120; c.save(); c.beginPath(); c.rect(x, 70, 132, 190); c.clip(); for (let j = -1; j < 3; j++) drawSym(c, SYM[(Math.floor(t * 7.5) + j + i * 2) % SYM.length], x + 66, 70 + j * 120 + off, 110); c.restore(); }
+    else drawSym(c, SYM[s.reels[i]], x + 66, 165, 130);
+  }
+  c.font = 'bold 30px Arial'; c.fillStyle = s.win > 0 ? '#50ff80' : '#ff9ad8';
+  c.fillText(s.msg || (fun.streak > 1 ? 'STREAK x' + fun.streak + '! pay up ' + Math.round((streakMul() - 1) * 100) + '%' : 'three 7s pay 500'), 256, 300);
+  c.font = 'bold 26px Arial'; c.fillStyle = '#ffffff'; c.fillText('Chips: ' + Tables.bank, 256, 350);
+  s.tex.needsUpdate = true;
+}
+const streakMul = () => Math.min(3, 1 + 0.5 * Math.max(0, fun.streak - 1));
+function slotSpin(s) {
+  if (s.spin >= 0) return;
+  cAudio();
+  const free = fun.daily !== today();
+  if (!free) {
+    if (Tables.bank < 10) { Tables.addChips(500); s.msg = 'Out of chips? Here are 500 free!'; s.win = 1; drawSlot(s); jingle(false); return; }
+    Tables.addChips(-10);
+  } else { fun.daily = today(); try { localStorage.setItem('teapot-daily', fun.daily); } catch (_) {} }
+  s.free = free; s.reels = [symPick(), symPick(), symPick()];
+  if (realRandom() < 0.12) s.reels[2] = s.reels[1] = s.reels[0]; // a little extra luck so the big wins do come
+  s.spin = 0; s.stopAt = [0.9, 1.35, 1.8]; s.msg = ''; s.win = 0;
+}
+function slotSettle(s) {
+  const [a, b, c] = s.reels.map(i => SYM[i]);
+  let pay = 0;
+  if (a === b && b === c) pay = PAY3[a];
+  else { const ch = [a, b, c].filter(k => k === 'cherry').length; pay = ch === 2 ? 15 : ch === 1 ? 5 : 0; }
+  if (a === 'skull' && b === 'skull' && c === 'skull') { s.msg = 'THREE SKULLS... unlucky!'; fun.streak = 0; beep(110, 0, 0.6, 'sawtooth', 0.06); }
+  else if (pay > 0) {
+    fun.streak++; pay = Math.round(pay * streakMul() * (s.free ? 2 : 1));
+    Tables.addChips(pay); s.win = pay; const big = pay >= 100;
+    s.msg = (big ? 'BIG WIN! +' : 'WIN +') + pay + (s.free ? ' (free spin x2)' : '');
+    s.flash = big ? 3 : 1.2; jingle(big); chipFountain(s.g.position, big ? 60 : 18);
+  } else { fun.streak = 0; s.msg = 'So close! Spin again'; beep(196, 0, 0.18, 'triangle', 0.05); beep(147, 0.16, 0.25, 'triangle', 0.05); }
+}
+// chips flying up out of a machine, or out of a lucky chip
+const chipGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.03, 14);
+const chipMats = [0xff2a2a, 0x2a6cff, 0x2ae05a, 0xffd21a, 0x111111].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.2 }));
+function chipFountain(at, n) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(chipGeo, chipMats[i % chipMats.length]); m.position.set(at.x, 2.6, at.z); map3Root.add(m);
+    const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 3;
+    fun.fountain.push({ m, v: new THREE.Vector3(Math.cos(a) * sp, 5 + Math.random() * 5, Math.sin(a) * sp), spin: new THREE.Vector3(Math.random() * 10, Math.random() * 10, 0), t: 0 });
+  }
+}
+// the leaderboard: everyone in the server's chips, on a big sign facing the board
+const lbCv = document.createElement('canvas'); lbCv.width = 512; lbCv.height = 640;
+const lbTex = new THREE.CanvasTexture(lbCv); lbTex.colorSpace = THREE.SRGBColorSpace;
+{ const sign = new THREE.Mesh(new THREE.PlaneGeometry(4, 5), new THREE.MeshBasicMaterial({ map: lbTex, side: THREE.DoubleSide })); sign.position.set(0, 4.5, -19); map3Root.add(sign);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.2, 8), new THREE.MeshStandardMaterial({ color: 0xffc21a, metalness: 0.6, roughness: 0.3 })); post.position.set(0, 1.1, -19); map3Root.add(post); }
+function drawBoard() {
+  const c = lbCv.getContext('2d'); if (!c || !c.fillRect) return;
+  c.fillStyle = '#1a0030'; c.fillRect(0, 0, 512, 640); c.strokeStyle = '#ffc21a'; c.lineWidth = 10; c.strokeRect(5, 5, 502, 630);
+  c.fillStyle = '#ffd21a'; c.font = 'bold 50px Arial'; c.textAlign = 'center'; c.fillText('TOP CHIPS', 256, 70);
+  const rows = [{ name: 'You', color: pick[1], ch: Tables.bank, me: true }];
+  for (const r of remotes.values()) if (r.tgt && typeof r.tgt.ch === 'number') { const l = LOOK_BY.get(r.color); rows.push({ name: l ? l[0] : 'Jelly', color: r.color, ch: r.tgt.ch }); }
+  rows.sort((a, b) => b.ch - a.ch);
+  rows.slice(0, 8).forEach((r, i) => {
+    const y = 130 + i * 62;
+    c.fillStyle = i === 0 ? '#ffd21a' : i === 1 ? '#d8d8e8' : i === 2 ? '#e08a4a' : '#ffffff'; c.font = 'bold 34px Arial'; c.textAlign = 'left'; c.fillText((i + 1) + '.', 26, y + 12);
+    c.fillStyle = '#' + r.color.toString(16).padStart(6, '0'); c.beginPath(); c.arc(100, y, 18, 0, 7); c.fill();
+    c.fillStyle = r.me ? '#50ff80' : '#ffffff'; c.font = (r.me ? 'bold ' : '') + '30px Arial'; c.fillText(r.name.slice(0, 14), 130, y + 11);
+    c.textAlign = 'right'; c.fillStyle = '#ffd21a'; c.fillText(String(r.ch), 486, y + 11);
+  });
+  lbTex.needsUpdate = true;
+}
+// lucky golden chips: one turns up somewhere on the casino floor now and then; touch it for 25 chips
+const luckyMat = new THREE.MeshStandardMaterial({ color: 0xffd21a, roughness: 0.15, metalness: 0.9, emissive: 0x806000, emissiveIntensity: 0.6 });
+function updateFun(dt) {
+  if (curMap !== 3) { if (fun.lucky) fun.lucky.visible = false; return; }
+  const t = performance.now() / 1000;
+  for (const s of fun.slots) {
+    s.flash = Math.max(0, s.flash - dt);
+    s.bulbs.forEach((b, i) => b.material.color.setHex((Math.floor(t * (s.spin >= 0 || s.flash > 0 ? 10 : 2.5)) + i) % 3 === 0 ? 0xffffff : (s.flash > 0 ? 0xff3a3a : 0xffd060)));
+    if (s.spin >= 0) {
+      s.spin += dt; const prev = s.spin - dt;
+      s.lever.rotation.x = s.spin < 0.3 ? -s.spin * 3 : Math.min(0, -0.9 + (s.spin - 0.3) * 3);
+      if (Math.floor(s.spin * 12) !== Math.floor(prev * 12)) beep(900 + Math.random() * 300, 0, 0.03, 'square', 0.025);
+      for (const st of s.stopAt) if (prev < st && s.spin >= st) beep(330, 0, 0.08, 'square', 0.05);
+      drawSlot(s, s.spin);
+      if (s.spin >= s.stopAt[2]) { s.spin = -1; slotSettle(s); drawSlot(s, t); }
+    } else if (s.flash > 0 || fun.lastChips !== Tables.bank || Math.floor(t * 2) !== Math.floor((t - dt) * 2)) drawSlot(s, t);
+  }
+  for (let i = fun.fountain.length - 1; i >= 0; i--) {
+    const f = fun.fountain[i]; f.t += dt; f.v.y -= 14 * dt; f.m.position.addScaledVector(f.v, dt); f.m.rotation.x += f.spin.x * dt; f.m.rotation.y += f.spin.y * dt;
+    if (f.m.position.y < 0.05) { f.m.position.y = 0.05; f.v.multiplyScalar(0.4); f.v.y = Math.abs(f.v.y) * 0.4; }
+    if (f.t > 3.5) { map3Root.remove(f.m); fun.fountain.splice(i, 1); }
+  }
+  fun.luckyT -= dt;
+  if (!fun.lucky) { fun.lucky = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.07, 24), luckyMat); fun.lucky.visible = false; map3Root.add(fun.lucky); }
+  const L = fun.lucky;
+  if (!L.visible && fun.luckyT < 0) { const a = realRandom() * Math.PI * 2, d = 10 + realRandom() * 20; L.position.set(Math.cos(a) * d, 0.9, Math.sin(a) * d); L.visible = true; fun.luckyT = 45 + realRandom() * 45; }
+  if (L.visible) {
+    L.rotation.set(Math.PI / 2, 0, t * 3); L.position.y = 0.9 + Math.sin(t * 2.5) * 0.2;
+    const touch = [P.x, P.z, HL.last, HR.last];
+    const hit = Math.hypot(P.x - L.position.x, P.z - L.position.z) < 1.1 || [HL, HR].some(h => h.last.distanceTo(L.position) < 0.6);
+    if (hit) { L.visible = false; Tables.addChips(25); jingle(false); chipFountain(L.position, 10); }
+  }
+  // minesweeper: clearing a board pays everyone 200 chips (once per board)
+  if (ms.won && fun.paidKey !== WORLD_SEED + ':' + ms.g) { fun.paidKey = WORLD_SEED + ':' + ms.g; try { localStorage.setItem('teapot-mspaid', fun.paidKey); } catch (_) {} Tables.addChips(200); jingle(true); chipFountain({ x: MS.cx, z: MS.cz }, 40); }
+  if (fun.lastChips !== Tables.bank) { fun.lastChips = Tables.bank; const el = $('chips'); if (el) el.textContent = 'Chips ' + Tables.bank; }
+  if ((fun.boardT -= dt) < 0) { fun.boardT = 1; drawBoard(); }
+}
+frameHooks.push(updateFun);
+function slotNear() { if (curMap !== 3) return null; for (const s of fun.slots) if (Math.hypot(P.x - s.x, P.z - s.z) < 2.6) return s; return null; }
 
 // ---------- infection tag: works in every world, starts by itself once 2 or more players are in the same world ----------
 // One random player starts infected (magenta and black squares). Touch someone with your hands or body and they're
@@ -3807,6 +3965,7 @@ const VR = (() => {
   function hintText() {
     if (melt.on) return '';
     if (Tables.seated) return 'Use the panel over the table. Trigger or grip moves chess pieces.';
+    if (nearComp && fun.target) return 'Pull the trigger to spin the slot machine';
     if (nearComp) return curMap === 1 ? 'Pull the trigger to use the computer' : curMap === 2 ? 'Pull the trigger to grab the die' : nearGame ? `Pull the trigger to sit down and play ${nearGame.kind}` : 'Pull the trigger to place your dice';
     return st.msg;
   }
