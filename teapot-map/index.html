@@ -3191,7 +3191,7 @@ frameHooks.push(dt => {
     else if (curMap === 5 && mlg.inT > 3 && near(BACK5, 0.3)) { startMelt(3); }
   }
   { // fade the music in while you're in the zone, out when you leave or get caught
-    const want = curMap === 5 && !caught && !melt.on ? 0.22 : 0; // quieter (the user asked)
+    const want = curMap === 5 && !caught && !melt.on && !screamOn ? 0.22 : 0; // quieter (the user asked); off while a mimic is in its true form
     mlgMusic.volume = Math.max(0, Math.min(1, mlgMusic.volume + Math.max(-dt * 0.6, Math.min(dt * 0.3, want - mlgMusic.volume))));
     if (want > 0 && mlgMusic.paused && (mlgMusicTry -= dt) <= 0) { mlgMusicTry = 1.5; try { const pr = mlgMusic.play(); if (pr && pr.then) pr.then(() => { mlgMusicOn = true; }, () => {}); else mlgMusicOn = true; } catch (_) {} }
     if (want === 0 && mlgMusic.volume <= 0.01 && !mlgMusic.paused) { try { mlgMusic.pause(); } catch (_) {} }
@@ -3204,9 +3204,9 @@ frameHooks.push(dt => {
   for (const w of mlgWords) { w.a += w.sp * dt; w.s.position.set(Math.cos(w.a) * w.r, w.y + Math.sin(t * 0.9 + w.ph) * 1.2, Math.sin(w.a) * w.r); w.s.material.rotation += w.spin * dt; }
   for (const s of mlgSpin) { s.m.rotation.x += s.ax * dt; s.m.rotation.y += s.ay * dt; s.m.position.y = s.y0 + Math.sin(t + s.ph) * 0.8; }
   // air horn now and then
-  if ((mlg.horn -= dt) <= 0) { airHorn(); mlg.horn = 18 + Math.random() * 16; }
+  if ((mlg.horn -= dt) <= 0 && !screamOn) { airHorn(); mlg.horn = 18 + Math.random() * 16; }
   // the beat, about 140 bpm
-  mlg.beatT -= dt; if (mlg.beatT <= 0 && !(mlgMusicOn && !mlgMusic.paused)) { wubStep(); mlg.beatT += 60 / 140; if (mlg.beatT < 0) mlg.beatT = 0.1; }
+  mlg.beatT -= dt; if (mlg.beatT <= 0 && !screamOn && !(mlgMusicOn && !mlgMusic.paused)) { wubStep(); mlg.beatT += 60 / 140; if (mlg.beatT < 0) mlg.beatT = 0.1; }
   // hitmarkers pop up around you: at most about 2 a second, each gone in a quarter second
   if ((mlg.hit -= dt) <= 0) {
     mlg.hit = 0.45 + Math.random() * 1.2;
@@ -4112,6 +4112,11 @@ const faceMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false 
 loadTex('mimic/face.webp').then(o => { faceMat.map = o.t; faceMat.needsUpdate = true; }).catch(() => {});
 const scream = new Audio('mimic/scream.mp3'); scream.loop = true; scream.preload = 'auto'; scream.volume = 0;
 let screamOn = false;
+let screamGain = null;
+function screamBoost() { // play the scream through a gain stage, so it can go louder than full volume
+  if (screamGain) return;
+  try { const c = cAudio(); if (!c) return; const src = c.createMediaElementSource(scream); screamGain = c.createGain(); screamGain.gain.value = 2.2; src.connect(screamGain); screamGain.connect(c.destination); } catch (_) { screamGain = 1; }
+}
 function mimGround(x, z, y) {
   _o.set(x, y + 1.5, z); ray.set(_o, DOWN); ray.far = 80;
   for (const h of ray.intersectObjects(platforms, false)) {
@@ -4152,7 +4157,7 @@ function mimSpawn(chaseNow) {
   if (chaseNow) mim.calm = 3;
 }
 function mimTurn() { // grow tall, go blood red, put the face on, and hunt
-  mim.phase = 2; mim.t = 0; mim.grow = 0; mim.speed = 3.4;
+  mim.phase = 2; mim.t = 0; mim.grow = 0; mim.speed = 5; // faster than before (the user asked)
   mimBody(mim, true);
 }
 function mimDress(m, dt, k) { // size, hands and face from its position and how far it has grown
@@ -4224,7 +4229,7 @@ function updateMimic(dt) {
       if (mim.t >= mim.calm) mimTurn();
     } else {
       mim.grow = Math.min(1, mim.grow + dt / 3);
-      mim.speed = Math.min(6.6, mim.speed + dt * 0.03); // it slowly gets faster, so in the end it catches someone
+      mim.speed = Math.min(9, mim.speed + dt * 0.06); // it keeps getting faster, so in the end it catches someone
       let best = null, bd = 1e9;
       for (const tg of mimTargets()) { const d = Math.hypot(tg.x - mim.x, tg.z - mim.z) + Math.abs(tg.y - mim.y) * 0.5; if (d < bd) { bd = d; best = tg; } }
       if (best && mim.grow > 0.5) {
@@ -4258,8 +4263,8 @@ function updateMimic(dt) {
   if (mim.phase === 2) near = Math.hypot(P.x - mim.x, P.z - mim.z);
   for (const r of remoteMims.values()) if (r.phase === 2) near = Math.min(near, Math.hypot(P.x - r.x, P.z - r.z));
   if (near < 1e8) {
-    if (!screamOn) { screamOn = true; try { const pr = scream.play(); if (pr && pr.catch) pr.catch(() => { screamOn = false; }); } catch (_) {} }
-    scream.volume = Math.max(0.12, Math.min(1, 1.1 - near / 60));
+    if (!screamOn) { screamOn = true; screamBoost(); try { const pr = scream.play(); if (pr && pr.catch) pr.catch(() => { screamOn = false; }); } catch (_) {} }
+    scream.volume = Math.max(0.45, Math.min(1, 1.2 - near / 45)); // louder, and heard from further away
   } else if (screamOn) { screamOn = false; scream.pause(); }
 }
 // ---------- the mimic's brain: it watches how real players move and learns from them ----------
@@ -4415,11 +4420,12 @@ for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, 
 renderer.xr.addEventListener?.('sessionstart', () => { try { renderer.xr.getSession().addEventListener('selectstart', musicPlay); } catch (_) {} musicPlay(); });
 function updateMusic(dt) {
   if ((musicTry -= dt) < 0 && !(musicOk && music3Ok)) { musicTry = 2; musicPlay(); } // the Android app lets it start by itself
-  const want = (curMap === 1 && !caught && !melt.on && !ev.phase) ? (screamOn ? MUSIC_VOL * 0.3 : MUSIC_VOL) : 0;
+  const want = (curMap === 1 && !caught && !melt.on && !ev.phase && !screamOn) ? MUSIC_VOL : 0; // all music stops while a mimic is in its true form
   const v = music.volume + Math.max(-dt * 0.25, Math.min(dt * 0.1, want - music.volume)); // fade in slowly, out a bit faster
   music.volume = Math.max(0, Math.min(1, v));
-  const want3 = (curMap === 3 && !caught && !melt.on && !ev.phase) ? (screamOn ? MUSIC_VOL * 0.3 : MUSIC_VOL) : 0;
+  const want3 = (curMap === 3 && !caught && !melt.on && !ev.phase && !screamOn) ? MUSIC_VOL : 0;
   music3.volume = Math.max(0, Math.min(1, music3.volume + Math.max(-dt * 0.25, Math.min(dt * 0.1, want3 - music3.volume))));
+  if (screamOn) { music.volume = 0; music3.volume = 0; mlgMusic.volume = 0; } // cut off at once, not faded
 }
 
 // ---------- WE INFECTED YOU ----------
