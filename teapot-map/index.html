@@ -2398,6 +2398,9 @@ function frame() {
   animate3(t, dt);
   updateHand(dt);
   mirror.visible = !xrOn;
+  // in a headset the mirror can't draw, so the see-through floor showed the sky under it, which swam about as you moved:
+  // there the checker floor is solid and glossy instead
+  if (floor2.userData.xr !== xrOn) { floor2.userData.xr = xrOn; const fm = floor2.material; fm.transparent = !xrOn; fm.opacity = xrOn ? 1 : 0.6; fm.envMap = xrOn ? env2 : null; fm.reflectivity = 0.35; fm.needsUpdate = true; }
   updateRemotes(dt);
   updateMimic(dt);
   updateMusic(dt);
@@ -2537,8 +2540,8 @@ function armStep(dt) {
   const g = groundAt();
   if (P.y <= g.y) {
     P.y = g.y; if (V.y < 0) V.y = 0;
-    const fr = 0.92; // the same grip on every floor
-    V.x *= fr; V.z *= fr;
+    const fr = 0.8; // the same firm grip on every floor, so you don't keep sliding after landing or pushing along
+    V.x *= fr; V.z *= fr; if (Math.hypot(V.x, V.z) < 0.15) { V.x = 0; V.z = 0; }
   }
   collide(g.mesh);
   syncRig();
