@@ -1683,7 +1683,7 @@ const HC = { half: 1.5, h: 4, z0: 8.6, z1: 32.6 };
 const MAZE = (() => { // the user's 8 by 8 maze: H = walls along each row line, V = walls along each column line (1 = wall)
   const H = ['11111111', '01100101', '01110010', '10011010', '00110100', '00100010', '11010110', '01111011', '11111111'];
   const V = ['100100100', '100011011', '101001101', '011001011', '110101101', '101010011', '100101001', '100000001'];
-  const C = 3, N = 8, X0 = -1.5, Z0 = HC.z0, T = 0.3; // 3 m cells; the way out (top right of the picture) meets the rim's gap
+  const C = 3, N = 8, X0 = -1.5, Z0 = HC.z0, T = 0.55; // 3 m cells; thick, rounded walls (the user asked for it rounder)
   const toX = v => X0 + v * C, toZ = u => Z0 + (N - u) * C; // picture column u runs toward the mouth, row v runs sideways
   const baseWalls = []; // boxes on the floor plan: x0, x1, z0, z1
   const walls = baseWalls;
@@ -1749,6 +1749,18 @@ breathFloorMat.onBeforeCompile = sh => { // the floor heaves in slow swells
     transformed.z += ( 0.5 + 0.5 * br ) * 0.22 * ( 0.6 + 0.4 * sin( position.x * 0.5 + uBreath ) * sin( position.y * 0.45 - uBreath * 0.7 ) );`);
 };
 const breathWalls = [];
+// a wall with every edge and corner rounded off: round on top and at the ends, like a soft fleshy ridge
+function roundedWall(w, hgt, d) {
+  const r = Math.min(w, d) / 2, g = new THREE.BoxGeometry(w, hgt, d, Math.max(4, Math.round(w / 0.25)), 10, Math.max(4, Math.round(d / 0.25)));
+  const p = g.attributes.position, ix = w / 2 - r, iy = hgt / 2 - r, iz = d / 2 - r, v = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    c.set(Math.max(-ix, Math.min(ix, v.x)), Math.max(-hgt / 2, Math.min(iy, v.y)), Math.max(-iz, Math.min(iz, v.z))); // flat on the floor, round above
+    const dv = v.clone().sub(c); if (dv.lengthSq() > 1e-8) { dv.setLength(r); v.copy(c).add(dv); }
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals(); return g;
+}
 function fleshy(mat) { mat.userData.rep = [1, 1]; mat.roughness = 1; mat.metalness = 0; fleshMats.push(mat); return mat; } // matte, no shine (the user asked) // the gif stretched end to end over each surface (the user asked), not tiled
 loadTex('hell/flesh-anim.webp').then(({ t }) => {
   t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -1796,7 +1808,7 @@ let floor4;
     const mf = new THREE.Mesh(new THREE.PlaneGeometry(S, S, 32, 32), breathFloorMat);
     mf.rotation.x = -Math.PI / 2; mf.position.set(MAZE.X0 + S / 2, 0.05, MAZE.Z0 + S / 2); g.add(mf);
     for (const w of MAZE.baseWalls) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w.x1 - w.x0, HC.h, w.z1 - w.z0), breathWallMat);
+      const m = new THREE.Mesh(roundedWall(w.x1 - w.x0, HC.h, w.z1 - w.z0), breathWallMat);
       m.position.set((w.x0 + w.x1) / 2, HC.h / 2, (w.z0 + w.z1) / 2); m.userData.thinX = (w.x1 - w.x0) < (w.z1 - w.z0); g.add(m);
     }
     for (const k of [-1, 0, 1]) {
