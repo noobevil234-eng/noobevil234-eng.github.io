@@ -4412,6 +4412,24 @@ function stonePose(fig, k, p) {
     J.hp[i].rotation.z = s * 0.3 * run; J.kn[i].rotation.z = -s * 0.25 * run; // knees bowed out
   }
 }
+// the first one into an empty server gets a mimic straight away (the user asked): it plays like a normal player for
+// the usual 5 minutes, then turns. Checked once, a few seconds after joining, so the server's player list has arrived.
+const mimFirst = { t0: 0, most: 0, done: false };
+frameHooks.push(() => {
+  mimFakeN = (mim.phase === 1 && mim.map === curMap) ? 1 : 0;
+  if (mimFirst.done || !playing) return;
+  const now = performance.now(); if (!mimFirst.t0) mimFirst.t0 = now;
+  if (!room && now - mimFirst.t0 < 12000) return; // no server yet: wait a little, and if none comes you're alone anyway
+  mimFirst.most = Math.max(mimFirst.most, room ? serverPeers : 1);
+  if (now - mimFirst.t0 > (room ? 6000 : 12000)) { mimFirst.done = true; if (mimFirst.most <= 1 && !caught) mimSpawn(false); }
+});
+// test it fast: ?mimic=now (turns after 20 s), ?mimic=chase, or type the word mimic
+{
+  const q = new URLSearchParams(location.search).get('mimic');
+  if (q === 'now' || q === 'chase') setTimeout(() => { mimSpawn(q === 'chase'); if (q === 'now') mim.calm = 20; }, 3000);
+  let typed = '';
+  addEventListener('keydown', e => { if (!e.key || e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-5); if (typed === 'mimic') { mimSpawn(false); mim.calm = 20; } });
+}
 try {
   const use = window.claude && window.claude.use;
   const joinRoom = rm => {
