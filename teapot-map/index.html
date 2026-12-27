@@ -1148,6 +1148,31 @@ body.seated #stick,body.seated #jump,body.seated #use,body.seated #usehint,body.
 const map3Root = new THREE.Group();
 map3Root.visible = false;
 scene.add(map3Root);
+// ---------- glossy figures: smooth, round-headed mannequins that stand around (the user's picture: one dark grey, one dark green) ----------
+function glossFigure(color) { // about 1.75 m tall, feet at its origin, facing +z: soft, chunky, rounded limbs
+  const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.12 });
+  const g = new THREE.Group(), add = (geo, x, y, z, rx = 0, rz = 0, sx = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.scale.set(sx, 1, sz); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  add(new THREE.SphereGeometry(0.19, 32, 24), 0, 1.6, 0);                                   // round head
+  add(new THREE.CylinderGeometry(0.085, 0.11, 0.16, 20), 0, 1.42, 0);                       // neck
+  add(new THREE.CapsuleGeometry(0.23, 0.36, 12, 28), 0, 1.08, 0, 0, 0, 1.12, 0.74);         // soft chest and belly
+  add(new THREE.CapsuleGeometry(0.2, 0.06, 10, 24), 0, 0.78, 0, 0, 0, 1.15, 0.78);          // hips
+  for (const s of [-1, 1]) {
+    add(new THREE.CapsuleGeometry(0.095, 0.5, 10, 20), s * 0.3, 1.03, 0.01, 0.04, s * 0.16);  // thick arms, tops tucked into the shoulders
+    add(new THREE.CapsuleGeometry(0.115, 0.56, 10, 20), s * 0.12, 0.4, 0);                  // thick legs
+    add(new THREE.SphereGeometry(0.11, 18, 12), s * 0.12, 0.07, 0.04, 0, 0, 1, 1.35);       // rounded feet
+  }
+  return g;
+}
+const FIGURES = [ // [world, x, z, colour, partner]: a pair near each spawn, turned toward each other like in the picture
+  [1, -4.2, 16.4, 0x8c8c94, 1], [1, -2.6, 15.3, 0x4c9466, 0],
+  [2, 5.4, 32.8, 0x8c8c94, 3], [2, 6.9, 31.4, 0x4c9466, 2]
+];
+FIGURES.forEach(([w, x, z, col, pi]) => {
+  const q = FIGURES[pi], f = glossFigure(col);
+  f.position.set(x, 0, z); const sz = w === 1 ? 24 : 40, tx = q[1] * 0.6, tz = q[2] * 0.6 + sz * 0.4; f.rotation.y = Math.atan2(tx - x, tz - z); // half toward your partner, half toward where players arrive
+  (w === 1 ? map1Root : map2Root).add(f);
+  (w === 1 ? solids : solids2).push({ x, z, r: 0.38, y0: 0, y1: 1.8 }); // you bump into them
+});
 const solids3 = [], platforms3 = [], R3 = 72, spin3 = [];
 // the casino sky starts as the teapot map's orbiting sky recolored red with blue clouds, then the user's ad collage replaces it
 let skyTex3 = makeSky([175, 6, 14], 0, [40, 100, 255]);
