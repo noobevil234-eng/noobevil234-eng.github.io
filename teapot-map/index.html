@@ -3462,20 +3462,20 @@ function hellUpdate(dt) {
 // behind you and follows you through the maze with its scream, finding its way around the walls. It can't leave the maze,
 // so reaching the mouth's rim saves you from it. If it catches you, it fills your view for a moment with a loud scream and
 // you're back at the start of the maze with it right behind you again.
-const monMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
-loadTex('hell/monster.png').then(o => { monMat.map = o.t; monMat.needsUpdate = true; monMat.userData.aspect = o.aspect; }).catch(() => {});
 const monSnd = new Audio('hell/monster.mp3'); monSnd.loop = true; monSnd.preload = 'auto'; monSnd.volume = 0;
-const mon = { spr: null, on: false, x: 0, z: 0, t: 0, scare: 0, sndOn: false };
+// the monster is now the user's stone figure: it stands still a moment behind you, then drops onto all fours and
+// gallops after you on its hands and feet, like the user's video. Its scare is the user's drawing.
+const mon = { spr: null, on: false, x: 0, z: 0, t: 0, scare: 0, sndOn: false, p: 0, yaw: 0 };
+const monScareImg = new Image(); monScareImg.src = 'models/stone-scare.webp';
 function hellChaseStart() {
-  if (!mon.spr) { mon.spr = new THREE.Sprite(monMat); map4Root.add(mon.spr); }
-  mon.on = true; mon.t = 0; mon.scare = 0;
-  mon.x = P.x + Math.sin(P.yaw) * 0.6; mon.z = P.z + Math.cos(P.yaw) * 0.6; // two feet behind you
+  if (!mon.spr) { mon.spr = stoneFigure(); mon.spr.scale.setScalar(0.8); map4Root.add(mon.spr); }
+  mon.on = true; mon.t = 0; mon.scare = 0; mon.p = 0;
+  mon.x = P.x + Math.sin(P.yaw) * 3; mon.z = P.z + Math.cos(P.yaw) * 3; mon.yaw = Math.atan2(P.x - mon.x, P.z - mon.z); // a few steps behind you, facing you
+  MAZE.pushAll(mon, 0.4);
   if (!mon.sndOn) { mon.sndOn = true; try { monSnd.currentTime = 0; const pr = monSnd.play(); if (pr && pr.catch) pr.catch(() => { mon.sndOn = false; }); } catch (_) {} }
 }
 function hellChase(dt) {
   if (!mon.spr) hellChaseStart();
-  const asp = monMat.userData.aspect || 0.9, H2 = 2.7;
-  mon.spr.scale.set(H2 * asp, H2, 1);
   if (mon.scare > 0) { // caught: it fills your view, then back to the start
     mon.scare -= dt;
     hellScareDraw();
@@ -3494,7 +3494,7 @@ function hellChase(dt) {
   } else {
     if (!mon.on) hellChaseStart();
     mon.t += dt;
-    const sp = mon.t < 1.2 ? 0 : Math.min(3.2, 1.2 + (mon.t - 1.2) * 0.18); // a moment to start running, then it keeps up the pressure
+    const sp = mon.t < 1.8 ? 0 : Math.min(3.6, 1.8 + (mon.t - 1.8) * 0.2); // stands, drops to all fours, then runs and keeps up the pressure
     const d = Math.hypot(P.x - mon.x, P.z - mon.z);
     // find the way: within one copy of the maze straight through it; from the copy before, out through its way out;
     // from the copy after, back out through its way in
@@ -3503,18 +3503,20 @@ function hellChase(dt) {
     if (pt > mt) { tx = MAZE.toX(0.5); tz = MAZE.Z0 - 1; } else if (pt < mt) { tx = MAZE.toX(3.5); tz = MAZE.toZ(0) + 1; }
     const st0 = MAZE.nextStep(mon.x - ox, mon.z - oz, tx, tz), gx = st0[0] + ox, gz = st0[1] + oz, sx = gx - mon.x, sz = gz - mon.z, sd = Math.hypot(sx, sz);
     if (sd > 0.01) { const st = Math.min(sd, sp * dt); mon.x += sx / sd * st; mon.z += sz / sd * st; }
+    const want = sp > 0 && sd > 0.01 ? Math.atan2(sx, sz) : Math.atan2(P.x - mon.x, P.z - mon.z); let dy = want - mon.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); mon.yaw += dy * Math.min(1, dt * 8);
+    mon.p += dt * (sp > 0 ? 2.2 + sp * 1.6 : 0);
     MAZE.pushAll(mon, 0.3);
     monSnd.volume = Math.min(1, Math.max(0.25, 1.1 - d / 25));
     if (!mon.sndOn) { mon.sndOn = true; try { const pr = monSnd.play(); if (pr && pr.catch) pr.catch(() => { mon.sndOn = false; }); } catch (_) {} }
-    if (d < 0.45 && mon.t > 1.5) { mon.scare = 0.9; monSnd.volume = 1; try { evScream.currentTime = 0; evScream.volume = 1; evScream.play().catch(() => {}); } catch (_) {} }
+    if (d < 0.9 && mon.t > 1.8) { mon.scare = 0.9; monSnd.volume = 1; try { evScream.currentTime = 0; evScream.volume = 1; evScream.play().catch(() => {}); } catch (_) {} }
   }
-  mon.spr.position.set(mon.x, 1.35, mon.z);
-  mon.spr.visible = !!monMat.map;
+  mon.spr.position.set(mon.x, 0.05, mon.z); mon.spr.rotation.y = mon.yaw;
+  stonePose(mon.spr, Math.max(0, Math.min(1, (mon.t - 1.2) / 0.5)), mon.p); // the sudden drop onto all fours, then the gallop
 }
 function hellScareDraw() { // the monster over your whole view
   if (!hell.cv) hellFlashDraw();
-  const c = hell.ctx, im = monMat.map && monMat.map.image;
-  if (c && c.fillRect) { c.fillStyle = '#300000'; c.fillRect(0, 0, 640, 480); if (im) c.drawImage(im, 80 + (Math.random() - 0.5) * 20, -10 + (Math.random() - 0.5) * 20, 480, 520); }
+  const c = hell.ctx, im = monScareImg.complete && monScareImg.naturalWidth ? monScareImg : null;
+  if (c && c.fillRect) { c.fillStyle = '#300000'; c.fillRect(0, 0, 640, 480); if (im) c.drawImage(im, 175 + (Math.random() - 0.5) * 20, 30 + (Math.random() - 0.5) * 20, 290, 900); } // its face and chest right up close
   hell.cv.style.display = 'block';
   if (xrOn && hell.plane) { hell.plane.visible = true; hell.tex.needsUpdate = true; }
 }
@@ -3974,17 +3976,35 @@ const stoneTex = new THREE.TextureLoader().load('models/stone.webp'); stoneTex.c
 const stoneFaceTex = new THREE.TextureLoader().load('models/stone-face.webp'); stoneFaceTex.colorSpace = THREE.SRGBColorSpace;
 const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.95, metalness: 0 });
 const stoneFaceMat = new THREE.MeshStandardMaterial({ map: stoneFaceTex, roughness: 0.95, metalness: 0 });
-function stoneFigure() { // about 3.4 m tall, feet at its origin, facing +z
-  const g = new THREE.Group(), box = (w, hh, d, x, y, z, rz = 0, mats = stoneMat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mats); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = true; g.add(m); return m; };
-  box(0.24, 1.0, 0.22, -0.13, 1.55, 0, 0.02); box(0.22, 1.02, 0.22, 0.13, 1.53, 0, -0.01); // upper legs
-  box(0.22, 1.02, 0.2, -0.11, 0.51, 0.01, -0.03); box(0.21, 1.02, 0.2, 0.13, 0.51, 0.01, 0); // lower legs
-  box(0.48, 0.92, 0.3, 0, 2.5, 0); // body
-  box(0.2, 0.82, 0.18, -0.37, 2.52, 0, 0.02); box(0.21, 0.82, 0.18, 0.38, 2.5, 0, -0.03); // upper arms
-  box(0.19, 1.0, 0.17, -0.39, 1.62, 0.01, 0.01); box(0.2, 1.0, 0.17, 0.41, 1.6, 0.01, -0.02); // forearms
-  box(0.2, 0.44, 0.2, 0.03, 3.19, 0, 0, [stoneMat, stoneMat, stoneMat, stoneMat, stoneFaceMat, stoneMat]); // the narrow head, the drawing's face on the front
-  return g;
+function stoneFigure() { // about 3.4 m tall, feet at its origin, facing +z; jointed so it can stand or run on all fours
+  const box = (w, hh, d, mats = stoneMat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mats); m.castShadow = true; return m; };
+  const at = (parent, x, y, z, child) => { const j = new THREE.Group(); j.position.set(x, y, z); parent.add(j); if (child) j.add(child); return j; };
+  const root = new THREE.Group(), hip = at(root, 0, 2.04, 0), torso = at(hip, 0, 0, 0);
+  at(torso, 0, 0.46, 0, box(0.48, 0.92, 0.3)); // body
+  const head = at(torso, 0.03, 0.93, 0); at(head, 0, 0.22, 0, box(0.2, 0.44, 0.2, [stoneMat, stoneMat, stoneMat, stoneMat, stoneFaceMat, stoneMat])); // the narrow head, the drawing's face on the front
+  const J = { root, hip, torso, head, sh: [], el: [], hp: [], kn: [] };
+  for (const s of [-1, 1]) {
+    const sh = at(torso, s * 0.37, 0.88, 0); at(sh, 0, -0.41, 0, box(0.2, 0.82, 0.18));
+    const el = at(sh, 0, -0.82, 0); at(el, 0, -0.5, 0, box(0.19, 1.0, 0.17));
+    const hp = at(hip, s * 0.13, 0, 0); at(hp, 0, -0.51, 0, box(0.23, 1.02, 0.22));
+    const kn = at(hp, 0, -1.02, 0); at(kn, 0, -0.51, 0, box(0.21, 1.02, 0.2));
+    J.sh.push(sh); J.el.push(el); J.hp.push(hp); J.kn.push(kn);
+  }
+  root.userData.J = J; return root;
 }
-// the first one into an empty server gets a mimic straight away (the user asked): it plays like a normal player for
+// pose it: k = 0 standing, 1 down on all fours like the user's video; p = stride phase for the gallop
+function stonePose(fig, k, p) {
+  const J = fig.userData.J, run = k, sw = Math.sin(p), sw2 = Math.sin(p + 0.35);
+  J.torso.rotation.x = 1.45 * k + 0.08 * run * Math.sin(p * 2); // tipped forward until flat
+  J.head.rotation.x = -1.25 * k; // its face stays up, looking at you while it runs
+  J.hip.position.y = 2.04 - 0.32 * k + 0.16 * run * Math.abs(Math.sin(p));
+  for (let i = 0; i < 2; i++) {
+    const f = i ? sw2 : sw;
+    J.sh[i].rotation.x = -1.45 * k + 0.65 * run * -f; J.el[i].rotation.x = -0.35 * run * Math.max(0, f); // front legs, swinging opposite the back ones
+    J.hp[i].rotation.x = 0.47 * k + 0.6 * run * f; J.kn[i].rotation.x = 0.5 * run * Math.max(0, -f) - 0.1 * k;
+    J.sh[i].rotation.z = (i ? -1 : 1) * 0.03 * (1 - k);
+  }
+}// the first one into an empty server gets a mimic straight away (the user asked): it plays like a normal player for
 // the usual 5 minutes, then turns. Checked once, a few seconds after joining, so the server's player list has arrived.
 const mimFirst = { t0: 0, most: 0, done: false };
 frameHooks.push(() => {
