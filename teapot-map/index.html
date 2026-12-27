@@ -3517,7 +3517,7 @@ frameHooks.push(dt => {
   }
 });
 // flies buzzing around every player's head in forever hell: the user's fly pictures, cut out, darting about, with a buzz
-// that comes from each player's swarm in 3D (the buzz is made here; the user's clip came from someone else's video)
+// that comes from each player's swarm in 3D (the sound from the user's clip, which they chose)
 const flyTex = new THREE.TextureLoader().load('hell/flies.webp', () => { for (const m of flyMats) m.map.needsUpdate = true; }); flyTex.colorSpace = THREE.SRGBColorSpace;
 const flyMats = [...Array(9)].map((_, i) => { const t = flyTex.clone(); t.repeat.set(1 / 3, 1 / 3); t.offset.set((i % 3) / 3, 1 - (Math.floor(i / 3) + 1) / 3); return new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: 0.05, depthWrite: false }); });
 let flyBuf = null, flyBufLoading = false;
