@@ -1673,20 +1673,20 @@ const PALETTE = LOOKS.map(l => [l[0], l[1]]);
 const LOOK_BY = new Map(LOOKS.map(l => [l[1], l]));
 // one look per log in: picked at random when the game opens and kept for the whole visit (every world, VR on and off,
 // reconnects). It only survives a live update of this page while you're playing, so that doesn't count as a new log in.
-// ---------- the fourth world, "forever hell": a fleshy red mouth lined with pale teeth. Jump in and you fall forever down
-// its spiked throat (the throat repeats, and you're quietly moved back up so it never ends). Only the mouth's rim can be
-// grabbed or stood on. Built after the user's pit picture; the walls wear that picture. ----------
+// ---------- the fourth world, "forever hell": an endless flesh maze (the mouth and its endless fall were taken out, the user asked).
+// The walls wear the user's mixed, moving flesh pictures. ----------
 const map4Root = new THREE.Group(); map4Root.visible = false; scene.add(map4Root);
 const platforms4 = [], solids4 = [], arm4 = [], R4 = 8.5, HELL_SEG = 12, HELL_WRAP = 48;
-// you arrive inside a flesh maze laid out like the user's maze picture, with the monster right behind you; its way out
-// opens onto the mouth's rim. HC keeps the maze's measurements (z0 is the edge that meets the rim).
+// you arrive inside a flesh maze laid out like the user's maze picture, with the monster right behind you. The maze goes
+// on forever: its way out leads into the same maze again. HC keeps the maze's measurements.
 const HC = { half: 1.5, h: 4, z0: 8.6, z1: 32.6 };
 const MAZE = (() => { // the user's 8 by 8 maze: H = walls along each row line, V = walls along each column line (1 = wall)
   const H = ['11111111', '01100101', '01110010', '10011010', '00110100', '00100010', '11010110', '01111011', '11111111'];
-  const V = ['100100100', '100011011', '101001101', '111001011', '110101101', '101010011', '100101001', '100000001']; // its entrance (row 4 on the left) is closed: you start inside
+  const V = ['100100100', '100011011', '101001101', '011001011', '110101101', '101010011', '100101001', '100000001'];
   const C = 3, N = 8, X0 = -1.5, Z0 = HC.z0, T = 0.3; // 3 m cells; the way out (top right of the picture) meets the rim's gap
   const toX = v => X0 + v * C, toZ = u => Z0 + (N - u) * C; // picture column u runs toward the mouth, row v runs sideways
-  const walls = []; // boxes on the floor plan: x0, x1, z0, z1
+  const baseWalls = []; // boxes on the floor plan: x0, x1, z0, z1
+  const walls = baseWalls;
   for (let j = 0; j <= N; j++) for (let i = 0; i < N; i++) if (H[j][i] === '1') { const x = toX(j); walls.push({ x0: x - T / 2, x1: x + T / 2, z0: toZ(i + 1) - T / 2, z1: toZ(i) + T / 2 }); }
   for (let j = 0; j < N; j++) for (let i = 0; i <= N; i++) if (V[j][i] === '1') { const z = toZ(i); walls.push({ x0: toX(j) - T / 2, x1: toX(j + 1) + T / 2, z0: z - T / 2, z1: z + T / 2 }); }
   const open = (r, c, dr, dc) => { // can you step from cell (row r, col c) to the next one?
@@ -1713,7 +1713,22 @@ const MAZE = (() => { // the user's 8 by 8 maze: H = walls along each row line, 
     return moved;
   }
   const spawn = { x: toX(3.5), z: toZ(0.5), yaw: -Math.PI / 2 }; // the entrance cell, facing the way on
-  return { H, V, C, N, X0, Z0, T, toX, toZ, walls, nextStep, push, spawn, x1: toX(N), inside: (x, z) => z > Z0 - 0.3 && x > X0 - 0.5 && x < toX(N) + 0.5 };
+  // the next copy sits where its way in (row 4, left) meets this one's way out (row 1, right): 3 rows across, 8 columns on
+  const SX = -3 * C, SZ = -N * C;
+  const allWalls = []; for (const k of [-1, 0, 1]) for (const w of baseWalls) allWalls.push({ x0: w.x0 + k * SX, x1: w.x1 + k * SX, z0: w.z0 + k * SZ, z1: w.z1 + k * SZ });
+  function pushAll(o, rad) { // walls of all three copies
+    let moved = false;
+    for (const w of allWalls) {
+      if (o.x < w.x0 - rad || o.x > w.x1 + rad || o.z < w.z0 - rad || o.z > w.z1 + rad) continue;
+      const cx = Math.max(w.x0, Math.min(o.x, w.x1)), cz = Math.max(w.z0, Math.min(o.z, w.z1)), dx = o.x - cx, dz = o.z - cz, d = Math.hypot(dx, dz);
+      if (d < rad) { if (d > 1e-4) { o.x = cx + dx / d * rad; o.z = cz + dz / d * rad; } else { const ex = Math.min(o.x - w.x0, w.x1 - o.x), ez = Math.min(o.z - w.z0, w.z1 - o.z); if (ex < ez) o.x = o.x - w.x0 < w.x1 - o.x ? w.x0 - rad : w.x1 + rad; else o.z = o.z - w.z0 < w.z1 - o.z ? w.z0 - rad : w.z1 + rad; } moved = true; }
+    }
+    return moved;
+  }
+  const inTile = (x, z, k) => x > X0 + k * SX && x < toX(N) + k * SX && z > Z0 + k * SZ && z < toZ(0) + k * SZ;
+  // which copy a point is in: 0 this one, 1 the next, -1 the one before, null outside them all
+  const tileOf = (x, z) => inTile(x, z, 0) ? 0 : inTile(x, z, 1) ? 1 : inTile(x, z, -1) ? -1 : null;
+  return { H, V, C, N, X0, Z0, T, SX, SZ, toX, toZ, walls, baseWalls, nextStep, push, pushAll, tileOf, spawn, x1: toX(N), inside: (x, z) => tileOf(x, z) !== null };
 })();
 // the user's pulsing flesh gif, as one picture of 24 frames: every fleshy surface shows the same moving frame
 const fleshU = { uCell: { value: new THREE.Vector2(0, 0.75) }, uCellSize: { value: new THREE.Vector2(1 / 6, 1 / 4) },
@@ -1721,7 +1736,6 @@ const fleshU = { uCell: { value: new THREE.Vector2(0, 0.75) }, uCellSize: { valu
 // the user's veiny strands picture: the base of every fleshy surface, slowly crawling
 loadTex('hell/veins.webp').then(({ t }) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; fleshU.uVein.value = t; }).catch(() => {});
 const fleshMats = [];
-const deepGlow = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); if (x && x.createRadialGradient) { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,250,235,1)'); g.addColorStop(0.3, 'rgba(255,200,170,0.6)'); g.addColorStop(1, 'rgba(255,120,90,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); } const t = new THREE.CanvasTexture(c); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); s.scale.set(1.6, 1.6, 1); return s; })(); // the small light deep inside the mouth
 function fleshy(mat) { mat.userData.rep = [1, 1]; mat.roughness = 1; mat.metalness = 0; fleshMats.push(mat); return mat; } // matte, no shine (the user asked) // the gif stretched end to end over each surface (the user asked), not tiled
 loadTex('hell/flesh-anim.webp').then(({ t }) => {
   t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -1760,65 +1774,22 @@ let floor4;
   }
   const flesh = new THREE.CanvasTexture(fleshCv); flesh.colorSpace = THREE.SRGBColorSpace; flesh.wrapS = flesh.wrapT = THREE.RepeatWrapping;
   const fleshMat = new THREE.MeshStandardMaterial({ map: flesh, roughness: 1, metalness: 0, color: 0xffffff });
-  // the floor you stand on, round, with the mouth's square hole in the middle (like the user's pit picture)
-  // the mouth is a pentagon (the user asked): five flat sides, one of them facing the corridor
-  const SQ = 3, NS = 5, PR = SQ / Math.cos(Math.PI / NS), SIDE = 2 * PR * Math.sin(Math.PI / NS);
-  { const shp = new THREE.Shape(); shp.absarc(0, 0, R4 + 0.5, 0, Math.PI * 2, false);
-    const hole = new THREE.Path();
-    for (let k = 0; k <= NS; k++) { const a = (k % NS) * 2 * Math.PI / NS + Math.PI / NS; const x = Math.sin(a) * PR, y = -Math.cos(a) * PR; k ? hole.lineTo(x, y) : hole.moveTo(x, y); }
-    shp.holes.push(hole);
-    const g = new THREE.ShapeGeometry(shp, 48), uv = g.attributes.uv, k = 1 / (2 * (R4 + 0.5));
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * k + 0.5, uv.getY(i) * k + 0.5); // one stretch of the gif across the floor
-    floor4 = new THREE.Mesh(g, fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4, side: THREE.DoubleSide })));
-  }
-  floor4.rotation.x = -Math.PI / 2; floor4.position.y = 0.05; map4Root.add(floor4); platforms4.push(floor4);
-  // (the blocks that were around the hole were taken out: the user asked)
-  // the walls of the mouth around the rim
-  const gap = 2 * Math.asin(HC.half / (R4 + 0.5)); // an opening where the corridor comes in
-  const outer = new THREE.Mesh(new THREE.CylinderGeometry(R4 + 0.5, R4 + 0.5, 7, 48, 1, true, gap / 2, Math.PI * 2 - gap), fleshy(fleshMat.clone(), 8, 2));
-  outer.material.side = THREE.DoubleSide; outer.material.map = flesh.clone(); outer.material.map.repeat.set(8, 2); outer.material.map.needsUpdate = true;
-  outer.position.y = 3.5; map4Root.add(outer);
-  // the maze: a flesh floor and flesh walls laid out like the user's picture, open to the sky; floor and walls can be grabbed
-  { const S = MAZE.N * MAZE.C, mf = new THREE.Mesh(new THREE.PlaneGeometry(S, S), fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 })));
-    mf.rotation.x = -Math.PI / 2; mf.position.set(MAZE.X0 + S / 2, 0.05, MAZE.Z0 + S / 2); map4Root.add(mf); platforms4.push(mf); arm4.push(mf);
+  // the maze: a flesh floor and flesh walls laid out like the user's picture, open to the sky; floor and walls can be grabbed.
+  // The mouth is gone (the user asked) and the maze never ends: its way out leads into the next copy of the same maze,
+  // and its way in comes from the one before, so three copies are built and you're quietly moved back a copy as you cross.
+  { const S = MAZE.N * MAZE.C, g = new THREE.Group();
+    const mf = new THREE.Mesh(new THREE.PlaneGeometry(S, S), fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 })));
+    mf.rotation.x = -Math.PI / 2; mf.position.set(MAZE.X0 + S / 2, 0.05, MAZE.Z0 + S / 2); g.add(mf);
     const wallMat = fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.4 }));
-    for (const w of MAZE.walls) {
+    for (const w of MAZE.baseWalls) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w.x1 - w.x0, HC.h, w.z1 - w.z0), wallMat);
-      m.position.set((w.x0 + w.x1) / 2, HC.h / 2, (w.z0 + w.z1) / 2); map4Root.add(m); arm4.push(m);
+      m.position.set((w.x0 + w.x1) / 2, HC.h / 2, (w.z0 + w.z1) / 2); g.add(m);
+    }
+    for (const k of [-1, 0, 1]) {
+      const c = k ? g.clone() : g; c.position.set(k * MAZE.SX, 0, k * MAZE.SZ); map4Root.add(c); c.updateMatrixWorld(true);
+      c.children.forEach((m, i) => { arm4.push(m); if (i === 0) { platforms4.push(m); if (!k) floor4 = m; } });
     }
   }
-  // the throat: a five-sided shaft with straight flesh walls, segment after segment
-  const pitMat = fleshy(new THREE.MeshStandardMaterial({ map: flesh, roughness: 0.5, side: THREE.DoubleSide, color: 0x141010 }));
-  pitMat.userData.tint = 0x141010; // the inside of the mouth is dark (the user asked)
-  const wallGeo = new THREE.PlaneGeometry(SIDE + 0.05, HELL_SEG);
-  const NSEG = 12;
-  for (let i = 0; i < NSEG; i++) for (let side = 0; side < NS; side++) {
-    const m = new THREE.Mesh(wallGeo, pitMat), ang = side * 2 * Math.PI / NS;
-    m.position.set(Math.sin(ang) * SQ, -HELL_SEG * (i + 0.5), Math.cos(ang) * SQ); m.rotation.y = ang + Math.PI; map4Root.add(m);
-  }
-  // long, pale, slightly dirty teeth jutting in from every wall toward the middle, layer after layer going down,
-  // leaving the very middle clear so you fall past them; more teeth around the edge of the hole
-  const toothMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, flatShading: true }); // flat sides, so each face of the five shows
-  const cone = new THREE.ConeGeometry(0.26, 1.5, 5).translate(0, 0.75, 0); // a pentagon narrowing to a point (the user asked)
-  const RIMT = 25, LAYERS = Math.floor(NSEG * HELL_SEG / 2.4), PER = 2, SPIKES = LAYERS * NS * PER;
-  const teeth = new THREE.InstancedMesh(cone, toothMat, RIMT + SPIKES);
-  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-  let ti = 0;
-  const tooth = (px, py, pz, dir, len, fat, dim = 1) => {
-    q.setFromUnitVectors(up, dir.normalize()); mtx.compose(pos.set(px, py, pz), q, sc.set(fat, len / 1.5, fat)); teeth.setMatrixAt(ti, mtx);
-    col.setHSL(0.06 + Math.random() * 0.04, 0.12 + Math.random() * 0.12, (0.48 + Math.random() * 0.16) * dim); teeth.setColorAt(ti, col); ti++; // pale and a bit dirty
-  };
-  for (let side = 0; side < NS; side++) for (let k = 0; k < RIMT / NS; k++) { // around the hole's edge, jutting in and pointing down
-    const ang = side * 2 * Math.PI / NS, along = -SIDE / 2 + (k + 0.5) * SIDE / (RIMT / NS), nx = Math.sin(ang), nz = Math.cos(ang);
-    tooth(nx * SQ + nz * along, -0.1, nz * SQ - nx * along, new THREE.Vector3(-nx, -0.45 - Math.random() * 0.3, -nz), 1.6 + Math.random() * 0.7, 1.15);
-  }
-  for (let L = 0; L < LAYERS; L++) for (let side = 0; side < NS; side++) for (let k = 0; k < PER; k++) {
-    const ang = side * 2 * Math.PI / NS, nx = Math.sin(ang), nz = Math.cos(ang), along = (Math.random() * 2 - 1) * (SIDE / 2 - 0.4), y = -0.8 - L * 2.4 - Math.random() * 1.4;
-    const dir = new THREE.Vector3(-nx + (Math.random() - 0.5) * 0.25 * nz, -0.75 - Math.random() * 0.4, -nz - (Math.random() - 0.5) * 0.25 * nx); // pointing more down
-    tooth(nx * (SQ - 0.02) + nz * along, y, nz * (SQ - 0.02) - nx * along, dir, 2.0 + Math.random() * 0.7, 1.2 + Math.random() * 0.4, Math.max(0.04, 0.55 * Math.pow(0.62, L))); // much darker the deeper they are, nearly black a few layers down
-  }
-  teeth.count = ti; if (teeth.instanceColor) teeth.instanceColor.needsUpdate = true;
-  teeth.instanceMatrix.needsUpdate = true; teeth.frustumCulled = false; map4Root.add(teeth);
 }
 Math.random = realRandom; // the shared world is built; from here on random is yours alone
 const pick = (() => { const k = window.claude?.hot?.data?.look; return (Number.isInteger(k) && PALETTE[k]) || PALETTE[Math.floor(Math.random() * PALETTE.length)]; })();
@@ -3438,27 +3409,24 @@ function hellUpdate(dt) {
     hellFlashDraw();
     if (hell.t >= HELL.flash) { hellFlashStop(); hell.phase = 3; setMap(4); }
   } else if (hell.phase === 3 && curMap === 4) {
-    // keep you inside: the maze, the mouth's rim, then the throat
+    // keep you inside the maze, and make it go on forever
     let moved = false;
-    const inCorr = MAZE.inside(P.x, P.z) && P.y > -0.4;
-    if (P.y < -0.4) { for (let k = 0; k < 5; k++) { const a = k * 2 * Math.PI / 5, nx = Math.sin(a), nz = Math.cos(a), d = P.x * nx + P.z * nz - 2.4; if (d > 0) { P.x -= nx * d; P.z -= nz * d; moved = true; } } } // the five-sided shaft
-    else if (inCorr) {
-      const lo = MAZE.X0 + 0.4, hi = MAZE.x1 - 0.4;
-      if (P.x < lo) { P.x = lo; moved = true; } if (P.x > hi) { P.x = hi; moved = true; }
-      if (P.z > HC.z1 - 0.4) { P.z = HC.z1 - 0.4; moved = true; }
-      if (P.y < HC.h - 0.3 && MAZE.push(P, 0.38)) moved = true; // the maze walls (climb over them if you can)
-    } else { const r = Math.hypot(P.x, P.z); if (r > R4) { P.x *= R4 / r; P.z *= R4 / r; moved = true; } }
+    let t = MAZE.tileOf(P.x, P.z);
+    if (t === null) { // climbed out over the outside wall: back inside
+      P.x = Math.max(MAZE.X0 + 0.5, Math.min(MAZE.x1 - 0.5, P.x)); P.z = Math.max(MAZE.Z0 + 0.5, Math.min(MAZE.toZ(0) - 0.5, P.z)); moved = true; t = 0;
+    }
+    if (P.y < HC.h - 0.3 && MAZE.pushAll(P, 0.38)) moved = true; // the maze walls (climb over them if you can)
+    t = MAZE.tileOf(P.x, P.z);
+    if (t === 1 || t === -1) { // you've crossed into the next maze (or back into the one before): move everything back one copy
+      const dx = -t * MAZE.SX, dz = -t * MAZE.SZ;
+      P.x += dx; P.z += dz; lastPos.x += dx; lastPos.z += dz; lastHead.x += dx; lastHead.z += dz;
+      for (const hd of HANDS) { hd.last.x += dx; hd.last.z += dz; }
+      if (mon.spr) { mon.x += dx; mon.z += dz; }
+      moved = true;
+    }
+    if (P.y < -3) { Object.assign(P, { x: MAZE.spawn.x, z: MAZE.spawn.z, y: 0, vy: 0 }); V.set(0, 0, 0); if (armMode) setArmMode(true); moved = true; } // fell off somehow
     if (moved) syncRig();
     hellChase(dt);
-    if (!deepGlow.parent) map4Root.add(deepGlow);
-    deepGlow.position.set(0, Math.min(-22, P.y - 36), 0); // always far below you
-    // falling forever
-    if (V.y < -16) V.y = -16; if (P.vy < -16) P.vy = -16;
-    if (P.y < -(HELL_WRAP + 14)) { // quietly back up a few segments: the throat looks the same, so the fall never ends
-      P.y += HELL_WRAP; lastPos.y += HELL_WRAP; lastHead.y += HELL_WRAP;
-      for (const hd of HANDS) hd.last.y += HELL_WRAP;
-      syncRig();
-    }
   }
 }
 // the monster in the maze: the user's 2D window creature, cut out of its grey checker background. It starts 2 feet
@@ -3490,7 +3458,7 @@ function hellChase(dt) {
     }
     return;
   }
-  if (!MAZE.inside(P.x, P.z) || P.z < HC.z0 - 0.2 || P.y < -0.4) { // out of the maze: it waits inside, and the scream fades
+  if (!MAZE.inside(P.x, P.z) || P.y < -0.4) { // out of the maze somehow: it waits, and the scream fades
     mon.on = false;
     monSnd.volume = Math.max(0, monSnd.volume - dt * 0.4);
     if (monSnd.volume <= 0.01 && mon.sndOn) { try { monSnd.pause(); } catch (_) {} mon.sndOn = false; }
@@ -3499,9 +3467,14 @@ function hellChase(dt) {
     mon.t += dt;
     const sp = mon.t < 1.2 ? 0 : Math.min(3.2, 1.2 + (mon.t - 1.2) * 0.18); // a moment to start running, then it keeps up the pressure
     const d = Math.hypot(P.x - mon.x, P.z - mon.z);
-    const [gx, gz] = MAZE.nextStep(mon.x, mon.z, P.x, P.z), sx = gx - mon.x, sz = gz - mon.z, sd = Math.hypot(sx, sz);
+    // find the way: within one copy of the maze straight through it; from the copy before, out through its way out;
+    // from the copy after, back out through its way in
+    const mt = MAZE.tileOf(mon.x, mon.z) ?? 0, pt = MAZE.tileOf(P.x, P.z) ?? 0, ox = mt * MAZE.SX, oz = mt * MAZE.SZ;
+    let tx = P.x - ox, tz = P.z - oz;
+    if (pt > mt) { tx = MAZE.toX(0.5); tz = MAZE.Z0 - 1; } else if (pt < mt) { tx = MAZE.toX(3.5); tz = MAZE.toZ(0) + 1; }
+    const st0 = MAZE.nextStep(mon.x - ox, mon.z - oz, tx, tz), gx = st0[0] + ox, gz = st0[1] + oz, sx = gx - mon.x, sz = gz - mon.z, sd = Math.hypot(sx, sz);
     if (sd > 0.01) { const st = Math.min(sd, sp * dt); mon.x += sx / sd * st; mon.z += sz / sd * st; }
-    MAZE.push(mon, 0.3);
+    MAZE.pushAll(mon, 0.3);
     monSnd.volume = Math.min(1, Math.max(0.25, 1.1 - d / 25));
     if (!mon.sndOn) { mon.sndOn = true; try { const pr = monSnd.play(); if (pr && pr.catch) pr.catch(() => { mon.sndOn = false; }); } catch (_) {} }
     if (d < 0.45 && mon.t > 1.5) { mon.scare = 0.9; monSnd.volume = 1; try { evScream.currentTime = 0; evScream.volume = 1; evScream.play().catch(() => {}); } catch (_) {} }
