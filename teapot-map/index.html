@@ -3994,32 +3994,25 @@ function stoneFigure() { // about 3.4 m tall, feet at its origin, facing +z; joi
 }
 // pose it: k = 0 standing, 1 down on all fours like the user's video; p = stride phase for the gallop
 function stonePose(fig, k, p) {
-  const J = fig.userData.J, run = k, sw = Math.sin(p), sw2 = Math.sin(p + 0.35);
-  J.torso.rotation.x = 1.45 * k + 0.08 * run * Math.sin(p * 2); // tipped forward until flat
-  J.head.rotation.x = -1.25 * k; // its face stays up, looking at you while it runs
-  J.hip.position.y = 2.04 - 0.32 * k + 0.16 * run * Math.abs(Math.sin(p));
+  const J = fig.userData.J, run = k, sw = Math.sin(p), sw2 = Math.sin(p + 0.35), t = performance.now() / 1000;
+  // jerky twitches layered on the gallop, so it bends and twists unnaturally as it comes at you
+  const jerk = (a, b) => Math.sin(t * a) * Math.sin(t * b * 1.7 + 1.3), snap = Math.sign(Math.sin(t * 2.3)) * Math.pow(Math.abs(Math.sin(t * 2.3)), 6);
+  J.torso.rotation.x = 1.45 * k + 0.22 * run * Math.sin(p * 2) + 0.15 * run * jerk(5.1, 3.3); // spine heaving up and down
+  J.torso.rotation.y = 0.45 * run * Math.sin(p) + 0.25 * run * jerk(3.7, 2.1); // shoulders twisting against the hips
+  J.torso.rotation.z = 0.35 * run * Math.sin(p + 1.2) + 0.3 * run * snap; // rolling side to side, with sudden snaps
+  J.hip.rotation.y = -0.3 * run * Math.sin(p); J.hip.rotation.z = -0.18 * run * Math.sin(p + 0.6);
+  J.head.rotation.x = -1.25 * k + 0.2 * run * jerk(7.3, 4.1); // its face stays up, looking at you while it runs
+  J.head.rotation.z = 0.9 * run * Math.sin(t * 1.3) + 0.5 * run * snap; // the head cranks over sideways, almost upside down at times
+  J.head.rotation.y = 0.4 * run * jerk(6.1, 2.9);
+  J.hip.position.y = 2.04 - 0.42 * k + 0.2 * run * Math.abs(Math.sin(p));
   for (let i = 0; i < 2; i++) {
-    const f = i ? sw2 : sw;
-    J.sh[i].rotation.x = -1.45 * k + 0.65 * run * -f; J.el[i].rotation.x = -0.35 * run * Math.max(0, f); // front legs, swinging opposite the back ones
-    J.hp[i].rotation.x = 0.47 * k + 0.6 * run * f; J.kn[i].rotation.x = 0.5 * run * Math.max(0, -f) - 0.1 * k;
-    J.sh[i].rotation.z = (i ? -1 : 1) * 0.03 * (1 - k);
+    const f = i ? sw2 : sw, s = i ? -1 : 1;
+    J.sh[i].rotation.x = -1.45 * k + 0.9 * run * -f; J.el[i].rotation.x = -0.9 * run * Math.max(0, f) + 0.25 * run * jerk(4 + i, 3); // front legs, elbows folding hard
+    J.sh[i].rotation.z = s * (0.03 * (1 - k) + 0.35 * run + 0.2 * run * Math.sin(p + i)); // arms splayed out wide
+    J.el[i].rotation.z = -s * 0.45 * run; // and bent back in at the elbows like a spider
+    J.hp[i].rotation.x = 0.47 * k + 0.85 * run * f; J.kn[i].rotation.x = 0.9 * run * Math.max(0, -f) - 0.1 * k;
+    J.hp[i].rotation.z = s * 0.3 * run; J.kn[i].rotation.z = -s * 0.25 * run; // knees bowed out
   }
-}// the first one into an empty server gets a mimic straight away (the user asked): it plays like a normal player for
-// the usual 5 minutes, then turns. Checked once, a few seconds after joining, so the server's player list has arrived.
-const mimFirst = { t0: 0, most: 0, done: false };
-frameHooks.push(() => {
-  mimFakeN = (mim.phase === 1 && mim.map === curMap) ? 1 : 0;
-  if (!room || mimFirst.done) return;
-  const now = performance.now(); if (!mimFirst.t0) mimFirst.t0 = now;
-  mimFirst.most = Math.max(mimFirst.most, serverPeers);
-  if (now - mimFirst.t0 > 6000) { mimFirst.done = true; if (mimFirst.most <= 1 && !caught) mimSpawn(false); }
-});
-// test it fast: ?mimic=now (turns after 20 s), ?mimic=chase, or type the word mimic
-{
-  const q = new URLSearchParams(location.search).get('mimic');
-  if (q === 'now' || q === 'chase') setTimeout(() => { mimSpawn(q === 'chase'); if (q === 'now') mim.calm = 20; }, 3000);
-  let typed = '';
-  addEventListener('keydown', e => { if (!e.key || e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-5); if (typed === 'mimic') { mimSpawn(false); mim.calm = 20; } });
 }
 try {
   const use = window.claude && window.claude.use;
