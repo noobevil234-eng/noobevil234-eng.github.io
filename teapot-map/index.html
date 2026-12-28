@@ -2740,6 +2740,7 @@ let vrExtra = 0, vrTouchT = 0; // extra drop, added while your hands can't reach
 const vrEye = () => Math.max(0.45, vrEyeFor(vrStand || 1.65) - vrExtra);
 function vrDrop() {
   const hy = camera.position.y; // headset height above your real floor
+  if (meOwner() && pick[0] === 'black' && !vrThird) return hy - 2.15; // the owner sees from the tall black jelly's head, about 2.15 m up (the user asked)
   const now = performance.now();
   if (!vrT0) vrT0 = now;
   if (now - vrT0 > 1500 && hy > 0.9 && hy < 2.1 && now - vrLast > 15) {
@@ -2878,6 +2879,10 @@ function armUpdate(dt) {
     s.visible = armMode || xrOn;
     rollHand(s, null);
   });
+  if (meOwner() && pick[0] === 'black' && !caught && (xrOn || thirdPerson)) { // the black blade jelly has no pixel hands: its own jelly arms reach where your hands are (grabbing still works)
+    for (const s of armSprites) s.visible = false;
+    for (const m of handMeshes) if (m) m.visible = false;
+  }
 }
 function resetHand(h) {
   h.held = false; h.lifted = false; h.touched = false; h.extend = 0; h.drag.set(0, 0); h.ptr = null;
@@ -3490,7 +3495,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: meOwner() ? OWNER_NAME : myName, bl: blades.mine() ? blades.mask() : undefined, ct: blades.presence(), ow: meOwner() && owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: meOwner() ? OWNER_NAME : myName, bl: blades.mine() ? blades.mask() : undefined, ct: blades.presence(), ow: meOwner() && owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn && !(meOwner() && pick[0] === 'black') ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -3822,7 +3827,7 @@ frameHooks.push(dt => {
   let touch = HL.colliding || HR.colliding;
   for (const h of HANDS) { const c = handCur(h, _snL); if (c.y - g < 0.07) touch = true; }
   if (touch || !grounded || Tables.seated || g < -100) { vrTouchT = now; return; }
-  if (now - vrTouchT > 3000 && vrExtra < 0.9) { vrExtra = Math.min(0.9, vrExtra + 0.06 * dt); syncRig(); }
+  if (now - vrTouchT > 3000 && vrExtra < 0.9 && !(meOwner() && pick[0] === 'black')) { vrExtra = Math.min(0.9, vrExtra + 0.06 * dt); syncRig(); }
 });
 frameHooks.push(() => { vrBlack.visible = xrOn && [ev.red, hell.plane, bootPlane, infMesh].some(m => m && m.visible && m.parent === camera); });
 const memeRain = { list: [] };
