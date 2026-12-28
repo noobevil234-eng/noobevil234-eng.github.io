@@ -3178,6 +3178,36 @@ function drawMelt(dt) {
 
 // ---------- multiplayer: everyone who has this page open right now shows up as their own jelly ----------
 const frameHooks = []; // extra per-frame work (the GitHub version adds the talking icons here)
+// ---------- jelly arms: a soft jelly-coloured arm from each shoulder to its floating hand (the user asked for arms) ----------
+const armGeo = new THREE.CylinderGeometry(0.075, 0.095, 1, 18, 1, true).translate(0, 0.5, 0); // thin at the hand, thicker at the shoulder
+const armJoint = new THREE.SphereGeometry(0.078, 18, 12);
+const _arS = new THREE.Vector3(), _hn = new THREE.Vector3(), _ad = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0);
+function jellyArms(group, hands) {
+  if (!group) return;
+  let A = group.userData.arms;
+  if (!A) {
+    const body = group.userData.body, u = body && body.material.uniforms;
+    const mat = new THREE.MeshPhysicalMaterial({ color: u ? u.uMid.value : 0xffffff, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.93 });
+    A = group.userData.arms = [0, 1].map(() => { const m = new THREE.Mesh(armGeo, mat); m.castShadow = true; const j = new THREE.Mesh(armJoint, mat); m.add(j); j.position.y = 1; group.add(m); return { m, j }; });
+  }
+  group.updateMatrixWorld(true);
+  for (let i = 0; i < 2; i++) {
+    const h = hands[i], a = A[i];
+    if (!h || !h.visible || !group.visible) { a.m.visible = false; continue; }
+    h.getWorldPosition(_hn); group.worldToLocal(_hn);
+    _arS.set(i ? 0.5 : -0.5, 0.74, 0.04); // the side of the jelly's upper body
+    _ad.copy(_hn).sub(_arS); const L = _ad.length() - 0.1; // stop just short of the hand so it stays in front
+    if (L < 0.05 || L > 4) { a.m.visible = false; continue; }
+    a.m.visible = true; a.m.position.copy(_arS); a.m.quaternion.setFromUnitVectors(_Y, _ad.normalize()); a.m.scale.set(1, L, 1);
+    a.j.scale.set(1, 1 / L, 1); // the round wrist under the hand keeps its shape
+  }
+}
+frameHooks.push(() => {
+  for (const r of remotes.values()) if (r.group) jellyArms(r.group, [r.hm && r.hm[0].visible ? r.hm[0] : r.hands[0], r.hm && r.hm[1].visible ? r.hm[1] : r.hands[1]]);
+  if (jelly.visible) jellyArms(jelly, [0, 1].map(i => tpHands[i].visible ? tpHands[i] : armSprites[i].visible ? armSprites[i] : null));
+  else if (jelly.userData.arms) for (const a of jelly.userData.arms) a.m.visible = false;
+  try { if (mim.group) jellyArms(mim.group, mim.hands); for (const rm of remoteMims.values()) if (rm.group) jellyArms(rm.group, rm.hands); } catch (_) {}
+});
 const remotes = new Map();
 const eyesMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false }); // a caught player's face
 loadTex('mimic/eyes.webp').then(o => { eyesMat.map = o.t; eyesMat.needsUpdate = true; }).catch(() => {});
