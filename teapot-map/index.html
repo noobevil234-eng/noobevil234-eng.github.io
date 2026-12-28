@@ -4572,7 +4572,7 @@ let caught = false;
 const remoteMims = new Map();
 const faceMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
 loadTex('mimic/face.webp').then(o => { faceMat.map = o.t; faceMat.needsUpdate = true; }).catch(() => {});
-const scream = new Audio('mimic/scream-mix2.mp3'); scream.loop = true; scream.preload = 'auto'; scream.volume = 0; // the user's three scream sounds mixed together
+const scream = new Audio('mimic/scream-mix.mp3'); scream.loop = true; scream.preload = 'auto'; scream.volume = 0; // the user's scream and dinosaur sounds mixed (the old scream, which was also the video's sound, taken out on the user's word)
 let screamOn = false;
 let screamGain = null;
 function screamBoost() { // play the scream through a gain stage, so it can go louder than full volume
