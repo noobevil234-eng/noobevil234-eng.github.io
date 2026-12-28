@@ -3308,16 +3308,16 @@ frameHooks.push(() => {
 const blades = (() => {
   const L = 0.95, tex = new THREE.TextureLoader().load('models/bone.webp'); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   const wave = y => 0.028 * Math.sin(y / L * Math.PI * 7) * (1 - 0.5 * y / L); // the blade's wavy line
-  const half = y => 0.05 * Math.pow(1 - y / L, 0.55) * (0.9 + 0.1 * Math.cos(y / L * Math.PI * 7)); // narrows to a point
+  const half = y => 0.065 * Math.pow(1 - y / L, 0.55) * (0.9 + 0.1 * Math.cos(y / L * Math.PI * 7)); // narrows to a point
   const sh = new THREE.Shape(), N = 70;
   for (let i = 0; i <= N; i++) { const y = i / N * L; sh[i ? 'lineTo' : 'moveTo'](wave(y) + half(y), y); }
   for (let i = N; i >= 0; i--) { const y = i / N * L; sh.lineTo(wave(y) - half(y), y); }
   const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.009, bevelSize: 0.012, bevelSegments: 2, curveSegments: 1 });
   geo.translate(0, 0, -0.004); geo.computeVertexNormals();
   { const uv = geo.attributes.uv, pa = geo.attributes.position; for (let i = 0; i < pa.count; i++) uv.setXY(i, pa.getX(i) * 4 + 0.5, pa.getY(i) * 1.6); }
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.15, color: 0xd8ccb4 });
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0, color: 0xe8dcc4, emissive: 0x8a7a62, emissiveMap: tex }); // glows a little so the bone shows even in shadow
   const ridgeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 30 }, (_, i) => { const y = i / 29 * L * 0.94; return new THREE.Vector3(wave(y), y, 0); })), 60, 0.0055, 6, false);
-  const ridgeMat = new THREE.MeshStandardMaterial({ map: tex, color: 0xfff6e8, roughness: 0.35, emissive: 0x2a2620 });
+  const ridgeMat = new THREE.MeshStandardMaterial({ map: tex, color: 0xfff6e8, roughness: 0.35, emissive: 0xd8cfbc, emissiveMap: tex }); // the pale ridge down the middle
   function make() { const g = new THREE.Group(), b = new THREE.Mesh(geo, mat), r1 = new THREE.Mesh(ridgeGeo, ridgeMat), r2 = r1.clone(); r1.position.z = 0.013; r2.position.z = -0.013; b.castShadow = true; g.add(b, r1, r2); g.visible = false; return g; }
   const st = { on: false, cuts: new Map() }; // cuts: peer id -> [[x, y, z, w], ...] in that jelly's own space
   const can = () => meOwner() && pick[0] === 'black';
