@@ -2077,6 +2077,7 @@ function buildJelly(hex) {
   jelly.add(body, head);
   jelly.userData.head = head;
   jelly.userData.body = body;
+  jelly.userData.mat = jellyMat; // so arms can wear the same jelly
   return jelly;
 }
 const jelly = buildJelly(pick[1]);
@@ -3178,35 +3179,39 @@ function drawMelt(dt) {
 
 // ---------- multiplayer: everyone who has this page open right now shows up as their own jelly ----------
 const frameHooks = []; // extra per-frame work (the GitHub version adds the talking icons here)
-// ---------- jelly arms: a soft jelly-coloured arm from each shoulder to its floating hand (the user asked for arms) ----------
-const armGeo = new THREE.CylinderGeometry(0.075, 0.095, 1, 18, 1, true).translate(0, 0.5, 0); // thin at the hand, thicker at the shoulder
-const armJoint = new THREE.SphereGeometry(0.078, 18, 12);
+// ---------- jelly arms, only on the owner's black jelly (the user asked): soft jelly arms from each side to the floating hands,
+// made of the same see-through candy jelly as the body, with a little wobble ----------
+const armGeo = new THREE.LatheGeometry([[0, -0.02], [0.08, 0.0], [0.125, 0.06], [0.12, 0.3], [0.1, 0.65], [0.092, 0.9], [0.07, 0.99], [0, 1.03]].map(([x, y]) => new THREE.Vector2(x, y)), 32);
 const _arS = new THREE.Vector3(), _hn = new THREE.Vector3(), _ad = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0);
-function jellyArms(group, hands) {
+const BLACK_HEX = (LOOKS.find(l => l[0] === 'black') || [])[1];
+function jellyArms(group, hands, on, t) {
   if (!group) return;
   let A = group.userData.arms;
+  if (!on) { if (A) for (const a of A) a.visible = false; return; }
   if (!A) {
-    const body = group.userData.body, u = body && body.material.uniforms;
-    const mat = new THREE.MeshPhysicalMaterial({ color: u ? u.uMid.value : 0xffffff, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.93 });
-    A = group.userData.arms = [0, 1].map(() => { const m = new THREE.Mesh(armGeo, mat); m.castShadow = true; const j = new THREE.Mesh(armJoint, mat); m.add(j); j.position.y = 1; group.add(m); return { m, j }; });
+    const mk = group.userData.mat;
+    A = group.userData.arms = [0, 1].map(() => { const m = new THREE.Mesh(armGeo, mk ? mk(0, 1, 0.5) : new THREE.MeshBasicMaterial()); m.castShadow = true; group.add(m); return m; });
   }
   group.updateMatrixWorld(true);
   for (let i = 0; i < 2; i++) {
     const h = hands[i], a = A[i];
-    if (!h || !h.visible || !group.visible) { a.m.visible = false; continue; }
+    if (!h || !h.visible || !group.visible) { a.visible = false; continue; }
     h.getWorldPosition(_hn); group.worldToLocal(_hn);
-    _arS.set(i ? 0.5 : -0.5, 0.74, 0.04); // the side of the jelly's upper body
-    _ad.copy(_hn).sub(_arS); const L = _ad.length() - 0.1; // stop just short of the hand so it stays in front
-    if (L < 0.05 || L > 4) { a.m.visible = false; continue; }
-    a.m.visible = true; a.m.position.copy(_arS); a.m.quaternion.setFromUnitVectors(_Y, _ad.normalize()); a.m.scale.set(1, L, 1);
-    a.j.scale.set(1, 1 / L, 1); // the round wrist under the hand keeps its shape
+    _arS.set(i ? 0.46 : -0.46, 0.72, 0.03); // tucked into the side of the jelly's upper body
+    _ad.copy(_hn).sub(_arS); const L = _ad.length() - 0.08; // stops just short of the hand so it stays in front
+    if (L < 0.05 || L > 4) { a.visible = false; continue; }
+    const w = 1 + 0.07 * Math.sin(t * 7.5 + i * 2) / Math.max(0.6, L); // jelly wobble
+    a.visible = true; a.position.copy(_arS); a.quaternion.setFromUnitVectors(_Y, _ad.normalize()); a.scale.set(w, L, 2 - w);
   }
 }
 frameHooks.push(() => {
-  for (const r of remotes.values()) if (r.group) jellyArms(r.group, [r.hm && r.hm[0].visible ? r.hm[0] : r.hands[0], r.hm && r.hm[1].visible ? r.hm[1] : r.hands[1]]);
-  if (jelly.visible) jellyArms(jelly, [0, 1].map(i => tpHands[i].visible ? tpHands[i] : armSprites[i].visible ? armSprites[i] : null));
-  else if (jelly.userData.arms) for (const a of jelly.userData.arms) a.m.visible = false;
-  try { if (mim.group) jellyArms(mim.group, mim.hands); for (const rm of remoteMims.values()) if (rm.group) jellyArms(rm.group, rm.hands); } catch (_) {}
+  const t = performance.now() / 1000;
+  for (const r of remotes.values()) if (r.group) {
+    const on = !!(r.tgt && r.color === BLACK_HEX && isOwner(r.tgt.peer, r.tgt.ow));
+    jellyArms(r.group, [r.hm && r.hm[0].visible ? r.hm[0] : r.hands[0], r.hm && r.hm[1].visible ? r.hm[1] : r.hands[1]], on, t);
+  }
+  const mine = meOwner() && pick[0] === 'black' && jelly.visible;
+  jellyArms(jelly, [0, 1].map(i => tpHands[i].visible ? tpHands[i] : armSprites[i].visible ? armSprites[i] : null), mine, t);
 });
 const remotes = new Map();
 const eyesMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false }); // a caught player's face
@@ -3267,7 +3272,7 @@ function applyPeers(peers) {
       inf: !!s.inf,
       hd: (Array.isArray(s.hd) && s.hd.length === 6 && s.hd.every(v => typeof v === 'number' && isFinite(v))) ? s.hd : null, // which way each hand points
       hq: (Array.isArray(s.hq) && s.hq.length === 8 && s.hq.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) <= 1.01)) ? s.hq : null, // full hand rotations (VR players)
-      tg: tagRead(s.tg), nm: cleanName(s.nm), ow: typeof s.ow === 'string' && s.ow.length < 140 ? s.ow : '', peer: p.peer, sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
+      tg: tagRead(s.tg), nm: cleanName(s.nm), ow: typeof s.ow === 'string' && s.ow.length < 320 ? s.ow : '', peer: p.peer, sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
       hm: Array.isArray(s.hm) && s.hm.length === 6 && s.hm.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e4) ? s.hm : null, fc: Number.isInteger(s.fc) && s.fc >= 0 && s.fc < 6 ? s.fc : null,
       ch: (typeof s.ch === 'number' && isFinite(s.ch) && s.ch >= 0) ? Math.min(1e9, Math.floor(s.ch)) : null, // their play chips, for the leaderboard
       bj: (Array.isArray(s.bj) && s.bj.length === 7 && s.bj.every(v => typeof v === 'number' && isFinite(v))) ? s.bj.map((v, i) => i === 2 ? Math.floor(v) : Math.max(-1, Math.min(i === 3 ? 1000 : 99, Math.floor(v)))) : null // their blackjack seat and play
