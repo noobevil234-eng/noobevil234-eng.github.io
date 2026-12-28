@@ -1901,6 +1901,9 @@ function ownerNote(dev, t) { // remember the earliest claim ever seen: that devi
 async function ownerSign(id) { // the owner's device signs its player id for this visit
   try {
     const c = owner.claim, ps = await crypto.subtle.sign(ownerSigAlg, await ownerKey(), ownerTx('teapot-owner:' + id + ':' + c.dev));
+    if (!await crypto.subtle.verify(ownerSigAlg, await ownerPub(), ps, ownerTx('teapot-owner:' + id + ':' + c.dev))) { // a key that isn't the owner's: faked
+      owner.d = null; owner.claim = null; try { localStorage.removeItem('teapot-owner2'); } catch (_) {} cheatCaught('owner key'); return;
+    }
     owner.sig = [c.dev, c.t, c.cs, b64u(ps)].join('.'); owner.signedFor = id;
   } catch (_) { owner.d = null; owner.claim = null; }
 }
@@ -1943,16 +1946,55 @@ function banPresence() { // pass one entry of the list on with each update, a ne
   const now = performance.now(); if (now - bans.rotT > 1500) { bans.rotT = now; bans.rotI++; }
   return all[bans.rotI % all.length];
 }
-function banMe() { // this device is banned: a screen that says so, out of the server, and the game stops
+function banMe(why) { // this device is banned: a screen that says so, out of the server, and the game stops
   if (bans.me) return; bans.me = true;
   try { if (room) { room.presence({ gone: 1 }).catch?.(() => {}); setTimeout(() => { try { room && room.leave && room.leave(); } catch (_) {} }, 800); } } catch (_) {}
   try { renderer.xr.getSession()?.end(); } catch (_) {}
   const d = document.createElement('div');
   d.style.cssText = 'position:fixed;inset:0;z-index:99;background:#000;color:#fff;display:grid;place-items:center;text-align:center;font:600 22px system-ui,sans-serif;padding:24px';
-  d.textContent = 'The owner banned you from the Teapot Map servers.'; document.body.appendChild(d);
+  d.textContent = why || 'The owner banned you from the Teapot Map servers.'; document.body.appendChild(d);
   setTimeout(() => { try { renderer.setAnimationLoop(null); } catch (_) {} try { window.TeapotApp && window.TeapotApp.quit(); } catch (_) {} }, 1500);
 }
 setTimeout(() => { if (isBanned(myDev)) banMe(); }, 0); // already banned before: straight to the ban screen
+// ---------- anti-cheat (the user asked): when this game catches clear signs of a mod or cheat on this device, the screen
+// fades from black to the user's picture alone on black and the user's sound plays on a loop, and the game stops. Each
+// catch is a strike kept on this device; the third catch bans this device. It only reacts to things a normal player
+// never does: reaching into the game's hidden handles from outside, or a faked owner badge or ban list in storage. ----------
+const cheat = { on: false, strikes: 0, test: /jsdom|Node\.js/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '') || !!(typeof process !== 'undefined' && process.versions && process.versions.node) }; // the test runs on this computer
+try { cheat.strikes = Math.max(0, Math.min(9, parseInt(localStorage.getItem('teapot-strikes') || '0', 10) || 0)); } catch (_) {}
+const CHEAT_BAN = 'You were banned from the Teapot Map servers for using mods.';
+function cheatCaught(why) {
+  if (cheat.on || cheat.test || bans.me) return; cheat.on = true;
+  try { cheat.strikes = Math.max(cheat.strikes, parseInt(localStorage.getItem('teapot-strikes') || '0', 10) || 0); } catch (_) {}
+  cheat.strikes++; try { localStorage.setItem('teapot-strikes', String(cheat.strikes)); if (cheat.strikes >= 3) localStorage.setItem('teapot-selfban', '1'); } catch (_) {}
+  try { if (room) { room.presence({ gone: 1 }).catch?.(() => {}); setTimeout(() => { try { room && room.leave && room.leave(); } catch (_) {} }, 800); } } catch (_) {}
+  try { renderer.xr.getSession()?.end(); } catch (_) {}
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:100;background:#000;display:grid;place-items:center';
+  const im = new Image(); im.src = 'cheat/scare.webp'; im.alt = '';
+  im.style.cssText = 'max-width:92vw;max-height:92vh;width:auto;height:auto;opacity:0;transition:opacity 3s ease-in';
+  d.appendChild(im); document.body.appendChild(d);
+  const snd = new Audio('cheat/scare.mp3'); snd.loop = true; snd.volume = 1;
+  const play = () => { try { const pr = snd.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (_) {} };
+  setTimeout(() => { im.style.opacity = '1'; play(); }, 1200); // black first, then the picture fades in and the sound starts
+  for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, play, { passive: true }); // if the browser held the sound back
+  setTimeout(() => { try { renderer.setAnimationLoop(null); } catch (_) {} }, 1500);
+  cheat.why = why;
+}
+setTimeout(async () => {
+  try { if (localStorage.getItem('teapot-selfban') === '1') { banMe(CHEAT_BAN); return; } } catch (_) {}
+  // a ban list or owner badge in storage that the owner key never signed means someone edited it by hand
+  try {
+    const pub = await ownerPub();
+    for (const e of [...bans.map.values()]) {
+      if (!banOk(e) || !await crypto.subtle.verify(ownerSigAlg, pub, unb64u(e[4]), banTx(e))) { bans.map.delete(e[0]); banSave(); cheatCaught('bans'); }
+    }
+    const c = owner.claim;
+    if (c && !await crypto.subtle.verify(ownerSigAlg, pub, unb64u(c.cs), ownerTx('teapot-claim:' + c.dev + ':' + c.t))) {
+      owner.d = null; owner.claim = null; try { localStorage.removeItem('teapot-owner2'); } catch (_) {} cheatCaught('owner');
+    }
+  } catch (_) {} // no crypto here (not a secure page): nothing can be checked, so nothing is flagged
+}, 0);
 function ownerLook() { // the owner always plays as the tall black blade jelly (the user asked): switch this device to the black look
   const k = PALETTE.findIndex(l => l[0] === 'black'); if (k < 0 || pick[0] === 'black') return false;
   try { localStorage.setItem('teapot-look', String(k + 1)); if (window.claude?.hot?.data) window.claude.hot.data.look = k; return localStorage.getItem('teapot-look') === String(k + 1); } catch (_) { return false; } // only restart if it will stick
@@ -5703,7 +5745,7 @@ const VR = (() => {
 
 Tables.setHudHook(VR.onHud);
 vrClip = VR.clipFrame;
-window.__teapotDebug = { P, solids, groundAt, ROUTE, STEPS, popImgs, pops, HL, HR, setArmMode, V, setMap, useComputer, COMP, DICE, HOME, table, Tables, VR, get vrYaw() { return vrYaw; }, get vrThird() { return vrThird; }, get nearGame() { return nearGame; }, hc, HAND_CLIPS, TOWER, TRACK, trackAt, melt, get curMap() { return curMap; }, mim, mimSpawn, MIMIC, remoteMims, get caught() { return caught; }, get screamOn() { return screamOn; } };
+{ const __dbg = { P, solids, groundAt, ROUTE, STEPS, popImgs, pops, HL, HR, setArmMode, V, setMap, useComputer, COMP, DICE, HOME, table, Tables, VR, get vrYaw() { return vrYaw; }, get vrThird() { return vrThird; }, get nearGame() { return nearGame; }, hc, HAND_CLIPS, TOWER, TRACK, trackAt, melt, get curMap() { return curMap; }, mim, mimSpawn, MIMIC, remoteMims, get caught() { return caught; }, get screamOn() { return screamOn; } }; Object.defineProperty(window, '__teapotDebug', { configurable: false, get() { cheatCaught('debug handle'); return cheat.test ? __dbg : undefined; } }); } // only the test runs may reach in; anyone else reaching in from outside is caught
 }
 </script>
 <script>
