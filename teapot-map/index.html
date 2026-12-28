@@ -86,6 +86,11 @@ body.touch #hud{display:none!important}
   const snd = new Audio('boot/boot.mp3'); snd.preload = 'auto';
   const t0 = performance.now(); let played = false;
   B.on = true;
+  // the seizure warning sits across the top of the loading screen from its first moment, before anything flashes
+  const warn = document.createElement('div'); warn.id = 'seizwarn';
+  warn.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147483647;max-width:min(560px,92vw);background:#120000;border:2px solid #ff3b3b;border-radius:12px;padding:10px 14px;font:13px/1.4 system-ui,sans-serif;color:#fff;text-align:left;pointer-events:none';
+  warn.innerHTML = '<b style="color:#ff6b6b">⚠️ Photosensitivity warning</b><br>This game has flashing lights, fast-changing images and sudden loud sounds that may trigger seizures in people with photosensitive epilepsy. Please play with care.';
+  document.body.appendChild(warn);
   const tryPlay = () => { if (played) return; try { snd.currentTime = Math.min(5.9, (performance.now() - t0) / 1000); const p = snd.play(); if (p && p.then) p.then(() => { played = true; }, () => {}); else played = true; } catch (_) {} };
   tryPlay();
   const unlock = () => { if (B.on && !B.meat) tryPlay(); };
@@ -101,7 +106,7 @@ body.touch #hud{display:none!important}
       if (meat.complete && meat.naturalWidth) ctx.drawImage(meat, 0, 0, 640, H);
       requestAnimationFrame(frame);
     } else { // into the game
-      B.on = false; B.meat = false; try { snd.pause(); } catch (_) {} cv.remove();
+      B.on = false; B.meat = false; try { snd.pause(); } catch (_) {} cv.remove(); warn.remove();
       for (const ev of ['pointerdown', 'keydown', 'touchstart']) removeEventListener(ev, unlock);
     }
   }
@@ -111,6 +116,7 @@ body.touch #hud{display:none!important}
 <canvas id="c" tabindex="0"></canvas>
 <div id="ov">
   <div class="card">
+    <div class="warn" style="background:#3a0000;border:2px solid #ff3b3b;border-radius:12px;padding:10px 12px;margin:0 0 14px;font-size:13px;line-height:1.4;text-align:left"><b style="color:#ff6b6b">⚠️ Photosensitivity warning</b><br>This game has flashing lights, fast-changing images and sudden loud sounds that may trigger seizures in people with photosensitive epilepsy. Please play with care.</div>
     <h1>Teapot map</h1>
     <p>Your picture, rebuilt as a level you can walk around in.</p>
     <div class="keys" id="keys">
