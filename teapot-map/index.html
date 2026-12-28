@@ -2627,6 +2627,12 @@ function modItems() {
     items.push(['Main menu', () => { mod.page = 'main'; }]);
     return items;
   }
+  if (mod.page === 'events') {
+    return [['Silence event', () => ownerEvent('silence')], ['Jump scare', () => ownerEvent('scare')],
+      ['Be quiet (checker world)', () => ownerEvent('quiet')], ['Forever hell (everyone)', () => ownerEvent('hell')],
+      ['Pop-ups (teapot world)', () => ownerEvent('pops')], ['New tag round', () => ownerEvent('tag')],
+      ['Main menu', () => { mod.page = 'main'; }]];
+  }
   if (mod.page === 'players') {
     const L = banList(), per = 10, pages = Math.max(1, Math.ceil(L.length / per)); if (mod.pg >= pages) mod.pg = 0;
     const items = L.slice(mod.pg * per, mod.pg * per + per).map(x => {
@@ -2643,6 +2649,7 @@ function modItems() {
     ['Players: ban or unban', () => { mod.page = 'players'; mod.pg = 0; mod.sure = ''; }],
     ['Flashing: ' + (window.__flashLow ? 'reduced' : 'normal'), () => window.__setFlash(!window.__flashLow)],
     ['Jelly: ' + (pick[0] === 'black' ? 'blade jelly' : pick[0]), () => { mod.page = 'looks'; mod.pg = 0; }],
+    ['Events', () => { mod.page = 'events'; }],
     ['Fly: ' + (mod.fly ? 'on' : 'off'), () => { mod.fly = !mod.fly; }],
     ['Speed: ' + mod.speed + 'x', () => { mod.speed = mod.speed >= 3 ? 1 : mod.speed + 1; }],
     ['Teapot map', () => modGo(1)], ['Checker world', () => modGo(2)],
@@ -3768,7 +3775,7 @@ function applyPeers(peers) {
       inf: !!s.inf,
       hd: (Array.isArray(s.hd) && s.hd.length === 6 && s.hd.every(v => typeof v === 'number' && isFinite(v))) ? s.hd : null, // which way each hand points
       hq: (Array.isArray(s.hq) && s.hq.length === 8 && s.hq.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) <= 1.01)) ? s.hq : null, // full hand rotations (VR players)
-      tg: tagRead(s.tg), nm: cleanName(s.nm), bl: (s.bl | 0) & 3, ct: blades.read(s.ct), kl: blades.readKills(s.kl), ow: typeof s.ow === 'string' && s.ow.length < 320 ? s.ow : '', peer: p.peer, sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
+      tg: tagRead(s.tg), nm: cleanName(s.nm), bl: (s.bl | 0) & 3, ct: blades.read(s.ct), kl: blades.readKills(s.kl), oe: ownerEvRead(s.oe), ow: typeof s.ow === 'string' && s.ow.length < 320 ? s.ow : '', peer: p.peer, sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
       hm: Array.isArray(s.hm) && s.hm.length === 6 && s.hm.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e4) ? s.hm : null, fc: Number.isInteger(s.fc) && s.fc >= 0 && s.fc < 6 ? s.fc : null,
       ch: (typeof s.ch === 'number' && isFinite(s.ch) && s.ch >= 0) ? Math.min(1e9, Math.floor(s.ch)) : null, // their play chips, for the leaderboard
       bj: (Array.isArray(s.bj) && s.bj.length === 7 && s.bj.every(v => typeof v === 'number' && isFinite(v))) ? s.bj.map((v, i) => i === 2 ? Math.floor(v) : Math.max(-1, Math.min(i === 3 ? 1000 : 99, Math.floor(v)))) : null // their blackjack seat and play
@@ -3803,7 +3810,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: meOwner() ? OWNER_NAME : myName, bl: blades.mine() ? blades.mask() : undefined, ct: blades.presence(), kl: blades.killPresence(), ow: meOwner() && owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn && !(meOwner() && pick[0] === 'black') ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: meOwner() ? OWNER_NAME : myName, bl: blades.mine() ? blades.mask() : undefined, ct: blades.presence(), kl: blades.killPresence(), oe: ownerEvPresence(), ow: meOwner() && owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn && !(meOwner() && pick[0] === 'black') ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   msg.dv = myDev; msg.bn = banPresence();
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
@@ -4551,6 +4558,35 @@ function evUpdate(dt) {
   }
 }
 frameHooks.push(evUpdate);
+// ---------- events the owner starts from the mod menu (the user asked), for everyone in the server: the owner's game
+// sends a numbered event with its updates for a few seconds, and every game that sees a new number from the real owner
+// starts it for itself. ----------
+const OWNER_EVENTS = ['silence', 'scare', 'quiet', 'hell', 'pops', 'tag'];
+const ownEv = { n: 0, kind: '', t: -1e9, x: undefined }, seenOE = new Map();
+function runEvent(kind, n, x) {
+  if (caught || bans.me) return;
+  if (kind === 'silence') evStart();
+  else if (kind === 'scare') { if (!ev.phase) evStart(); ev.phase = 2; ev.t = EV.b; } // straight to the jump scare
+  else if (kind === 'quiet') { if (curMap === 2 && !hell.phase) hell.start = 'quiet'; } // only players in the checker world
+  else if (kind === 'hell') { if (curMap !== 4 && hell.phase < 2) { hellQuietStop(); hell.start = 'flash'; } } // everyone: the flashing pictures, then forever hell
+  else if (kind === 'pops') { if (curMap === 1) for (let j = 0; j < 4; j++) sharedPop(clock.elapsedTime, 777000 + n, j); } // a burst of pop-ups in the teapot world
+  else if (kind === 'tag') { if (Array.isArray(x) && typeof x[0] === 'number' && x[0] > tag.r) tagNewRound(x[0], typeof x[1] === 'string' ? x[1] : ''); }
+}
+function ownerEvent(kind) {
+  if (!meOwner() || !OWNER_EVENTS.includes(kind)) return;
+  ownEv.n = Math.max(ownEv.n, Date.now() % 1e9) + 1; ownEv.kind = kind; ownEv.t = performance.now(); ownEv.x = undefined; // a number that keeps rising across visits
+  if (kind === 'tag') { const ks = tagPlayers().map(p => p.key).filter(Boolean); ownEv.x = [tag.r + 1, ks[Math.floor(Math.random() * ks.length)] || '']; }
+  runEvent(kind, ownEv.n, ownEv.x);
+}
+const ownerEvPresence = () => meOwner() && performance.now() - ownEv.t < 8000 ? [ownEv.n, ownEv.kind, ownEv.x] : undefined;
+const ownerEvRead = (v) => Array.isArray(v) && typeof v[0] === 'number' && isFinite(v[0]) && OWNER_EVENTS.includes(v[1]) ? [v[0], v[1], Array.isArray(v[2]) ? v[2].slice(0, 2) : undefined] : null;
+frameHooks.push(() => {
+  for (const r of remotes.values()) {
+    const v = r.tgt && r.tgt.oe; if (!v || !isOwner(r.tgt.peer, r.tgt.ow)) continue;
+    const seen = seenOE.get(r.tgt.peer); seenOE.set(r.tgt.peer, Math.max(seen || 0, v[0]));
+    if (v[0] > (seen || 0)) runEvent(v[1], v[0], v[2]);
+  }
+});
 frameHooks.push(updateMemes);
 frameHooks.push(msUpdate);
 
