@@ -1964,8 +1964,8 @@ function banMe(why) { // this device is banned (the user's ban screen): everythi
   const im = new Image(); im.alt = ''; im.style.cssText = 'max-width:80vw;max-height:80vh;width:auto;height:auto;filter:contrast(1.6)';
   d.appendChild(im); document.body.append(tint, d);
   const pics = Array.from({ length: 13 }, (_, k) => { const x = new Image(); x.src = 'ban/b' + String(k + 1).padStart(2, '0') + '.webp'; return x; });
-  let k = 0; const next = () => { im.src = pics[k % pics.length].src; k++; };
-  next(); setInterval(next, 350); // one cut every 0.35 s: under three a second
+  let k = 0; const next = () => { im.src = pics[k % pics.length].src; tint.style.background = k % 2 ? '#ff0000' : '#a00000'; k++; }; // picture and red pulse change together
+  next(); setInterval(next, 350); // nonstop, one change every 0.35 s: under three a second
   const snd = new Audio('ban/sound.mp3'); snd.loop = true; snd.volume = 1;
   const play = () => { try { const pr = snd.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (_) {} };
   play(); for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, play, { passive: true }); // if the browser held the sound back until a tap
