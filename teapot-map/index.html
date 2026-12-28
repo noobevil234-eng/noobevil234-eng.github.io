@@ -2569,9 +2569,16 @@ function frame() {
 
   setPose(!grounded ? 'fist' : running ? 'open' : 'point');
   const bob = Math.sin(walkPhase) * moving, bob2 = Math.cos(walkPhase * 0.5) * moving;
+  if (jelly.userData.vrOwn && (!xrOn || vrThird || !meOwner())) { jelly.userData.vrOwn = false; jelly.scale.setScalar(1); if (jelly.userData.head) jelly.userData.head.visible = true; if (!(xrOn && vrThird) && !(thirdPerson && !xrOn)) jelly.visible = false; }
   if (xrOn) {
     syncRig();
     if (vrThird) { jelly.position.set(P.x, P.y, P.z); jelly.rotation.y = P.yaw; jiggle(jelly, P.x, P.y, P.z, P.yaw, dt, Math.abs(bob) * 0.04); }
+    else if (meOwner() && pick[0] === 'black' && !caught) { // the owner in VR, first person: wear the black blade body, so you can look down at your own arms, blades and legs
+      camera.getWorldPosition(_hp); camera.getWorldDirection(_a); const yw = Math.atan2(-_a.x, -_a.z), sc = Math.max(0.5, Math.min(1.1, (_hp.y - P.y) / 2.02));
+      jelly.visible = true; jelly.scale.setScalar(sc); jelly.position.set(_hp.x + Math.sin(yw) * 0.1 * sc, P.y, _hp.z + Math.cos(yw) * 0.1 * sc); jelly.rotation.y = yw;
+      if (jelly.userData.head) jelly.userData.head.visible = false; jelly.userData.vrOwn = true;
+      jiggle(jelly, jelly.position.x, P.y, jelly.position.z, yw, dt, 0);
+    }
     if (!armMode) HANDS.forEach((h, i) => { if (h.grip) { h.grip.getWorldPosition(armSprites[i].position); armSprites[i].material.map = handTexs[grounded ? 'point' : 'fist'][h.right ? 0 : 1]; } });
   } else if (!thirdPerson) {
     camera.position.set(P.x, P.y + (armMode ? ARM_EYE : EYE) + (reduce ? 0 : Math.abs(bob) * 0.05), P.z);
@@ -2940,6 +2947,7 @@ function updateHandVis() {
   for (const h of tpHands) h.visible = thirdPerson && !armMode;
   for (const s of armSprites) s.visible = armMode || xrOn;
   jelly.visible = (thirdPerson && !xrOn) || (xrOn && vrThird);
+  if (jelly.userData.vrOwn) { jelly.userData.vrOwn = false; jelly.scale.setScalar(1); if (jelly.userData.head) jelly.userData.head.visible = true; }
   $('view').textContent = thirdPerson ? 'First person' : 'Third person';
 }
 
