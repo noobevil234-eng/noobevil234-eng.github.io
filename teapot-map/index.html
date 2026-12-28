@@ -2096,15 +2096,18 @@ function buildJelly(hex) {
   const edge = deep.clone().multiplyScalar(0.45);
   const jellyMat = (y0, y1, hotAt) => new THREE.ShaderMaterial({
     transparent: true,
-    uniforms: { uDeep: { value: deep }, uMid: { value: jellyColor }, uHot: { value: hot }, uEdge: { value: edge }, uY: { value: new THREE.Vector3(y0, y1, hotAt) }, uChk: { value: 0 }, uChkN: { value: new THREE.Vector2(18, 9) }, uWord: { value: tagWordTex }, uWordOn: { value: 0 }, uStatic: { value: 0 }, uTime: evTime, uCut: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) } },
+    uniforms: { uDeep: { value: deep }, uMid: { value: jellyColor }, uHot: { value: hot }, uEdge: { value: edge }, uY: { value: new THREE.Vector3(y0, y1, hotAt) }, uChk: { value: 0 }, uChkN: { value: new THREE.Vector2(18, 9) }, uWord: { value: tagWordTex }, uWordOn: { value: 0 }, uStatic: { value: 0 }, uTime: evTime, uCut: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uSph: { value: 0 } },
     vertexShader: `
       varying vec3 vN; varying vec3 vV; varying float vY; varying vec2 vUv;
-      uniform vec4 uCut[8];
+      uniform vec4 uCut[8]; uniform float uSph;
       void main() {
         vec3 p = position;
-        for (int i = 0; i < 8; i++) { vec4 c = uCut[i]; if (c.w > 0.0) { // a blade slice: the jelly is slimmer in a band around the cut
-          float dy = p.y - c.y, r = length(c.xz), ang = r > 0.15 && length(p.xz) > 0.01 ? dot(normalize(p.xz), c.xz / r) : 1.0;
-          float k = c.w * exp(-dy * dy / 0.008) * smoothstep(-0.35, 0.6, ang); p.xz *= 1.0 - 0.45 * k; } }
+        for (int i = 0; i < 8; i++) { vec4 c = uCut[i]; if (c.w > 0.0) { // a blade cut: a chunk scooped out of the jelly where it passed
+          if (uSph > 0.5) { float a3 = length(p) > 0.01 && length(c.xyz) > 0.01 ? dot(normalize(p), normalize(c.xyz)) : 0.0; p *= 1.0 - 0.62 * c.w * smoothstep(0.5, 0.9, a3); }
+          else {
+            float dy = p.y - c.y, r = length(c.xz), ang = r > 0.05 && length(p.xz) > 0.01 ? dot(normalize(p.xz), c.xz / r) : 1.0;
+            float k = c.w * exp(-dy * dy / 0.009) * smoothstep(0.25, 0.85, ang), kb = c.w * exp(-dy * dy / 0.01) * 0.1;
+            p.xz *= 1.0 - 0.8 * k - kb; } } }
         vY = p.y; vUv = uv;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
@@ -2162,7 +2165,7 @@ function buildJelly(hex) {
   body.matrixAutoUpdate = false; // squash, stretch and bend are written straight into its matrix
   const head = new THREE.Group();
   const headBall = new THREE.Mesh(new THREE.SphereGeometry(HEAD_R, 48, 32), jellyMat(-HEAD_R, HEAD_R, 0.3));
-  headBall.material.uniforms.uChkN.value.set(16, 8);
+  headBall.material.uniforms.uChkN.value.set(16, 8); headBall.material.uniforms.uSph.value = 1;
   headBall.castShadow = true;
   head.add(headBall);
   head.position.y = HEAD_Y;
@@ -2364,7 +2367,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('keydown', e => { if (e.code === 'KeyV' && playing && !e.repeat) toggleView(); });
-addEventListener('keydown', e => { if (e.code === 'KeyB' && playing && !e.repeat && typeof blades !== 'undefined' && blades.can()) blades.on = !blades.on; });
+// the blades are Quest only (the user asked): its triggers bring them out, there's no key or button for them
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 // mouse / pointer lock
@@ -3415,6 +3418,69 @@ frameHooks.push(() => {
 // ---------- blades in the owner figure's arms (the user's ask): long wavy blades with a pale ridge and the user's bone texture.
 // They slide out past the wrists on B or the mod menu, and slice other jellies, leaving them slimmer wherever a blade passed.
 // The owner's game keeps the cuts and shares them, so everyone sees the same slimmer jellies. ----------
+// ---------- jelly chunks: little pieces of jelly that fly off where a blade cuts, bounce and melt away ----------
+const chunkGeo = new THREE.IcosahedronGeometry(1, 1), chunkList = [];
+function jellyChunks(at, vel, color, size, n, floorY) {
+  for (let i = 0; i < n; i++) {
+    if (chunkList.length >= 40) { const o = chunkList.shift(); scene.remove(o.m); o.m.material.dispose(); }
+    const m = new THREE.Mesh(chunkGeo, new THREE.MeshStandardMaterial({ color: color || 0xffffff, roughness: 0.25, metalness: 0, transparent: true, opacity: 0.92 }));
+    const s = size * (0.7 + Math.random() * 0.6); m.scale.set(s, s * (0.7 + Math.random() * 0.5), s * (0.8 + Math.random() * 0.4));
+    m.position.copy(at); scene.add(m);
+    chunkList.push({ m, v: vel.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.4, Math.random() * 1.2, (Math.random() - 0.5) * 1.4)), spin: new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6), t: 0, floor: floorY ?? at.y - 1.5, s });
+  }
+}
+frameHooks.push(dt => {
+  for (let i = chunkList.length - 1; i >= 0; i--) {
+    const c = chunkList[i]; c.t += dt; c.v.y -= 9.8 * dt; c.m.position.addScaledVector(c.v, dt);
+    const fl = c.floor + c.s * 0.5;
+    if (c.m.position.y < fl) { c.m.position.y = fl; c.v.y = Math.abs(c.v.y) * 0.3; c.v.x *= 0.6; c.v.z *= 0.6; c.spin.multiplyScalar(0.5); c.m.scale.y = Math.max(c.s * 0.45, c.m.scale.y * 0.97); } // splats a little
+    c.m.rotation.x += c.spin.x * dt; c.m.rotation.y += c.spin.y * dt; c.m.rotation.z += c.spin.z * dt;
+    if (c.t > 4) { const f = Math.max(0, 1 - (c.t - 4)); c.m.material.opacity = 0.92 * f; if (f <= 0) { scene.remove(c.m); c.m.material.dispose(); chunkList.splice(i, 1); } }
+  }
+});
+// ---------- the rag doll: a jelly whose head was cut flops over, bounces once and lies there, then is gone ----------
+const _rgQ = new THREE.Quaternion(), _rgA = new THREE.Vector3(), _rgD = new THREE.Vector3();
+function startRag(r, headDir) {
+  const g = r.group; if (!g) return;
+  _rgD.set(P.x - g.position.x, 0, P.z - g.position.z); if (_rgD.lengthSq() < 1e-4) _rgD.set(0, 0, 1); _rgD.normalize().negate().applyAxisAngle(_rgA.set(0, 1, 0), (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.4)); // falls away from you and to one side
+  r.rag = { t: 0, ang: 0.05, vel: 1.2, yaw: g.rotation.y, sc: g.scale.x, pos: g.position.clone(), axis: new THREE.Vector3(_rgD.z, 0, -_rgD.x) };
+  const hb = g.userData.head && g.userData.head.children[0], u = hb && hb.material.uniforms;
+  if (u && u.uCut) { u.uCut.value[0].set(headDir[0] * HEAD_R, headDir[1] * HEAD_R, headDir[2] * HEAD_R, 1); for (let i = 1; i < 8; i++) u.uCut.value[i].set(0, 0, 0, 0); }
+  const hp = new THREE.Vector3(); g.userData.head.getWorldPosition(hp);
+  jellyChunks(hp, new THREE.Vector3(headDir[0], 0.6, headDir[2]).multiplyScalar(2.2), r.color, 0.13, 1, g.position.y);
+  jellyChunks(hp, new THREE.Vector3(headDir[0], 0.3, headDir[2]).multiplyScalar(1.5), r.color, 0.07, 3, g.position.y);
+}
+frameHooks.push(dt => {
+  for (const r of remotes.values()) {
+    const R0 = r.rag; if (!R0) continue; const g = r.group;
+    R0.t += dt;
+    if (R0.t > 4.2 || !g) { // gone: back to normal, ready to show them again wherever they come back
+      r.rag = null; if (g) { g.rotation.set(0, R0.yaw, 0); const hb = g.userData.head.children[0]; if (hb) hb.material.uniforms.uCut.value[0].set(0, 0, 0, 0); g.scale.setScalar(R0.sc); } r.ready = false; continue;
+    }
+    R0.vel += (7 * Math.sin(R0.ang) + 1.5) * dt; R0.ang += R0.vel * dt;
+    if (R0.ang > 1.48) { R0.ang = 1.48; R0.vel = Math.abs(R0.vel) > 1 ? -R0.vel * 0.3 : 0; }
+    g.position.copy(R0.pos); g.rotation.set(0, R0.yaw, 0); g.quaternion.premultiply(_rgQ.setFromAxisAngle(R0.axis, R0.ang));
+    g.userData.head.rotation.set(0.6 * Math.min(1, R0.t * 2), 0, 0.4 * Math.sin(R0.t * 3) * Math.exp(-R0.t)); // limp
+    for (const hd of r.hands) hd.visible = false; if (r.hm) for (const m of r.hm) m.visible = false;
+    if (R0.t > 3.4) g.scale.setScalar(R0.sc * Math.max(0.01, 1 - (R0.t - 3.4) / 0.8)); // melts away
+  }
+});
+// you: a short death screen, then back at this world's spawn
+let deadMe = null;
+function dieMe() {
+  if (deadMe || caught) return;
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:9;pointer-events:none;background:rgba(90,0,0,0);color:#fff;display:grid;place-items:center;font:800 44px system-ui,sans-serif;text-shadow:0 3px 0 #000;transition:background .5s';
+  d.textContent = 'SLICED!'; document.body.appendChild(d); requestAnimationFrame(() => d.style.background = 'rgba(70,0,0,.82)');
+  let vm = null;
+  if (xrOn) { vm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x460000, transparent: true, opacity: 0, depthTest: false, depthWrite: false })); vrFill(vm, 0.3); vm.renderOrder = 998; camera.add(vm); }
+  deadMe = { t: 0, d, vm };
+}
+frameHooks.push(dt => {
+  if (!deadMe) return; deadMe.t += dt;
+  if (deadMe.vm) deadMe.vm.material.opacity = Math.min(0.85, deadMe.t * 1.5);
+  if (deadMe.t > 2.6) { const D = deadMe; deadMe = null; D.d.remove(); if (D.vm) { camera.remove(D.vm); D.vm.material.dispose(); } setMap(curMap, true); }
+});
 const blades = (() => {
   const L = 0.95, tex = new THREE.TextureLoader().load('models/bone.webp'); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   const wave = y => 0.028 * Math.sin(y / L * Math.PI * 7) * (1 - 0.5 * y / L); // the blade's wavy line
@@ -3429,6 +3495,7 @@ const blades = (() => {
   const ridgeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 30 }, (_, i) => { const y = i / 29 * L * 0.94; return new THREE.Vector3(wave(y), y, 0); })), 60, 0.0055, 6, false);
   const ridgeMat = new THREE.MeshStandardMaterial({ map: tex, color: 0xfff6e8, roughness: 0.35, emissive: 0xd8cfbc, emissiveMap: tex }); // the pale ridge down the middle
   function make() { const g = new THREE.Group(), b = new THREE.Mesh(geo, mat), r1 = new THREE.Mesh(ridgeGeo, ridgeMat), r2 = r1.clone(); r1.position.z = 0.013; r2.position.z = -0.013; b.castShadow = true; g.add(b, r1, r2); g.visible = false; return g; }
+  const r2c = v => Math.round(v * 100) / 100;
   const st = { on: false, cuts: new Map() }; // cuts: peer id -> [[x, y, z, w], ...] in that jelly's own space
   const can = () => meOwner() && pick[0] === 'black';
   const trig = [false, false]; // VR: each controller's trigger pops that arm's blade out while it's held
@@ -3443,7 +3510,23 @@ const blades = (() => {
     return F.blades = [0, 1].map(i => { const g = make(), fo = F.bones[2 + i * 2]; g.rotation.x = Math.PI; g.position.set((i ? 1 : -1) * (FIG_J.wr[0] - FIG_J.el[0]), -0.06, 0); g.userData.out = 0; fo.add(g); return g; });
   }
   function grow(F, mask, dt) { const bs = attach(F); for (let i = 0; i < 2; i++) { const g = bs[i], want = !!(mask & (1 << i)); g.userData.out += Math.sign((want ? 1 : 0) - g.userData.out) * Math.min(Math.abs((want ? 1 : 0) - g.userData.out), dt * 4); const k = g.userData.out; g.visible = k > 0.01; g.scale.set(1, Math.max(0.01, k), 1); } return bs; }
-  const _p = new THREE.Vector3(), _q = new THREE.Vector3();
+  const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _hw = new THREE.Vector3();
+  // a cut through the head kills: the owner's game says so to everyone (a numbered note for each kill), the jelly flops
+  // over like a rag doll for everyone, and the one who died gets a short death screen and comes back at the spawn
+  const kills = new Map(), seenK = new Map(); let killN = 0;
+  function kill(k, r, local) {
+    const old = kills.get(k); if (old && performance.now() - old.t < 6000) return;
+    const d = local.clone(); if (d.lengthSq() < 1e-4) d.set(0, 0, 1); d.normalize();
+    kills.set(k, { n: ++killN, t: performance.now(), d: [r2c(d.x), r2c(d.y), r2c(d.z)] }); st.cuts.delete(k);
+    startRag(r, d.toArray());
+  }
+  function killPresence() { if (!can()) return undefined; const o = {}; let n = 0; const now = performance.now();
+    for (const [k, v] of kills) { if (now - v.t > 6000) { kills.delete(k); continue; } if (n++ < 8) o[k] = [v.n, ...v.d]; } return n ? o : undefined; }
+  function readKills(kl) {
+    if (!kl || typeof kl !== 'object' || Array.isArray(kl)) return null; const o = {}; let n = 0;
+    for (const k in kl) { if (n++ >= 8 || k.length > 80) break; const v = kl[k]; if (Array.isArray(v) && v.length === 4 && v.every(x => typeof x === 'number' && isFinite(x) && Math.abs(x) < 1e7)) o[k] = v; }
+    return o;
+  }
   function addCut(key, x, y, z) {
     let list = st.cuts.get(key); if (!list) st.cuts.set(key, list = []);
     const r = Math.hypot(x, z) || 1;
@@ -3457,18 +3540,27 @@ const blades = (() => {
       for (let s = 0.3; s <= 1.001; s += 0.1) {
         g.localToWorld(_p.set(wave(s * L), s * L, 0));
         for (const [k, r] of remotes) {
-          if (!r.ready || !r.group.visible || (r.tgt && isOwner(r.tgt.peer, r.tgt.ow))) continue;
+          if (!r.ready || !r.group.visible || r.rag || (r.tgt && (r.tgt.inf || isOwner(r.tgt.peer, r.tgt.ow)))) continue;
+          const hd = r.group.userData.head; hd.getWorldPosition(_hw);
+          if (_p.distanceTo(_hw) < HEAD_R * r.group.scale.y * 1.05) { _q.copy(_p); hd.worldToLocal(_q); kill(k, r, _q); continue; } // the head: they're done
           _q.copy(_p); r.group.worldToLocal(_q);
           if (_q.y > 0.05 && _q.y < 1.1 && Math.hypot(_q.x, _q.z) < 0.6 * Math.sin(Math.PI * Math.min(1, _q.y / 1.15)) + 0.05) addCut(k, _q.x, _q.y, _q.z);
         }
       }
     }
   }
-  function apply(group, list) { // put a jelly's cuts into its body shader
+  function apply(group, list, color) { // put a jelly's cuts into its body shader, and throw off a jelly chunk where a cut is new or deeper
     const u = group && group.userData.body && group.userData.body.material.uniforms; if (!u || !u.uCut) return;
+    const prev = group.userData.cutPrev || [], now = performance.now();
+    if (list && group.visible && group !== jelly && now - (group.userData.chunkT || 0) > 180) {
+      for (const c of list) { const o = prev.find(q => Math.abs(q[1] - c[1]) < 0.02 && Math.abs(q[0] - c[0]) < 0.02 && Math.abs(q[2] - c[2]) < 0.02);
+        if (!o || c[3] > o[3] + 0.06) { const r = Math.hypot(c[0], c[2]) || 1, out = 0.62 * Math.sin(Math.PI * Math.min(1, c[1] / 1.15)) + 0.02;
+          group.localToWorld(_p.set(c[0] / r * out, c[1], c[2] / r * out)); group.localToWorld(_q.set(c[0] / r * (out + 1), c[1] + 0.4, c[2] / r * (out + 1))).sub(_p);
+          jellyChunks(_p, _q, color, 0.06 + 0.05 * c[3], 2, group.position.y); group.userData.chunkT = now; break; } }
+    }
+    group.userData.cutPrev = list ? list.map(c => c.slice()) : [];
     for (let i = 0; i < 8; i++) { const c = list && list[i]; if (c) u.uCut.value[i].set(c[0], c[1], c[2], c[3]); else u.uCut.value[i].set(0, 0, 0, 0); }
   }
-  const r2c = v => Math.round(v * 100) / 100;
   function presence() { if (!can() || !st.cuts.size) return undefined; const o = {}; let n = 0; for (const [k, l] of st.cuts) { if (n++ >= 15) break; o[k] = l.map(c => c.map(r2c)); } return o; }
   function read(ct) { // cuts another player sends: only kept if that player is the real owner (checked where they're used)
     if (!ct || typeof ct !== 'object' || Array.isArray(ct)) return null; const o = {}; let n = 0;
@@ -3488,10 +3580,16 @@ const blades = (() => {
       if (F) grow(F, real ? r.tgt.bl : 0, dt);
       if (real && r.tgt.ct) shared = r.tgt.ct;
     }
-    for (const [k, r] of remotes) apply(r.group, (meOwner() ? st.cuts.get(k) : shared && shared[k]) || null);
-    if (!meOwner()) apply(jelly, shared && shared[tag.me]); // if the owner sliced you, you're slimmer too
+    for (const [k, r] of remotes) apply(r.group, r.rag ? null : (meOwner() ? st.cuts.get(k) : shared && shared[k]) || null, r.color);
+    if (!meOwner()) apply(jelly, shared && shared[tag.me]); // if the owner sliced you, you're cut up too
+    // kills the real owner reports: the one who died flops over for everyone, and if it's you, you die
+    for (const r of remotes.values()) {
+      if (!(r.tgt && r.tgt.kl && isOwner(r.tgt.peer, r.tgt.ow))) continue;
+      for (const k in r.tgt.kl) { const v = r.tgt.kl[k], key = r.tgt.peer + ':' + k; if (v[0] <= (seenK.get(key) || 0)) continue; seenK.set(key, v[0]);
+        if (k === tag.me) dieMe(); else { const vr = remotes.get(k); if (vr && vr.ready && !vr.rag) startRag(vr, v.slice(1)); } }
+    }
   });
-  return { get on() { return st.on; }, set on(v) { st.on = !!v; }, can, mine, mask: outMask, trig, presence, read, cuts: st.cuts, addCut };
+  return { get on() { return st.on; }, set on(v) { st.on = !!v; }, can, mine, mask: outMask, trig, presence, read, cuts: st.cuts, addCut, killPresence, readKills, kill };
 })();
 const remotes = new Map();
 const eyesMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false }); // a caught player's face
@@ -3557,7 +3655,7 @@ function applyPeers(peers) {
       inf: !!s.inf,
       hd: (Array.isArray(s.hd) && s.hd.length === 6 && s.hd.every(v => typeof v === 'number' && isFinite(v))) ? s.hd : null, // which way each hand points
       hq: (Array.isArray(s.hq) && s.hq.length === 8 && s.hq.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) <= 1.01)) ? s.hq : null, // full hand rotations (VR players)
-      tg: tagRead(s.tg), nm: cleanName(s.nm), bl: (s.bl | 0) & 3, ct: blades.read(s.ct), ow: typeof s.ow === 'string' && s.ow.length < 320 ? s.ow : '', peer: p.peer, sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
+      tg: tagRead(s.tg), nm: cleanName(s.nm), bl: (s.bl | 0) & 3, ct: blades.read(s.ct), kl: blades.readKills(s.kl), ow: typeof s.ow === 'string' && s.ow.length < 320 ? s.ow : '', peer: p.peer, sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
       hm: Array.isArray(s.hm) && s.hm.length === 6 && s.hm.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e4) ? s.hm : null, fc: Number.isInteger(s.fc) && s.fc >= 0 && s.fc < 6 ? s.fc : null,
       ch: (typeof s.ch === 'number' && isFinite(s.ch) && s.ch >= 0) ? Math.min(1e9, Math.floor(s.ch)) : null, // their play chips, for the leaderboard
       bj: (Array.isArray(s.bj) && s.bj.length === 7 && s.bj.every(v => typeof v === 'number' && isFinite(v))) ? s.bj.map((v, i) => i === 2 ? Math.floor(v) : Math.max(-1, Math.min(i === 3 ? 1000 : 99, Math.floor(v)))) : null // their blackjack seat and play
@@ -3592,7 +3690,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: meOwner() ? OWNER_NAME : myName, bl: blades.mine() ? blades.mask() : undefined, ct: blades.presence(), ow: meOwner() && owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn && !(meOwner() && pick[0] === 'black') ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: meOwner() ? OWNER_NAME : myName, bl: blades.mine() ? blades.mask() : undefined, ct: blades.presence(), kl: blades.killPresence(), ow: meOwner() && owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn && !(meOwner() && pick[0] === 'black') ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   msg.dv = myDev; msg.bn = banPresence();
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
