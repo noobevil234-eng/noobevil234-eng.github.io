@@ -1667,7 +1667,7 @@ const LOOKS = [
   ['orange', 0xffa010, 0xf07000, 0xfff070], ['yellow', 0xffd840, 0xf0b000, 0xfffbe0], ['lime', 0xc8ec8a, 0x9ed04a, 0xf4ffe4], ['green', 0x5cc828, 0x2a8a10, 0xd8ff9a],
   ['mint', 0x6ad840, 0x18a888, 0xe8ff80], ['teal', 0x3ad8c8, 0x12a8a8, 0xd8fff4], ['sky blue', 0x4aa0ff, 0x1a5cf0, 0xd8f0ff], ['ocean', 0x1a8ad8, 0x0a3aa0, 0x60f0ff],
   ['galaxy', 0x8a8af0, 0x8a2ad8, 0x7affff], ['violet', 0x9a7aff, 0x6a40f0, 0xf0e8ff], ['berry', 0xe0187a, 0x6a10a0, 0xff90c8], ['candy', 0xe8a8e8, 0xd070c8, 0x9affff],
-  ['pink', 0xff94b0, 0xff5a80, 0xfff0f4], ['clear', 0xe8f0f4, 0xc8d8e0, 0xffffff], ['silver', 0x9aa0a8, 0x505860, 0xf4f6f8], ['black', 0x2a2a32, 0x08080c, 0xb8b8c0],
+  ['pink', 0xff94b0, 0xff5a80, 0xfff0f4], ['clear', 0xe8f0f4, 0xc8d8e0, 0xffffff], ['silver', 0x9aa0a8, 0x505860, 0xf4f6f8], ['black', 0x141418, 0x040406, 0x4a4a54],
   // 20 deeper, richer looks: dark tops and a strong coloured glow instead of a pale one
   ['ruby', 0xa0001a, 0x40000a, 0xff2a40], ['blood orange', 0xd03000, 0x6a0c00, 0xff7a1a], ['amber', 0xc87000, 0x6a2a00, 0xffb020], ['gold', 0xb88a00, 0x5a3a00, 0xffd030],
   ['olive', 0x6a7a10, 0x2a3400, 0xb8d040], ['emerald', 0x0a8a3a, 0x003a14, 0x3aff7a], ['forest', 0x1a5a1a, 0x082808, 0x5ac83a], ['jade', 0x008a6a, 0x00382c, 0x2affc8],
@@ -2415,7 +2415,12 @@ function modItems() {
     ['Teapot map', () => modGo(1)], ['Checker world', () => modGo(2)],
     ['Casino', () => modGo(3)], ['Forever hell', () => modGo(4)],
     ['MLG zone', () => modGo(5)], ['Back to spawn', () => setMap(curMap, true)],
-    ['Spawn the mimic', () => { if (!mim.phase) mimSpawn(false); }], ['Mimic true form', () => { if (mim.phase === 1) mimTurn(); }]
+    ['Spawn the mimic', () => { if (!mim.phase) mimSpawn(false); }], ['Mimic true form', () => { if (mim.phase === 1) mimTurn(); }],
+    [pick[0] === 'black' ? 'Black jelly: on' : 'Become black jelly', () => { // the owner's pick: the black jelly look, kept on this device (the game restarts to put it on)
+      const k = PALETTE.findIndex(l => l[0] === 'black'); if (k < 0 || pick[0] === 'black') return;
+      try { localStorage.setItem('teapot-look', String(k + 1)); if (window.claude?.hot?.data) window.claude.hot.data.look = k; } catch (_) {}
+      setTimeout(() => location.reload(), 150);
+    }]
   ];
 }
 const modBox = (() => {
@@ -2429,7 +2434,7 @@ const modBox = (() => {
     const g = $('modgrid'); g.innerHTML = '';
     for (const [label, fn] of modItems()) {
       const b = document.createElement('button'); b.textContent = label;
-      if (label === 'Fly: on' || /^Speed: [23]/.test(label)) b.className = 'on';
+      if (label === 'Fly: on' || label === 'Black jelly: on' || /^Speed: [23]/.test(label)) b.className = 'on';
       b.addEventListener('click', () => { if (!meOwner()) { el.classList.remove('on'); return; } fn(); draw(); if (/^(Teapot|Checker|Casino|Forever|MLG|Back)/.test(label)) { el.classList.remove('on'); if (!playing) start(); } });
       g.appendChild(b);
     }
@@ -5157,8 +5162,8 @@ const VR = (() => {
     c.fillStyle = 'rgba(42,28,0,.95)'; rr(c, 4, 4, p.w - 8, p.h - 8, 28); c.fill(); c.strokeStyle = '#f5c518'; c.lineWidth = 6; c.stroke();
     c.fillStyle = '#f5c518'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = 'bold 36px system-ui,sans-serif'; c.fillText('Owner mod menu', p.w / 2, 56);
     modItems().forEach(([label, fn], i) => {
-      const x = 30 + (i % 2) * 295, y = 80 + Math.floor(i / 2) * 104, on = label === 'Fly: on' || /^Speed: [23]/.test(label);
-      button(p, x, y, 285, 90, label, () => { if (!meOwner()) return; fn(); if (/^(Teapot|Checker|Casino|Forever|MLG|Back)/.test(label)) { kp.open = false; kpad.mesh.visible = false; } else drawMod(); }, on ? {} : { ghost: true });
+      const x = 30 + (i % 2) * 295, y = 80 + Math.floor(i / 2) * 88, on = label === 'Fly: on' || label === 'Black jelly: on' || /^Speed: [23]/.test(label);
+      button(p, x, y, 285, 78, label, () => { if (!meOwner()) return; fn(); if (/^(Teapot|Checker|Casino|Forever|MLG|Back)/.test(label)) { kp.open = false; kpad.mesh.visible = false; } else drawMod(); }, on ? {} : { ghost: true });
     });
     button(p, 30, 612, 580, 80, 'Close', () => { kp.open = false; kpad.mesh.visible = false; }, { ghost: true });
     p.tex.needsUpdate = true;
