@@ -2627,6 +2627,13 @@ function modItems() {
     items.push(['Main menu', () => { mod.page = 'main'; }]);
     return items;
   }
+  if (mod.page === 'files') {
+    const items = [[xrOn ? 'Load a file (flat screen)' : 'Load a file', () => openFilePicker()]];
+    for (const it of files.mine) items.push(['Remove ' + it.meta[9], () => fileRemove(it.meta[0])]);
+    if (files.mine.length > 1) items.push(['Remove all', () => { for (const it of [...files.mine]) fileRemove(it.meta[0]); }]);
+    items.push(['Main menu', () => { mod.page = 'main'; }]);
+    return items;
+  }
   if (mod.page === 'events') {
     return [['Silence event', () => ownerEvent('silence')], ['Jump scare', () => ownerEvent('scare')],
       ['Be quiet (checker world)', () => ownerEvent('quiet')], ['Forever hell (everyone)', () => ownerEvent('hell')],
@@ -2649,7 +2656,7 @@ function modItems() {
     ['Players: ban or unban', () => { mod.page = 'players'; mod.pg = 0; mod.sure = ''; }],
     ['Flashing: ' + (window.__flashLow ? 'reduced' : 'normal'), () => window.__setFlash(!window.__flashLow)],
     ['Jelly: ' + (pick[0] === 'black' ? 'blade jelly' : pick[0]), () => { mod.page = 'looks'; mod.pg = 0; }],
-    ['Events', () => { mod.page = 'events'; }],
+    ['Events', () => { mod.page = 'events'; }], ['Your files', () => { mod.page = 'files'; }],
     ['Fly: ' + (mod.fly ? 'on' : 'off'), () => { mod.fly = !mod.fly; }],
     ['Speed: ' + mod.speed + 'x', () => { mod.speed = mod.speed >= 3 ? 1 : mod.speed + 1; }],
     ['Teapot map', () => modGo(1)], ['Checker world', () => modGo(2)],
@@ -3753,6 +3760,7 @@ function applyPeers(peers) {
   for (const p of peers) if (!p.sameTab && p.presence && p.presence.bn) banIngest(p.presence.bn);
   lastPeers = peers;
   peers = peers.filter(p => p.sameTab || !isBanned(p.presence && p.presence.dv)); // banned devices aren't seen or heard
+  for (const p of peers) if (!p.sameTab) filesIngest(p.peer, p.presence); // the owner's own files
   const seen = new Set();
   const me = peers.find(p => p.sameTab); if (me && typeof me.peer === 'string') tag.me = me.peer;
   msRead(peers); // minesweeper is shared by everyone in the server, whatever world they're in
@@ -3775,7 +3783,7 @@ function applyPeers(peers) {
       inf: !!s.inf,
       hd: (Array.isArray(s.hd) && s.hd.length === 6 && s.hd.every(v => typeof v === 'number' && isFinite(v))) ? s.hd : null, // which way each hand points
       hq: (Array.isArray(s.hq) && s.hq.length === 8 && s.hq.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) <= 1.01)) ? s.hq : null, // full hand rotations (VR players)
-      tg: tagRead(s.tg), nm: cleanName(s.nm), bl: (s.bl | 0) & 3, ct: blades.read(s.ct), kl: blades.readKills(s.kl), oe: ownerEvRead(s.oe), ow: typeof s.ow === 'string' && s.ow.length < 320 ? s.ow : '', peer: p.peer, sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
+      tg: tagRead(s.tg), nm: cleanName(s.nm), bl: (s.bl | 0) & 3, ct: blades.read(s.ct), kl: blades.readKills(s.kl), oe: ownerEvRead(s.oe), ih: Array.isArray(s.ih) ? s.ih.filter(v => typeof v === 'string').slice(0, 8) : null, ow: typeof s.ow === 'string' && s.ow.length < 320 ? s.ow : '', peer: p.peer, sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
       hm: Array.isArray(s.hm) && s.hm.length === 6 && s.hm.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e4) ? s.hm : null, fc: Number.isInteger(s.fc) && s.fc >= 0 && s.fc < 6 ? s.fc : null,
       ch: (typeof s.ch === 'number' && isFinite(s.ch) && s.ch >= 0) ? Math.min(1e9, Math.floor(s.ch)) : null, // their play chips, for the leaderboard
       bj: (Array.isArray(s.bj) && s.bj.length === 7 && s.bj.every(v => typeof v === 'number' && isFinite(v))) ? s.bj.map((v, i) => i === 2 ? Math.floor(v) : Math.max(-1, Math.min(i === 3 ? 1000 : 99, Math.floor(v)))) : null // their blackjack seat and play
@@ -3810,7 +3818,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: meOwner() ? OWNER_NAME : myName, bl: blades.mine() ? blades.mask() : undefined, ct: blades.presence(), kl: blades.killPresence(), oe: ownerEvPresence(), ow: meOwner() && owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn && !(meOwner() && pick[0] === 'black') ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: meOwner() ? OWNER_NAME : myName, bl: blades.mine() ? blades.mask() : undefined, ct: blades.presence(), kl: blades.killPresence(), oe: ownerEvPresence(), ...filesPresence(), ih: filesHave(), ow: meOwner() && owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn && !(meOwner() && pick[0] === 'black') ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   msg.dv = myDev; msg.bn = banPresence();
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
@@ -4587,6 +4595,143 @@ frameHooks.push(() => {
     if (v[0] > (seen || 0)) runEvent(v[1], v[0], v[2]);
   }
 });
+
+// ---------- the owner's own files (the user asked): from the mod menu the owner loads a picture, a 3D model (.glb or a
+// self-contained .gltf) or a sound from their device. It appears a few steps in front of them in the world they're in,
+// and everyone in the server gets it: the owner's game sends the file in small pieces with its updates, and every game
+// checks the owner's signature and the file's fingerprint before showing it, so nobody can fake one. Files last while
+// the owner is in the server. Pictures are shrunk to 1024 pixels; sounds up to 1 MB, models up to 2 MB, 8 files at most. ----------
+const files = { mine: [], recv: new Map(), ok: new Map(), tx: { i: 0, c: 0 }, ownerSeenT: 0, input: null };
+const FILE_CHUNK = 6000, FILE_MAX = 8;
+function fileToast(s) {
+  let d = document.getElementById('filetoast');
+  if (!d) { d = document.createElement('div'); d.id = 'filetoast'; d.style.cssText = 'position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:60;background:rgba(0,0,0,.8);color:#fff;padding:8px 14px;border-radius:10px;font:14px system-ui,sans-serif;pointer-events:none'; document.body.appendChild(d); }
+  d.textContent = s; d.style.display = 'block'; clearTimeout(d._t); d._t = setTimeout(() => { d.style.display = 'none'; }, 3500);
+}
+const fileSigText = m => 'teapot-item:' + m.slice(0, 10).join(':');
+// meta: [id, kind, map, x, y, z, yaw, hash, size, name, sig]
+async function fileHash(bytes) { return b64u(await crypto.subtle.digest('SHA-256', bytes)); }
+function openFilePicker() {
+  if (!meOwner()) return;
+  if (xrOn) { fileToast('Take the headset view off to pick a file'); return; }
+  if (!files.input) {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.png,.jpg,.jpeg,.webp,.glb,.gltf,.mp3,.wav,.ogg'; i.style.display = 'none';
+    i.addEventListener('change', () => { const f = i.files && i.files[0]; i.value = ''; if (f) loadOwnerFile(f); });
+    document.body.appendChild(i); files.input = i;
+  }
+  files.input.click();
+}
+async function loadOwnerFile(f) {
+  if (!meOwner()) return;
+  if (files.mine.length >= FILE_MAX) { fileToast('8 files at most: remove one first'); return; }
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  const kind = ['png', 'jpg', 'jpeg', 'webp'].includes(ext) ? 'img' : ['glb', 'gltf'].includes(ext) ? 'model' : ['mp3', 'wav', 'ogg'].includes(ext) ? 'snd' : '';
+  if (!kind) { fileToast('That kind of file isn’t supported'); return; }
+  let bytes;
+  try {
+    if (kind === 'img') { // shrink it so it travels quickly
+      if (f.size > 25e6) { fileToast('That picture is too big'); return; }
+      const bm = await createImageBitmap(f), s = Math.min(1, 1024 / Math.max(bm.width, bm.height));
+      const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bm.width * s)); cv.height = Math.max(1, Math.round(bm.height * s));
+      cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height);
+      const blob = await new Promise(res => cv.toBlob(res, 'image/webp', 0.85)); bytes = new Uint8Array(await blob.arrayBuffer());
+    } else {
+      if (f.size > (kind === 'snd' ? 1e6 : 2e6)) { fileToast(kind === 'snd' ? 'Sounds can be up to 1 MB' : 'Models can be up to 2 MB'); return; }
+      bytes = new Uint8Array(await f.arrayBuffer());
+    }
+  } catch (_) { fileToast('Couldn’t read that file'); return; }
+  const fw = new THREE.Vector3(); camera.getWorldDirection(fw); fw.y = 0; if (fw.lengthSq() < 1e-4) fw.set(0, 0, -1); fw.normalize();
+  const gy = (() => { try { return groundAt().y; } catch (_) { return P.y; } })();
+  const at = [r2(P.x + fw.x * 3), r2(gy), r2(P.z + fw.z * 3)], yaw = r2(Math.atan2(-fw.x, -fw.z));
+  const id = b64u(crypto.getRandomValues(new Uint8Array(6))), hash = await fileHash(bytes);
+  const name = f.name.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 24) || 'file';
+  const m = [id, kind, curMap, at[0], at[1], at[2], yaw, hash, bytes.length, name];
+  try { m.push(b64u(await crypto.subtle.sign(ownerSigAlg, await ownerKey(), ownerTx(fileSigText(m))))); } catch (_) { fileToast('Couldn’t sign the file'); return; }
+  const item = { meta: m, bytes, obj: null }; files.mine.push(item); fileBuild(item);
+  fileToast('Placed ' + name + ': sending it to everyone');
+}
+function fileRemove(id) {
+  const k = files.mine.findIndex(x => x.meta[0] === id); if (k >= 0) { fileDrop(files.mine[k]); files.mine.splice(k, 1); }
+}
+function fileDrop(item) {
+  const o = item.obj; item.obj = null; if (!o) return;
+  if (o.userData.snd) { try { o.userData.snd.stop(); } catch (_) {} }
+  scene.remove(o); o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) { const ms = Array.isArray(c.material) ? c.material : [c.material]; for (const q of ms) { if (q.map) q.map.dispose(); q.dispose(); } } });
+}
+function fileListener() { if (!hellListener) { try { hellListener = new THREE.AudioListener(); camera.add(hellListener); } catch (_) {} } return hellListener; }
+async function fileBuild(item) { // make the thing in the world
+  const [id, kind, map, x, y, z, yaw] = item.meta, g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = yaw; g.userData.map = map;
+  item.obj = g; scene.add(g);
+  try {
+    if (kind === 'img') {
+      const url = URL.createObjectURL(new Blob([item.bytes])), bm = new Image();
+      await new Promise((res, rej) => { bm.onload = res; bm.onerror = rej; bm.src = url; });
+      const t = new THREE.Texture(bm); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+      let hh = 2, ww = hh * bm.width / bm.height; if (ww > 3) { hh *= 3 / ww; ww = 3; }
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(ww, hh), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, transparent: true, alphaTest: 0.04 }));
+      pl.position.y = hh / 2 + 0.15; g.add(pl);
+    } else if (kind === 'model') {
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const buf = item.bytes.buffer.slice(item.bytes.byteOffset, item.bytes.byteOffset + item.bytes.byteLength);
+      const gl = await new Promise((res, rej) => new GLTFLoader().parse(buf, '', res, rej));
+      const md = gl.scene; const box = new THREE.Box3().setFromObject(md), sz = box.getSize(new THREE.Vector3()), s = 2.5 / Math.max(sz.x, sz.y, sz.z, 1e-3);
+      md.scale.setScalar(s); box.setFromObject(md); md.position.y -= box.min.y; md.position.x -= (box.min.x + box.max.x) / 2; md.position.z -= (box.min.z + box.max.z) / 2;
+      g.add(md);
+    } else if (kind === 'snd') {
+      const L = fileListener(); const mk = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), new THREE.MeshStandardMaterial({ color: 0xf5c518, emissive: 0x6a5200 }));
+      mk.position.y = 1.2; g.add(mk);
+      if (L) { const ab = await L.context.decodeAudioData(item.bytes.slice().buffer); const s = new THREE.PositionalAudio(L); s.setBuffer(ab); s.setLoop(true); s.setRefDistance(3); s.setMaxDistance(35); s.setDistanceModel('linear'); mk.add(s); g.userData.snd = s; }
+    }
+  } catch (_) { if (meOwner() && files.mine.includes(item)) fileToast('Couldn’t open that file'); }
+  if (item.obj !== g) { scene.remove(g); return; } // removed while it was loading
+}
+frameHooks.push(() => { // each file shows (and its sound plays) only in its own world
+  const all = [...files.mine, ...files.recv.values()];
+  for (const it of all) { const g = it.obj; if (!g) continue; const here = g.userData.map === curMap && !bans.me; g.visible = here;
+    const s = g.userData.snd; if (s) { try { if (here && !s.isPlaying) { if (s.context.state === 'suspended') s.context.resume(); s.play(); } else if (!here && s.isPlaying) s.stop(); } catch (_) {} } }
+  if (!meOwner() && files.recv.size && performance.now() - files.ownerSeenT > 6000) { for (const it of files.recv.values()) fileDrop(it); files.recv.clear(); } // the owner left
+});
+// what the owner sends: the list of files, and one piece of a file someone doesn't have yet
+function filesPresence() {
+  if (!meOwner() || !files.mine.length) return {};
+  const need = files.mine.filter(it => [...remotes.values()].some(r => r.tgt && !(r.tgt.ih || []).includes(it.meta[0])));
+  let ic;
+  if (need.length) {
+    const it = need[files.tx.i % need.length], n = Math.ceil(it.bytes.length / FILE_CHUNK);
+    if (files.tx.c >= n) { files.tx.c = 0; files.tx.i++; }
+    const it2 = need[files.tx.i % need.length], n2 = Math.ceil(it2.bytes.length / FILE_CHUNK), c = files.tx.c % n2;
+    let s = ''; const part = it2.bytes.subarray(c * FILE_CHUNK, (c + 1) * FILE_CHUNK); for (let k = 0; k < part.length; k++) s += String.fromCharCode(part[k]);
+    ic = [it2.meta[0], c, n2, btoa(s)]; files.tx.c = c + 1;
+  }
+  return { it: files.mine.map(x => x.meta), ic };
+}
+const filesHave = () => { const ids = [...files.recv.values()].filter(x => x.done).map(x => x.meta[0]); return ids.length ? ids.slice(0, FILE_MAX) : undefined; };
+function filesIngest(peer, s) { // pieces from the real owner only, checked against the owner's signature and the fingerprint
+  if (meOwner() || !s || !s.ow || !isOwner(peer, s.ow)) return;
+  files.ownerSeenT = performance.now();
+  const list = Array.isArray(s.it) ? s.it.slice(0, FILE_MAX) : [];
+  const ids = new Set();
+  for (const m of list) {
+    if (!Array.isArray(m) || m.length !== 11 || typeof m[0] !== 'string' || !['img', 'model', 'snd'].includes(m[1]) || !(m[8] > 0 && m[8] <= 2.1e6) || ![m[3], m[4], m[5], m[6], m[2]].every(v => typeof v === 'number' && isFinite(v))) continue;
+    ids.add(m[0]);
+    if (files.recv.has(m[0])) continue;
+    const key = m[0] + m[10]; if (files.ok.get(key) === false) continue;
+    if (!files.ok.has(key)) { files.ok.set(key, 'checking'); ownerPub().then(pub => crypto.subtle.verify(ownerSigAlg, pub, unb64u(m[10]), ownerTx(fileSigText(m)))).then(v => files.ok.set(key, !!v)).catch(() => files.ok.set(key, false)); continue; }
+    if (files.ok.get(key) === true) files.recv.set(m[0], { meta: m, parts: [], got: 0, done: false, obj: null });
+  }
+  for (const [id, it] of files.recv) if (!ids.has(id)) { fileDrop(it); files.recv.delete(id); } // the owner removed it
+  const c = s.ic;
+  if (Array.isArray(c) && c.length === 4 && typeof c[3] === 'string' && c[3].length <= 9000) {
+    const it = files.recv.get(c[0]);
+    if (it && !it.done && Number.isInteger(c[1]) && Number.isInteger(c[2]) && c[2] === Math.ceil(it.meta[8] / FILE_CHUNK) && c[1] >= 0 && c[1] < c[2] && !it.parts[c[1]]) {
+      try { it.parts[c[1]] = Uint8Array.from(atob(c[3]), ch => ch.charCodeAt(0)); it.got++; } catch (_) {}
+      if (it.got === c[2]) {
+        const all = new Uint8Array(it.meta[8]); let o = 0; for (const p2 of it.parts) { all.set(p2.subarray(0, Math.max(0, all.length - o)), o); o += p2.length; }
+        fileHash(all).then(hh => { if (hh === it.meta[7] && files.recv.get(it.meta[0]) === it) { it.done = true; it.bytes = all; fileBuild(it); } else { it.parts = []; it.got = 0; } });
+      }
+    }
+  }
+}
 frameHooks.push(updateMemes);
 frameHooks.push(msUpdate);
 
@@ -5738,9 +5883,10 @@ const VR = (() => {
     c.clearRect(0, 0, p.w, p.h);
     c.fillStyle = 'rgba(42,28,0,.95)'; rr(c, 4, 4, p.w - 8, p.h - 8, 28); c.fill(); c.strokeStyle = '#f5c518'; c.lineWidth = 6; c.stroke();
     c.fillStyle = '#f5c518'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = 'bold 36px system-ui,sans-serif'; c.fillText('Owner mod menu', p.w / 2, 56);
-    modItems().forEach(([label, fn], i) => {
-      const x = 30 + (i % 2) * 295, y = 76 + Math.floor(i / 2) * 82, on = label === 'Fly: on' || label.startsWith('Sure?') || label.startsWith('✓') || label === 'Black jelly: on' || label === 'Blades: out' || /^Speed: [23]/.test(label);
-      button(p, x, y, 285, 72, label, () => { if (!meOwner()) return; fn(); if (/^(Teapot|Checker|Casino|Forever|MLG|Back)/.test(label)) { kp.open = false; kpad.mesh.visible = false; } else drawMod(); }, on ? {} : { ghost: true });
+    const MI = modItems(), rowH = MI.length > 12 ? 74 : 82; // a longer menu: rows a little closer
+    MI.forEach(([label, fn], i) => {
+      const x = 30 + (i % 2) * 295, y = 76 + Math.floor(i / 2) * rowH, on = label === 'Fly: on' || label.startsWith('Sure?') || label.startsWith('✓') || label === 'Black jelly: on' || label === 'Blades: out' || /^Speed: [23]/.test(label);
+      button(p, x, y, 285, rowH - 10, label, () => { if (!meOwner()) return; fn(); if (/^(Teapot|Checker|Casino|Forever|MLG|Back)/.test(label)) { kp.open = false; kpad.mesh.visible = false; } else drawMod(); }, on ? {} : { ghost: true });
     });
     button(p, 30, 612, 580, 80, 'Close', () => { kp.open = false; kpad.mesh.visible = false; }, { ghost: true });
     p.tex.needsUpdate = true;
