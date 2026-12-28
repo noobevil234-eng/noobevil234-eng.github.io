@@ -1892,7 +1892,7 @@ const pick = (() => {
   try { const s = +localStorage.getItem('teapot-look'); if (Number.isInteger(s) && s > 0 && PALETTE[s - 1]) return PALETTE[s - 1]; } catch (_) {}
   const i = Math.floor(Math.random() * PALETTE.length); try { localStorage.setItem('teapot-look', String(i + 1)); } catch (_) {}
   return PALETTE[i];
-})();
+})().slice(); // a copy: the owner's jelly picker changes it in place
 const NAME_A = ['Wobbly', 'Sneaky', 'Crispy', 'Soggy', 'Turbo', 'Spooky', 'Mega', 'Tiny', 'Funky', 'Salty', 'Lucky', 'Cosmic', 'Grumpy', 'Shiny', 'Sleepy', 'Wiggly', 'Zesty', 'Fuzzy', 'Bouncy', 'Sticky'];
 const NAME_B = ['Teapot', 'Gumdrop', 'Pickle', 'Noodle', 'Biscuit', 'Dice', 'Jelly', 'Muffin', 'Waffle', 'Goblin', 'Pudding', 'Bean', 'Toast', 'Taco', 'Nugget', 'Blob', 'Pretzel', 'Sprout', 'Donut', 'Marble'];
 const randName = (r = Math.random) => NAME_A[Math.floor(r() * NAME_A.length)] + NAME_B[Math.floor(r() * NAME_B.length)] + Math.floor(10 + r() * 90);
@@ -2041,7 +2041,8 @@ function ownerLook() { // the owner always plays as the tall black blade jelly (
   const k = PALETTE.findIndex(l => l[0] === 'black'); if (k < 0 || pick[0] === 'black') return false;
   try { localStorage.setItem('teapot-look', String(k + 1)); if (window.claude?.hot?.data) window.claude.hot.data.look = k; return localStorage.getItem('teapot-look') === String(k + 1); } catch (_) { return false; } // only restart if it will stick
 }
-if (meOwner() && ownerLook()) location.reload(); // an owner device that still has another look
+let ownerPicked = false; try { ownerPicked = localStorage.getItem('teapot-ownerlook') !== null; } catch (_) {}
+if (meOwner() && !ownerPicked && ownerLook()) location.reload(); // an owner device that hasn't picked a jelly yet starts as the black blade jelly
 async function tryOwnerCode(code) { // returns a message for whoever typed it
   if (meOwner()) return 'This device already has the owner badge.';
   if (owner.first) return 'Someone already has the owner badge. Only one person can.';
@@ -2260,6 +2261,21 @@ function buildJelly(hex) {
   return jelly;
 }
 const jelly = buildJelly(pick[1]);
+// the owner picks which jelly to be (the user asked): the black one is the tall blade jelly, the rest are normal jellies.
+// It changes right away, with no reload, is saved on this device, and everyone sees the new colour.
+function ownerSetLook(k) {
+  if (!meOwner() || !PALETTE[k]) return;
+  pick[0] = PALETTE[k][0]; pick[1] = PALETTE[k][1];
+  try { localStorage.setItem('teapot-look', String(k + 1)); localStorage.setItem('teapot-ownerlook', String(k)); if (window.claude?.hot?.data) window.claude.hot.data.look = k; } catch (_) {}
+  const t = buildJelly(pick[1]), u = jelly.userData;
+  const copyU = (a, b) => { for (const n of ['uDeep', 'uMid', 'uHot', 'uEdge']) a.material.uniforms[n].value.copy(b.material.uniforms[n].value); };
+  copyU(u.body, t.userData.body); copyU(u.head.children[0], t.userData.head.children[0]);
+  if (u.tall || u.fig) { jellyTall(jelly, false); if (u.fig) { u.body.remove(u.fig.mesh); u.fig.mesh.material.dispose(); u.fig = null; } u.tall = null; }
+  u.mat = t.userData.mat; // the blade body, if it comes back, is made in the new colours
+  t.traverse(o => { if (o.material) o.material.dispose(); if (o.geometry) o.geometry.dispose(); });
+  if (pick[0] !== 'black') { blades.on = false; for (const s of armSprites) s.visible = armMode || xrOn; }
+  try { showWho(); } catch (_) {}
+}
 jelly.visible = false;
 scene.add(jelly);
 
@@ -2600,6 +2616,17 @@ function banList() { // players in this server (to ban) and banned devices (to u
   return [...here, ...out];
 }
 function modItems() {
+  if (mod.page === 'looks') {
+    const order = [PALETTE.findIndex(l => l[0] === 'black'), ...PALETTE.map((_, i) => i).filter(i => PALETTE[i][0] !== 'black')];
+    const per = 10, pages = Math.ceil(order.length / per); if (mod.pg >= pages) mod.pg = 0;
+    const items = order.slice(mod.pg * per, mod.pg * per + per).map(i => {
+      const nm = PALETTE[i][0] === 'black' ? 'Blade jelly' : PALETTE[i][0][0].toUpperCase() + PALETTE[i][0].slice(1);
+      return [(pick[0] === PALETTE[i][0] ? '✓ ' : '') + nm, () => ownerSetLook(i)];
+    });
+    items.push(['More jellies', () => { mod.pg = (mod.pg + 1) % pages; }]);
+    items.push(['Main menu', () => { mod.page = 'main'; }]);
+    return items;
+  }
   if (mod.page === 'players') {
     const L = banList(), per = 10, pages = Math.max(1, Math.ceil(L.length / per)); if (mod.pg >= pages) mod.pg = 0;
     const items = L.slice(mod.pg * per, mod.pg * per + per).map(x => {
@@ -2615,6 +2642,7 @@ function modItems() {
   return [
     ['Players: ban or unban', () => { mod.page = 'players'; mod.pg = 0; mod.sure = ''; }],
     ['Flashing: ' + (window.__flashLow ? 'reduced' : 'normal'), () => window.__setFlash(!window.__flashLow)],
+    ['Jelly: ' + (pick[0] === 'black' ? 'blade jelly' : pick[0]), () => { mod.page = 'looks'; mod.pg = 0; }],
     ['Fly: ' + (mod.fly ? 'on' : 'off'), () => { mod.fly = !mod.fly; }],
     ['Speed: ' + mod.speed + 'x', () => { mod.speed = mod.speed >= 3 ? 1 : mod.speed + 1; }],
     ['Teapot map', () => modGo(1)], ['Checker world', () => modGo(2)],
@@ -2633,7 +2661,7 @@ const modBox = (() => {
     const g = $('modgrid'); g.innerHTML = '';
     for (const [label, fn] of modItems()) {
       const b = document.createElement('button'); b.textContent = label;
-      if (label === 'Fly: on' || label.startsWith('Sure?') || label === 'Black jelly: on' || label === 'Blades: out' || /^Speed: [23]/.test(label)) b.className = 'on';
+      if (label === 'Fly: on' || label.startsWith('Sure?') || label.startsWith('✓') || label === 'Black jelly: on' || label === 'Blades: out' || /^Speed: [23]/.test(label)) b.className = 'on';
       b.addEventListener('click', () => { if (!meOwner()) { el.classList.remove('on'); return; } fn(); draw(); if (/^(Teapot|Checker|Casino|Forever|MLG|Back)/.test(label)) { el.classList.remove('on'); if (!playing) start(); } });
       g.appendChild(b);
     }
@@ -2953,7 +2981,7 @@ function armStep(dt) {
   // the rigidbody: gravity, landing on whatever is underneath, bumping into things sideways
   if (mod.fly && meOwner()) { flyInput(_fly).multiplyScalar(7 * mod.speed); V.lerp(_fly, Math.min(1, dt * 6)); } // flying: no gravity, glide where you point
   else V.y -= ARM.gravity * dt;
-  if (!mod.fly && meOwner() && pick[0] === 'black') { // the owner's black jelly can also walk with the joystick (arm-swing still works too)
+  if (!mod.fly && meOwner()) { // the owner can also walk with the joystick, as any jelly (arm-swing still works too)
     flyInput(_fly, true); _fly.y = 0; const l = _fly.length();
     if (l > 0.15) { _fly.multiplyScalar(3.2 * mod.speed / Math.max(1, l)); P.x += _fly.x * dt; P.z += _fly.z * dt; }
   }
@@ -4598,7 +4626,7 @@ function hellUpdate(dt) {
     }
     if (P.y < -3) { Object.assign(P, { x: MAZE.spawn.x, z: MAZE.spawn.z, y: 0, vy: 0 }); V.set(0, 0, 0); if (armMode) setArmMode(true); moved = true; } // fell off somehow
     if (moved) syncRig();
-    hellChase(dt);
+    // the monster that chased through the maze is gone (the user asked): no chase, no scream, no catch
   }
 }
 // the monster in the maze: the user's 2D window creature, cut out of its grey checker background. It starts 2 feet
@@ -4656,11 +4684,11 @@ function hellChase(dt) {
   mon.spr.position.set(mon.x, 0.05, mon.z); mon.spr.rotation.y = mon.yaw;
   mon.k = Math.max(0, Math.min(1, (mon.t - 1.2) / 0.5)); stonePose(mon.spr, mon.k, mon.p); // the sudden drop onto all fours, then the gallop
 }
-function hellMonPresence() { return curMap === 4 && mon.on && mon.spr ? [r2(mon.x), r2(mon.spr.position.y), r2(mon.z), r2(mon.yaw), r2(mon.p % 100), r2(mon.k || 0)] : undefined; }
+function hellMonPresence() { return false && curMap === 4 && mon.on && mon.spr ? [r2(mon.x), r2(mon.spr.position.y), r2(mon.z), r2(mon.yaw), r2(mon.p % 100), r2(mon.k || 0)] : undefined; }
 // other players' monsters: you see the stone figure chasing them through the maze too
 frameHooks.push(() => {
   for (const r of remotes.values()) {
-    const v = curMap === 4 && r.tgt && r.tgt.hm;
+    const v = false; // no maze monster any more, so none is shown for other players either
     if (!v) { if (r.hmFig) r.hmFig.visible = false; continue; }
     if (!r.hmFig) { r.hmFig = stoneFigure(); r.hmFig.scale.setScalar(0.8); map4Root.add(r.hmFig); }
     const f = r.hmFig; f.visible = true; f.position.set(v[0], v[1], v[2]); f.rotation.y = v[3]; stonePose(f, v[5], v[4]);
@@ -5675,7 +5703,7 @@ const VR = (() => {
     c.fillStyle = 'rgba(42,28,0,.95)'; rr(c, 4, 4, p.w - 8, p.h - 8, 28); c.fill(); c.strokeStyle = '#f5c518'; c.lineWidth = 6; c.stroke();
     c.fillStyle = '#f5c518'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = 'bold 36px system-ui,sans-serif'; c.fillText('Owner mod menu', p.w / 2, 56);
     modItems().forEach(([label, fn], i) => {
-      const x = 30 + (i % 2) * 295, y = 76 + Math.floor(i / 2) * 82, on = label === 'Fly: on' || label.startsWith('Sure?') || label === 'Black jelly: on' || label === 'Blades: out' || /^Speed: [23]/.test(label);
+      const x = 30 + (i % 2) * 295, y = 76 + Math.floor(i / 2) * 82, on = label === 'Fly: on' || label.startsWith('Sure?') || label.startsWith('✓') || label === 'Black jelly: on' || label === 'Blades: out' || /^Speed: [23]/.test(label);
       button(p, x, y, 285, 72, label, () => { if (!meOwner()) return; fn(); if (/^(Teapot|Checker|Casino|Forever|MLG|Back)/.test(label)) { kp.open = false; kpad.mesh.visible = false; } else drawMod(); }, on ? {} : { ghost: true });
     });
     button(p, 30, 612, 580, 80, 'Close', () => { kp.open = false; kpad.mesh.visible = false; }, { ghost: true });
