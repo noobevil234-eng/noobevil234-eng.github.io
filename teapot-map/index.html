@@ -1915,6 +1915,44 @@ async function ownerCheck(id, ow) { // is this player's claim real, and signed f
 }
 const isOwner = (id, ow) => { const r = id && ow && owner.ok.get(id + '|' + ow); return !!(r && owner.first && r.dev === owner.first.dev); };
 const meOwner = () => !!(owner.claim && owner.first && owner.first.dev === owner.claim.dev);
+// ---------- bans: the owner can ban a player's device from every server. Each device has its own random id; the owner
+// signs "this device is banned" (or unbanned) with the owner key, and every player keeps the signed list and passes it
+// on, one entry at a time, so it reaches players who never met the owner. Everyone hides and mutes a banned device,
+// and a banned device that sees its own ban shows the ban screen and leaves. Nobody can fake a ban without the key. ----------
+const myDev = (() => { try { const s = localStorage.getItem('teapot-dev'); if (s && /^[A-Za-z0-9_-]{8,16}$/.test(s)) return s; } catch (_) {} const d = b64u(crypto.getRandomValues(new Uint8Array(9))); try { localStorage.setItem('teapot-dev', d); } catch (_) {} return d; })();
+const bans = { map: new Map(), checking: new Set(), me: false, rotT: 0, rotI: 0 };
+try { const s = JSON.parse(localStorage.getItem('teapot-bans') || '[]'); if (Array.isArray(s)) for (const e of s) if (Array.isArray(e) && e.length === 5) bans.map.set(e[0], e); } catch (_) {}
+const banTx = (e) => ownerTx('teapot-ban:' + e[0] + ':' + e[1] + ':' + e[2] + ':' + e[3]);
+const banOk = (e) => Array.isArray(e) && e.length === 5 && typeof e[0] === 'string' && /^[A-Za-z0-9_-]{8,16}$/.test(e[0]) && (e[1] === 0 || e[1] === 1)
+  && typeof e[2] === 'number' && e[2] > 0 && typeof e[3] === 'string' && e[3].length <= 20 && typeof e[4] === 'string' && e[4].length < 120;
+const isBanned = (dev) => { const e = typeof dev === 'string' && bans.map.get(dev); return !!(e && e[1] === 1); };
+function banSave() { try { localStorage.setItem('teapot-bans', JSON.stringify([...bans.map.values()].slice(-60))); } catch (_) {} }
+async function banIngest(e) { // a signed ban or unban from another player: keep it if it's real and newer than what we have
+  if (!banOk(e)) return; const have = bans.map.get(e[0]); if (have && have[2] >= e[2]) return;
+  const key = e[0] + ':' + e[2]; if (bans.checking.has(key)) return; bans.checking.add(key);
+  try { if (await crypto.subtle.verify(ownerSigAlg, await ownerPub(), unb64u(e[4]), banTx(e))) { const h2 = bans.map.get(e[0]); if (!h2 || h2[2] < e[2]) { bans.map.set(e[0], e); banSave(); if (e[0] === myDev && e[1] === 1) banMe(); } } } catch (_) {}
+  bans.checking.delete(key);
+}
+async function banSet(dev, nm, b) { // the owner bans (b 1) or unbans (b 0) a device
+  if (!meOwner() || dev === myDev) return;
+  const e = [dev, b, Date.now(), cleanName(nm).slice(0, 20)];
+  try { e.push(b64u(await crypto.subtle.sign(ownerSigAlg, await ownerKey(), banTx(e)))); bans.map.set(dev, e); banSave(); } catch (_) {}
+}
+function banPresence() { // pass one entry of the list on with each update, a new one every second and a half
+  const all = [...bans.map.values()]; if (!all.length) return undefined;
+  const now = performance.now(); if (now - bans.rotT > 1500) { bans.rotT = now; bans.rotI++; }
+  return all[bans.rotI % all.length];
+}
+function banMe() { // this device is banned: a screen that says so, out of the server, and the game stops
+  if (bans.me) return; bans.me = true;
+  try { if (room) { room.presence({ gone: 1 }).catch?.(() => {}); setTimeout(() => { try { room && room.leave && room.leave(); } catch (_) {} }, 800); } } catch (_) {}
+  try { renderer.xr.getSession()?.end(); } catch (_) {}
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:99;background:#000;color:#fff;display:grid;place-items:center;text-align:center;font:600 22px system-ui,sans-serif;padding:24px';
+  d.textContent = 'The owner banned you from the Teapot Map servers.'; document.body.appendChild(d);
+  setTimeout(() => { try { renderer.setAnimationLoop(null); } catch (_) {} try { window.TeapotApp && window.TeapotApp.quit(); } catch (_) {} }, 1500);
+}
+setTimeout(() => { if (isBanned(myDev)) banMe(); }, 0); // already banned before: straight to the ban screen
 function ownerLook() { // the owner always plays as the tall black blade jelly (the user asked): switch this device to the black look
   const k = PALETTE.findIndex(l => l[0] === 'black'); if (k < 0 || pick[0] === 'black') return false;
   try { localStorage.setItem('teapot-look', String(k + 1)); if (window.claude?.hot?.data) window.claude.hot.data.look = k; return localStorage.getItem('teapot-look') === String(k + 1); } catch (_) { return false; } // only restart if it will stick
@@ -2459,14 +2497,34 @@ const codeBox = (() => {
   return { el, inp, msg };
 })();
 // ---------- the owner's mod menu: once this device has the owner badge, the menu button opens this instead ----------
-const mod = { fly: false, speed: 1 };
+const mod = { fly: false, speed: 1, page: 'main', pg: 0, sure: '' };
 function modGo(n) {
   if (n === 4) { hell.phase = 3; setMap(4); return; }
   if (curMap === 4) { hell.phase = 0; hell.t2 = 0; }
   setMap(n);
 }
+function banList() { // players in this server (to ban) and banned devices (to unban)
+  const here = [], seen = new Set();
+  for (const p of lastPeers) { const s = p.presence || {}; if (p.sameTab || p.kind !== 'viewer' || typeof s.dv !== 'string' || s.dv === myDev || seen.has(s.dv) || isBanned(s.dv)) continue;
+    seen.add(s.dv); here.push({ dev: s.dv, nm: cleanName(s.nm) || 'Player', ban: true }); }
+  const out = [...bans.map.values()].filter(e => e[1] === 1).map(e => ({ dev: e[0], nm: e[3] || 'Player', ban: false }));
+  return [...here, ...out];
+}
 function modItems() {
+  if (mod.page === 'players') {
+    const L = banList(), per = 10, pages = Math.max(1, Math.ceil(L.length / per)); if (mod.pg >= pages) mod.pg = 0;
+    const items = L.slice(mod.pg * per, mod.pg * per + per).map(x => {
+      if (!x.ban) return ['Unban ' + x.nm, () => { mod.sure = ''; banSet(x.dev, x.nm, 0); }];
+      if (mod.sure === x.dev) return ['Sure? Ban ' + x.nm, () => { mod.sure = ''; banSet(x.dev, x.nm, 1); }];
+      return ['Ban ' + x.nm, () => { mod.sure = x.dev; }];
+    });
+    if (!L.length) items.push(['No other players here', () => {}]);
+    if (pages > 1) items.push(['More players', () => { mod.pg = (mod.pg + 1) % pages; mod.sure = ''; }]);
+    items.push(['Main menu', () => { mod.page = 'main'; mod.sure = ''; }]);
+    return items;
+  }
   return [
+    ['Players: ban or unban', () => { mod.page = 'players'; mod.pg = 0; mod.sure = ''; }],
     ['Fly: ' + (mod.fly ? 'on' : 'off'), () => { mod.fly = !mod.fly; }],
     ['Speed: ' + mod.speed + 'x', () => { mod.speed = mod.speed >= 3 ? 1 : mod.speed + 1; }],
     ['Teapot map', () => modGo(1)], ['Checker world', () => modGo(2)],
@@ -2487,7 +2545,7 @@ const modBox = (() => {
     const g = $('modgrid'); g.innerHTML = '';
     for (const [label, fn] of modItems()) {
       const b = document.createElement('button'); b.textContent = label;
-      if (label === 'Fly: on' || label === 'Black jelly: on' || label === 'Blades: out' || /^Speed: [23]/.test(label)) b.className = 'on';
+      if (label === 'Fly: on' || label.startsWith('Sure?') || label === 'Black jelly: on' || label === 'Blades: out' || /^Speed: [23]/.test(label)) b.className = 'on';
       b.addEventListener('click', () => { if (!meOwner()) { el.classList.remove('on'); return; } fn(); draw(); if (/^(Teapot|Checker|Casino|Forever|MLG|Back)/.test(label)) { el.classList.remove('on'); if (!playing) start(); } });
       g.appendChild(b);
     }
@@ -2513,7 +2571,7 @@ function flyInput(out, flat) { // which way the owner wants to fly: forward is w
   if (out.lengthSq() > 1) out.normalize();
   return out;
 }
-function openCodeBox() { if (meOwner()) { modBox.draw(); modBox.el.classList.add('on'); return; } codeBox.msg.textContent = meOwner() ? 'This device has the owner badge.' : ''; codeBox.el.classList.add('on'); setTimeout(() => codeBox.inp.focus(), 50); }
+function openCodeBox() { if (meOwner()) { mod.page = 'main'; mod.sure = ''; modBox.draw(); modBox.el.classList.add('on'); return; } codeBox.msg.textContent = meOwner() ? 'This device has the owner badge.' : ''; codeBox.el.classList.add('on'); setTimeout(() => codeBox.inp.focus(), 50); }
 if (isTouch) { $('menu').hidden = false; $('menu').textContent = '☰'; }
 $('view').addEventListener('click', () => { if (playing) toggleView(); });
 
@@ -3473,7 +3531,12 @@ function remoteFor(key, color) {
   return r;
 }
 const mapOf = (s) => (s && (s.m === 2 || s.m === 3 || s.m === 4 || s.m === 5)) ? s.m : 1;
+let lastPeers = [];
 function applyPeers(peers) {
+  if (bans.me) return;
+  for (const p of peers) if (!p.sameTab && p.presence && p.presence.bn) banIngest(p.presence.bn);
+  lastPeers = peers;
+  peers = peers.filter(p => p.sameTab || !isBanned(p.presence && p.presence.dv)); // banned devices aren't seen or heard
   const seen = new Set();
   const me = peers.find(p => p.sameTab); if (me && typeof me.peer === 'string') tag.me = me.peer;
   msRead(peers); // minesweeper is shared by everyone in the server, whatever world they're in
@@ -3518,7 +3581,7 @@ function showWho() {
 }
 const _ha = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _wd = new THREE.Vector3();
 function sendMe(now) {
-  if (!room || now - lastSend < 90) return;
+  if (!room || bans.me || now - lastSend < 90) return;
   lastSend = now;
   let yaw = P.yaw;
   if (xrOn) { camera.getWorldDirection(_wd); yaw = Math.atan2(-_wd.x, -_wd.z); }
@@ -3532,6 +3595,7 @@ function sendMe(now) {
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
   const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: meOwner() ? OWNER_NAME : myName, bl: blades.mine() ? blades.mask() : undefined, ct: blades.presence(), ow: meOwner() && owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn && !(meOwner() && pick[0] === 'black') ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  msg.dv = myDev; msg.bn = banPresence();
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -5430,7 +5494,7 @@ const VR = (() => {
     c.fillStyle = 'rgba(42,28,0,.95)'; rr(c, 4, 4, p.w - 8, p.h - 8, 28); c.fill(); c.strokeStyle = '#f5c518'; c.lineWidth = 6; c.stroke();
     c.fillStyle = '#f5c518'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = 'bold 36px system-ui,sans-serif'; c.fillText('Owner mod menu', p.w / 2, 56);
     modItems().forEach(([label, fn], i) => {
-      const x = 30 + (i % 2) * 295, y = 76 + Math.floor(i / 2) * 82, on = label === 'Fly: on' || label === 'Black jelly: on' || label === 'Blades: out' || /^Speed: [23]/.test(label);
+      const x = 30 + (i % 2) * 295, y = 76 + Math.floor(i / 2) * 82, on = label === 'Fly: on' || label.startsWith('Sure?') || label === 'Black jelly: on' || label === 'Blades: out' || /^Speed: [23]/.test(label);
       button(p, x, y, 285, 72, label, () => { if (!meOwner()) return; fn(); if (/^(Teapot|Checker|Casino|Forever|MLG|Back)/.test(label)) { kp.open = false; kpad.mesh.visible = false; } else drawMod(); }, on ? {} : { ghost: true });
     });
     button(p, 30, 612, 580, 80, 'Close', () => { kp.open = false; kpad.mesh.visible = false; }, { ghost: true });
@@ -5442,7 +5506,7 @@ const VR = (() => {
     const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
     kpad.mesh.position.copy(camera.position).addScaledVector(f, 0.5); kpad.mesh.position.y -= 0.12;
     kpad.mesh.rotation.set(-0.25, Math.atan2(-f.x, -f.z), 0, 'YXZ');
-    kpad.mesh.visible = true; if (meOwner()) drawMod(); else drawKpad();
+    mod.page = 'main'; mod.sure = ''; kpad.mesh.visible = true; if (meOwner()) drawMod(); else drawKpad();
   }
   // ----- lasers -----
   const ctrls = [0, 1].map(i => {
