@@ -75,10 +75,29 @@ body.touch #hud{display:none!important}
 // their sound for 6 seconds. Then 1 in 15 times the meat picture flashes for 0.7 seconds, then the game (?boot=meat forces it). It runs on its
 // own here, so it shows while the world is still being built. If the browser blocks sound until you touch the screen,
 // the sound starts on your first tap or key press, from where the screen has got to. Skip it with ?boot=0. ----------
+// Reduced flashing (the user asked): each player picks it or the normal game the first time, kept on this device only.
+// With reduced flashing every flashing screen holds each picture at least half a second and nothing pulses.
+window.__flashLow = (() => { try { return localStorage.getItem('teapot-flash') === 'low'; } catch (_) { return false; } })();
+window.__setFlash = (low) => { window.__flashLow = !!low; try { localStorage.setItem('teapot-flash', low ? 'low' : 'normal'); } catch (_) {} };
 (function () {
   const cv = document.getElementById('boot');
   window.__boot = { on: false, meat: false, cv, img: null };
   let skip = false, q = ''; try { q = new URLSearchParams(location.search).get('boot') || ''; skip = q === '0'; } catch (_) {}
+  let chosen = true; try { chosen = !!localStorage.getItem('teapot-flash'); } catch (_) {}
+  if (!chosen && !skip) { // first visit: the warning and the choice come before anything moves
+    const ch = document.createElement('div'); ch.id = 'flashpick';
+    ch.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#000;display:grid;place-items:center;font:15px/1.45 system-ui,sans-serif;color:#fff;padding:20px';
+    ch.innerHTML = '<div style="max-width:460px;width:100%;text-align:center"><div style="background:#120000;border:2px solid #ff3b3b;border-radius:12px;padding:12px 14px;text-align:left;margin-bottom:18px"><b style="color:#ff6b6b">⚠️ Photosensitivity warning</b><br>This game has flashing lights, fast-changing images and sudden loud sounds that may trigger seizures in people with photosensitive epilepsy.</div><div style="margin-bottom:12px">Which version do you want? You still play with everyone else either way.</div><button id="fpLow" style="display:block;width:100%;margin:0 0 10px;padding:14px;border-radius:12px;border:0;font:600 17px system-ui,sans-serif;background:#2b7a3d;color:#fff">Reduced flashing</button><button id="fpNorm" style="display:block;width:100%;padding:14px;border-radius:12px;border:0;font:600 17px system-ui,sans-serif;background:#444;color:#fff">Normal</button><div style="margin-top:12px;font-size:12px;opacity:.75">You can change this later in the menu.</div></div>';
+    document.body.appendChild(ch);
+    const pick = (low) => { window.__setFlash(low); ch.remove(); go(); };
+    ch.querySelector('#fpLow').addEventListener('click', () => pick(true));
+    ch.querySelector('#fpNorm').addEventListener('click', () => pick(false));
+    if (cv) cv.style.display = 'none';
+    return;
+  }
+  go();
+  function go() {
+  if (cv) cv.style.display = '';
   if (skip || !cv || !cv.getContext) { if (cv) cv.remove(); return; }
   const B = window.__boot, ctx = cv.getContext('2d'), H = 311, FR = 12, LEN = 6000, MEAT = 700;
   const sheet = new Image(); sheet.src = 'boot/screen.png';
@@ -99,7 +118,7 @@ body.touch #hud{display:none!important}
   function frame(now) {
     const t = now - t0;
     if (t < LEN) {
-      if (sheet.complete && sheet.naturalWidth) ctx.drawImage(sheet, 0, (Math.floor(t / 70) % FR) * H, 640, H, 0, 0, 640, H);
+      if (sheet.complete && sheet.naturalWidth) ctx.drawImage(sheet, 0, (Math.floor(t / (window.__flashLow ? 500 : 70)) % FR) * H, 640, H, 0, 0, 640, H);
       requestAnimationFrame(frame);
     } else if (showMeat && t < LEN + MEAT) {
       if (!B.meat) { B.meat = true; try { snd.pause(); } catch (_) {} cv.style.background = '#000'; }
@@ -111,6 +130,7 @@ body.touch #hud{display:none!important}
     }
   }
   requestAnimationFrame(frame);
+  }
 })();
 </script>
 <canvas id="c" tabindex="0"></canvas>
@@ -1970,8 +1990,8 @@ function banMe(why) { // this device is banned (the user's ban screen): everythi
   const im = new Image(); im.alt = ''; im.style.cssText = 'max-width:80vw;max-height:80vh;width:auto;height:auto;filter:contrast(1.6)';
   d.appendChild(im); document.body.append(tint, d);
   const pics = Array.from({ length: 13 }, (_, k) => { const x = new Image(); x.src = 'ban/b' + String(k + 1).padStart(2, '0') + '.webp'; return x; });
-  let k = 0; const next = () => { im.src = pics[k % pics.length].src; tint.style.background = k % 2 ? '#ff0000' : '#a00000'; k++; }; // picture and red pulse change together
-  next(); setInterval(next, 350); // nonstop, one change every 0.35 s: under three a second
+  let k = 0; const next = () => { im.src = pics[k % pics.length].src; if (!window.__flashLow) tint.style.background = k % 2 ? '#ff0000' : '#a00000'; k++; }; // picture and red pulse change together (no pulse with reduced flashing)
+  next(); setInterval(next, window.__flashLow ? 500 : 350); // nonstop, one change every 0.35 s (under three a second), or every 0.5 s with reduced flashing
   const snd = new Audio('ban/sound.mp3'); snd.loop = true; snd.volume = 1;
   const play = () => { try { const pr = snd.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (_) {} };
   play(); for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, play, { passive: true }); // if the browser held the sound back until a tap
@@ -2559,6 +2579,8 @@ const codeBox = (() => {
   }
   $('codeok').addEventListener('click', go);
   $('codex').addEventListener('click', () => el.classList.remove('on'));
+  { const fb = document.createElement('button'); fb.className = 'x'; fb.id = 'flashbtn'; const lab = () => fb.textContent = 'Flashing: ' + (window.__flashLow ? 'reduced' : 'normal');
+    lab(); fb.addEventListener('click', () => { window.__setFlash(!window.__flashLow); lab(); }); $('codex').before(fb); } // change the reduced flashing choice
   const b = document.createElement('button'); b.id = 'codebtn'; b.textContent = meOwner() ? 'Owner menu' : 'Owner code'; $('go').after(b);
   b.addEventListener('click', () => openCodeBox());
   return { el, inp, msg };
@@ -2592,6 +2614,7 @@ function modItems() {
   }
   return [
     ['Players: ban or unban', () => { mod.page = 'players'; mod.pg = 0; mod.sure = ''; }],
+    ['Flashing: ' + (window.__flashLow ? 'reduced' : 'normal'), () => window.__setFlash(!window.__flashLow)],
     ['Fly: ' + (mod.fly ? 'on' : 'off'), () => { mod.fly = !mod.fly; }],
     ['Speed: ' + mod.speed + 'x', () => { mod.speed = mod.speed >= 3 ? 1 : mod.speed + 1; }],
     ['Teapot map', () => modGo(1)], ['Checker world', () => modGo(2)],
@@ -4474,7 +4497,7 @@ function evEnd() {
   try { evScream.pause(); evScream.currentTime = 0; } catch (_) {}
 }
 function evUpdate(dt) {
-  evTime.value += dt;
+  evTime.value += window.__flashLow ? dt / 12 : dt; // reduced flashing: the static changes twice a second, not 24 times
   if (!ev.phase) {
     if (!playing || caught) return;
     if (roomPeers > 1 || ev.forced) ev.with += dt;
@@ -4521,7 +4544,7 @@ function hellFlashDraw() {
     hell.cv = document.createElement('canvas'); hell.cv.width = 640; hell.cv.height = 480; hell.cv.id = 'hellflash';
     document.body.appendChild(hell.cv); hell.ctx = hell.cv.getContext('2d');
   }
-  const k = Math.floor(hell.t * HELL.rate) % 4, im = hell.imgs[k], c = hell.ctx;
+  const k = Math.floor(hell.t * (window.__flashLow ? 2 : HELL.rate)) % 4, im = hell.imgs[k], c = hell.ctx;
   if (c && c.fillRect) { c.fillStyle = '#000'; c.fillRect(0, 0, 640, 480); if (im.complete && im.naturalWidth) c.drawImage(im, 0, 0, 640, 480); }
   hell.cv.style.display = 'block';
   if (xrOn) {
@@ -5222,7 +5245,7 @@ function infected() {
   drawInfected(0);
   infCv.style.display = 'block';
   let gl = 0;
-  const glitch = setInterval(() => { drawInfected(0); if (infTex) infTex.needsUpdate = true; if (infBgTex && ++gl % 5 === 0) { drawInfBg(); infBgTex.needsUpdate = true; } }, 90);
+  const glitch = setInterval(() => { drawInfected(0); if (infTex) infTex.needsUpdate = true; if (infBgTex && ++gl % 5 === 0) { drawInfBg(); infBgTex.needsUpdate = true; } }, window.__flashLow ? 500 : 90);
   // everyone else sees you grey and T-posed with the eyes until you're kicked, 15 seconds after you're caught
   setTimeout(() => { try { if (room) room.presence({ gone: 1 }).catch?.(() => {}); } catch (_) {} setTimeout(() => { try { if (room && room.leave) room.leave(); } catch (_) {} }, 1500); }, 15000);
   const stopGame = () => {
