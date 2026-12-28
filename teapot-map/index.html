@@ -2017,12 +2017,17 @@ function buildJelly(hex) {
   const edge = deep.clone().multiplyScalar(0.45);
   const jellyMat = (y0, y1, hotAt) => new THREE.ShaderMaterial({
     transparent: true,
-    uniforms: { uDeep: { value: deep }, uMid: { value: jellyColor }, uHot: { value: hot }, uEdge: { value: edge }, uY: { value: new THREE.Vector3(y0, y1, hotAt) }, uChk: { value: 0 }, uChkN: { value: new THREE.Vector2(18, 9) }, uWord: { value: tagWordTex }, uWordOn: { value: 0 }, uStatic: { value: 0 }, uTime: evTime },
+    uniforms: { uDeep: { value: deep }, uMid: { value: jellyColor }, uHot: { value: hot }, uEdge: { value: edge }, uY: { value: new THREE.Vector3(y0, y1, hotAt) }, uChk: { value: 0 }, uChkN: { value: new THREE.Vector2(18, 9) }, uWord: { value: tagWordTex }, uWordOn: { value: 0 }, uStatic: { value: 0 }, uTime: evTime, uCut: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) } },
     vertexShader: `
       varying vec3 vN; varying vec3 vV; varying float vY; varying vec2 vUv;
+      uniform vec4 uCut[8];
       void main() {
-        vY = position.y; vUv = uv;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 p = position;
+        for (int i = 0; i < 8; i++) { vec4 c = uCut[i]; if (c.w > 0.0) { // a blade slice: the jelly is slimmer in a band around the cut
+          float dy = p.y - c.y, r = length(c.xz), ang = r > 0.15 && length(p.xz) > 0.01 ? dot(normalize(p.xz), c.xz / r) : 1.0;
+          float k = c.w * exp(-dy * dy / 0.008) * smoothstep(-0.35, 0.6, ang); p.xz *= 1.0 - 0.45 * k; } }
+        vY = p.y; vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
         gl_Position = projectionMatrix * mv;
       }`,
@@ -2280,6 +2285,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('keydown', e => { if (e.code === 'KeyV' && playing && !e.repeat) toggleView(); });
+addEventListener('keydown', e => { if (e.code === 'KeyB' && playing && !e.repeat && typeof blades !== 'undefined' && blades.can()) blades.on = !blades.on; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 // mouse / pointer lock
@@ -2425,6 +2431,7 @@ function modItems() {
     ['Casino', () => modGo(3)], ['Forever hell', () => modGo(4)],
     ['MLG zone', () => modGo(5)], ['Back to spawn', () => setMap(curMap, true)],
     ['Spawn the mimic', () => { if (!mim.phase) mimSpawn(false); }], ['Mimic true form', () => { if (mim.phase === 1) mimTurn(); }],
+    ['Blades: ' + (blades.on ? 'out' : 'in'), () => { if (blades.can()) blades.on = !blades.on; }],
     [pick[0] === 'black' ? 'Black jelly: on' : 'Become black jelly', () => { // the owner's pick: the black jelly look, kept on this device (the game restarts to put it on)
       const k = PALETTE.findIndex(l => l[0] === 'black'); if (k < 0 || pick[0] === 'black') return;
       try { localStorage.setItem('teapot-look', String(k + 1)); if (window.claude?.hot?.data) window.claude.hot.data.look = k; } catch (_) {}
@@ -2443,7 +2450,7 @@ const modBox = (() => {
     const g = $('modgrid'); g.innerHTML = '';
     for (const [label, fn] of modItems()) {
       const b = document.createElement('button'); b.textContent = label;
-      if (label === 'Fly: on' || label === 'Black jelly: on' || /^Speed: [23]/.test(label)) b.className = 'on';
+      if (label === 'Fly: on' || label === 'Black jelly: on' || label === 'Blades: out' || /^Speed: [23]/.test(label)) b.className = 'on';
       b.addEventListener('click', () => { if (!meOwner()) { el.classList.remove('on'); return; } fn(); draw(); if (/^(Teapot|Checker|Casino|Forever|MLG|Back)/.test(label)) { el.classList.remove('on'); if (!playing) start(); } });
       g.appendChild(b);
     }
@@ -3295,6 +3302,87 @@ frameHooks.push(() => {
     if (jelly.userData.hidHands) { jelly.userData.hidHands = false; for (const s of armSprites) s.visible = armMode || xrOn; for (const s of tpHands) s.visible = thirdPerson && !armMode; } // your own hands come back in first person
   }
 });
+// ---------- blades in the owner figure's arms (the user's ask): long wavy blades with a pale ridge and the user's bone texture.
+// They slide out past the wrists on B or the mod menu, and slice other jellies, leaving them slimmer wherever a blade passed.
+// The owner's game keeps the cuts and shares them, so everyone sees the same slimmer jellies. ----------
+const blades = (() => {
+  const L = 0.95, tex = new THREE.TextureLoader().load('models/bone.webp'); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  const wave = y => 0.028 * Math.sin(y / L * Math.PI * 7) * (1 - 0.5 * y / L); // the blade's wavy line
+  const half = y => 0.05 * Math.pow(1 - y / L, 0.55) * (0.9 + 0.1 * Math.cos(y / L * Math.PI * 7)); // narrows to a point
+  const sh = new THREE.Shape(), N = 70;
+  for (let i = 0; i <= N; i++) { const y = i / N * L; sh[i ? 'lineTo' : 'moveTo'](wave(y) + half(y), y); }
+  for (let i = N; i >= 0; i--) { const y = i / N * L; sh.lineTo(wave(y) - half(y), y); }
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.009, bevelSize: 0.012, bevelSegments: 2, curveSegments: 1 });
+  geo.translate(0, 0, -0.004); geo.computeVertexNormals();
+  { const uv = geo.attributes.uv, pa = geo.attributes.position; for (let i = 0; i < pa.count; i++) uv.setXY(i, pa.getX(i) * 4 + 0.5, pa.getY(i) * 1.6); }
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.15, color: 0xd8ccb4 });
+  const ridgeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 30 }, (_, i) => { const y = i / 29 * L * 0.94; return new THREE.Vector3(wave(y), y, 0); })), 60, 0.0055, 6, false);
+  const ridgeMat = new THREE.MeshStandardMaterial({ map: tex, color: 0xfff6e8, roughness: 0.35, emissive: 0x2a2620 });
+  function make() { const g = new THREE.Group(), b = new THREE.Mesh(geo, mat), r1 = new THREE.Mesh(ridgeGeo, ridgeMat), r2 = r1.clone(); r1.position.z = 0.013; r2.position.z = -0.013; b.castShadow = true; g.add(b, r1, r2); g.visible = false; return g; }
+  const st = { on: false, cuts: new Map() }; // cuts: peer id -> [[x, y, z, w], ...] in that jelly's own space
+  const can = () => meOwner() && pick[0] === 'black';
+  const trig = [false, false]; // VR: each controller's trigger pops that arm's blade out while it's held
+  function vrTrig() {
+    trig[0] = trig[1] = false; const ses = xrOn && renderer.xr.getSession && renderer.xr.getSession(); if (!ses) return;
+    for (const s of ses.inputSources) if (s.gamepad && s.gamepad.buttons[0] && s.gamepad.buttons[0].pressed) { if (s.handedness === 'left') trig[0] = true; if (s.handedness === 'right') trig[1] = true; }
+  }
+  const outMask = () => can() ? ((st.on || trig[0] ? 1 : 0) | (st.on || trig[1] ? 2 : 0)) : 0; // 1 left blade, 2 right blade
+  const mine = () => outMask() > 0;
+  function attach(F) { // one blade on each forearm, base hidden inside the arm, pointing out past the wrist
+    if (F.blades) return F.blades;
+    return F.blades = [0, 1].map(i => { const g = make(), fo = F.bones[2 + i * 2]; g.rotation.x = Math.PI; g.position.set((i ? 1 : -1) * (FIG_J.wr[0] - FIG_J.el[0]), -0.06, 0); g.userData.out = 0; fo.add(g); return g; });
+  }
+  function grow(F, mask, dt) { const bs = attach(F); for (let i = 0; i < 2; i++) { const g = bs[i], want = !!(mask & (1 << i)); g.userData.out += Math.sign((want ? 1 : 0) - g.userData.out) * Math.min(Math.abs((want ? 1 : 0) - g.userData.out), dt * 4); const k = g.userData.out; g.visible = k > 0.01; g.scale.set(1, Math.max(0.01, k), 1); } return bs; }
+  const _p = new THREE.Vector3(), _q = new THREE.Vector3();
+  function addCut(key, x, y, z) {
+    let list = st.cuts.get(key); if (!list) st.cuts.set(key, list = []);
+    const r = Math.hypot(x, z) || 1;
+    for (const c of list) { const cr = Math.hypot(c[0], c[2]) || 1; if (Math.abs(c[1] - y) < 0.09 && (c[0] * x + c[2] * z) / (cr * r) > 0.5) { c[3] = Math.min(1, c[3] + 0.08); return; } }
+    if (list.length >= 8) list.shift();
+    list.push([x, y, z, 0.35]);
+  }
+  function slice(bs) { // where a blade passes through a jelly, slim it there
+    for (const g of bs) {
+      if (g.userData.out < 0.9) continue;
+      for (let s = 0.3; s <= 1.001; s += 0.1) {
+        g.localToWorld(_p.set(wave(s * L), s * L, 0));
+        for (const [k, r] of remotes) {
+          if (!r.ready || !r.group.visible || (r.tgt && isOwner(r.tgt.peer, r.tgt.ow))) continue;
+          _q.copy(_p); r.group.worldToLocal(_q);
+          if (_q.y > 0.05 && _q.y < 1.1 && Math.hypot(_q.x, _q.z) < 0.6 * Math.sin(Math.PI * Math.min(1, _q.y / 1.15)) + 0.05) addCut(k, _q.x, _q.y, _q.z);
+        }
+      }
+    }
+  }
+  function apply(group, list) { // put a jelly's cuts into its body shader
+    const u = group && group.userData.body && group.userData.body.material.uniforms; if (!u || !u.uCut) return;
+    for (let i = 0; i < 8; i++) { const c = list && list[i]; if (c) u.uCut.value[i].set(c[0], c[1], c[2], c[3]); else u.uCut.value[i].set(0, 0, 0, 0); }
+  }
+  const r2c = v => Math.round(v * 100) / 100;
+  function presence() { if (!can() || !st.cuts.size) return undefined; const o = {}; let n = 0; for (const [k, l] of st.cuts) { if (n++ >= 15) break; o[k] = l.map(c => c.map(r2c)); } return o; }
+  function read(ct) { // cuts another player sends: only kept if that player is the real owner (checked where they're used)
+    if (!ct || typeof ct !== 'object' || Array.isArray(ct)) return null; const o = {}; let n = 0;
+    for (const k in ct) { if (n++ >= 15 || typeof k !== 'string' || k.length > 80) break; const l = ct[k]; if (!Array.isArray(l)) continue;
+      o[k] = l.slice(0, 8).filter(c => Array.isArray(c) && c.length === 4 && c.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 3)).map(c => [c[0], c[1], c[2], Math.max(0, Math.min(1, c[3]))]); }
+    return o;
+  }
+  frameHooks.push(dt => {
+    // my own figure: blades out or in, and slicing
+    vrTrig();
+    const myF = jelly.userData.tall && jelly.userData.tall.fig;
+    if (myF) { const bs = grow(myF, outMask(), dt); if (mine()) slice(bs); } else if (st.on && !can()) st.on = false;
+    // other owners' figures, and the cuts they share
+    let shared = null;
+    for (const r of remotes.values()) {
+      const F = r.group && r.group.userData.tall && r.group.userData.tall.fig, real = r.tgt && isOwner(r.tgt.peer, r.tgt.ow);
+      if (F) grow(F, real ? r.tgt.bl : 0, dt);
+      if (real && r.tgt.ct) shared = r.tgt.ct;
+    }
+    for (const [k, r] of remotes) apply(r.group, (meOwner() ? st.cuts.get(k) : shared && shared[k]) || null);
+    if (!meOwner()) apply(jelly, shared && shared[tag.me]); // if the owner sliced you, you're slimmer too
+  });
+  return { get on() { return st.on; }, set on(v) { st.on = !!v; }, can, mine, mask: outMask, trig, presence, read, cuts: st.cuts, addCut };
+})();
 const remotes = new Map();
 const eyesMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false }); // a caught player's face
 loadTex('mimic/eyes.webp').then(o => { eyesMat.map = o.t; eyesMat.needsUpdate = true; }).catch(() => {});
@@ -3354,7 +3442,7 @@ function applyPeers(peers) {
       inf: !!s.inf,
       hd: (Array.isArray(s.hd) && s.hd.length === 6 && s.hd.every(v => typeof v === 'number' && isFinite(v))) ? s.hd : null, // which way each hand points
       hq: (Array.isArray(s.hq) && s.hq.length === 8 && s.hq.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) <= 1.01)) ? s.hq : null, // full hand rotations (VR players)
-      tg: tagRead(s.tg), nm: cleanName(s.nm), ow: typeof s.ow === 'string' && s.ow.length < 320 ? s.ow : '', peer: p.peer, sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
+      tg: tagRead(s.tg), nm: cleanName(s.nm), bl: (s.bl | 0) & 3, ct: blades.read(s.ct), ow: typeof s.ow === 'string' && s.ow.length < 320 ? s.ow : '', peer: p.peer, sn: snRead(s.sn), sl: Array.isArray(s.sl) && s.sl.length === 5 && s.sl.every(v => Number.isInteger(v) && v >= 0 && v < 1e6) && s.sl[0] < 8 && s.sl.slice(2).every(v => v < SYM.length) ? s.sl : null,
       hm: Array.isArray(s.hm) && s.hm.length === 6 && s.hm.every(v => typeof v === 'number' && isFinite(v) && Math.abs(v) < 1e4) ? s.hm : null, fc: Number.isInteger(s.fc) && s.fc >= 0 && s.fc < 6 ? s.fc : null,
       ch: (typeof s.ch === 'number' && isFinite(s.ch) && s.ch >= 0) ? Math.min(1e9, Math.floor(s.ch)) : null, // their play chips, for the leaderboard
       bj: (Array.isArray(s.bj) && s.bj.length === 7 && s.bj.every(v => typeof v === 'number' && isFinite(v))) ? s.bj.map((v, i) => i === 2 ? Math.floor(v) : Math.max(-1, Math.min(i === 3 ? 1000 : 99, Math.floor(v)))) : null // their blackjack seat and play
@@ -3389,7 +3477,7 @@ function sendMe(now) {
     const side = (x) => _ha.set(x, 0.85, -0.25).applyAxisAngle(_up, yaw).add(_wd.set(P.x, P.y, P.z)).toArray();
     hl = side(-0.9); hr = side(0.9); pl = pr = handPose;
   }
-  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: meOwner() ? OWNER_NAME : myName, ow: meOwner() && owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
+  const msg = { m: curMap, p: [r2(P.x), r2(P.y), r2(P.z)], yaw: r2(yaw), inf: caught ? 1 : undefined, c: pick[1], hl: hl.map(r2), hr: hr.map(r2), pl, pr, mm: mimPresence(), tg: tagPresence(), mw: msPresence(), ch: Tables.bank, bj: Tables.bjPresence(), nm: meOwner() ? OWNER_NAME : myName, bl: blades.mine() ? blades.mask() : undefined, ct: blades.presence(), ow: meOwner() && owner.sig || undefined, sl: slotPresence(), hm: hellMonPresence(), sn: snPresence(), mb: brainPresence(), fc: curMap === 5 ? myFace : undefined, hq: (xrOn && HL.grip && HR.grip) ? [...HL.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray(), ...HR.grip.getWorldQuaternion(new THREE.Quaternion()).multiply(HAND_R0).toArray()].map(r2) : undefined, hs: xrOn ? r2(Math.max(0.5, Math.min(1.2, (vrEye() + 0.12) / HEAD_Y))) : undefined };
   const str = JSON.stringify(msg);
   if (str === lastSent) return;
   lastSent = str;
@@ -5279,8 +5367,8 @@ const VR = (() => {
     c.fillStyle = 'rgba(42,28,0,.95)'; rr(c, 4, 4, p.w - 8, p.h - 8, 28); c.fill(); c.strokeStyle = '#f5c518'; c.lineWidth = 6; c.stroke();
     c.fillStyle = '#f5c518'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = 'bold 36px system-ui,sans-serif'; c.fillText('Owner mod menu', p.w / 2, 56);
     modItems().forEach(([label, fn], i) => {
-      const x = 30 + (i % 2) * 295, y = 80 + Math.floor(i / 2) * 88, on = label === 'Fly: on' || label === 'Black jelly: on' || /^Speed: [23]/.test(label);
-      button(p, x, y, 285, 78, label, () => { if (!meOwner()) return; fn(); if (/^(Teapot|Checker|Casino|Forever|MLG|Back)/.test(label)) { kp.open = false; kpad.mesh.visible = false; } else drawMod(); }, on ? {} : { ghost: true });
+      const x = 30 + (i % 2) * 295, y = 76 + Math.floor(i / 2) * 82, on = label === 'Fly: on' || label === 'Black jelly: on' || label === 'Blades: out' || /^Speed: [23]/.test(label);
+      button(p, x, y, 285, 72, label, () => { if (!meOwner()) return; fn(); if (/^(Teapot|Checker|Casino|Forever|MLG|Back)/.test(label)) { kp.open = false; kpad.mesh.visible = false; } else drawMod(); }, on ? {} : { ghost: true });
     });
     button(p, 30, 612, 580, 80, 'Close', () => { kp.open = false; kpad.mesh.visible = false; }, { ghost: true });
     p.tex.needsUpdate = true;
