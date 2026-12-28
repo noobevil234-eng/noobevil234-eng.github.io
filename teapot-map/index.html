@@ -3196,7 +3196,7 @@ const frameHooks = []; // extra per-frame work (the GitHub version adds the talk
 // ---------- jelly arms, only on the owner's black jelly (the user asked): soft jelly arms from each side to the floating hands,
 // made of the same see-through candy jelly as the body, with a little wobble ----------
 const sausage = (r, n = 28) => new THREE.LatheGeometry([[0, -r * 0.55], [r * 0.6, -r * 0.42], [r * 0.95, -r * 0.12], [r, 0.1], [r, 0.9], [r * 0.95, 1 + r * 0.12 - 0.1 * r], [r * 0.6, 1 + r * 0.42 - 0.1 * r], [0, 1 + r * 0.55 - 0.1 * r]].map(([x, y]) => new THREE.Vector2(x, y)), n);
-const FIG_ARM = sausage(0.095); // straight limbs with round ends, like a sign figure
+const FIG_ARM = sausage(0.1); // straight limbs with round ends, like a sign figure
 const FIG_BODY = (() => { // the whole figure below the head as one smooth jelly piece, legs meshed into the body (models/figure-tall.bin)
   const g = new THREE.BufferGeometry();
   fetch('models/figure-tall.bin').then(r => r.arrayBuffer()).then(buf => {
@@ -3213,10 +3213,11 @@ const BLACK_HEX = (LOOKS.find(l => l[0] === 'black') || [])[1];
 function jellyTall(group, on) { // a longer body up on two jelly legs, for the owner's black jelly only
   const u = group.userData;
   const uY = u.body.material.uniforms && u.body.material.uniforms.uY;
-  if (!on) { if (u.tall) { u.body.geometry = u.bodyGeo0; if (uY && u.uY0) uY.value.copy(u.uY0); u.tall = null; } return; }
+  if (!on) { if (u.tall) { u.body.geometry = u.bodyGeo0; if (uY && u.uY0) uY.value.copy(u.uY0); u.body.material.transparent = true; u.body.material.needsUpdate = true; u.tall = null; } return; }
   if (u.tall) return;
   u.bodyGeo0 = u.bodyGeo0 || u.body.geometry; u.body.geometry = FIG_BODY; // the sign-figure shape the user sent, body and legs as one smooth piece
   if (uY) { u.uY0 = u.uY0 || uY.value.clone(); uY.value.set(0, 1.91, 0.32); } // the jelly glow spread over the taller shape
+  u.body.material.transparent = false; u.body.material.needsUpdate = true; // solid, so the arms and body read as one piece where they join
   u.tall = { lift: 0, ty: 1, top: 1.91, hk: 0.56, legs: null, ph: 0 };
 }
 function jellyArms(group, hands, on, t, hide) {
@@ -3226,7 +3227,7 @@ function jellyArms(group, hands, on, t, hide) {
   if (!on) { if (A) for (const a of A) a.visible = false; return; }
   if (!A) {
     const mk = group.userData.mat;
-    A = group.userData.arms = [0, 1].map(() => { const m = new THREE.Mesh(FIG_ARM, mk ? mk(0, 1, 0.5) : new THREE.MeshBasicMaterial()); m.castShadow = true; group.add(m); return m; });
+    A = group.userData.arms = [0, 1].map(() => { const m = new THREE.Mesh(FIG_ARM, mk ? mk(0, 1, 0.5) : new THREE.MeshBasicMaterial()); m.material.transparent = false; m.castShadow = true; group.add(m); return m; });
   }
   group.updateMatrixWorld(true);
   for (let i = 0; i < 2; i++) {
@@ -3234,7 +3235,7 @@ function jellyArms(group, hands, on, t, hide) {
     if (!h || (!h.visible && !T0) || !group.visible) { a.visible = false; continue; }
     if (T0) { h.visible = false; const x = hide && hide[i]; if (x) x.visible = false; } // the tall figure has no floating hands: its arms end round
     h.getWorldPosition(_hn); group.worldToLocal(_hn);
-    const T = group.userData.tall; if (T) _arS.set(i ? 0.335 : -0.335, 1.8, 0); else _arS.set(i ? 0.42 : -0.42, 0.7, 0.03); // at the rounded shoulder, with a small gap down the side
+    const T = group.userData.tall; if (T) _arS.set(i ? 0.32 : -0.32, 1.76, 0); // from the middle of the round shoulder joint, so the arm grows out of the body with no seam else _arS.set(i ? 0.42 : -0.42, 0.7, 0.03); // at the rounded shoulder, with a small gap down the side
     _ad.copy(_hn).sub(_arS); const L = _ad.length() - (T ? 0.02 : 0.1); // stops just short of the hand so it stays in front
     if (L < 0.05 || L > 4) { a.visible = false; continue; }
     const w = 1 + 0.07 * Math.sin(t * 7.5 + i * 2) / Math.max(0.6, L); // jelly wobble
