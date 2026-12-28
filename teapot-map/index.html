@@ -3212,7 +3212,7 @@ function jellyTall(group, on) { // a longer body up on two jelly legs, for the o
   u.bodyGeo0 = u.bodyGeo0 || u.body.geometry; u.body.geometry = FIG_TORSO; // the sign-figure shape the user sent: block body, round head, straight arms and legs
   u.tall = { lift: 0.97, ty: 1, top: 0.94, hk: 0.56, legs: u.legs, ph: 0 };
 }
-function jellyArms(group, hands, on, t) {
+function jellyArms(group, hands, on, t, hide) {
   if (!group) return;
   jellyTall(group, on);
   let A = group.userData.arms;
@@ -3223,11 +3223,12 @@ function jellyArms(group, hands, on, t) {
   }
   group.updateMatrixWorld(true);
   for (let i = 0; i < 2; i++) {
-    const h = hands[i], a = A[i];
-    if (!h || !h.visible || !group.visible) { a.visible = false; continue; }
+    const h = hands[i], a = A[i], T0 = group.userData.tall;
+    if (!h || (!h.visible && !T0) || !group.visible) { a.visible = false; continue; }
+    if (T0) { h.visible = false; const x = hide && hide[i]; if (x) x.visible = false; } // the tall figure has no floating hands: its arms end round
     h.getWorldPosition(_hn); group.worldToLocal(_hn);
     const T = group.userData.tall; if (T) _arS.set(i ? 0.335 : -0.335, T.lift + 0.83, 0); else _arS.set(i ? 0.42 : -0.42, 0.7, 0.03); // at the rounded shoulder, with a small gap down the side
-    _ad.copy(_hn).sub(_arS); const L = _ad.length() - 0.1; // stops just short of the hand so it stays in front
+    _ad.copy(_hn).sub(_arS); const L = _ad.length() - (T ? 0.02 : 0.1); // stops just short of the hand so it stays in front
     if (L < 0.05 || L > 4) { a.visible = false; continue; }
     const w = 1 + 0.07 * Math.sin(t * 7.5 + i * 2) / Math.max(0.6, L); // jelly wobble
     a.visible = true; a.position.copy(_arS); a.quaternion.setFromUnitVectors(_Y, _ad.normalize()); a.scale.set(w, L, 2 - w);
@@ -3237,10 +3238,15 @@ frameHooks.push(() => {
   const t = performance.now() / 1000;
   for (const r of remotes.values()) if (r.group) {
     const on = !!(r.tgt && r.color === BLACK_HEX && isOwner(r.tgt.peer, r.tgt.ow));
-    jellyArms(r.group, [r.hm && r.hm[0].visible ? r.hm[0] : r.hands[0], r.hm && r.hm[1].visible ? r.hm[1] : r.hands[1]], on, t);
+    jellyArms(r.group, [r.hm && r.hm[0].visible ? r.hm[0] : r.hands[0], r.hm && r.hm[1].visible ? r.hm[1] : r.hands[1]], on, t, r.hm);
   }
   const mine = meOwner() && pick[0] === 'black' && jelly.visible;
-  jellyArms(jelly, [0, 1].map(i => tpHands[i].visible ? tpHands[i] : armSprites[i].visible ? armSprites[i] : null), mine, t);
+  const myHands = (armMode || xrOn) ? armSprites : tpHands;
+  if (mine) { jelly.userData.hidHands = true; jellyArms(jelly, myHands, true, t); }
+  else {
+    jellyArms(jelly, myHands, false, t);
+    if (jelly.userData.hidHands) { jelly.userData.hidHands = false; for (const s of armSprites) s.visible = armMode || xrOn; for (const s of tpHands) s.visible = thirdPerson && !armMode; } // your own hands come back in first person
+  }
 });
 const remotes = new Map();
 const eyesMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false }); // a caught player's face
