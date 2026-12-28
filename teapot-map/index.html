@@ -1879,6 +1879,11 @@ async function ownerCheck(id, ow) { // is this player's claim real, and signed f
 }
 const isOwner = (id, ow) => { const r = id && ow && owner.ok.get(id + '|' + ow); return !!(r && owner.first && r.dev === owner.first.dev); };
 const meOwner = () => !!(owner.claim && owner.first && owner.first.dev === owner.claim.dev);
+function ownerLook() { // the owner always plays as the tall black blade jelly (the user asked): switch this device to the black look
+  const k = PALETTE.findIndex(l => l[0] === 'black'); if (k < 0 || pick[0] === 'black') return false;
+  try { localStorage.setItem('teapot-look', String(k + 1)); if (window.claude?.hot?.data) window.claude.hot.data.look = k; return localStorage.getItem('teapot-look') === String(k + 1); } catch (_) { return false; } // only restart if it will stick
+}
+if (meOwner() && ownerLook()) location.reload(); // an owner device that still has another look
 async function tryOwnerCode(code) { // returns a message for whoever typed it
   if (meOwner()) return 'This device already has the owner badge.';
   if (owner.first) return 'Someone already has the owner badge. Only one person can.';
@@ -2408,7 +2413,8 @@ const codeBox = (() => {
   inp.addEventListener('keyup', e => e.stopPropagation());
   async function go() {
     msg.textContent = 'Checking…'; const r = await tryOwnerCode(inp.value); inp.value = '';
-    msg.textContent = r === 'ok' ? 'You are the owner now. Your badge is gold. Open the menu again for the mod menu.' : r;
+    msg.textContent = r === 'ok' ? 'You are the owner now. Turning you into the black blade jelly…' : r;
+    if (r === 'ok' && ownerLook()) setTimeout(() => location.reload(), 1500);
   }
   $('codeok').addEventListener('click', go);
   $('codex').addEventListener('click', () => el.classList.remove('on'));
@@ -2432,11 +2438,6 @@ function modItems() {
     ['MLG zone', () => modGo(5)], ['Back to spawn', () => setMap(curMap, true)],
     ['Spawn the mimic', () => { if (!mim.phase) mimSpawn(false); }], ['Mimic true form', () => { if (mim.phase === 1) mimTurn(); }],
     ['Blades: ' + (blades.on ? 'out' : 'in'), () => { if (blades.can()) blades.on = !blades.on; }],
-    [pick[0] === 'black' ? 'Black jelly: on' : 'Become black jelly', () => { // the owner's pick: the black jelly look, kept on this device (the game restarts to put it on)
-      const k = PALETTE.findIndex(l => l[0] === 'black'); if (k < 0 || pick[0] === 'black') return;
-      try { localStorage.setItem('teapot-look', String(k + 1)); if (window.claude?.hot?.data) window.claude.hot.data.look = k; } catch (_) {}
-      setTimeout(() => location.reload(), 150);
-    }]
   ];
 }
 const modBox = (() => {
@@ -5357,7 +5358,7 @@ const VR = (() => {
       const x = 40 + (i % 3) * 190, y = 210 + Math.floor(i / 3) * 100;
       button(p, x, y, 170, 84, k, () => { if (k === '⌫') kp.code = kp.code.slice(0, -1); else if (kp.code.length < 20) kp.code += k; kp.msg = ''; drawKpad(); }, { ghost: true });
     });
-    button(p, 40, 616, 270, 80, 'Enter', async () => { kp.msg = 'Checking…'; drawKpad(); const r = await tryOwnerCode(kp.code); kp.code = ''; kp.msg = r === 'ok' ? 'You are the owner now. Your badge is gold.' : r; drawKpad(); if (r === 'ok') setTimeout(() => { if (kp.open) drawMod(); }, 1500); });
+    button(p, 40, 616, 270, 80, 'Enter', async () => { kp.msg = 'Checking…'; drawKpad(); const r = await tryOwnerCode(kp.code); kp.code = ''; kp.msg = r === 'ok' ? 'You are the owner now. Turning you into the black blade jelly…' : r; drawKpad(); if (r === 'ok') setTimeout(() => { if (ownerLook()) location.reload(); else if (kp.open) drawMod(); }, 1500); });
     button(p, 330, 616, 270, 80, 'Close', () => { kp.open = false; kpad.mesh.visible = false; }, { ghost: true });
     p.tex.needsUpdate = true;
   }
