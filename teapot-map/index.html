@@ -1704,10 +1704,15 @@ const MAZE = (() => { // the user's 8 by 8 maze: H = walls along each row line, 
   function nextStep(fx, fz, tx, tz) { // the way through the maze from one point toward another: the next cell centre to head for
     const [r0, c0] = cellAt(fx, fz), [r1, c1] = cellAt(tx, tz);
     if (r0 === r1 && c0 === c1) return [tx, tz];
+    const ck = ((r0 * N + c0) * N + r1) * N + c1, hit = stepCache.get(ck); if (hit) return hit === 1 ? [tx, tz] : hit; // the same two cells as before: no new search
+    const res = findStep(r0, c0, r1, c1); stepCache.set(ck, res || 1); return res || [tx, tz];
+  }
+  const stepCache = new Map();
+  function findStep(r0, c0, r1, c1) {
     const prev = new Map(), q = [[r1, c1]]; prev.set(r1 * N + c1, -1);
     while (q.length) { const [r, c] = q.shift(); if (r === r0 && c === c0) break;
       for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (open(r, c, dr, dc) && !prev.has((r + dr) * N + c + dc)) { prev.set((r + dr) * N + c + dc, r * N + c); q.push([r + dr, c + dc]); } }
-    const k = prev.get(r0 * N + c0); if (k === undefined || k < 0) return [tx, tz];
+    const k = prev.get(r0 * N + c0); if (k === undefined || k < 0) return null;
     return center(Math.floor(k / N), k % N);
   }
   function push(o, rad) { // keep a circle out of the walls
@@ -1746,8 +1751,21 @@ const fleshMats = [];
 const breathTex = new THREE.Texture(); breathTex.colorSpace = THREE.SRGBColorSpace; breathTex.repeat.set(1 / 10, 1 / 5); breathTex.offset.set(0, 0.8);
 loadTex('hell/breath-anim.webp').then(({ t }) => { breathTex.image = t.image; breathTex.needsUpdate = true; breathWallMat.color.setHex(0xffffff); breathFloorMat.color.setHex(0xffffff); }).catch(() => {});
 const breathU = { uBreath: { value: 0 } };
-const breathWallMat = new THREE.MeshStandardMaterial({ map: breathTex, roughness: 1, metalness: 0, color: 0x6a1a14 });
-const breathFloorMat = new THREE.MeshStandardMaterial({ map: breathTex, roughness: 1, metalness: 0, color: 0x6a1a14 });
+// matte Lambert, not the costlier standard material: hell has no shine anyway, and on Quest this is much lighter (the user asked for less lag)
+const breathWallMat = new THREE.MeshLambertMaterial({ map: breathTex, color: 0x6a1a14 });
+const breathFloorMat = new THREE.MeshLambertMaterial({ map: breathTex, color: 0x6a1a14 });
+breathWallMat.onBeforeCompile = sh => { // every wall of a maze copy is one mesh now; each wall still breathes on its own, here on the graphics card
+  sh.uniforms.uBreath = breathU.uBreath;
+  sh.vertexShader = 'uniform float uBreath;\nattribute vec3 aW;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', `
+    float bph = sin( uBreath * 1.5708 + ( aW.x + aW.y + modelMatrix[3].x + modelMatrix[3].z ) * 0.12 );
+    float bth = 1.0 + 0.75 * bph, bhy = 1.0 + 0.08 * bph, bsm = 1.0 + 0.03 * bph;
+    vec3 bsc = aW.z > 0.5 ? vec3( bth, bhy, bsm ) : vec3( bsm, bhy, bth );
+    vec3 objectNormal = normalize( normal / bsc );
+    #ifdef USE_TANGENT
+      vec3 objectTangent = vec3( tangent.xyz );
+    #endif`).replace('#include <begin_vertex>', `
+    vec3 transformed = vec3( aW.x, 0.0, aW.y ) + ( position - vec3( aW.x, 0.0, aW.y ) ) * bsc;`);
+};
 breathFloorMat.onBeforeCompile = sh => { // the floor heaves in slow swells
   sh.uniforms.uBreath = breathU.uBreath;
   sh.vertexShader = 'uniform float uBreath;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -1755,9 +1773,19 @@ breathFloorMat.onBeforeCompile = sh => { // the floor heaves in slow swells
     transformed.z += ( 0.5 + 0.5 * br ) * 0.22 * ( 0.6 + 0.4 * sin( position.x * 0.5 + uBreath ) * sin( position.y * 0.45 - uBreath * 0.7 ) );`);
 };
 const breathWalls = [];
+// join several non-indexed geometries with the same attributes into one
+function mergeGeos(list) {
+  const out = new THREE.BufferGeometry(), names = Object.keys(list[0].attributes);
+  for (const nm of names) {
+    const sz = list[0].attributes[nm].itemSize, tot = list.reduce((s, g) => s + g.attributes[nm].array.length, 0), arr = new Float32Array(tot);
+    let o = 0; for (const g of list) { arr.set(g.attributes[nm].array, o); o += g.attributes[nm].array.length; }
+    out.setAttribute(nm, new THREE.BufferAttribute(arr, sz));
+  }
+  out.computeBoundingSphere(); out.computeBoundingBox(); return out;
+}
 // a wall with every edge and corner rounded off: round on top and at the ends, like a soft fleshy ridge
 function roundedWall(w, hgt, d) {
-  const r = Math.min(w, d) / 2, g = new THREE.BoxGeometry(w, hgt, d, Math.max(4, Math.round(w / 0.25)), 10, Math.max(4, Math.round(d / 0.25)));
+  const r = Math.min(w, d) / 2, g = new THREE.BoxGeometry(w, hgt, d, Math.max(4, Math.round(w / 0.5)), 5, Math.max(4, Math.round(d / 0.5))); // fewer pieces, same rounded shape
   const p = g.attributes.position, ix = w / 2 - r, iy = hgt / 2 - r, iz = d / 2 - r, v = new THREE.Vector3(), c = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
@@ -1813,13 +1841,21 @@ let floor4;
   { const S = MAZE.N * MAZE.C, g = new THREE.Group();
     const mf = new THREE.Mesh(new THREE.PlaneGeometry(S, S, 32, 32), breathFloorMat);
     mf.rotation.x = -Math.PI / 2; mf.position.set(MAZE.X0 + S / 2, 0.05, MAZE.Z0 + S / 2); g.add(mf);
+    // all the walls of a copy drawn as one mesh (one draw instead of about eighty), breathing in its shader; plain
+    // hidden boxes stand in for them when your hands, the floor check and shots touch a wall
+    const parts = [], proxyGeo = new THREE.BoxGeometry(1, 1, 1), proxyMat = new THREE.MeshBasicMaterial();
     for (const w of MAZE.baseWalls) {
-      const m = new THREE.Mesh(roundedWall(w.x1 - w.x0, HC.h, w.z1 - w.z0), breathWallMat);
-      m.position.set((w.x0 + w.x1) / 2, HC.h / 2, (w.z0 + w.z1) / 2); m.userData.thinX = (w.x1 - w.x0) < (w.z1 - w.z0); g.add(m);
+      const cx = (w.x0 + w.x1) / 2, cz = (w.z0 + w.z1) / 2, thin = (w.x1 - w.x0) < (w.z1 - w.z0) ? 1 : 0;
+      const wg = roundedWall(w.x1 - w.x0, HC.h, w.z1 - w.z0); wg.translate(cx, HC.h / 2, cz);
+      const n = wg.attributes.position.count, aw = new Float32Array(n * 3); for (let i = 0; i < n; i++) { aw[i * 3] = cx; aw[i * 3 + 1] = cz; aw[i * 3 + 2] = thin; }
+      wg.setAttribute('aW', new THREE.BufferAttribute(aw, 3)); parts.push(wg.index ? wg.toNonIndexed() : wg);
+      const m = new THREE.Mesh(proxyGeo, proxyMat); m.visible = false; m.scale.set(w.x1 - w.x0, HC.h, w.z1 - w.z0); m.userData.base = m.scale.clone();
+      m.position.set(cx, HC.h / 2, cz); m.userData.thinX = !!thin; m.userData.proxy = true; g.add(m);
     }
+    const all = mergeGeos(parts), wm = new THREE.Mesh(all, breathWallMat); wm.userData.wallMesh = true; g.add(wm);
     for (const k of [-1, 0, 1]) {
       const c = k ? g.clone() : g; c.position.set(k * MAZE.SX, 0, k * MAZE.SZ); map4Root.add(c); c.updateMatrixWorld(true);
-      c.children.forEach((m, i) => { arm4.push(m); if (i === 0) { platforms4.push(m); if (!k) floor4 = m; } else breathWalls.push(m); });
+      c.children.forEach((m, i) => { if (m.userData.wallMesh) return; arm4.push(m); if (i === 0) { platforms4.push(m); if (!k) floor4 = m; } else breathWalls.push(m); });
     }
   }
 }
@@ -4500,7 +4536,7 @@ frameHooks.push(dt => {
     for (const m of breathWalls) { // breathing in and out, a slow wave running through the maze
       const ph = Math.sin(handCubeT * 1.5708 + (m.position.x + m.position.z + m.parent.position.x + m.parent.position.z) * 0.12);
       const th = 1 + 0.75 * ph, hy = 1 + 0.08 * ph;
-      if (m.userData.thinX) m.scale.set(th, hy, 1 + 0.03 * ph); else m.scale.set(1 + 0.03 * ph, hy, th);
+      const B = m.userData.base; if (m.userData.thinX) m.scale.set(B.x * th, B.y * hy, B.z * (1 + 0.03 * ph)); else m.scale.set(B.x * (1 + 0.03 * ph), B.y * hy, B.z * th);
       m.position.y = HC.h * hy / 2;
     }
   }
