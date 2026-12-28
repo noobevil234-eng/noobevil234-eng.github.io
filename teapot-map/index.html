@@ -1148,44 +1148,6 @@ body.seated #stick,body.seated #jump,body.seated #use,body.seated #usehint,body.
 const map3Root = new THREE.Group();
 map3Root.visible = false;
 scene.add(map3Root);
-// ---------- glossy figures: smooth, round-headed mannequins that stand around (the user's picture: one dark grey, one dark green) ----------
-const figEnv = (() => { // a soft grey studio for the figures to reflect: one big soft light above and in front, a dim one behind
-  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#4a4a50'); g.addColorStop(0.5, '#222226'); g.addColorStop(1, '#0c0c0e'); x.fillStyle = g; x.fillRect(0, 0, 256, 128);
-  const spot = (cx, cy, r, a) => { const s = x.createRadialGradient(cx, cy, 0, cx, cy, r); s.addColorStop(0, `rgba(255,255,255,${a})`); s.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = s; x.fillRect(0, 0, 256, 128); };
-  spot(128, 30, 46, 1); spot(128, 30, 18, 1); spot(10, 40, 30, 0.45); spot(246, 40, 30, 0.45);
-  const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
-  const pm = new THREE.PMREMGenerator(renderer), e = pm.fromEquirectangular(t).texture; pm.dispose(); return e;
-})();
-const FIG_GEO = {}; // the figures are one smooth piece each, made ahead of time from rounded shapes blended together (models/figure-*.bin)
-function figGeo(kind) {
-  if (FIG_GEO[kind]) return FIG_GEO[kind];
-  const g = FIG_GEO[kind] = new THREE.BufferGeometry();
-  fetch('models/figure-' + kind + '.bin').then(r => r.arrayBuffer()).then(buf => {
-    const [V, nI, ib] = new Uint32Array(buf, 0, 3), q = new Int16Array(buf, 12, V * 3), pos = new Float32Array(V * 3);
-    for (let i = 0; i < V * 3; i++) pos[i] = q[i] / 32767 * 0.88 + (i % 3 === 1 ? 0.81 : 0);
-    const off = 12 + Math.ceil(V * 6 / 4) * 4, idx = ib === 2 ? new Uint16Array(buf, off, nI) : new Uint32Array(buf, off, nI);
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-    g.computeVertexNormals(); g.computeBoundingSphere();
-  }).catch(() => {});
-  return g;
-}
-function glossFigure(color, pose = 'stand') { // smooth, rounded mannequin like the user's picture: big round head, soft sloped shoulders, thick arms hanging a little out
-  const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.3, envMap: figEnv, envMapIntensity: 2.4 });
-  const g = new THREE.Group(), m = new THREE.Mesh(figGeo(pose), mat);
-  m.castShadow = true; g.add(m); // casts a shadow on the floor, no speckles on itself
-  return g;
-}
-const FIGURES = [ // [world, x, z, colour, partner]: a pair near each spawn, turned toward each other like in the picture
-  [1, -4.2, 16.4, 0x26262a, 1], [1, -2.6, 15.3, 0x1a4029, 0],
-  [2, 5.4, 32.8, 0x26262a, 3], [2, 6.9, 31.4, 0x1a4029, 2]
-];
-FIGURES.forEach(([w, x, z, col, pi]) => {
-  const q = FIGURES[pi], green = col === 0x1a4029, f = glossFigure(col, green ? 'swing' : 'stand'); // the green one stands looser, one arm swung forward
-  f.position.set(x, 0, z); const sz = w === 1 ? 24 : 40, tx = q[1] * 0.6, tz = q[2] * 0.6 + sz * 0.4; f.rotation.y = Math.atan2(tx - x, tz - z); // half toward your partner, half toward where players arrive
-  (w === 1 ? map1Root : map2Root).add(f);
-  (w === 1 ? solids : solids2).push({ x, z, r: 0.38, y0: 0, y1: 1.8 }); // you bump into them
-});
 const solids3 = [], platforms3 = [], R3 = 72, spin3 = [];
 // the casino sky starts as the teapot map's orbiting sky recolored red with blue clouds, then the user's ad collage replaces it
 let skyTex3 = makeSky([175, 6, 14], 0, [40, 100, 255]);
