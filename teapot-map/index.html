@@ -3447,8 +3447,6 @@ function startRag(r, headDir) {
   const hb = g.userData.head && g.userData.head.children[0], u = hb && hb.material.uniforms;
   if (u && u.uCut) { u.uCut.value[0].set(headDir[0] * HEAD_R, headDir[1] * HEAD_R, headDir[2] * HEAD_R, 1); for (let i = 1; i < 8; i++) u.uCut.value[i].set(0, 0, 0, 0); }
   const hp = new THREE.Vector3(); g.userData.head.getWorldPosition(hp);
-  jellyChunks(hp, new THREE.Vector3(headDir[0], 0.6, headDir[2]).multiplyScalar(2.2), r.color, 0.13, 1, g.position.y);
-  jellyChunks(hp, new THREE.Vector3(headDir[0], 0.3, headDir[2]).multiplyScalar(1.5), r.color, 0.07, 3, g.position.y);
 }
 frameHooks.push(dt => {
   for (const r of remotes.values()) {
@@ -3470,10 +3468,10 @@ let deadMe = null;
 function dieMe() {
   if (deadMe || caught) return;
   const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;inset:0;z-index:9;pointer-events:none;background:rgba(90,0,0,0);color:#fff;display:grid;place-items:center;font:800 44px system-ui,sans-serif;text-shadow:0 3px 0 #000;transition:background .5s';
-  d.textContent = 'SLICED!'; document.body.appendChild(d); requestAnimationFrame(() => d.style.background = 'rgba(70,0,0,.82)');
+  d.style.cssText = 'position:fixed;inset:0;z-index:9;pointer-events:none;background:rgba(0,0,0,0);transition:background .5s'; // a fade to dark, no words (the user asked)
+  document.body.appendChild(d); requestAnimationFrame(() => d.style.background = 'rgba(0,0,0,.85)');
   let vm = null;
-  if (xrOn) { vm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x460000, transparent: true, opacity: 0, depthTest: false, depthWrite: false })); vrFill(vm, 0.3); vm.renderOrder = 998; camera.add(vm); }
+  if (xrOn) { vm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false })); vrFill(vm, 0.3); vm.renderOrder = 998; camera.add(vm); }
   deadMe = { t: 0, d, vm };
 }
 frameHooks.push(dt => {
@@ -3556,7 +3554,7 @@ const blades = (() => {
       for (const c of list) { const o = prev.find(q => Math.abs(q[1] - c[1]) < 0.02 && Math.abs(q[0] - c[0]) < 0.02 && Math.abs(q[2] - c[2]) < 0.02);
         if (!o || c[3] > o[3] + 0.06) { const r = Math.hypot(c[0], c[2]) || 1, out = 0.62 * Math.sin(Math.PI * Math.min(1, c[1] / 1.15)) + 0.02;
           group.localToWorld(_p.set(c[0] / r * out, c[1], c[2] / r * out)); group.localToWorld(_q.set(c[0] / r * (out + 1), c[1] + 0.4, c[2] / r * (out + 1))).sub(_p);
-          jellyChunks(_p, _q, color, 0.06 + 0.05 * c[3], 2, group.position.y); group.userData.chunkT = now; break; } }
+          group.userData.chunkT = now; break; /* no pieces fly off (the user asked) */ } }
     }
     group.userData.cutPrev = list ? list.map(c => c.slice()) : [];
     for (let i = 0; i < 8; i++) { const c = list && list[i]; if (c) u.uCut.value[i].set(c[0], c[1], c[2], c[3]); else u.uCut.value[i].set(0, 0, 0, 0); }
