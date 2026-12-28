@@ -4370,7 +4370,7 @@ function hellChase(dt) {
     MAZE.pushAll(mon, 0.3);
     monSnd.volume = Math.min(1, Math.max(0.25, 1.1 - d / 25));
     if (!mon.sndOn) { mon.sndOn = true; try { const pr = monSnd.play(); if (pr && pr.catch) pr.catch(() => { mon.sndOn = false; }); } catch (_) {} }
-    if (d < 0.9 && mon.t > 1.8) { mon.scare = 0.9; monSnd.volume = 1; try { evScream.currentTime = 0; evScream.volume = 1; evScream.play().catch(() => {}); } catch (_) {} }
+    if (d < 0.9 && mon.t > 1.8) { mon.scare = 0.9; monSnd.volume = 1; } // no old mimic scream here any more (the user asked)
   }
   mon.spr.position.set(mon.x, 0.05, mon.z); mon.spr.rotation.y = mon.yaw;
   mon.k = Math.max(0, Math.min(1, (mon.t - 1.2) / 0.5)); stonePose(mon.spr, mon.k, mon.p); // the sudden drop onto all fours, then the gallop
