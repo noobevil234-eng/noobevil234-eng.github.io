@@ -2460,7 +2460,7 @@ const modBox = (() => {
   return { el, draw };
 })();
 const _fly = new THREE.Vector3(), _flyR = new THREE.Vector3();
-function flyInput(out) { // which way the owner wants to fly: forward is wherever you look, up and down too
+function flyInput(out, flat) { // which way the owner wants to fly: forward is wherever you look, up and down too
   let f = 0, s = 0, u = 0;
   if (keys.KeyW || keys.ArrowUp) f += 1; if (keys.KeyS || keys.ArrowDown) f -= 1;
   if (keys.KeyD || keys.ArrowRight) s += 1; if (keys.KeyA || keys.ArrowLeft) s -= 1;
@@ -2472,7 +2472,7 @@ function flyInput(out) { // which way the owner wants to fly: forward is whereve
     if (src.handedness === 'left') { f -= a[3] || 0; s += a[2] || 0; }
     if (src.handedness === 'right') u -= a[3] || 0;
   }
-  camera.getWorldDirection(out); _flyR.set(-out.z, 0, out.x).normalize();
+  camera.getWorldDirection(out); if (flat) { out.y = 0; out.normalize(); } _flyR.set(-out.z, 0, out.x).normalize();
   out.multiplyScalar(f).addScaledVector(_flyR, s); out.y += u;
   if (out.lengthSq() > 1) out.normalize();
   return out;
@@ -2770,6 +2770,10 @@ function armStep(dt) {
   // the rigidbody: gravity, landing on whatever is underneath, bumping into things sideways
   if (mod.fly && meOwner()) { flyInput(_fly).multiplyScalar(7 * mod.speed); V.lerp(_fly, Math.min(1, dt * 6)); } // flying: no gravity, glide where you point
   else V.y -= ARM.gravity * dt;
+  if (!mod.fly && meOwner() && pick[0] === 'black') { // the owner's black jelly can also walk with the joystick (arm-swing still works too)
+    flyInput(_fly, true); _fly.y = 0; const l = _fly.length();
+    if (l > 0.15) { _fly.multiplyScalar(3.2 * mod.speed / Math.max(1, l)); P.x += _fly.x * dt; P.z += _fly.z * dt; }
+  }
   P.x += V.x * dt; P.y += V.y * dt; P.z += V.z * dt;
   const g = groundAt();
   if (P.y <= g.y) {
