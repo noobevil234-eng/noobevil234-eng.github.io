@@ -2627,11 +2627,21 @@ function modItems() {
     items.push(['Main menu', () => { mod.page = 'main'; }]);
     return items;
   }
-  if (mod.page === 'files') {
-    const items = [[xrOn ? 'Load a file (flat screen)' : 'Load a file', () => openFilePicker()]];
-    for (const it of files.mine) items.push(['Remove ' + it.meta[9], () => fileRemove(it.meta[0])]);
-    if (files.mine.length > 1) items.push(['Remove all', () => { for (const it of [...files.mine]) fileRemove(it.meta[0]); }]);
-    items.push(['Main menu', () => { mod.page = 'main'; }]);
+  if (mod.page === 'files') { // a page each for pictures, sounds and 3D models (the user asked)
+    const n = k => files.mine.filter(it => it.meta[1] === k).length;
+    return [['Pictures (' + n('img') + ')', () => { mod.page = 'files-img'; }], ['Sounds (' + n('snd') + ')', () => { mod.page = 'files-snd'; }],
+      ['3D models (' + n('model') + ')', () => { mod.page = 'files-model'; }],
+      ...(files.mine.length ? [['Remove all files', () => { for (const it of [...files.mine]) fileRemove(it.meta[0]); }]] : []),
+      ['Main menu', () => { mod.page = 'main'; }]];
+  }
+  if (/^files-/.test(mod.page)) {
+    const kind = mod.page.slice(6), word = { img: 'picture', snd: 'sound', model: '3D model' }[kind];
+    const items = [[(xrOn ? 'Load a ' + word + ' (flat screen)' : 'Load a ' + word), () => openFilePicker(kind)]];
+    for (const it of files.mine.filter(x => x.meta[1] === kind)) {
+      if (kind === 'snd') items.push(['▶ Play ' + it.meta[9], () => soundPlay(it.meta[0])]); // plays for everyone, from where it's placed
+      items.push(['Remove ' + it.meta[9], () => fileRemove(it.meta[0])]);
+    }
+    items.push(['Files menu', () => { mod.page = 'files'; }]);
     return items;
   }
   if (mod.page === 'events') {
@@ -4611,22 +4621,26 @@ function fileToast(s) {
 const fileSigText = m => 'teapot-item:' + m.slice(0, 10).join(':');
 // meta: [id, kind, map, x, y, z, yaw, hash, size, name, sig]
 async function fileHash(bytes) { return b64u(await crypto.subtle.digest('SHA-256', bytes)); }
-function openFilePicker() {
+const FILE_ACCEPT = { img: '.png,.jpg,.jpeg,.webp', snd: '.mp3,.wav,.ogg', model: '.glb,.gltf' };
+function openFilePicker(kind) {
   if (!meOwner()) return;
+  files.want = kind || '';
   if (xrOn) { fileToast('Take the headset view off to pick a file'); return; }
   if (!files.input) {
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.png,.jpg,.jpeg,.webp,.glb,.gltf,.mp3,.wav,.ogg'; i.style.display = 'none';
     i.addEventListener('change', () => { const f = i.files && i.files[0]; i.value = ''; if (f) loadOwnerFile(f); });
     document.body.appendChild(i); files.input = i;
   }
+  files.input.accept = FILE_ACCEPT[files.want] || '.png,.jpg,.jpeg,.webp,.glb,.gltf,.mp3,.wav,.ogg';
   files.input.click();
 }
 async function loadOwnerFile(f) {
   if (!meOwner()) return;
   if (files.mine.length >= FILE_MAX) { fileToast('8 files at most: remove one first'); return; }
   const ext = (f.name.split('.').pop() || '').toLowerCase();
-  const kind = ['png', 'jpg', 'jpeg', 'webp'].includes(ext) ? 'img' : ['glb', 'gltf'].includes(ext) ? 'model' : ['mp3', 'wav', 'ogg'].includes(ext) ? 'snd' : '';
+  let kind = ['png', 'jpg', 'jpeg', 'webp'].includes(ext) ? 'img' : ['glb', 'gltf'].includes(ext) ? 'model' : ['mp3', 'wav', 'ogg'].includes(ext) ? 'snd' : '';
   if (!kind) { fileToast('That kind of file isn’t supported'); return; }
+  if (files.want && files.want !== kind) { fileToast('That isn’t a ' + { img: 'picture', snd: 'sound', model: '3D model' }[files.want] + ' file'); return; }
   let bytes;
   try {
     if (kind === 'img') { // shrink it so it travels quickly
@@ -4650,6 +4664,13 @@ async function loadOwnerFile(f) {
   const item = { meta: m, bytes, obj: null }; files.mine.push(item); fileBuild(item);
   fileToast('Placed ' + name + ': sending it to everyone');
 }
+// the owner taps a sound: it plays once, from its gold ball, for everyone in that world
+function soundPlayLocal(id) {
+  const it = files.mine.find(x => x.meta[0] === id) || files.recv.get(id), s = it && it.obj && it.obj.userData.snd; if (!s) return;
+  if (it.obj.userData.map !== curMap || bans.me) return;
+  try { if (s.context.state === 'suspended') s.context.resume(); if (s.isPlaying) s.stop(); s.play(); } catch (_) {}
+}
+function soundPlay(id) { if (!meOwner()) return; files.sp = { n: Date.now(), id, t: performance.now() }; soundPlayLocal(id); }
 function fileRemove(id) {
   const k = files.mine.findIndex(x => x.meta[0] === id); if (k >= 0) { fileDrop(files.mine[k]); files.mine.splice(k, 1); }
 }
@@ -4680,7 +4701,7 @@ async function fileBuild(item) { // make the thing in the world
     } else if (kind === 'snd') {
       const L = fileListener(); const mk = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), new THREE.MeshStandardMaterial({ color: 0xf5c518, emissive: 0x6a5200 }));
       mk.position.y = 1.2; g.add(mk);
-      if (L) { const ab = await L.context.decodeAudioData(item.bytes.slice().buffer); const s = new THREE.PositionalAudio(L); s.setBuffer(ab); s.setLoop(true); s.setRefDistance(3); s.setMaxDistance(35); s.setDistanceModel('linear'); mk.add(s); g.userData.snd = s; }
+      if (L) { const ab = await L.context.decodeAudioData(item.bytes.slice().buffer); const s = new THREE.PositionalAudio(L); s.setBuffer(ab); s.setLoop(false); s.setRefDistance(3); s.setMaxDistance(35); s.setDistanceModel('linear'); mk.add(s); g.userData.snd = s; }
     }
   } catch (_) { if (meOwner() && files.mine.includes(item)) fileToast('Couldn’t open that file'); }
   if (item.obj !== g) { scene.remove(g); return; } // removed while it was loading
@@ -4688,12 +4709,12 @@ async function fileBuild(item) { // make the thing in the world
 frameHooks.push(() => { // each file shows (and its sound plays) only in its own world
   const all = [...files.mine, ...files.recv.values()];
   for (const it of all) { const g = it.obj; if (!g) continue; const here = g.userData.map === curMap && !bans.me; g.visible = here;
-    const s = g.userData.snd; if (s) { try { if (here && !s.isPlaying) { if (s.context.state === 'suspended') s.context.resume(); s.play(); } else if (!here && s.isPlaying) s.stop(); } catch (_) {} } }
+    const s = g.userData.snd; if (s && !here && s.isPlaying) { try { s.stop(); } catch (_) {} } }
   if (!meOwner() && files.recv.size && performance.now() - files.ownerSeenT > 6000) { for (const it of files.recv.values()) fileDrop(it); files.recv.clear(); } // the owner left
 });
 // what the owner sends: the list of files, and one piece of a file someone doesn't have yet
 function filesPresence() {
-  if (!meOwner() || !files.mine.length) return {};
+  if (!meOwner() || !files.mine.length) return files.sp && meOwner() && performance.now() - files.sp.t < 8000 ? { sp: [files.sp.n, files.sp.id] } : {};
   const need = files.mine.filter(it => [...remotes.values()].some(r => r.tgt && !(r.tgt.ih || []).includes(it.meta[0])));
   let ic;
   if (need.length) {
@@ -4703,12 +4724,13 @@ function filesPresence() {
     let s = ''; const part = it2.bytes.subarray(c * FILE_CHUNK, (c + 1) * FILE_CHUNK); for (let k = 0; k < part.length; k++) s += String.fromCharCode(part[k]);
     ic = [it2.meta[0], c, n2, btoa(s)]; files.tx.c = c + 1;
   }
-  return { it: files.mine.map(x => x.meta), ic };
+  return { it: files.mine.map(x => x.meta), ic, sp: files.sp && performance.now() - files.sp.t < 8000 ? [files.sp.n, files.sp.id] : undefined };
 }
 const filesHave = () => { const ids = [...files.recv.values()].filter(x => x.done).map(x => x.meta[0]); return ids.length ? ids.slice(0, FILE_MAX) : undefined; };
 function filesIngest(peer, s) { // pieces from the real owner only, checked against the owner's signature and the fingerprint
   if (meOwner() || !s || !s.ow || !isOwner(peer, s.ow)) return;
   files.ownerSeenT = performance.now();
+  if (Array.isArray(s.sp) && typeof s.sp[0] === 'number' && typeof s.sp[1] === 'string' && s.sp[0] > (files.spSeen || 0)) { files.spSeen = s.sp[0]; soundPlayLocal(s.sp[1]); } // the owner played a sound
   const list = Array.isArray(s.it) ? s.it.slice(0, FILE_MAX) : [];
   const ids = new Set();
   for (const m of list) {
