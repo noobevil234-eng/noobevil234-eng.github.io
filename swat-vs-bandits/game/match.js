@@ -4,7 +4,7 @@ import { clamp, lerp, rnd, pick } from './look.js';
 import { Actor, pack } from './actors.js';
 import { Brain } from './bots.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a1 = V(), a2 = V(), a3 = V(), r3 = v => Math.round(v * 1000), r2 = v => Math.round(v * 100);
-export const GOAL = 50, SIDE = 5;                                                       // kills to win; players per side once the computer has filled up the gaps
+export const GOAL = 50, SIDE = 5, CROWD = 6;                                            // kills to win; players per side once the computer has filled up the gaps; most people on one side
 const KINDS = ['m4', 'smg', 'shotgun', 'lmg'], WEAPONS = ['m4', 'smg', 'shotgun', 'drill', 'fire', 'bottle', 'lmg', 'bomb'];
 const HURT = { m4: { head: 88, body: 27, arm: 18, leg: 19 }, smg: { head: 66, body: 23, arm: 15, leg: 16 }, shotgun: { head: 26, body: 16, arm: 9, leg: 10 }, lmg: { head: 92, body: 36, arm: 24, leg: 25 } };
 const mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -49,7 +49,9 @@ export class Match {
   mend(s, v, side) { const t = this.time; if (!s || !v || s.dead || v.dead || s.team !== 0 || v.team !== 0 || !(v.hp > 0) || t - (s.mendT ?? -9) < .7 || !s.av || !v.av || s.av.hips.distanceTo(v.av.hips) > 2.6) return; s.mendT = t; v.hp = Math.min(100, v.hp + 60); this.tell(['p', s.id, v.id, side]); this.bound(s, v, side); }
   bound(s, v, side) { const G = this.G; if (v === G.player) G.player.bound(side); else if (v.brain) v.wraps |= 1 << side; if (s !== G.player && v.av) G.snd.play('tear', v.av.palm[side ? 1 : 0], { v: .9 }); }
   finish(team) { this.phase = 1; this.clock = 11; this.winner = team; this.tell(['e', 1, team]); this.G.finale(team); }
-  restart() { this.phase = 0; this.score = [0, 0]; this.winner = -1; for (const a of [...this.G.actors.values()]) { if (a.brain) { this.G.actors.delete(a.id); a.gone(); } else { a.team = a.team; a.wish = 1 - a.team; a.setTeam(1 - a.team); a.hp = 100; } } this.tell(['e', 0, 0]); const p = this.G.player; if (p) p.newRound(1 - p.team); this.G.strike.reset(); this.fillT = 0; }
+  // the computer players' own match makes way for yours
+  fresh() { this.phase = 0; this.score = [0, 0]; this.winner = -1; for (const a of [...this.G.actors.values()]) if (a.brain) { this.G.actors.delete(a.id); a.gone(); } for (const c of this.corpses.splice(0)) this.G.putBack(c.av); this.G.strike.reset(); this.fillT = 0; }
+  restart() { this.phase = 0; this.score = [0, 0]; this.winner = -1; for (const a of [...this.G.actors.values()]) { if (a.brain) { this.G.actors.delete(a.id); a.gone(); } else { if (a.dead) this.revive(a); a.hp = 100; a.safe = 2; } } this.tell(['e', 0, 0]); const p = this.G.player; if (p) p.newRound(p.team); this.G.strike.reset(); this.fillT = 0; }
 
   die(v, s, dx, dz, weapon, head) {
     const G = this.G, power = weapon === 'shotgun' ? 5.5 : weapon === 'drill' ? 1.2 : weapon === 'fire' ? .8 : weapon === 'bomb' ? 8 : 3, push = V(dx * power, weapon === 'bomb' ? 5.2 : weapon === 'shotgun' ? 1.6 : .7, dz * power); if (v === G.player) { v.die(s, push, weapon); return; } if (v.dead) return; v.dead = true; v.hp = 0; v.deadT = 0; const av = v.av; for (const i of [0, 1]) { const o = v.items[i]; if (o) G.dropProp(o, av, push); v.items[i] = null; v.codes[i] = ''; } if (v.motor) { v.motor.stop(); v.motor = null; } av.onStep = null; this.lay(av, push); G.snd.play('grab', av.hips, { v: .4 }); }
@@ -74,13 +76,14 @@ export class Match {
     else if (k === 'f') { const s = this.body(e[1]); const b = this.bottles.find(x => !x.real && x.s === s); if (b) { b.it.root.removeFromParent(); this.bottles = this.bottles.filter(x => x !== b); } this.smash({ lit: !!e[5], s }, V(e[2] / 1000, e[3] / 1000, e[4] / 1000)); }
     else if (k === 'p') { const s = this.body(e[1]), v = this.body(e[2]), i = e[3] ? 1 : 0; if (this.hub) { if (e[1] === from) this.mend(s, v, i); } else if (s && v) this.bound(s, v, i); }
     else if (k === 'b') G.strike.hear(e, from);
-    else if (k === 'e' && !this.hub) { if (e[1]) { this.phase = 1; this.winner = e[2]; G.finale(e[2]); } else { this.phase = 0; this.score = [0, 0]; G.strike.reset(); } }
+    else if (k === 'e' && !this.hub) { if (e[1]) { this.phase = 1; this.winner = e[2]; G.finale(e[2]); } else { this.phase = 0; this.score = [0, 0]; G.strike.reset(); G.player.newRound(G.player.team); } }
   }
   replay(v, s, [part, joint, x, y, z, nx, ny, nz, dx, dy, dz, w]) { if (!v.av) return; const p = v.av.fromSkin(joint, a1.set(x / 1000, y / 1000, z / 1000), V()); this.show(s, v, part, joint, p, V(nx / 100, ny / 100, nz / 100), V(dx / 100, dy / 100, dz / 100), WEAPONS[w]); }
 
   // ---------- who plays ----------
   count(team, humans) { let n = 0; for (const a of this.G.actors.values()) if (a.team === team && (humans ? !a.brain : a.brain)) n++; const p = this.G.player; if (humans && p && p.playing && p.team === team) n++; return n; }
-  side(wish) { const a = this.count(0, true), b = this.count(1, true); if (wish === 0 || wish === 1) { if (Math.abs((wish ? b : a) + 1 - (wish ? a : b)) < 2) return wish; } return a < b ? 0 : b < a ? 1 : Math.random() < .5 ? 0 : 1; }
+  side(wish) { const a = this.count(0, true), b = this.count(1, true); if (wish === 0 || wish === 1) return (wish ? b : a) < CROWD ? wish : 1 - wish;                 // the team you asked for, unless it is full
+    return a < b ? 0 : b < a ? 1 : Math.random() < .5 ? 0 : 1; }
   fill() { for (const t of [0, 1]) { const want = Math.max(0, SIDE - this.count(t, true)), have = this.count(t, false); if (have < want) { const id = 'bot' + this.nextBot++, a = new Actor(this.G, id, t); this.G.actors.set(id, a); a.brain = new Brain(this.G, a); a.show(1, a.brain.code); a.safe = 1; } else if (have > want) { const l = [...this.G.actors.values()].filter(a => a.brain && a.team === t), o = l.find(a => a.dead) || l[0]; this.G.actors.delete(o.id); o.gone(); } } }
   state(players) { const G = this.G, team = id => { const b = this.body(id); return b ? [b.team, b.dead ? 0 : Math.max(1, Math.round(b.hp))] : [0, 100]; }; return { s: players.map(([id, p]) => [id, p, ...team(id)]), b: [...G.actors.values()].filter(a => a.brain).map(a => [a.id, a.list || (a.list = pack(a.pose, (a.dead ? 1 : 0) | a.wraps << 2, a.codes)), a.team, a.dead ? 0 : Math.max(1, Math.round(a.hp))]), m: [this.score[0], this.score[1], this.phase, ...G.strike.news] }; }
 

@@ -13,6 +13,7 @@ import { Player } from './player.js';
 import { connect } from './net.js';
 import { LMG, Belt, Roll, layout, bind } from './swat.js';
 import { Strike } from './strike.js';
+import { Lobby } from './lobby.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), $ = id => document.getElementById(id), q = new URLSearchParams(location.search), TEST = q.has('test'), a1 = V(), a2 = V();
 
 const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(0x999770); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.info.autoReset = true;
@@ -24,7 +25,7 @@ async function boot() {
   size(); let got = 0; const all = 6.5e6, bump = n => { got += n; show(Math.min(.94, got / all)); }, A = 'assets/', snd = G.snd = new Sound();
   const [city, gear, swat, level, fxImg, ...ppl] = await Promise.all([loadGLB(A + 'city_2.glb', bump), loadGLB(A + 'gear.glb', bump), loadGLB(A + 'swat_gear.glb', bump), fetch(A + 'level_2.json').then(r => r.json()), fetch(A + 'fx_2.png').then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })), ...['swat_urban', 'swat_woodland', 'bandit', 'bandit_2'].map(n => loadGLB(A + n + '.glb', bump)), snd.load(A + 'sounds_2.bin').catch(() => { })]); ppl.pop();
   const C = G.city = await buildCity(renderer, city); scene.add(C.group, C.sky); G.world = new World(level, C.solid); G.level = level; G.models = await Promise.all(ppl.map(loadModel)); const gearTex = pixelTexture(await gear.image(0), false), fxTex = pixelTexture(fxImg, false); fxTex.minFilter = THREE.NearestFilter; fxTex.generateMipmaps = false;
-  const kits = {}; await Promise.all(swat.g.materials.map(async (m, i) => { kits[m.name] = pixelTexture(await swat.image(swat.g.textures[m.pbrMetallicRoughness.baseColorTexture.index].source), false); })); G.bin = new Bin(C, city, gear, gearTex, swat, kits); G.fx = new Fx(scene, fxTex, G.world, G.bin); G.fx.onCase = p => snd.play('case', p, { v: .5, ref: .8 }); G.rig = new Rig(renderer, camera, scene); G.visor = new Visor(camera, fxImg); G.voices = new Voices(snd); G.match = new Match(G); G.player = new Player(G); tables(city); boards(); G.strike = new Strike(G, renderer, camera); show(1);
+  const kits = {}; await Promise.all(swat.g.materials.map(async (m, i) => { kits[m.name] = pixelTexture(await swat.image(swat.g.textures[m.pbrMetallicRoughness.baseColorTexture.index].source), false); })); G.bin = new Bin(C, city, gear, gearTex, swat, kits); G.fx = new Fx(scene, fxTex, G.world, G.bin); G.fx.onCase = p => snd.play('case', p, { v: .5, ref: .8 }); G.rig = new Rig(renderer, camera, scene); G.visor = new Visor(camera, fxImg); G.voices = new Voices(snd); G.match = new Match(G); G.player = new Player(G); tables(city); boards(); G.strike = new Strike(G, renderer, camera); G.lobby = new Lobby(G, renderer, camera); show(1);
   G.match.update(0); renderer.compile(scene, camera); renderer.setAnimationLoop(frame); $('load').hidden = true; G.ready = true; if (TEST) window.G = Object.assign(G, { THREE, renderer, camera, look, rnd }); door();
 }
 
@@ -69,9 +70,10 @@ function watch(dt) { show_.t -= dt; if (!show_.who || show_.who.dead || show_.t 
 let last = 0, expo = 1.4, net = null, tock = 0, nudge = 0;
 function frame(ms, xrf) {
   const now = ms / 1000, dt = clamp(now - last, .001, .05); last = now; tick(dt, xrf, now); paint(); }
-const paint = () => { if (!G.strike.paint()) renderer.render(scene, camera); };
+const paint = () => { if (!G.lobby.paint() && !G.strike.paint()) renderer.render(scene, camera); };
 function tick(dt, xrf, now) {
-  beat = performance.now(); if (wantNet && !net && !dialing && G.player.playing && beat > again) online(); if (G.player.playing && G.snd.ctx && G.snd.ctx.state === 'suspended' && beat > nudge) { nudge = beat + 900; G.snd.resume(); }
+  beat = performance.now(); if (G.lobby.on) { if (G.snd.ctx && G.snd.ctx.state === 'suspended' && beat > nudge) { nudge = beat + 900; G.snd.resume(); } if (G.rig.read(renderer.xr.isPresenting ? xrf : null)) G.lobby.update(dt); return; }      // choosing a team: the city waits
+  if (wantNet && !net && !dialing && G.player.playing && beat > again) online(); if (G.player.playing && G.snd.ctx && G.snd.ctx.state === 'suspended' && beat > nudge) { nudge = beat + 900; G.snd.resume(); }
   const P = G.player, M = G.match, rig = G.rig, W = G.world; gather(); const seen = rig.read(renderer.xr.isPresenting ? xrf : null); if (P.playing) { if (seen) P.update(dt); } else watch(dt); const eye = P.playing ? rig.head : show_.p; G.fx.eye = eye;
   M.update(dt); const t = performance.now(); for (const a of G.actors.values()) { a.update(dt, t); if (a.items[1] && a.items[1].chuck && !a.dead) { const on = a.items[1].spin; if (on && !a.motor && eye.distanceTo(a.pose.head) < 18) a.motor = G.snd.motor(); if (a.motor) { a.rpm = lerp(a.rpm || 0, on ? 1 : 0, Math.min(1, dt * 8)); a.motor.set(a.rpm, a.dig > 0, a.pose.R.p); a.dig = (a.dig || 0) - dt; if (!on && a.rpm < .03) { a.motor.stop(); a.motor = null; } } } else if (a.motor) { a.motor.stop(); a.motor = null; } }
   for (let i = G.props.length - 1; i >= 0; i--) { const o = G.props[i]; o.t += dt; if (o.t > 9) { o.o.root.removeFromParent(); if (o.o.free) o.o.free(); G.props.splice(i, 1); continue; } if (o.n < 4) { o.v.y -= 9.8 * dt; o.p.addScaledVector(o.v, dt); o.r.premultiply(new THREE.Quaternion().setFromAxisAngle(a1.copy(o.w).normalize(), o.w.length() * dt)); const f = W.floor(o.p.x, o.p.z) + .04; if (o.p.y < f) { o.p.y = f; if (!o.n) G.snd.play('drop', o.p, { v: .9, ref: 2 }); o.n++; o.v.y *= -.25; o.v.x *= .5; o.v.z *= .5; o.w.multiplyScalar(.35); } } o.o.root.matrix.compose(o.p, o.r, a2.set(1, 1, 1)); o.o.root.matrixWorldNeedsUpdate = true; if (o.o.swing) o.o.swing(dt, W); }
@@ -100,14 +102,14 @@ async function askMic() { if (asked || !navigator.mediaDevices || !navigator.med
 // ---------- putting the headset on ----------
 addEventListener('pagehide', () => { if (net) net.leave(); });                               // say goodbye, so the others don't have to wait
 let busy = false;
-function begin() { const P = G.player; if (P.playing) return; G.snd.start(); G.snd.resume(); $('go').hidden = true; P.enter(G.match.side(q.get('team') === '1' ? 1 : q.get('team') === '0' ? 0 : -1)); G.match.fillT = 0; wantNet = !q.has('solo'); if (wantNet) online(); }
+function begin(team) { const P = G.player, M = G.match, own = team === 0 || team === 1; if (P.playing) return; G.snd.start(); G.snd.resume(); $('go').hidden = true; if (own && !net) M.fresh(); P.enter(M.side(own ? team : q.get('team') === '1' ? 1 : q.get('team') === '0' ? 0 : -1)); G.visor.dark = 1; G.match.fillT = 0; wantNet = !q.has('solo'); if (wantNet) online(); }
 async function enter() {
   if (busy || renderer.xr.isPresenting) return; busy = true; G.snd.start(); G.snd.resume(); try {
     const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor'] }); renderer.xr.setFoveation && renderer.xr.setFoveation(1); await renderer.xr.setSession(s); try { const r = s.supportedFrameRates; if (r && s.updateTargetFrameRate) { const f = [...r].filter(x => x <= 90).pop(); if (f) s.updateTargetFrameRate(Math.min(f, 72)).catch(() => { }); } } catch (_) { }
     // the first frames bring the head's real height; start once they are in
-    const t = setInterval(() => { if (G.rig.lh.y !== 1.6 || !renderer.xr.isPresenting) { clearInterval(t); if (renderer.xr.isPresenting) begin(); } }, 60); s.addEventListener('end', leave); for (const e of ['selectstart', 'squeezestart']) s.addEventListener(e, () => G.snd.resume());
+    const t = setInterval(() => { if (G.rig.lh.y !== 1.6 || !renderer.xr.isPresenting) { clearInterval(t); if (renderer.xr.isPresenting) { $('go').hidden = true; if (/^[01]$/.test(q.get('team') || '')) begin(); else G.lobby.open(); } } }, 60); s.addEventListener('end', leave); for (const e of ['selectstart', 'squeezestart']) s.addEventListener(e, () => G.snd.resume());
   } catch (e) { console.warn(e); } busy = false; }
-function leave() { const P = G.player; P.playing = false; P.group.visible = false; P.reset(); G.visor.clear(); G.visor.dark = G.visor.hurt = 0; wantNet = false; offline(); G.snd.hush(0); $('go').hidden = false; size(); }
+function leave() { const P = G.player; G.lobby.shut(); if (G.snd.breeze) G.snd.breeze.set(.26, 1, 1); P.playing = false; P.group.visible = false; P.reset(); G.visor.clear(); G.visor.dark = G.visor.hurt = 0; wantNet = false; offline(); G.snd.hush(0); $('go').hidden = false; size(); }
 async function door() {
   const go = $('go'), xr = navigator.xr; go.addEventListener('click', () => { askMic(); enter(); }); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (G.snd.start()) G.snd.resume(); }, { passive: true }); canvas.addEventListener('click', () => { if (!G.player.playing) show_.t = 0; });               // tap the picture to follow somebody else
   let ok = false; try { ok = !!(xr && await xr.isSessionSupported('immersive-vr')); } catch (_) { } go.hidden = !ok; if (!ok) return;
