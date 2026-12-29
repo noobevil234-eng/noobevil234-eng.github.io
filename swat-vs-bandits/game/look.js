@@ -32,12 +32,12 @@ export function geometryOf(glb, mesh) {
 // ---------- shared by every material ----------
 export const HAZE = new THREE.Vector3(.60, .595, .435);
 export const look = {
-  LP: { value: new THREE.Matrix4() }, sh: { value: null }, L: { value: new THREE.Vector3(.52, .66, .40).normalize() }, haze: { value: HAZE }, expo: { value: 1.6 }, far: { value: 115 },
+  LP: { value: new THREE.Matrix4() }, sh: { value: null }, L: { value: new THREE.Vector3(.52, .66, .40).normalize() }, haze: { value: HAZE }, expo: { value: 1.6 }, far: { value: 115 }, sun: { value: 1 },
   la: { value: new THREE.Vector4(0, -99, 0, 0) }, lac: { value: new THREE.Vector3(1, .7, .35) }, lb: { value: new THREE.Vector4(0, -99, 0, 0) }, lbc: { value: new THREE.Vector3(1, .7, .35) }
 };
-const GRADE = `vec3 grade(vec3 c){ float y = dot(c, vec3(.25,.6,.15)), w = clamp(y/.55, 0., 1.); c *= mix(vec3(.86,1.05,.98), vec3(1.10,1.02,.84), w); return sqrt(max(c, 0.))*1.0529; }`;
+export const GRADE = `vec3 grade(vec3 c){ float y = dot(c, vec3(.25,.6,.15)), w = clamp(y/.55, 0., 1.); c *= mix(vec3(.86,1.05,.98), vec3(1.10,1.02,.84), w); return sqrt(max(c, 0.))*1.0529; }`;
 const LIGHT = `
-uniform mat4 LP; uniform vec3 L, lac, lbc; uniform vec4 la, lb; uniform float far;
+uniform mat4 LP; uniform vec3 L, lac, lbc; uniform vec4 la, lb; uniform float far, sun;
 vec3 near(vec4 l, vec3 c, vec3 w, vec3 n){ vec3 d = l.xyz - w; float q = dot(d, d); return c*(l.w*(.35 + .65*max(dot(n, d)*inversesqrt(q + .001), 0.))/(1. + q*1.4)); }`;
 const vert = (skin) => `
 precision highp float; ${skin ? 'in uvec4 joint; in vec4 weight; uniform mat4 B[JOINTS];' : ''} ${LIGHT}
@@ -61,7 +61,7 @@ void main(){
   vec3 c = amb;
 #endif
   vT = uv; vA = c*mix(vec3(.40,.43,.36), vec3(.66,.80,.72), n.y*.5 + .5) + near(la, lac, w.xyz, n) + near(lb, lbc, w.xyz, n);
-  vS = vec4((LP*vec4(w.xyz + n*.035, 1.)).xyz*.5 + .5, max(dot(n, L), 0.)*2.3*(.35 + .65*c.g));
+  vS = vec4((LP*vec4(w.xyz + n*.035, 1.)).xyz*.5 + .5, max(dot(n, L), 0.)*2.3*(.35 + .65*c.g)*sun);
   vF = 1. - exp(-pow(distance(w.xyz, cameraPosition)/far, 1.35)); gl_Position = projectionMatrix*(viewMatrix*w);
 }`;
 const frag = `
@@ -131,3 +131,8 @@ export async function buildCity(renderer, glb) {
   const geos = {}; g.meshes.forEach((m, i) => { const q = kitMat.indexOf(m.primitives[0].material); if (q >= 0) geos[m.name] = { geo: geometryOf(glb, i), kit: KITS[q] }; });
   return { group, sky, solid, tris: nt, kits, geos, tex };
 }
+
+// ---------- the station: already one drawing per texture, and it borrows the city's pictures ----------
+export function buildHall(glb, tex) {
+  const group = new THREE.Group(), solid = []; for (const m of glb.g.meshes) { const p = m.primitives[0], a = p.attributes, geo = new THREE.BufferGeometry(), P = glb.arr(a.POSITION), I = glb.arr(p.indices), cut = m.name === 'Cutouts'; geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(glb.arr(a.NORMAL), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(glb.arr(a.TEXCOORD_0), 2)); geo.setAttribute('light', new THREE.BufferAttribute(glb.arr(a.COLOR_0), 4, true)); geo.setIndex(new THREE.BufferAttribute(I, 1)); if (!tex[m.name]) throw new Error('no picture ' + m.name); const o = new THREE.Mesh(geo, material(tex[m.name], { baked: true, cut, glow: m.name === 'Lamp_Glow' ? 5 : 0 })); o.name = m.name; o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = cut ? 5 : 0; group.add(o); if (!cut) solid.push([P, I]); }
+  return { group, solid }; }

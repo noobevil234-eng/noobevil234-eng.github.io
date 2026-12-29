@@ -28,17 +28,19 @@ export class Sound {
     return { set: (rpm, load, p) => { j = lerp(j, load ? rnd(.82, 1.06) : 1, .25); const s = Math.max(.12, .30 + .72 * rpm) * j, on = rpm > .02 ? clamp(rpm * 1.6, 0, 1) : 0; a.set(on * (load ? .7 : 1.55), s * (load ? .80 : 1)); b.set(load ? on * 1.9 : 0, s * .86); this.move(pan, p); }, stop: () => { a.stop(); b.stop(); setTimeout(() => pan.disconnect(), 400); } }; }
   // a falling bomb: the whistle and the roar of its motor, coming from wherever it is
   bomb() { if (!this.ctx || !this.buf.fall) return null; const pan = this.panner({ x: 0, y: 118, z: 0 }, 11, .95, 500); pan.connect(this.out); const a = this.loop('fall', pan), b = this.loop('roar', pan); return { set: (p, k) => { this.move(pan, p); a.set(.15 + 1.1 * k, 1.28 - .5 * k, .08); b.set(1.1, .8 + .35 * k, .08); }, stop: () => { a.stop(.02); b.stop(.05); setTimeout(() => pan.disconnect(), 600); } }; }
-  fire(p) { if (!this.ctx || !this.buf.burn) return null; const pan = this.panner(p, 2, 1.3); pan.connect(this.out); const a = this.loop('burn', pan), b = this.loop('burn', pan); a.set(1.2, 1, .3); b.set(1.0, .72, .4); return { stop: () => { a.stop(.3); b.stop(.3); setTimeout(() => pan.disconnect(), 2000); } }; }
+  fire(p, v = 1) { if (!this.ctx || !this.buf.burn) return null; const pan = this.panner(p, 2, 1.3); pan.connect(this.out); const a = this.loop('burn', pan), b = this.loop('burn', pan); a.set(1.2 * v, 1, .3); b.set(1.0 * v, .72, .4); return { stop: () => { a.stop(.3); b.stop(.3); setTimeout(() => pan.disconnect(), 2000); } }; }
   // everything goes dull when you are badly hurt or dead
   hush(k) { if (this.lp) this.lp.frequency.setTargetAtTime(20000 * Math.pow(.03, clamp(k, 0, 1)), this.ctx.currentTime, .1); }
 }
 
 // ================================================================== voices, the way the Teapot Map does them: each one comes from that player's head, full volume within 2 m and silent past 25 m
 export class Voices {
-  constructor(snd) { this.s = snd; this.v = new Map(); }
+  constructor(snd) { this.s = snd; this.v = new Map(); this.span = [2, 25]; }
+  // full volume within a metres, silent past b: in the station everybody can hear everybody
+  reach(a, b) { this.span = [a, b]; for (const e of this.v.values()) { e.near.refDistance = a; e.near.maxDistance = b; } }
   add(id, stream) {
     this.drop(id); const c = this.s.start(); if (!c) return; try {
-      const src = c.createMediaStreamSource(stream), near = c.createPanner(), g = c.createGain(); near.panningModel = 'HRTF'; near.distanceModel = 'linear'; near.refDistance = 2; near.maxDistance = 25; near.rolloffFactor = 1; g.gain.value = 0; src.connect(g).connect(near).connect(c.destination);
+      const src = c.createMediaStreamSource(stream), near = c.createPanner(), g = c.createGain(); near.panningModel = 'HRTF'; near.distanceModel = 'linear'; near.refDistance = this.span[0]; near.maxDistance = this.span[1]; near.rolloffFactor = 1; g.gain.value = 0; src.connect(g).connect(near).connect(c.destination);
       // the same voice again, squeezed through a small radio speaker on your own shoulder
       const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), sh = c.createWaveShaper(), rg = c.createGain(), rp = c.createPanner(), cv = new Float32Array(257); for (let i = 0; i < 257; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 5) * .7; } sh.curve = cv; hp.type = 'highpass'; hp.frequency.value = 480; lp.type = 'lowpass'; lp.frequency.value = 2700; rg.gain.value = 0; rp.panningModel = 'equalpower'; rp.refDistance = .6; rp.rolloffFactor = .8; src.connect(hp).connect(lp).connect(sh).connect(rg).connect(rp).connect(c.destination);
       const an = c.createAnalyser(); an.fftSize = 512; src.connect(an); this.v.set(id, { src, near, g, rg, rp, an, buf: new Float32Array(512), hold: 0, on: false });

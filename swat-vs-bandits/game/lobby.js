@@ -5,29 +5,9 @@ import { look, clamp, lerp, rnd } from './look.js';
 import { Avatar } from './avatar.js';
 import { dress, blank, hang } from './actors.js';
 import { remoteItem } from './items.js';
+import { Sign, ICE, SKY, FIRE } from './letters.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Y = V(0, 1, 0), Z = V(0, 0, 1), a1 = V(), a2 = V(), a3 = V(), b1 = V(), b2 = V(), b3 = V(), q1 = Q(), m1 = new THREE.Matrix4(), TURN = Math.PI * 2, turnBy = (a, b) => ((b - a + Math.PI * 3) % TURN) - Math.PI;
 const H = 60, FAR = 2.28, WIDE = .95;                                                      // high above the city, so the same sun falls on them; how far away and how far apart they stand
-
-// ---------- wide, square letters, nine pixels high ----------
-const L = {
-  A: '..#####..|.#######.|###...###|##.....##|##.....##|#########|#########|##.....##|##.....##', B: '########.|#########|##.....##|########.|#########|##.....##|##.....##|#########|########.', C: '.########|#########|##.......|##.......|##.......|##.......|##.......|#########|.########', D: '########.|#########|##.....##|##.....##|##.....##|##.....##|##.....##|#########|########.', E: '#########|#########|##.......|########.|########.|##.......|##.......|#########|#########',
-  G: '.########|#########|##.......|##.......|##..#####|##..#####|##.....##|#########|.########', H: '##.....##|##.....##|##.....##|#########|#########|##.....##|##.....##|##.....##|##.....##', I: '##|##|##|##|##|##|##|##|##', L: '##......|##......|##......|##......|##......|##......|##......|########|########', M: '###.....###|####...####|#####.#####|##.#####.##|##..###..##|##...#...##|##.......##|##.......##|##.......##', N: '###....##|####...##|##.##..##|##.##..##|##..##.##|##..##.##|##...####|##....###|##.....##',
-  O: '.#######.|#########|##.....##|##.....##|##.....##|##.....##|##.....##|#########|.#######.', P: '########.|#########|##.....##|##.....##|#########|########.|##.......|##.......|##.......', R: '########.|#########|##.....##|##.....##|########.|########.|##..###..|##...###.|##....###', S: '.########|#########|##.......|########.|.########|.......##|.......##|#########|########.', T: '##########|##########|....##....|....##....|....##....|....##....|....##....|....##....|....##....', U: '##.....##|##.....##|##.....##|##.....##|##.....##|##.....##|##.....##|#########|.#######.', W: '##.......##|##.......##|##.......##|##...#...##|##..###..##|##.#####.##|#####.#####|####...####|###.....###', Y: '##......##|##......##|.##....##.|..######..|...####...|....##....|....##....|....##....|....##....'
-};
-const PAD = 7, GLITCH = `precision highp float; uniform sampler2D map; uniform vec2 size; uniform vec3 c0, c1, c2; uniform float t, amp, lit; in vec2 q; out vec4 o;
-float h(float x){ return fract(sin(x*127.13)*43758.5453); }
-float m(vec2 g){ g = floor(g) + .5; return g.x < 0. || g.y < 0. || g.x >= size.x || g.y >= size.y ? 0. : texture(map, g/size).r; }
-void main(){ vec2 g = q*size; float tick = floor(t*12.), band = floor(g.y/(2. + floor(h(tick*.37)*3.))), cut = step(.90 - amp*.22, h(band*3.71 + tick*1.31)); g.x += cut*floor((h(band*1.7 + tick*2.3) - .5)*(7. + 16.*amp)); float j = 1. + step(.55, h(tick*.71 + band)) + amp, w = step(.5, h(tick*.53)) * 2. - 1.;
-  float a = m(g), r = m(g + vec2(j, .9*w)), b = m(g - vec2(j, -.9*w)), s = 0.; for (int i = 0; i < 8; i++) { float k = float(i)*.7854; s += m(g + vec2(cos(k), sin(k))*2.6) + .6*m(g + vec2(sin(k), cos(k))*4.6); } s /= 12.8;
-  float line = .86 + .14*mod(floor(g.y*2.), 2.), blink = .93 + .07*h(tick*.9); vec3 k = c0*a*line + (1. - a)*(c1*r*.85 + c2*b*.85) + mix(c1, c2, .5 + .5*w*step(.5, fract(g.y*.21)))*s*.34*(1. - a*.6); o = vec4(k*lit*blink, 1.); }`;
-class Sign {
-  // px: how big one pixel of a letter is, in metres
-  constructor(text, px, c0, c1, c2) {
-    const gl = [...text].map(c => L[c] && L[c].split('|')), w = gl.reduce((s, g) => s + (g ? g[0].length + 2 : 5), -2) + PAD * 2, h = 9 + PAD * 2, D = new Uint8Array(w * h * 4); let x = PAD; for (const g of gl) { if (!g) { x += 5; continue; } g.forEach((r, y) => { for (let i = 0; i < r.length; i++) if (r[i] === '#') { const k = ((h - 1 - PAD - y) * w + x + i) * 4; D[k] = D[k + 1] = D[k + 2] = D[k + 3] = 255; } }); x += g[0].length + 2; }
-    const t = new THREE.DataTexture(D, w, h); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; this.u = { map: { value: t }, size: { value: new THREE.Vector2(w, h) }, c0: { value: V(...c0) }, c1: { value: V(...c1) }, c2: { value: V(...c2) }, t: { value: 0 }, amp: { value: 0 }, lit: { value: 1 } }; this.seed = rnd(50);
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w * px, h * px), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, uniforms: this.u, vertexShader: 'out vec2 q; void main(){ q = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', fragmentShader: GLITCH })); this.mesh.renderOrder = 30; this.mesh.frustumCulled = false; }
-}
-const ICE = [[.62, .90, 1], [.95, .06, .42], [.10, .16, 1]], SKY = [[.70, .80, 1], [.85, .08, .35], [.12, .20, 1]], FIRE = [[1, .66, .46], [.95, .08, .10], [.42, .10, .95]];
 
 export class Lobby {
   constructor(G, renderer, camera) { Object.assign(this, { G, r: renderer, camera, on: false, t: 0 }); }

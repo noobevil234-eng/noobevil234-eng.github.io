@@ -35,13 +35,16 @@ class Tree {
   normal(out, dx, dy, dz) { const t = this.hit * 9, T = this.T; if (t < 0) return out.set(0, 1, 0); const ax = T[t + 3] - T[t], ay = T[t + 4] - T[t + 1], az = T[t + 5] - T[t + 2], bx = T[t + 6] - T[t], by = T[t + 7] - T[t + 1], bz = T[t + 8] - T[t + 2]; out.set(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx).normalize(); if (out.x * dx + out.y * dy + out.z * dz > 0) out.negate(); return out; }
 }
 
+const EDGE = 120;                                                                        // beyond this line lies the station, a small world of its own
 export class World {
   constructor(level, solid) {
     const w = level.walk, run = bytes(w.run); this.w = w; this.f = new Uint8Array(w.nx * w.nz); for (let i = 0, o = 0; i < run.length; i += 2) { this.f.fill(run[i + 1], o, o + run[i]); o += run[i]; }
-    this.gl = level.gloom; this.g = bytes(level.gloom.rgb); this.nav = level.nav; this.spawn = level.spawn; this.tree = new Tree(solid);
+    this.gl = level.gloom; this.g = bytes(level.gloom.rgb); this.nav = level.nav; this.spawn = level.spawn; this.own = this.tree = new Tree(solid);                     // tree: the one that was hit last
   }
+  annex(w) { this.far = w; }
   // height of the floor here, or NaN where nobody can stand
-  at(x, z) { const w = this.w, i = Math.floor((x - w.x0) / w.cs), j = Math.floor((z - w.z0) / w.cs), v = i < 0 || j < 0 || i >= w.nx || j >= w.nz ? 255 : this.f[j * w.nx + i]; return v === 255 ? NaN : v / 200; }
+  at(x, z) { if (x > EDGE && this.far) return this.far.floorAt(x, z); return this.floorAt(x, z); }
+  floorAt(x, z) { const w = this.w, i = Math.floor((x - w.x0) / w.cs), j = Math.floor((z - w.z0) / w.cs), v = i < 0 || j < 0 || i >= w.nx || j >= w.nz ? 255 : this.f[j * w.nx + i]; return v === 255 ? NaN : v / 200; }
   floor(x, z) { const h = this.at(x, z); return h >= 0 ? h : 0; }
   // walk from p by dx, dz and glide along whatever is in the way; p has x and z
   slide(p, dx, dz, step = .45) {
@@ -52,10 +55,12 @@ export class World {
   }
   // can you walk in a straight line from a to b?
   open(ax, az, bx, bz, need = 0) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / .16); let ph = this.at(ax, az); if (!(ph >= 0)) return false; const sx = d > .01 ? -(bz - az) / d * need : 0, sz = d > .01 ? (bx - ax) / d * need : 0; for (let i = 1; i <= n; i++) { const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, h = this.at(x, z); if (!(Math.abs(h - ph) <= .42) || need && (!(this.at(x + sx, z + sz) >= 0) || !(this.at(x - sx, z - sz) >= 0))) return false; ph = h; } return true; }
-  ray(o, d, max, any) { return this.tree.ray(o.x, o.y, o.z, d.x, d.y, d.z, max, any); }
-  sees(a, b) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz); return l < .05 || this.tree.ray(a.x, a.y, a.z, dx / l, dy / l, dz / l, l - .02, true) >= l - .021; }
+  ray(o, d, max, any) { this.tree = o.x > EDGE && this.far ? this.far.own : this.own; return this.tree.ray(o.x, o.y, o.z, d.x, d.y, d.z, max, any); }
+  sees(a, b) { if (a.x > EDGE && this.far) return this.far.see(a, b); return this.see(a, b); }
+  see(a, b) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz); return l < .05 || this.own.ray(a.x, a.y, a.z, dx / l, dy / l, dz / l, l - .02, true) >= l - .021; }
   // baked light at a spot, blended between the four nearest samples
-  light(x, z, out) { const g = this.gl, u = clamp(x - g.x0 - .5, 0, g.nx - 1.001), v = clamp(z - g.z0 - .5, 0, g.nz - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = this.g, at = k => { const o = (j * g.nx + i) * 3 + k, q = g.nx * 3; return ((p[o] * (1 - a) + p[o + 3] * a) * (1 - b) + (p[o + q] * (1 - a) + p[o + q + 3] * a) * b) / 255; }; return out.set(at(0), at(1), at(2)); }
+  light(x, z, out) { return x > EDGE && this.far ? this.far.lit(x, z, out) : this.lit(x, z, out); }
+  lit(x, z, out) { const g = this.gl, u = clamp(x - g.x0 - .5, 0, g.nx - 1.001), v = clamp(z - g.z0 - .5, 0, g.nz - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = this.g, at = k => { const o = (j * g.nx + i) * 3 + k, q = g.nx * 3; return ((p[o] * (1 - a) + p[o + 3] * a) * (1 - b) + (p[o + q] * (1 - a) + p[o + q + 3] * a) * b) / 255; }; return out.set(at(0), at(1), at(2)); }
   // ---------- the road map ----------
   nearest(x, z, see = true) { const P = this.nav.p; let best = -1, bd = 1e9; for (let i = 0; i < P.length; i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < bd && (!see || d > 90 || this.open(x, z, P[i][0], P[i][1]))) { bd = d; best = i; } } return best >= 0 ? best : see ? this.nearest(x, z, false) : 0; }
   route(ax, az, bx, bz) {

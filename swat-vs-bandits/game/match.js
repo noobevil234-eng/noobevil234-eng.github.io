@@ -1,16 +1,20 @@
-// The fight itself: shots, wounds, deaths, the score and who is on which side. The hub keeps the truth; everyone else asks it.
+// The fight itself: shots, wounds, deaths, the score, who is on which side, and what is played next.
+// phase 0: the fight. 1: somebody has won. 2: everybody is in the station, talking and voting.
+// The hub keeps the truth; everyone else asks it.
 import * as THREE from 'three';
 import { clamp, lerp, rnd, pick } from './look.js';
 import { Actor, pack } from './actors.js';
 import { Brain } from './bots.js';
+import { MAPS, MODES } from './choices.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a1 = V(), a2 = V(), a3 = V(), r3 = v => Math.round(v * 1000), r2 = v => Math.round(v * 100);
 export const GOAL = 50, SIDE = 5, CROWD = 6;                                            // kills to win; players per side once the computer has filled up the gaps; most people on one side
+export const CHEER = 8, TALK = 120, REVEAL = 4;                                         // seconds: the winners' moment, then talking and voting in the station, then showing what comes next
 const KINDS = ['m4', 'smg', 'shotgun', 'lmg'], WEAPONS = ['m4', 'smg', 'shotgun', 'drill', 'fire', 'bottle', 'lmg', 'bomb'];
 const HURT = { m4: { head: 88, body: 27, arm: 18, leg: 19 }, smg: { head: 66, body: 23, arm: 15, leg: 16 }, shotgun: { head: 26, body: 16, arm: 9, leg: 10 }, lmg: { head: 92, body: 36, arm: 24, leg: 25 } };
 const mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 export class Match {
-  constructor(G) { this.G = G; this.score = [0, 0]; this.phase = 0; this.clock = 0; this.hub = true; this.net = null; this.corpses = []; this.nextBot = 1; this.fillT = 0; this.winner = -1; this.bottles = []; this.time = 0; }
+  constructor(G) { this.G = G; this.score = [0, 0]; this.phase = 0; this.clock = 0; this.hub = true; this.net = null; this.corpses = []; this.nextBot = 1; this.fillT = 0; this.winner = -1; this.bottles = []; this.time = 0; this.map = this.mode = 0; this.votes = new Map(); this.choice = null; this.odd = 0; this.sure = false; }
   // ---------- talking to everybody ----------
   tell(ev, except) { if (!this.net) return; if (this.hub) this.net.cast(ev, except); else this.net.send(ev); }
   body(id) { const p = this.G.player; return p && p.id === id ? p : this.G.actors.get(id); }
@@ -48,10 +52,33 @@ export class Match {
   patch(s, v, side) { if (this.hub) this.mend(s, v, side); else if (this.net) this.net.send(['p', s.id, v.id, side]); }
   mend(s, v, side) { const t = this.time; if (!s || !v || s.dead || v.dead || s.team !== 0 || v.team !== 0 || !(v.hp > 0) || t - (s.mendT ?? -9) < .7 || !s.av || !v.av || s.av.hips.distanceTo(v.av.hips) > 2.6) return; s.mendT = t; v.hp = Math.min(100, v.hp + 60); this.tell(['p', s.id, v.id, side]); this.bound(s, v, side); }
   bound(s, v, side) { const G = this.G; if (v === G.player) G.player.bound(side); else if (v.brain) v.wraps |= 1 << side; if (s !== G.player && v.av) G.snd.play('tear', v.av.palm[side ? 1 : 0], { v: .9 }); }
-  finish(team) { this.phase = 1; this.clock = 11; this.winner = team; this.tell(['e', 1, team]); this.G.finale(team); }
+  finish(team) { this.tell(['e', 1, team]); this.won(team); }
+  won(team) { this.phase = 1; this.clock = CHEER; this.winner = team; this.G.finale(team); }
+
+  // ---------- between two rounds: off to the station ----------
+  gather() { this.tell(['e', 2]); this.arrive(); }
+  arrive() {
+    const G = this.G; this.phase = 2; this.clock = TALK; this.votes.clear(); this.choice = null; this.sweep(); for (const a of G.actors.values()) { if (a.dead) this.revive(a); a.hp = 100; if (a.brain) a.brain.settle(); } G.hall.fresh(); G.visor.dark = 1; if (G.player.playing) G.player.newRound(G.player.team); }
+  // nothing from the last round stays behind: bodies, bottles, dropped guns, fires, the bomb
+  sweep() { const G = this.G; for (const c of this.corpses.splice(0)) G.putBack(c.av); for (const b of this.bottles.splice(0)) { b.it.root.removeFromParent(); b.it.dispose(); } for (const o of G.props.splice(0)) { o.o.root.removeFromParent(); if (o.o.free) o.o.free(); } for (const f of G.fx.fires.splice(0)) if (f.snd) f.snd.stop(); G.strike.reset(); }
+  // everybody real who is here
+  get people() { const l = [], p = this.G.player; for (const a of this.G.actors.values()) if (!a.brain && !String(a.id).startsWith('bot')) l.push(a.id); if (p && p.playing) l.push(p.id); return l; }
+  // one ballot: [map, mode, ready], -1 for nothing chosen yet
+  ballot(id, [m, k, r]) { if (this.phase !== 2 || this.choice) return; const ok = (v, l) => Number.isInteger(v) && v >= 0 && v < l.length ? v : -1; this.votes.set(id, [ok(m, MAPS), ok(k, MODES), r ? 1 : 0]); }
+  // [who, team, ballot] for everybody
+  ballots() { const p = this.G.player; return this.people.map(id => { const b = this.body(id); return [id, b ? b.team : 0, p && id === p.id ? this.G.hall.mine : this.votes.get(id) || [-1, -1, 0]]; }); }
+  // most votes win; when it is even, luck decides; and when nobody votes it is something else than last time, if there is anything else
+  tally(k, list, last) { const n = list.map(() => 0); for (const [, , b] of this.ballots()) if (b[k] >= 0) n[b[k]]++; const top = Math.max(...n); let l = list.map((_, i) => i).filter(i => n[i] === top); if (!top && l.length > 1) l = l.filter(i => i !== last); return pick(l); }
+  station() {
+    if (!this.people.length) { this.restart(); return; } if (!this.choice) { if (this.clock > 2 && this.ballots().every(b => b[2][2])) this.clock = 2; if (this.clock <= 0) { const c = [this.tally(0, MAPS, this.map), this.tally(1, MODES, this.mode)]; this.tell(['e', 3, ...c]); this.chosen(c); } } else if (this.clock <= -REVEAL) this.restart(); }
+  chosen(c) { this.choice = c; this.clock = Math.min(this.clock, 0); const s = this.G.snd; s.play('bell', null, { v: .5, wob: 0 }); }
+  // how black it is in front of your eyes just before you are taken somewhere else
+  get fade() { return this.phase === 1 ? clamp(1 - this.clock / .5, 0, 1) : this.phase === 2 && this.choice ? clamp(1 - (this.clock + REVEAL) / .5, 0, 1) : 0; }
   // the computer players' own match makes way for yours
-  fresh() { this.phase = 0; this.score = [0, 0]; this.winner = -1; for (const a of [...this.G.actors.values()]) if (a.brain) { this.G.actors.delete(a.id); a.gone(); } for (const c of this.corpses.splice(0)) this.G.putBack(c.av); this.G.strike.reset(); this.fillT = 0; }
-  restart() { this.phase = 0; this.score = [0, 0]; this.winner = -1; for (const a of [...this.G.actors.values()]) { if (a.brain) { this.G.actors.delete(a.id); a.gone(); } else { if (a.dead) this.revive(a); a.hp = 100; a.safe = 2; } } this.tell(['e', 0, 0]); const p = this.G.player; if (p) p.newRound(p.team); this.G.strike.reset(); this.fillT = 0; }
+  fresh() { this.phase = 0; this.choice = null; this.score = [0, 0]; this.winner = -1; for (const a of [...this.G.actors.values()]) if (a.brain) { this.G.actors.delete(a.id); a.gone(); } for (const c of this.corpses.splice(0)) this.G.putBack(c.av); this.G.strike.reset(); this.fillT = 0; }
+  restart() { const c = this.choice || [this.map, this.mode]; this.tell(['e', 0, ...c]); this.begin(c); }
+  // a new round, for everybody
+  begin([map, mode]) { const G = this.G; this.phase = 0; this.clock = 0; this.choice = null; this.map = map; this.mode = mode; this.score = [0, 0]; this.winner = -1; this.sweep(); G.visor.dark = G.player.playing ? 1 : 0; if (!this.hub) { G.player.newRound(G.player.team); return; } for (const a of G.actors.values()) { if (a.dead) { this.revive(a); if (a.brain) this.tell(['r', a.id, 0]); } a.hp = 100; a.safe = 2; if (a.brain) { a.brain.idle = null; a.brain.arm(); a.brain.spawn(); a.show(3, ''); a.show(1, a.brain.code); } } G.player.newRound(G.player.team); this.fillT = 0; }
 
   die(v, s, dx, dz, weapon, head) {
     const G = this.G, power = weapon === 'shotgun' ? 5.5 : weapon === 'drill' ? 1.2 : weapon === 'fire' ? .8 : weapon === 'bomb' ? 8 : 3, push = V(dx * power, weapon === 'bomb' ? 5.2 : weapon === 'shotgun' ? 1.6 : .7, dz * power); if (v === G.player) { v.die(s, push, weapon); return; } if (v.dead) return; v.dead = true; v.hp = 0; v.deadT = 0; const av = v.av; for (const i of [0, 1]) { const o = v.items[i]; if (o) G.dropProp(o, av, push); v.items[i] = null; v.codes[i] = ''; } if (v.motor) { v.motor.stop(); v.motor = null; } av.onStep = null; this.lay(av, push); G.snd.play('grab', av.hips, { v: .4 }); }
@@ -76,7 +103,8 @@ export class Match {
     else if (k === 'f') { const s = this.body(e[1]); const b = this.bottles.find(x => !x.real && x.s === s); if (b) { b.it.root.removeFromParent(); this.bottles = this.bottles.filter(x => x !== b); } this.smash({ lit: !!e[5], s }, V(e[2] / 1000, e[3] / 1000, e[4] / 1000)); }
     else if (k === 'p') { const s = this.body(e[1]), v = this.body(e[2]), i = e[3] ? 1 : 0; if (this.hub) { if (e[1] === from) this.mend(s, v, i); } else if (s && v) this.bound(s, v, i); }
     else if (k === 'b') G.strike.hear(e, from);
-    else if (k === 'e' && !this.hub) { if (e[1]) { this.phase = 1; this.winner = e[2]; G.finale(e[2]); } else { this.phase = 0; this.score = [0, 0]; G.strike.reset(); G.player.newRound(G.player.team); } }
+    else if (k === 'v') { if (this.hub && G.actors.has(from)) this.ballot(from, e.slice(1)); }
+    else if (k === 'e' && !this.hub) { this.odd = 0; if (e[1] === 1) this.won(e[2]); else if (e[1] === 2) this.arrive(); else if (e[1] === 3) this.chosen([e[2] | 0, e[3] | 0]); else this.begin([e[2] | 0, e[3] | 0]); }
   }
   replay(v, s, [part, joint, x, y, z, nx, ny, nz, dx, dy, dz, w]) { if (!v.av) return; const p = v.av.fromSkin(joint, a1.set(x / 1000, y / 1000, z / 1000), V()); this.show(s, v, part, joint, p, V(nx / 100, ny / 100, nz / 100), V(dx / 100, dy / 100, dz / 100), WEAPONS[w]); }
 
@@ -85,7 +113,11 @@ export class Match {
   side(wish) { const a = this.count(0, true), b = this.count(1, true); if (wish === 0 || wish === 1) return (wish ? b : a) < CROWD ? wish : 1 - wish;                 // the team you asked for, unless it is full
     return a < b ? 0 : b < a ? 1 : Math.random() < .5 ? 0 : 1; }
   fill() { for (const t of [0, 1]) { const want = Math.max(0, SIDE - this.count(t, true)), have = this.count(t, false); if (have < want) { const id = 'bot' + this.nextBot++, a = new Actor(this.G, id, t); this.G.actors.set(id, a); a.brain = new Brain(this.G, a); a.show(1, a.brain.code); a.safe = 1; } else if (have > want) { const l = [...this.G.actors.values()].filter(a => a.brain && a.team === t), o = l.find(a => a.dead) || l[0]; this.G.actors.delete(o.id); o.gone(); } } }
-  state(players) { const G = this.G, team = id => { const b = this.body(id); return b ? [b.team, b.dead ? 0 : Math.max(1, Math.round(b.hp))] : [0, 100]; }; return { s: players.map(([id, p]) => [id, p, ...team(id)]), b: [...G.actors.values()].filter(a => a.brain).map(a => [a.id, a.list || (a.list = pack(a.pose, (a.dead ? 1 : 0) | a.wraps << 2, a.codes)), a.team, a.dead ? 0 : Math.max(1, Math.round(a.hp))]), m: [this.score[0], this.score[1], this.phase, ...G.strike.news] }; }
+  state(players) { const G = this.G, team = id => { const b = this.body(id); return b ? [b.team, b.dead ? 0 : Math.max(1, Math.round(b.hp))] : [0, 100]; }; return { s: players.map(([id, p]) => [id, p, ...team(id)]), b: [...G.actors.values()].filter(a => a.brain).map(a => [a.id, a.list || (a.list = pack(a.pose, (a.dead ? 1 : 0) | a.wraps << 2, a.codes)), a.team, a.dead ? 0 : Math.max(1, Math.round(a.hp))]), m: [this.score[0], this.score[1], this.phase, ...G.strike.news, Math.round(this.clock * 10) / 10, this.map, this.mode, ...(this.choice || [-1, -1])], ...(this.phase === 2 ? { v: this.ballots().map(([id, , b]) => [id, ...b]) } : {}) }; }
+  // what the hub says about all this. The news about a new phase travels separately, so a short disagreement is normal; somebody who has only just come in goes there at once
+  follow([s0, s1, ph, w, n, id, clock, map, mode, c0, c1], v) {
+    const G = this.G; if (ph !== this.phase) { if (this.sure && ++this.odd < 10) return; this.sure = true; this.odd = 0; if (ph === 2) this.arrive(); else if (ph === 1) { this.phase = 1; this.winner = s0 > s1 ? 0 : 1; } else this.begin([map, mode]); this.clock = clock; } else { this.sure = true; this.odd = 0; }
+    this.score[0] = s0; this.score[1] = s1; this.map = map; this.mode = mode; if (ph && Math.abs(clock - this.clock) > .6) this.clock = clock; if (ph === 2) { if (c0 >= 0 && !this.choice) this.choice = [c0, c1]; this.votes = new Map((v || []).map(([i, ...b]) => [i, b])); } G.strike.sync([w, n, id]); }
 
   update(dt) {
     const G = this.G; this.time += dt; for (let i = this.corpses.length - 1; i >= 0; i--) { const c = this.corpses[i]; c.t += dt; if (c.t > 15 && !c.av.pull.length) { for (const n in c.av.rag) { const q = c.av.rag[n]; q.p.y -= dt * .35; q.o.y = q.p.y; } c.av.calm = 9; if (c.t > 17) { this.corpses.splice(i, 1); G.putBack(c.av); continue; } } if (c.t > .25 && !c.wet && c.av.calm > .1) { c.wet = true; G.fx.pool(V(c.av.neck.x, G.world.floor(c.av.neck.x, c.av.neck.z), c.av.neck.z)); } G.world.light(c.av.hips.x, c.av.hips.z, c.av.amb); c.av.limp(dt); }
@@ -98,8 +130,8 @@ export class Match {
     }
     // standing in a fire hurts, whoever lit it
     for (const f of G.fx.fires) { if (f.snd && f.t > f.life - .6) { f.snd.stop(); f.snd = null; } if (!this.hub) continue; f.tick -= dt; if (f.tick > 0) continue; f.tick = .3; for (const b of G.bodies()) { if (b.dead || b.safe > 0 || Math.hypot(b.av.hips.x - f.p.x, b.av.hips.z - f.p.z) > f.r) continue; const s = f.s && f.s.team !== b.team ? f.s : b; this.judge(['h', s.id, b.id, 7, 'body', b.av.m.id.Hips, 0, 950, 0, 0, 100, 0, 0, 100, 0, 4], s.id); } }
-    if (!this.hub) return; this.fillT -= dt; if (this.fillT <= 0) { this.fillT = .4; this.fill(); }
-    if (this.phase) { this.clock -= dt; if (this.clock <= 0) this.restart(); }
+    if (this.phase) this.clock -= dt; if (!this.hub) return; this.fillT -= dt; if (this.fillT <= 0) { this.fillT = .4; this.fill(); }
+    if (this.phase === 1 && this.clock <= 0) { if (this.people.length) this.gather(); else this.restart(); } else if (this.phase === 2) this.station();
     for (const a of G.actors.values()) { if (a.safe > 0 && a.brain) a.safe -= dt; if (!a.brain) { a.calm = (a.calm || 0) + dt; if (!a.dead && a.calm > 5 && a.hp < 100) a.hp = Math.min(100, a.hp + dt * 14); continue; } a.list = null; if (a.dead) { a.deadT += dt; if (a.deadT > 4.5 && !this.phase) { this.revive(a); a.brain.arm(); a.brain.spawn(); a.codes[1] = ''; a.show(1, a.brain.code); this.tell(['r', a.id, 0]); } continue; } a.calm = (a.calm || 0) + dt; if (a.calm > 6 && a.hp < 100) a.hp = Math.min(100, a.hp + dt * 10); a.brain.think(dt); }
     const p = G.player; if (p && p.playing && !p.dead) { p.calm = (p.calm || 0) + dt; if (p.calm > 5 && p.hp < 100) p.hp = Math.min(100, p.hp + dt * 14); }
   }
