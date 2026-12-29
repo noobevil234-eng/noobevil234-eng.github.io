@@ -1,0 +1,95 @@
+// The fight itself: shots, wounds, deaths, the score and who is on which side. The hub keeps the truth; everyone else asks it.
+import * as THREE from 'three';
+import { clamp, lerp, rnd, pick } from './look.js';
+import { Actor, pack } from './actors.js';
+import { Brain } from './bots.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a1 = V(), a2 = V(), a3 = V(), r3 = v => Math.round(v * 1000), r2 = v => Math.round(v * 100);
+export const GOAL = 50, SIDE = 5;                                                       // kills to win; players per side once the computer has filled up the gaps
+const KINDS = ['m4', 'smg', 'shotgun'], WEAPONS = ['m4', 'smg', 'shotgun', 'drill', 'fire', 'bottle'];
+const HURT = { m4: { head: 88, body: 27, arm: 18, leg: 19 }, smg: { head: 66, body: 23, arm: 15, leg: 16 }, shotgun: { head: 26, body: 16, arm: 9, leg: 10 } };
+const mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+export class Match {
+  constructor(G) { this.G = G; this.score = [0, 0]; this.phase = 0; this.clock = 0; this.hub = true; this.net = null; this.corpses = []; this.nextBot = 1; this.fillT = 0; this.winner = -1; this.bottles = []; }
+  // ---------- talking to everybody ----------
+  tell(ev, except) { if (!this.net) return; if (this.hub) this.net.cast(ev, except); else this.net.send(ev); }
+  body(id) { const p = this.G.player; return p && p.id === id ? p : this.G.actors.get(id); }
+
+  // ---------- shooting ----------
+  fire(s, kind, p, d, quiet, mul = 1, spread) { const seed = Math.floor(rnd(1e6)), sp = spread ?? (kind === 'm4' ? .004 : kind === 'smg' ? .012 : .030); this.tell(['s', s.id, KINDS.indexOf(kind), r3(p.x), r3(p.y), r3(p.z), r3(d.x), r3(d.y), r3(d.z), quiet ? 1 : 0, seed, r3(sp)]); this.shot(s, kind, p, d, quiet, seed, sp, mul); }
+  // everybody plays the same shot; only the shooter's own copy does damage (mul > 0)
+  shot(s, kind, p, d, quiet, seed, spread, mul) {
+    const G = this.G, own = s === G.player, R = mulberry(seed), n = kind === 'shotgun' ? 9 : 1, big = kind === 'shotgun' ? 1.5 : kind === 'smg' ? .8 : 1; G.fx.muzzle(p, d, big, quiet); const far = p.distanceTo(G.snd.ear), at = own ? null : p; G.snd.play(quiet ? 'quiet' : kind === 'm4' ? 'rifle' : kind, at, { v: own ? (quiet ? .6 : .85) : quiet ? .8 : 1.5, ref: quiet ? 1.6 : 7, roll: 1.0, wob: .025 }); if (!quiet && this.hub) for (const b of G.actors.values()) if (b.brain && b.team !== s.team && Math.hypot(b.brain.x - p.x, b.brain.z - p.z) < 38) b.brain.heard = [p.x, p.z];
+    const hurt = new Map(), side = a1.set(d.z, 0, -d.x).normalize().clone(), up = V().crossVectors(d, side).normalize(); for (let i = 0; i < n; i++) {
+      const an = R() * 6.2832, q = Math.sqrt(R()) * spread, o = V().copy(d).addScaledVector(side, Math.cos(an) * q).addScaledVector(up, Math.sin(an) * q).normalize(); let t = G.world.ray(p, o, 140), hit = null; const wall = t < 140 ? G.world.tree.normal(V(), o.x, o.y, o.z) : null;
+      for (const b of [...G.bodies(), ...this.corpses]) { if (b === s || !b.av || !b.corpse && (b.dead || b.team === s.team && !b.corpse)) continue; const h = b.av.hit(p, o, t); if (h && h.t < t) { t = h.t; hit = [b, h]; } }
+      const e = p.clone().addScaledVector(o, t); if (i % 3 === 0) G.fx.tracer(p, e); if (hit) { const [b, h] = hit; if (b.corpse) { b.av.shove(e, o, kind === 'shotgun' ? 2.2 : 3); G.fx.blood(e, o, 5, 2.4, .5); G.fx.behind(e, o, 2, 1); G.fx.wound(b.av, h.joint, e, o.clone().negate()); if (i < 2) G.snd.play('flesh', e, { v: .5 }); continue; } if (mul > 0) { const k = hurt.get(b) || { d: 0, h, e, o, n: 0 }; k.d += HURT[kind][h.part] * mul * (kind === 'shotgun' ? clamp(1.5 - t / 16, .25, 1) : clamp(1.15 - t / 130, .6, 1)); k.n++; if (h.part === 'head') { k.h = h; k.e = e; k.o = o; } hurt.set(b, k); } }
+      else if (wall) { G.fx.mark(e, wall, 'bullet', rnd(.05, .075)); G.fx.grit(e, wall, i < 3 ? 5 : 2); if (Math.random() < .5) G.fx.sparks(e, wall, o, 3); if (i < 2 && e.distanceTo(G.snd.ear) < 22) G.snd.play('wall', e, { v: .7 }); if (i === 0 && kind !== 'shotgun' && Math.random() < .14) G.snd.play('ric', e, { v: .6, ref: 2.5 }); }
+      if (!own && i === 0 && G.player && !hit) { const v = a2.copy(G.snd.ear).sub(p), c = clamp(v.dot(o), 0, t), m = a3.copy(p).addScaledVector(o, c).distanceTo(G.snd.ear); if (m < 1.6 && c > 3) G.snd.play('zip', a3.clone(), { v: .9 }); }
+    } for (const [b, k] of hurt) this.strike(s, b, Math.round(k.d), k.h, k.e, k.o.clone().negate(), k.o, kind);
+  }
+  // somebody has been hit: show it here at once, then let the hub count it
+  strike(s, v, dmg, h, p, n, dir, weapon) {
+    if (this.phase || v.safe > 0) return; const lp = v.av.toSkin(h.joint, p, V()), ln = V().copy(n); this.show(s, v, h.part, h.joint, p, n, dir, weapon); if (v === this.G.player && !this.hub) return; const e = ['h', s.id, v.id, dmg, h.part, h.joint, r3(lp.x), r3(lp.y), r3(lp.z), r2(ln.x), r2(ln.y), r2(ln.z), r2(dir.x), r2(dir.y), r2(dir.z), WEAPONS.indexOf(weapon)]; if (this.hub) this.judge(e, s.id); else this.net && this.net.send(e); }
+  // blood, sound and flinching where the wound is
+  show(s, v, part, joint, p, n, dir, weapon) {
+    const G = this.G, me = v === G.player; if (weapon === 'drill') { G.fx.hole(v.av, joint, p, n); G.fx.blood(p, n, 7, 2.6, .5); if (Math.random() < .3) G.fx.behind(p, n, 2.2, 1); if (Math.random() < .5) G.snd.play('wet', p, { v: .5, r: rnd(.9, 1.4), ref: 2 }); v.stun = .5; v.av.flinch(a1.set(rnd(-1, 1), 0, rnd(-1, 1)), 'head', .7); }
+    else if (weapon === 'fire') { if (!me) v.av.flinch(a1.set(rnd(-1, 1), 0, rnd(-1, 1)), 'body', .5); }
+    else { const k = weapon === 'shotgun' ? 2 : 1; if (!me) { G.fx.wound(v.av, joint, p, n); if (k > 1) for (let i = 0; i < 3; i++) G.fx.wound(v.av, joint, a1.copy(p).add(a2.set(rnd(-.08, .08), rnd(-.1, .1), rnd(-.08, .08))).clone(), n); } G.fx.blood(p, dir, 9 * k, 3.4, .45); G.fx.blood(p, n, 6 * k, 2, .6); G.fx.behind(p, dir, 3.4, part === 'head' ? 4 : 2 * k); G.snd.play('flesh', p, { v: .9, ref: 2.4 }); if (part === 'head') { G.snd.play('wet', p, { v: .7, ref: 2 }); if (v.team === 0) G.snd.play('helmet', p, { v: .6, ref: 3 }); } else if (!me && Math.random() < .3) G.snd.play('hurt', p, { v: .7, ref: 2, r: rnd(.86, 1.06) }); v.av.flinch(dir, part, k); }
+    if (s === G.player && G.player) G.player.splashed(p, weapon); }
+
+  // ---------- the hub's side ----------
+  judge(e, from) {
+    const [, sid, vid, dmg, part, joint, , , , , , , dx, , dz, w] = e, s = this.body(sid), v = this.body(vid); if (!v || v.dead || this.phase || v.safe > 0 || !s || s.team === v.team && s !== v) return; v.hp = Math.max(0, v.hp - clamp(+dmg || 0, 0, 200) * (v.brain && v.brain.code[0] === 'd' ? .5 : 1)); v.calm = 0; const out = ['w', vid, sid, v.hp, ...e.slice(4)]; this.tell(out); if (v.brain && !v.brain.target) { v.brain.want = 1; v.brain.lastT = 6; v.brain.last = [s.av.hips.x, s.av.hips.z]; v.brain.yaw = Math.atan2(s.av.hips.x - v.brain.x, s.av.hips.z - v.brain.z) + rnd(-.3, .3); } if (v === this.G.player) v.hurtBy(s, part, dx / 100, dz / 100, WEAPONS[w]);
+    if (v.hp <= 0) { if (s !== v) this.score[s.team]++; const k = ['k', vid, sid, w, dx, dz, part === 'head' ? 1 : 0]; this.tell(k); this.die(v, s, dx / 100, dz / 100, WEAPONS[w], part === 'head'); if (this.score[s.team] >= GOAL) this.finish(s.team); } }
+  finish(team) { this.phase = 1; this.clock = 11; this.winner = team; this.tell(['e', 1, team]); this.G.finale(team); }
+  restart() { this.phase = 0; this.score = [0, 0]; this.winner = -1; for (const a of [...this.G.actors.values()]) { if (a.brain) { this.G.actors.delete(a.id); a.gone(); } else { a.team = a.team; a.wish = 1 - a.team; a.setTeam(1 - a.team); a.hp = 100; } } this.tell(['e', 0, 0]); const p = this.G.player; if (p) p.newRound(1 - p.team); this.fillT = 0; }
+
+  die(v, s, dx, dz, weapon, head) {
+    const G = this.G, power = weapon === 'shotgun' ? 5.5 : weapon === 'drill' ? 1.2 : weapon === 'fire' ? .8 : 3, push = V(dx * power, weapon === 'shotgun' ? 1.6 : .7, dz * power); if (v === G.player) { v.die(s, push, weapon); return; } if (v.dead) return; v.dead = true; v.hp = 0; v.deadT = 0; const av = v.av; for (const i of [0, 1]) { const o = v.items[i]; if (o) G.dropProp(o, av, push); v.items[i] = null; v.codes[i] = ''; } if (v.motor) { v.motor.stop(); v.motor = null; } av.onStep = null; this.lay(av, push); G.snd.play('grab', av.hips, { v: .4 }); }
+  lay(av, push) { av.onThud = p => this.G.snd.play('thud', p, { v: .8, ref: 2 }); av.fall(push, this.G.world); const c = { av, t: 0, corpse: true, pooled: false }; this.corpses.push(c); if (this.corpses.length > 8) { const o = this.corpses.shift(); this.G.putBack(o.av); } return c; }
+  revive(v) { v.dead = false; v.hp = 100; v.safe = 2.5; v.stun = 0; if (v.body) v.body(); v.buf = []; }
+
+  // ---------- fire bottles ----------
+  toss(s, p, v, lit) { this.tell(['t', s.id, r3(p.x), r3(p.y), r3(p.z), r3(v.x), r3(v.y), r3(v.z), lit ? 1 : 0]); this.bottle(s, p, v, lit, true); }
+  bottle(s, p, v, lit, real) { const it = this.G.looseBottle(lit); this.bottles.push({ s, p: p.clone(), v: v.clone(), lit, real, it, t: 0, r: V(rnd(6), rnd(6), 0), w: V(rnd(-9, 9), rnd(-3, 3), rnd(-9, 9)) }); }
+  smash(b, p, n) { const G = this.G; G.fx.glass(p); G.snd.play('glass', p, { v: 1, ref: 3 }); if (b.lit) this.blaze(p, b.s); }
+  blaze(p, s) { const G = this.G, f = G.fx.burn(V(p.x, G.world.floor(p.x, p.z), p.z), 1.7, 7.5); f.s = s; f.team = s ? s.team : -1; f.snd = G.snd.fire(p); f.tick = 0; G.snd.play('fire', p, { v: 1, ref: 4 }); }
+
+  // ---------- messages ----------
+  event(e, from) {
+    const G = this.G; if (!Array.isArray(e)) return; const k = e[0]; if (this.hub && 'str'.includes(k) || this.hub && k === 'f') this.net.cast(e, from);
+    if (k === 's') { const s = this.body(e[1]); if (s && s !== G.player) this.shot(s, KINDS[e[2]] || 'm4', V(e[3] / 1000, e[4] / 1000, e[5] / 1000), V(e[6] / 1000, e[7] / 1000, e[8] / 1000).normalize(), !!e[9], e[10], e[11] / 1000, 0); }
+    else if (k === 'h' && this.hub) { const v = this.body(e[2]), s = this.body(e[1]); if (!v || !s || e[1] !== from) return; if (!v.dead && !this.phase && !(v.safe > 0) && v.team !== s.team) this.replay(v, s, e.slice(4)); this.judge(e, from); }
+    else if (k === 'w') { const v = this.body(e[1]), s = this.body(e[2]); if (!v) return; v.hp = e[3]; if (s !== G.player && !v.dead) this.replay(v, s, e.slice(4)); if (v === G.player) v.hurtBy(s, e[4], e[12] / 100, e[14] / 100, WEAPONS[e[15]]); }
+    else if (k === 'k') { const v = this.body(e[1]), s = this.body(e[2]); if (v) this.die(v, s, e[4] / 100, e[5] / 100, WEAPONS[e[3]], !!e[6]); }
+    else if (k === 'r') { const v = this.body(e[1]); if (v && v !== G.player) this.revive(v); }
+    else if (k === 't') { const s = this.body(e[1]); if (s !== G.player) this.bottle(s, V(e[2] / 1000, e[3] / 1000, e[4] / 1000), V(e[5] / 1000, e[6] / 1000, e[7] / 1000), !!e[8], false); }
+    else if (k === 'f') { const s = this.body(e[1]); const b = this.bottles.find(x => !x.real && x.s === s); if (b) { b.it.root.removeFromParent(); this.bottles = this.bottles.filter(x => x !== b); } this.smash({ lit: !!e[5], s }, V(e[2] / 1000, e[3] / 1000, e[4] / 1000)); }
+    else if (k === 'e' && !this.hub) { if (e[1]) { this.phase = 1; this.winner = e[2]; G.finale(e[2]); } else { this.phase = 0; this.score = [0, 0]; } }
+  }
+  replay(v, s, [part, joint, x, y, z, nx, ny, nz, dx, dy, dz, w]) { if (!v.av) return; const p = v.av.fromSkin(joint, a1.set(x / 1000, y / 1000, z / 1000), V()); this.show(s, v, part, joint, p, V(nx / 100, ny / 100, nz / 100), V(dx / 100, dy / 100, dz / 100), WEAPONS[w]); }
+
+  // ---------- who plays ----------
+  count(team, humans) { let n = 0; for (const a of this.G.actors.values()) if (a.team === team && (humans ? !a.brain : a.brain)) n++; const p = this.G.player; if (humans && p && p.playing && p.team === team) n++; return n; }
+  side(wish) { const a = this.count(0, true), b = this.count(1, true); if (wish === 0 || wish === 1) { if (Math.abs((wish ? b : a) + 1 - (wish ? a : b)) < 2) return wish; } return a < b ? 0 : b < a ? 1 : Math.random() < .5 ? 0 : 1; }
+  fill() { for (const t of [0, 1]) { const want = Math.max(0, SIDE - this.count(t, true)), have = this.count(t, false); if (have < want) { const id = 'bot' + this.nextBot++, a = new Actor(this.G, id, t); this.G.actors.set(id, a); a.brain = new Brain(this.G, a); a.show(1, a.brain.code); a.safe = 1; } else if (have > want) { const l = [...this.G.actors.values()].filter(a => a.brain && a.team === t), o = l.find(a => a.dead) || l[0]; this.G.actors.delete(o.id); o.gone(); } } }
+  state(players) { const G = this.G, team = id => { const b = this.body(id); return b ? [b.team, b.dead ? 0 : Math.max(1, Math.round(b.hp))] : [0, 100]; }; return { s: players.map(([id, p]) => [id, p, ...team(id)]), b: [...G.actors.values()].filter(a => a.brain).map(a => [a.id, a.list || (a.list = pack(a.pose, a.dead ? 1 : 0, a.codes)), a.team, a.dead ? 0 : Math.max(1, Math.round(a.hp))]), m: [this.score[0], this.score[1], this.phase] }; }
+
+  update(dt) {
+    const G = this.G; for (let i = this.corpses.length - 1; i >= 0; i--) { const c = this.corpses[i]; c.t += dt; if (c.t > 15 && !c.av.pull.length) { for (const n in c.av.rag) { const q = c.av.rag[n]; q.p.y -= dt * .35; q.o.y = q.p.y; } c.av.calm = 9; if (c.t > 17) { this.corpses.splice(i, 1); G.putBack(c.av); continue; } } if (c.t > .25 && !c.wet && c.av.calm > .1) { c.wet = true; G.fx.pool(V(c.av.neck.x, G.world.floor(c.av.neck.x, c.av.neck.z), c.av.neck.z)); } G.world.light(c.av.hips.x, c.av.hips.z, c.av.amb); c.av.limp(dt); }
+    // thrown bottles: the thrower's game decides where one lands, everybody else waits for the news
+    for (let i = this.bottles.length - 1; i >= 0; i--) {
+      const b = this.bottles[i], drop = () => { b.it.root.removeFromParent(); b.it.dispose(); this.bottles.splice(i, 1); }; b.t += dt; if (b.stop) { if (b.t > b.stop + 1.5) drop(); continue; } b.v.y -= 9.8 * dt; const l = b.v.length(), d = a1.copy(b.v).divideScalar(l || 1).clone(); let t = G.world.ray(b.p, d, l * dt + .06), hit = t < l * dt + .06, who = null;
+      if (b.real) for (const o of G.bodies()) { if (o === b.s || o.dead) continue; const h = o.av.hit(b.p, d, l * dt + .06); if (h && h.t < t) { t = h.t; hit = true; who = [o, h]; } }
+      b.p.addScaledVector(d, hit ? Math.max(0, t - .03) : l * dt); b.r.addScaledVector(b.w, dt); b.it.root.position.copy(b.p); b.it.root.rotation.set(b.r.x, b.r.y, b.r.z); b.it.root.updateMatrix(); G.world.light(b.p.x, b.p.z, b.it.amb); if (b.lit) G.fx.flame(a2.copy(b.it.wick).applyMatrix4(b.it.root.matrix), .17); if (!hit && b.t < 6) continue;
+      if (!b.real) { b.stop = b.t; continue; } this.tell(['f', b.s.id, r3(b.p.x), r3(b.p.y), r3(b.p.z), b.lit ? 1 : 0]); if (who && who[0].team !== b.s.team) this.strike(b.s, who[0], 18, who[1], b.p.clone(), d.clone().negate(), d, 'bottle'); this.smash(b, b.p.clone()); drop();
+    }
+    // standing in a fire hurts, whoever lit it
+    for (const f of G.fx.fires) { if (f.snd && f.t > f.life - .6) { f.snd.stop(); f.snd = null; } if (!this.hub) continue; f.tick -= dt; if (f.tick > 0) continue; f.tick = .3; for (const b of G.bodies()) { if (b.dead || b.safe > 0 || Math.hypot(b.av.hips.x - f.p.x, b.av.hips.z - f.p.z) > f.r) continue; const s = f.s && f.s.team !== b.team ? f.s : b; this.judge(['h', s.id, b.id, 7, 'body', b.av.m.id.Hips, 0, 950, 0, 0, 100, 0, 0, 100, 0, 4], s.id); } }
+    if (!this.hub) return; this.fillT -= dt; if (this.fillT <= 0) { this.fillT = .4; this.fill(); }
+    if (this.phase) { this.clock -= dt; if (this.clock <= 0) this.restart(); }
+    for (const a of G.actors.values()) { if (a.safe > 0 && a.brain) a.safe -= dt; if (!a.brain) { a.calm = (a.calm || 0) + dt; if (!a.dead && a.calm > 5 && a.hp < 100) a.hp = Math.min(100, a.hp + dt * 14); continue; } a.list = null; if (a.dead) { a.deadT += dt; if (a.deadT > 4.5 && !this.phase) { this.revive(a); a.brain.arm(); a.brain.spawn(); a.codes[1] = ''; a.show(1, a.brain.code); this.tell(['r', a.id, 0]); } continue; } a.calm = (a.calm || 0) + dt; if (a.calm > 6 && a.hp < 100) a.hp = Math.min(100, a.hp + dt * 10); a.brain.think(dt); }
+    const p = G.player; if (p && p.playing && !p.dead) { p.calm = (p.calm || 0) + dt; if (p.calm > 5 && p.hp < 100) p.hp = Math.min(100, p.hp + dt * 14); }
+  }
+}

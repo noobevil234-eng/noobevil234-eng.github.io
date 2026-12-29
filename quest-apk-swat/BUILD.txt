@@ -1,0 +1,1 @@
+# SWAT vs Bandits Quest app (Bubblewrap). Build for version 1. The app loads the live site and keeps a copy for playing offline.

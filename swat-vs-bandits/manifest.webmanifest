@@ -1,0 +1,16 @@
+{
+  "name": "SWAT vs Bandits",
+  "short_name": "SWAT vs Bandits",
+  "description": "A VR shooter for Meta Quest: SWAT against bandits in a ruined city. First team to 50 kills wins.",
+  "start_url": "https://noobevil234-eng.github.io/swat-vs-bandits/",
+  "scope": "https://noobevil234-eng.github.io/swat-vs-bandits/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#101a17",
+  "theme_color": "#101a17",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

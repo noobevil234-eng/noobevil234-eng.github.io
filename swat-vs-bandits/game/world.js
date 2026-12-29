@@ -1,0 +1,66 @@
+// The solid world: what stops bullets, where you can stand, how bright it is, and how the computer players find their way.
+import { clamp } from './look.js';
+
+const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+
+// ---------- bullets against walls: a tree of boxes round the city's triangles ----------
+class Tree {
+  constructor(parts) {
+    let n = 0; for (const [, I] of parts) n += I.length / 3; const T = new Float32Array(n * 9); let o = 0;
+    for (const [P, I] of parts) for (let i = 0; i < I.length; i++) { const v = I[i] * 3; T[o++] = P[v]; T[o++] = P[v + 1]; T[o++] = P[v + 2]; }
+    const C = new Float32Array(n * 3), ix = new Uint32Array(n); for (let i = 0; i < n; i++) { ix[i] = i; for (let a = 0; a < 3; a++) C[i * 3 + a] = (T[i * 9 + a] + T[i * 9 + 3 + a] + T[i * 9 + 6 + a]) / 3; }
+    const box = [], kid = [], cnt = [], build = (s, e) => {
+      const me = cnt.length; const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], c = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+      for (let i = s; i < e; i++) { const t = ix[i] * 9; for (let k = 0; k < 9; k++) { const a = k % 3, v = T[t + k]; if (v < b[a]) b[a] = v; if (v > b[a + 3]) b[a + 3] = v; } for (let a = 0; a < 3; a++) { const v = C[ix[i] * 3 + a]; if (v < c[a]) c[a] = v; if (v > c[a + 3]) c[a + 3] = v; } }
+      box.push(...b); kid.push(s); cnt.push(e - s); if (e - s <= 6) return me;
+      const w = [c[3] - c[0], c[4] - c[1], c[5] - c[2]], a = w[0] > w[1] && w[0] > w[2] ? 0 : w[1] > w[2] ? 1 : 2, m = (c[a] + c[a + 3]) / 2; let i = s, j = e - 1; while (i <= j) { if (C[ix[i] * 3 + a] < m) i++; else { const t = ix[i]; ix[i] = ix[j]; ix[j--] = t; } }
+      if (i === s || i === e) i = (s + e) >> 1; cnt[me] = 0; build(s, i); kid[me] = build(i, e); return me;
+    }; build(0, n);
+    this.T = new Float32Array(n * 9); for (let i = 0; i < n; i++) this.T.set(T.subarray(ix[i] * 9, ix[i] * 9 + 9), i * 9); this.box = new Float32Array(box); this.kid = new Int32Array(kid); this.cnt = new Int32Array(cnt); this.st = new Int32Array(96); this.hit = -1;
+  }
+  // distance to the first wall along a ray, or `max`; any = stop at the first one found
+  ray(ox, oy, oz, dx, dy, dz, max, any = false) {
+    const { T, box, kid, cnt, st } = this, ix = 1 / (Math.abs(dx) < 1e-9 ? 1e-9 : dx), iy = 1 / (Math.abs(dy) < 1e-9 ? 1e-9 : dy), iz = 1 / (Math.abs(dz) < 1e-9 ? 1e-9 : dz); let sp = 1, best = max; st[0] = 0; this.hit = -1;
+    while (sp) {
+      const n = st[--sp], b = n * 6; let t0 = (box[b] - ox) * ix, t1 = (box[b + 3] - ox) * ix, lo = Math.min(t0, t1), hi = Math.max(t0, t1); t0 = (box[b + 1] - oy) * iy; t1 = (box[b + 4] - oy) * iy; lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1)); t0 = (box[b + 2] - oz) * iz; t1 = (box[b + 5] - oz) * iz; lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1));
+      if (hi < Math.max(lo, 0) || lo > best) continue; if (!cnt[n]) { st[sp++] = kid[n]; st[sp++] = n + 1; continue; }
+      for (let i = kid[n], e = i + cnt[n]; i < e; i++) {
+        const t = i * 9, ax = T[t], ay = T[t + 1], az = T[t + 2], e1x = T[t + 3] - ax, e1y = T[t + 4] - ay, e1z = T[t + 5] - az, e2x = T[t + 6] - ax, e2y = T[t + 7] - ay, e2z = T[t + 8] - az, px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1z * pz; if (Math.abs(det) < 1e-10) continue;
+        const iv = 1 / det, sx = ox - ax, sy = oy - ay, sz = oz - az, u = (sx * px + sy * py + sz * pz) * iv; if (u < 0 || u > 1) continue; const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = (dx * qx + dy * qy + dz * qz) * iv; if (v < 0 || u + v > 1) continue;
+        const d = (e2x * qx + e2y * qy + e2z * qz) * iv; if (d > 1e-4 && d < best) { best = d; this.hit = i; if (any) return best; }
+      }
+    } return best;
+  }
+  // which way the wall that was just hit faces, turned towards the shooter
+  normal(out, dx, dy, dz) { const t = this.hit * 9, T = this.T; if (t < 0) return out.set(0, 1, 0); const ax = T[t + 3] - T[t], ay = T[t + 4] - T[t + 1], az = T[t + 5] - T[t + 2], bx = T[t + 6] - T[t], by = T[t + 7] - T[t + 1], bz = T[t + 8] - T[t + 2]; out.set(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx).normalize(); if (out.x * dx + out.y * dy + out.z * dz > 0) out.negate(); return out; }
+}
+
+export class World {
+  constructor(level, solid) {
+    const w = level.walk, run = bytes(w.run); this.w = w; this.f = new Uint8Array(w.nx * w.nz); for (let i = 0, o = 0; i < run.length; i += 2) { this.f.fill(run[i + 1], o, o + run[i]); o += run[i]; }
+    this.gl = level.gloom; this.g = bytes(level.gloom.rgb); this.nav = level.nav; this.spawn = level.spawn; this.tree = new Tree(solid);
+  }
+  // height of the floor here, or NaN where nobody can stand
+  at(x, z) { const w = this.w, i = Math.floor((x - w.x0) / w.cs), j = Math.floor((z - w.z0) / w.cs), v = i < 0 || j < 0 || i >= w.nx || j >= w.nz ? 255 : this.f[j * w.nx + i]; return v === 255 ? NaN : v / 200; }
+  floor(x, z) { const h = this.at(x, z); return h >= 0 ? h : 0; }
+  // walk from p by dx, dz and glide along whatever is in the way; p has x and z
+  slide(p, dx, dz, step = .45) {
+    const h0 = this.floor(p.x, p.z), cs = this.w.cs, free = (x, z) => Math.abs(this.at(x, z) - h0) <= step, go = (x, z) => { if (!free(p.x + x, p.z + z)) return false; p.x += x; p.z += z; return true; }; if (go(dx, dz)) return true;
+    let nx = 0, nz = 0; for (let i = -3; i < 4; i++) for (let j = -3; j < 4; j++) if ((i || j) && !free(p.x + i * cs, p.z + j * cs)) { const d = i * i + j * j; nx -= i / d; nz -= j / d; }
+    const l = Math.hypot(nx, nz); if (l > 1e-6) { nx /= l; nz /= l; const k = Math.min(0, dx * nx + dz * nz); dx -= k * nx; dz -= k * nz; }
+    return [0, .03, .08].some(q => go(dx + nx * q, dz + nz * q)) || go(dx, 0) || go(0, dz);
+  }
+  // can you walk in a straight line from a to b?
+  open(ax, az, bx, bz, need = 0) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / .16); let ph = this.at(ax, az); if (!(ph >= 0)) return false; const sx = d > .01 ? -(bz - az) / d * need : 0, sz = d > .01 ? (bx - ax) / d * need : 0; for (let i = 1; i <= n; i++) { const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, h = this.at(x, z); if (!(Math.abs(h - ph) <= .42) || need && (!(this.at(x + sx, z + sz) >= 0) || !(this.at(x - sx, z - sz) >= 0))) return false; ph = h; } return true; }
+  ray(o, d, max, any) { return this.tree.ray(o.x, o.y, o.z, d.x, d.y, d.z, max, any); }
+  sees(a, b) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz); return l < .05 || this.tree.ray(a.x, a.y, a.z, dx / l, dy / l, dz / l, l - .02, true) >= l - .021; }
+  // baked light at a spot, blended between the four nearest samples
+  light(x, z, out) { const g = this.gl, u = clamp(x - g.x0 - .5, 0, g.nx - 1.001), v = clamp(z - g.z0 - .5, 0, g.nz - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = this.g, at = k => { const o = (j * g.nx + i) * 3 + k, q = g.nx * 3; return ((p[o] * (1 - a) + p[o + 3] * a) * (1 - b) + (p[o + q] * (1 - a) + p[o + q + 3] * a) * b) / 255; }; return out.set(at(0), at(1), at(2)); }
+  // ---------- the road map ----------
+  nearest(x, z, see = true) { const P = this.nav.p; let best = -1, bd = 1e9; for (let i = 0; i < P.length; i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < bd && (!see || d > 90 || this.open(x, z, P[i][0], P[i][1]))) { bd = d; best = i; } } return best >= 0 ? best : see ? this.nearest(x, z, false) : 0; }
+  route(ax, az, bx, bz) {
+    const { p: P, l: L } = this.nav, s = this.nearest(ax, az), e = this.nearest(bx, bz), G = new Map([[s, 0]]), from = new Map(), H = i => Math.hypot(P[i][0] - P[e][0], P[i][1] - P[e][1]), heap = [[H(s), s]], done = new Set(); let found = s === e;
+    while (heap.length) { let k = 0; for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[k][0]) k = i; const [, n] = heap[k]; heap[k] = heap[heap.length - 1]; heap.pop(); if (done.has(n)) continue; if (n === e) { found = true; break; } done.add(n); for (const m of L[n]) { if (done.has(m)) continue; const g = G.get(n) + Math.hypot(P[n][0] - P[m][0], P[n][1] - P[m][1]); if (g < (G.get(m) ?? 1e9)) { G.set(m, g); from.set(m, n); heap.push([g + H(m), m]); } } }
+    if (!found) return []; const o = [[bx, bz]]; for (let n = e; n !== undefined; n = from.get(n)) o.push(P[n]); return o.reverse();
+  }
+}

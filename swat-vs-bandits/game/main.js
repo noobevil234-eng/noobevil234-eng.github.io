@@ -1,0 +1,107 @@
+// SWAT vs Bandits: a VR fight for two teams, first to 50 kills. This file starts everything and runs the clock.
+import * as THREE from 'three';
+import { loadGLB, buildCity, pixelTexture, material, look, clamp, lerp, rnd, pick } from './look.js';
+import { World } from './world.js';
+import { loadModel, Avatar } from './avatar.js';
+import { Bin, M4, SMG, Shotgun, Drill, Bottle, Lighter, Mag, Shell, Part, ROUNDS } from './items.js';
+import { Fx, Visor } from './fx.js';
+import { Sound, Voices } from './audio.js';
+import { Rig } from './rig.js';
+import { Actor, dress } from './actors.js';
+import { Match, GOAL } from './match.js';
+import { Player } from './player.js';
+import { connect } from './net.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), $ = id => document.getElementById(id), q = new URLSearchParams(location.search), TEST = q.has('test'), a1 = V(), a2 = V();
+
+const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(0x999770); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.info.autoReset = true;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70, 1, .04, 320), G = { scene, actors: new Map(), models: [], player: null, spots: [], props: [], radioTalk: false }; scene.matrixWorldAutoUpdate = true;
+const size = () => { if (renderer.xr.isPresenting) return; const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }; addEventListener('resize', size);
+const ring = $('ring'), show = k => { ring.style.strokeDashoffset = String(276 * (1 - k)); };
+
+async function boot() {
+  size(); let got = 0; const all = 6.2e6, bump = n => { got += n; show(Math.min(.94, got / all)); }, A = 'assets/', snd = G.snd = new Sound();
+  const [city, gear, level, fxImg, ...ppl] = await Promise.all([loadGLB(A + 'city.glb', bump), loadGLB(A + 'gear.glb', bump), fetch(A + 'level.json').then(r => r.json()), fetch(A + 'fx.png').then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })), ...['swat_urban', 'swat_woodland', 'bandit', 'bandit_2'].map(n => loadGLB(A + n + '.glb', bump)), snd.load(A + 'sounds.bin').catch(() => { })]); ppl.pop();
+  const C = G.city = await buildCity(renderer, city); scene.add(C.group, C.sky); G.world = new World(level, C.solid); G.level = level; G.models = await Promise.all(ppl.map(loadModel)); const gearTex = pixelTexture(await gear.image(0), false), fxTex = pixelTexture(fxImg, false); fxTex.minFilter = THREE.NearestFilter; fxTex.generateMipmaps = false;
+  G.bin = new Bin(C, city, gear, gearTex); G.fx = new Fx(scene, fxTex, G.world, G.bin); G.fx.onCase = p => snd.play('case', p, { v: .5, ref: .8 }); G.rig = new Rig(renderer, camera, scene); G.visor = new Visor(camera, fxImg); G.voices = new Voices(snd); G.match = new Match(G); G.player = new Player(G); tables(city); boards(); show(1);
+  G.match.update(0); renderer.compile(scene, camera); renderer.setAnimationLoop(frame); $('load').hidden = true; G.ready = true; if (TEST) window.G = Object.assign(G, { THREE, renderer, camera, look, rnd }); door();
+}
+
+// ---------- things the rest of the game asks for ----------
+const pool = [[], [], [], []];
+G.takeBody = k => { const av = pool[k].pop() || dress(new Avatar(G.models[k]), G.bin); av.k = k; av.marks = []; av.group.visible = true; av.pull = []; scene.add(av.group); return av; };
+G.putBack = av => { if (!av || av.home) return; av.group.removeFromParent(); av.onStep = av.onThud = null; av.dead = false; av.rag = null; if (pool[av.k] && !pool[av.k].includes(av)) pool[av.k].push(av); };
+let list = []; G.bodies = () => list; const gather = () => { list = []; for (const a of G.actors.values()) if (a.av) list.push(a); if (G.player && G.player.playing) list.push(G.player); };
+G.freeSpawn = team => { const l = G.world.spawn[team ? 'b' : 's']; let best = l[0], bd = -1; for (const s of l) { let d = 9 + rnd(2); for (const b of list) if (!b.dead && b.av) d = Math.min(d, Math.hypot(b.av.hips.x - s[0], b.av.hips.z - s[1]) + rnd(.4)); if (d > bd) { bd = d; best = s; } } return best; };
+G.flat = c => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { c: { value: new THREE.Vector3(...c) } }, vertexShader: 'void main(){ gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', fragmentShader: 'precision highp float; uniform vec3 c; out vec4 o; void main(){ o = vec4(c, 1.); }' });
+G.looseBottle = lit => { const b = new Bottle(G.bin); b.lit = lit; scene.add(b.root); b.root.matrixAutoUpdate = false; return b; };
+G.dropProp = (o, av, push) => { o.root.removeFromParent(); scene.add(o.root); const p = V(), r = new THREE.Quaternion(), s = V(); o.root.matrix.decompose(p, r, s); G.props.push({ o, p, r, v: V(push.x * .3 + rnd(-.6, .6), 1 + rnd(.8), push.z * .3 + rnd(-.6, .6)), w: V(rnd(-5, 5), rnd(-5, 5), rnd(-5, 5)), t: 0, n: 0 }); };
+G.finale = team => { const s = G.snd; s.play('bell', null, { v: .9, wob: 0 }); s.play('horn', null, { v: .85, wob: 0, r: team === (G.player.playing ? G.player.team : team) ? 1.45 : .8, late: 1.5 }); };
+
+// ---------- the two weapon tables: take what you like, there is always another one ----------
+function tables(city) {
+  const g = city.g, name = i => g.meshes[g.nodes[i].mesh].name; for (const [tb, light] of [['GunTable_01', G.level.gloom.table], ['BanditGunTable_01', G.level.gloom.loot]]) for (const c of g.nodes[city.find(tb)].children || []) {
+    const n = g.nodes[c]; if (!n.name.startsWith('Pickup_')) continue; const what = n.name.slice(7), inv = city.world[c].clone().invert(), l = [], add = i => { if (g.nodes[i].mesh !== undefined) l.push([name(i), inv.clone().multiply(city.world[i])]); for (const k of g.nodes[i].children || []) add(k); }; add(c); const w = G.bin.weldAt(l), mat = material(G.bin.tex[w.kit]); mat.uniforms.amb.value.set(...light); const m = new THREE.Mesh(w.geo, mat); m.matrixAutoUpdate = false; m.matrix.copy(city.world[c]); m.matrixWorldNeedsUpdate = true; scene.add(m);
+    const b = w.geo.boundingBox, make = () => { const B = G.bin; if (what === 'M4_Carbine') { const x = new M4(B); x.chamber = true; return x; } if (what === 'Scrap_SMG') { const x = new SMG(B); x.cocked = true; return x; } if (what === 'Pipe_Shotgun') return new Shotgun(B); if (what === 'Cordless_Drill') return new Drill(B); if (what.startsWith('Fire_Bottle')) return new Bottle(B); if (what === 'Lighter') return new Lighter(B); if (what === 'Shells') return new Shell(B); if (what === 'SMG_Mag' || what.startsWith('Mag_')) return new Mag(B, what, ROUNDS[what]); return new Part(B, what); };
+    G.spots.push({ what, m, mat, make, gone: 0, mid: b.getCenter(V()).applyMatrix4(city.world[c]), near(p) { a1.copy(p).applyMatrix4(inv); return Math.hypot(Math.max(b.min.x - a1.x, 0, a1.x - b.max.x), Math.max(b.min.y - a1.y, 0, a1.y - b.max.y), Math.max(b.min.z - a1.z, 0, a1.z - b.max.z)); } });
+  } }
+function shelves(dt) { const P = G.player; for (const s of G.spots) { if (s.gone > 0) { s.gone -= dt; if (s.gone <= 0 && P.playing && G.rig.hands.some(h => s.mid.distanceTo(h.p) < .30)) s.gone = .2; } s.m.visible = !(s.gone > 0); let g = 0; if (P.playing) for (const i of [0, 1]) if (!P.st[i].item && !P.st[i].role && s.near(G.rig.hands[i].p) < .10) g = .30; s.mat.uniforms.glow.value = lerp(s.mat.uniforms.glow.value, g, Math.min(1, dt * 14)); } }
+
+// ---------- the score board in each base: one lamp for every kill, no numbers ----------
+let lamps = null;
+function boards() {
+  const W = 5.2, H = 1.12, metal = material(G.city.tex.Metal), back = new THREE.BoxGeometry(W, H, .08); { const u = back.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 4, u.getY(i) * 1); } metal.uniforms.amb.value.set(.42, .40, .34); const icon = (r, sheet) => { const p = new THREE.PlaneGeometry(.40, .40), u = p.attributes.uv; for (let i = 0; i < 4; i++) u.setXY(i, (r[0] + u.getX(i) * r[2]) / 1024, (r[1] + (1 - u.getY(i)) * r[3]) / 512); return new THREE.Mesh(p, sheet); }, cut = material(G.city.tex.Cutouts, { cut: true, glow: .25 }); cut.uniforms.amb.value.set(.8, .8, .75);
+  const geo = new THREE.PlaneGeometry(.115, .135); lamps = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'out vec3 c; out vec2 q; void main(){ c = instanceColor; q = uv; gl_Position = projectionMatrix*viewMatrix*instanceMatrix*vec4(position, 1.); }', fragmentShader: 'precision highp float; in vec3 c; in vec2 q; out vec4 o; void main(){ vec2 g = floor(q*8.); if ((g.x < 1. || g.x > 6.) && (g.y < 1. || g.y > 6.)) discard; float e = g.x < 1. || g.y < 1. || g.x > 6. || g.y > 6. ? .55 : g.x < 4. && g.y > 3. ? 1.25 : 1.; o = vec4(c*e, 1.); }' }), 200); lamps.frustumCulled = false; let n = 0;
+  for (const [z, r] of [[34.42, 0], [-34.42, Math.PI]]) { const b = new THREE.Group(); b.position.set(0, 4.25, z); b.rotation.y = r; b.add(new THREE.Mesh(back, metal)); [[80, 0], [81, 0]].forEach((_, t) => { const i = icon(ICONS[t], cut); i.position.set(-W / 2 + .30, t ? -.27 : .27, .05); b.add(i); }); scene.add(b); b.updateMatrixWorld(true); for (const t of [0, 1]) for (let k = 0; k < GOAL; k++) lamps.setMatrixAt(n++, new THREE.Matrix4().makeTranslation(-W / 2 + .66 + (k % 25) * .182, (t ? -.27 : .27) + (k < 25 ? .085 : -.085), .046).premultiply(b.matrixWorld)); }
+  lamps.instanceMatrix.needsUpdate = true; scene.add(lamps); lamps.old = ''; score(0); }
+const ICONS = [[514, 134, 80, 80], [598, 134, 80, 80]], LIT = [new THREE.Color(.24, .58, 1), new THREE.Color(1, .20, .12)], OFF = [new THREE.Color(.05, .07, .10), new THREE.Color(.10, .05, .045)];
+function score(now) { const M = G.match, blink = M.phase && Math.floor(now * 4) % 2, key = M.score.join() + M.phase + blink; if (key === lamps.old) return; lamps.old = key; let n = 0; for (let b = 0; b < 2; b++) for (const t of [0, 1]) for (let k = 0; k < GOAL; k++) lamps.setColorAt(n++, k < M.score[t] && !(blink && M.winner === t) ? LIT[t] : OFF[t]); lamps.instanceColor.needsUpdate = true; }
+
+// ---------- before you put the headset on: the camera follows the fight ----------
+const show_ = { who: null, t: 0, p: V(0, 3, 30), at: V(0, 1.4, 10) };
+function watch(dt) { show_.t -= dt; if (!show_.who || show_.who.dead || show_.t < 0 || !G.actors.has(show_.who.id)) { const l = [...G.actors.values()].filter(a => !a.dead), hot = l.filter(a => a.brain && a.brain.target); show_.who = pick(hot.length ? hot : l); show_.t = 11; show_.cut = 1; } const w = show_.who; if (!w || !w.av) return; const f = w.pose.yaw + .32, h = w.pose.head, want = a1.set(h.x - Math.sin(f) * 2.5 - Math.cos(f) * .55, h.y + .42, h.z - Math.cos(f) * 2.5 + Math.sin(f) * .55), d = a2.copy(want).sub(h), l = d.length(); d.divideScalar(l); const t = G.world.ray(h, d, l + .25); if (t < l + .25) want.copy(h).addScaledVector(d, Math.max(.35, t - .25)); show_.near = t < 1.35 ? (show_.near || 0) + dt : 0; if (show_.near > .5) show_.t = 0; const k = show_.cut ? 1 : Math.min(1, dt * 5); show_.cut = 0; show_.p.lerp(want, k); show_.at.lerp(a2.set(h.x + Math.sin(f) * 7, h.y - .35, h.z + Math.cos(f) * 7), k); G.rig.group.position.set(0, 0, 0); G.rig.group.quaternion.identity(); camera.position.copy(show_.p); camera.lookAt(show_.at); G.rig.head.copy(show_.p); }
+
+// ---------- one tick ----------
+let last = 0, expo = 1.4, net = null, tock = 0;
+function frame(ms, xrf) {
+  const now = ms / 1000, dt = clamp(now - last, .001, .05); last = now; tick(dt, xrf, now); renderer.render(scene, camera); }
+function tick(dt, xrf, now) {
+  const P = G.player, M = G.match, rig = G.rig, W = G.world; gather(); const seen = rig.read(renderer.xr.isPresenting ? xrf : null); if (P.playing) { if (seen) P.update(dt); } else watch(dt); const eye = P.playing ? rig.head : show_.p; G.fx.eye = eye;
+  M.update(dt); const t = performance.now(); for (const a of G.actors.values()) { a.update(dt, t); if (a.items[1] && a.items[1].chuck && !a.dead) { const on = a.items[1].spin; if (on && !a.motor && eye.distanceTo(a.pose.head) < 18) a.motor = G.snd.motor(); if (a.motor) { a.rpm = lerp(a.rpm || 0, on ? 1 : 0, Math.min(1, dt * 8)); a.motor.set(a.rpm, a.dig > 0, a.pose.R.p); a.dig = (a.dig || 0) - dt; if (!on && a.rpm < .03) { a.motor.stop(); a.motor = null; } } } else if (a.motor) { a.motor.stop(); a.motor = null; } }
+  for (let i = G.props.length - 1; i >= 0; i--) { const o = G.props[i]; o.t += dt; if (o.t > 9) { o.o.root.removeFromParent(); G.props.splice(i, 1); continue; } if (o.n < 4) { o.v.y -= 9.8 * dt; o.p.addScaledVector(o.v, dt); o.r.premultiply(new THREE.Quaternion().setFromAxisAngle(a1.copy(o.w).normalize(), o.w.length() * dt)); const f = W.floor(o.p.x, o.p.z) + .04; if (o.p.y < f) { o.p.y = f; if (!o.n) G.snd.play('drop', o.p, { v: .9, ref: 2 }); o.n++; o.v.y *= -.25; o.v.x *= .5; o.v.z *= .5; o.w.multiplyScalar(.35); } } o.o.root.matrix.compose(o.p, o.r, a2.set(1, 1, 1)); o.o.root.matrixWorldNeedsUpdate = true; }
+  const bodies = [...M.corpses.map(c => c.av)]; for (const b of list) if (b.av && !b.dead) bodies.push(b.av); G.fx.update(dt, bodies); shelves(dt); score(now); W.light(eye.x, eye.z, a1); G.visor.update(dt, a1.y);
+  const x = eye.x, z = eye.z, want = Math.abs(x) < 6 && Math.abs(z) > 34 || x > 8.5 && x < 18.5 && z > -9 && z < 3 ? 2.25 : 1.38; expo += (want - expo) * Math.min(1, dt * 3); look.expo.value = expo;
+  if (P.playing) { const f = a1.set(0, 0, -1).applyQuaternion(rig.hq), u = a2.set(0, 1, 0).applyQuaternion(rig.hq); G.snd.listen(rig.head, f, u); G.radioTalk = G.voices.update(dt, id => { const a = G.actors.get(id); return a && a.av && !a.dead ? { p: a.pose.head, radio: a.radio && a.team === P.team } : null; }, P.anchors.radio); tock += dt; if (net && tock > .06) { tock = 0; net.pose(P.wire()); } } else { camera.getWorldDirection(a1); G.snd.listen(show_.p, a1, a2.set(0, 1, 0)); }
+}
+
+// ---------- going online ----------
+function online() {
+  const M = G.match, P = G.player; connect({
+    hello: () => P.team, role(hub, on) { if (!on) { M.hub = true; P.id = 'me'; for (const a of [...G.actors.values()]) if (!a.brain) { G.actors.delete(a.id); a.gone(); } M.fillT = 0; return; } const was = M.hub; M.hub = hub; for (const a of [...G.actors.values()]) if (!a.brain || !hub) { G.actors.delete(a.id); a.gone(); } if (net) P.id = net.id; else later(() => { P.id = net.id; }); if (hub && !was) M.fillT = 0; },
+    join(id, wish) { if (!G.actors.has(id)) { const a = new Actor(G, id, M.side(wish)); a.safe = 2; G.actors.set(id, a); } }, pose(id, p) { const a = G.actors.get(id); if (a) a.hear(p, performance.now()); }, leave(id) { const a = G.actors.get(id); if (a) { G.actors.delete(id); a.gone(); } },
+    state: pl => M.state(pl.filter(([id]) => id === P.id || G.actors.has(id))), event: (e, from) => M.event(e, from),
+    all(d, me) { const t = performance.now(), keep = new Set(); P.id = me; for (const [id, p, team, hp] of [...d.s, ...(d.b || [])]) { if (id === me) { if (team !== P.team) P.newRound(team); else if (!P.dead && hp > 0) P.hp = hp; continue; } keep.add(id); let a = G.actors.get(id); if (!a) { a = new Actor(G, id, team); G.actors.set(id, a); a.off = !!(p[0] & 1); } if (a.team !== team) a.setTeam(team); a.hp = hp; if (a.off && a.av) { a.av.group.visible = !(p[0] & 1); if (!(p[0] & 1)) a.off = false; } if (a.dead && hp > 0 && !(p[0] & 1)) { a.back = (a.back || 0) + 1; if (a.back > 12) { a.back = 0; M.revive(a); } } else a.back = 0; if (!a.dead) a.hear(p, t); } for (const id of [...G.actors.keys()]) if (!keep.has(id)) { G.actors.get(id).gone(); G.actors.delete(id); } if (d.m) { M.score[0] = d.m[0]; M.score[1] = d.m[1]; if (!d.m[2]) M.phase = 0; } }
+  }, G.netOpts || {}).then(n => { net = M.net = n; G.net = n; for (const f of wait.splice(0)) f(); if (mic) n.setMic(mic); n.onVoice((id, st) => G.voices.add(id, st), id => G.voices.drop(id)); }).catch(() => { });
+}
+const wait = [], later = f => { net ? f() : wait.push(f); };
+let mic = null, asked = false;
+async function askMic() { if (asked || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return; asked = true; try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); if (net) net.setMic(mic); } catch (_) { mic = null; } }
+
+// ---------- putting the headset on ----------
+addEventListener('pagehide', () => { if (net) net.leave(); });                               // say goodbye, so the others don't have to wait
+let busy = false;
+function begin() { const P = G.player; if (P.playing) return; G.snd.start(); G.snd.resume(); $('go').hidden = true; P.enter(G.match.side(q.get('team') === '1' ? 1 : q.get('team') === '0' ? 0 : -1)); G.match.fillT = 0; if (!q.has('solo')) online(); }
+async function enter() {
+  if (busy || renderer.xr.isPresenting) return; busy = true; G.snd.start(); G.snd.resume(); try {
+    const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor'] }); renderer.xr.setFoveation && renderer.xr.setFoveation(1); await renderer.xr.setSession(s); try { const r = s.supportedFrameRates; if (r && s.updateTargetFrameRate) { const f = [...r].filter(x => x <= 90).pop(); if (f) s.updateTargetFrameRate(Math.min(f, 72)).catch(() => { }); } } catch (_) { }
+    // the first frames bring the head's real height; start once they are in
+    const t = setInterval(() => { if (G.rig.lh.y !== 1.6 || !renderer.xr.isPresenting) { clearInterval(t); if (renderer.xr.isPresenting) begin(); } }, 60); s.addEventListener('end', leave);
+  } catch (e) { console.warn(e); } busy = false; }
+function leave() { const P = G.player; P.playing = false; P.group.visible = false; P.reset(); G.visor.clear(); G.visor.dark = G.visor.hurt = 0; if (net) { net.leave(); net = G.match.net = G.net = null; } for (const a of [...G.actors.values()]) if (!a.brain) { a.gone(); G.actors.delete(a.id); } G.match.hub = true; P.id = 'me'; G.snd.hush(0); $('go').hidden = false; size(); }
+async function door() {
+  const go = $('go'), xr = navigator.xr; go.addEventListener('click', () => { askMic(); enter(); }); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (G.snd.start()) G.snd.resume(); }, { passive: true }); canvas.addEventListener('click', () => { if (!G.player.playing) show_.t = 0; });               // tap the picture to follow somebody else
+  let ok = false; try { ok = !!(xr && await xr.isSessionSupported('immersive-vr')); } catch (_) { } go.hidden = !ok; if (!ok) return;
+  // in the Quest app there is no button to press: ask for the microphone, then go straight in
+  const quest = /OculusBrowser|Quest|Horizon/i.test(navigator.userAgent), app = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || document.referrer.startsWith('android-app://'); if (quest && app) { await Promise.race([askMic(), new Promise(r => setTimeout(r, 12000))]); for (let i = 0; i < 6 && !G.player.playing; i++) { await enter(); await new Promise(r => setTimeout(r, 2500)); } } }
+if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => { });
+Object.assign(G, { begin, leave, tick, online, askMic, step(dt, n = 1) { for (let i = 0; i < n; i++) { last += dt; tick(dt, null, last); } }, draw() { renderer.render(scene, camera); }, get net_() { return net; }, mkActor(id, t) { const a = new Actor(G, id, t); G.actors.set(id, a); return a; } });
+boot().catch(e => { console.error(e); $('load').classList.add('bad'); });

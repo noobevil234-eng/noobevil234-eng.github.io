@@ -1,0 +1,15 @@
+// Keeps the game on the headset so it also opens with no internet (against the computer).
+// The page and the game code are fetched fresh when online, so updates show up straight away; models, pictures and
+// sounds come from the saved copy. Change the number below whenever a file in assets/ or lib/ changes.
+const CACHE = 'swat-v1';
+const CODE = ['./', './index.html', './manifest.webmanifest', ...['main', 'look', 'world', 'avatar', 'items', 'fx', 'audio', 'net', 'rig', 'actors', 'bots', 'match', 'player'].map(n => './game/' + n + '.js')];
+const HEAVY = ['./lib/three.module.js', '../peerjs.min.js', './icon-192.png', './icon-512.png', ...['city.glb', 'gear.glb', 'swat_urban.glb', 'swat_woodland.glb', 'bandit.glb', 'bandit_2.glb', 'fx.png', 'level.json', 'sounds.bin'].map(n => './assets/' + n)];
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll([...CODE, ...HEAVY])).catch(() => { }).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('swat-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin) return; const fresh = r.mode === 'navigate' || /\/(index\.html)?$|\.webmanifest$|\/game\/[a-z]+\.js$/.test(u.pathname);
+  e.respondWith(caches.open(CACHE).then(async c => {
+    const old = () => c.match(r, { ignoreSearch: true }); if (!fresh) { const hit = await old(); if (hit) return hit; }
+    try { const res = await fetch(r, fresh ? { cache: 'no-store' } : undefined); if (res && res.ok) c.put(r.mode === 'navigate' ? './index.html' : r, res.clone()); return res; } catch (_) { return (await old()) || (r.mode === 'navigate' && await c.match('./index.html')) || Response.error(); }
+  }));
+});

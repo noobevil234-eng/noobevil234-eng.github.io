@@ -1,0 +1,40 @@
+{
+  "packageId": "io.github.noobevil234_eng.swatvsbandits",
+  "host": "noobevil234-eng.github.io",
+  "name": "SWAT vs Bandits",
+  "launcherName": "SWAT vs Bandits",
+  "display": "standalone",
+  "orientation": "landscape",
+  "themeColor": "#101A17",
+  "themeColorDark": "#000000",
+  "navigationColor": "#000000",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#101A17",
+  "enableNotifications": false,
+  "startUrl": "/swat-vs-bandits/",
+  "iconUrl": "https://noobevil234-eng.github.io/swat-vs-bandits/icon-512.png",
+  "maskableIconUrl": "https://noobevil234-eng.github.io/swat-vs-bandits/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "android"
+  },
+  "appVersionName": "1",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://noobevil234-eng.github.io/swat-vs-bandits/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": true,
+  "horizonOSAppMode": "immersive",
+  "fullScopeUrl": "https://noobevil234-eng.github.io/swat-vs-bandits/",
+  "minSdkVersion": 23
+}

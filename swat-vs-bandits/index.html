@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SWAT vs Bandits</title>
+<meta name="description" content="A VR shooter for Meta Quest: SWAT against bandits in a ruined city, first team to 50 kills. Reload by hand, talk to the people around you, and radio your team.">
+<meta name="theme-color" content="#101a17">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+html,body{margin:0;height:100%;background:#101a17;overflow:hidden}
+[hidden]{display:none!important}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#go{position:fixed;left:50%;bottom:max(9vh,40px);width:132px;height:132px;margin-left:-66px;border:4px solid #f3f0dc;border-radius:50%;background:#101a17d9;color:#f3f0dc;cursor:pointer;display:grid;place-items:center;padding:0}
+#go:hover{background:#d8261c}
+#go:focus-visible{outline:4px solid #d8261c;outline-offset:4px}
+#go svg{width:78px;height:78px}
+#thanks{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:48px;height:48px;display:grid;place-items:center;color:#f3f0dc;opacity:.7;border-radius:50%}
+#thanks:hover{opacity:1}
+#thanks:focus-visible{outline:3px solid #d8261c;opacity:1}
+#thanks svg{width:26px;height:26px}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#101a17}
+#load svg{width:120px;height:120px;transform:rotate(-90deg)}
+#load.bad #ring{stroke:#d8261c;stroke-dashoffset:0!important}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="go" type="button" aria-label="Enter VR" hidden><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M8 15h32a4 4 0 0 1 4 4v12a5 5 0 0 1-5 5h-6.500a4 4 0 0 1-3.300-1.800L27 31a3.600 3.600 0 0 0-6 0l-2.200 3.200a4 4 0 0 1-3.300 1.800H9a5 5 0 0 1-5-5V19a4 4 0 0 1 4-4z"/><path d="M12 15c1-5 6-8 12-8s11 3 12 8"/><circle cx="15" cy="24" r="3"/><circle cx="33" cy="24" r="3"/></svg></button>
+<a id="thanks" href="credits.html" aria-label="Credits"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21 3.600 12.700a5.300 5.300 0 0 1 7.500-7.500l.9.9.9-.9a5.300 5.300 0 0 1 7.500 7.500z"/></svg></a>
+<div id="load" role="progressbar" aria-label="Loading"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="#2a3b34" stroke-width="8"/><circle id="ring" cx="50" cy="50" r="44" fill="none" stroke="#f3f0dc" stroke-width="8" stroke-dasharray="276" stroke-dashoffset="276"/></svg></div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<script type="module" src="game/main.js"></script>
+</body>
+</html>
