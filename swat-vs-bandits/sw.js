@@ -1,9 +1,9 @@
 // Keeps the game on the headset so it also opens with no internet (against the computer).
 // The page and the game code are fetched fresh when online, so updates show up straight away; models, pictures and
 // sounds come from the saved copy. Change the number below whenever a file in assets/ or lib/ changes.
-const CACHE = 'swat-v1';
-const CODE = ['./', './index.html', './manifest.webmanifest', ...['main', 'look', 'world', 'avatar', 'items', 'fx', 'audio', 'net', 'rig', 'actors', 'bots', 'match', 'player'].map(n => './game/' + n + '.js')];
-const HEAVY = ['./lib/three.module.js', '../peerjs.min.js', './icon-192.png', './icon-512.png', ...['city.glb', 'gear.glb', 'swat_urban.glb', 'swat_woodland.glb', 'bandit.glb', 'bandit_2.glb', 'fx.png', 'level.json', 'sounds.bin'].map(n => './assets/' + n)];
+const CACHE = 'swat-v2';
+const CODE = ['./', './index.html', './manifest.webmanifest', ...['main', 'look', 'world', 'avatar', 'items', 'fx', 'audio', 'net', 'rig', 'actors', 'bots', 'match', 'player', 'swat', 'strike'].map(n => './game/' + n + '.js')];
+const HEAVY = ['./lib/three.module.js', '../peerjs.min.js', './icon-192.png', './icon-512.png', ...['city_2.glb', 'gear.glb', 'swat_gear.glb', 'swat_urban.glb', 'swat_woodland.glb', 'bandit.glb', 'bandit_2.glb', 'fx_2.png', 'level_2.json', 'sounds_2.bin'].map(n => './assets/' + n)];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll([...CODE, ...HEAVY])).catch(() => { }).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('swat-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

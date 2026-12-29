@@ -26,6 +26,8 @@ export class Sound {
   motor() {
     if (!this.ctx || !this.buf.drill) return null; const pan = this.panner({ x: 0, y: 0, z: 0 }, 1.3, 1.5); pan.connect(this.out); const a = this.loop('drill', pan), b = this.loop('drillIn', pan); let j = 1;
     return { set: (rpm, load, p) => { j = lerp(j, load ? rnd(.82, 1.06) : 1, .25); const s = Math.max(.12, .30 + .72 * rpm) * j, on = rpm > .02 ? clamp(rpm * 1.6, 0, 1) : 0; a.set(on * (load ? .7 : 1.55), s * (load ? .80 : 1)); b.set(load ? on * 1.9 : 0, s * .86); this.move(pan, p); }, stop: () => { a.stop(); b.stop(); setTimeout(() => pan.disconnect(), 400); } }; }
+  // a falling bomb: the whistle and the roar of its motor, coming from wherever it is
+  bomb() { if (!this.ctx || !this.buf.fall) return null; const pan = this.panner({ x: 0, y: 118, z: 0 }, 11, .95, 500); pan.connect(this.out); const a = this.loop('fall', pan), b = this.loop('roar', pan); return { set: (p, k) => { this.move(pan, p); a.set(.15 + 1.1 * k, 1.28 - .5 * k, .08); b.set(1.1, .8 + .35 * k, .08); }, stop: () => { a.stop(.02); b.stop(.05); setTimeout(() => pan.disconnect(), 600); } }; }
   fire(p) { if (!this.ctx || !this.buf.burn) return null; const pan = this.panner(p, 2, 1.3); pan.connect(this.out); const a = this.loop('burn', pan), b = this.loop('burn', pan); a.set(1.2, 1, .3); b.set(1.0, .72, .4); return { stop: () => { a.stop(.3); b.stop(.3); setTimeout(() => pan.disconnect(), 2000); } }; }
   // everything goes dull when you are badly hurt or dead
   hush(k) { if (this.lp) this.lp.frequency.setTargetAtTime(20000 * Math.pow(.03, clamp(k, 0, 1)), this.ctx.currentTime, .1); }

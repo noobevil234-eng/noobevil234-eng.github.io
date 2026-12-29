@@ -10,8 +10,8 @@ export const slotOf = part => Object.keys(SLOTS).find(k => SLOTS[k].includes(par
 
 // ---------- the parts bin ----------
 export class Bin {
-  constructor(city, glb, gear, gearTex) { this.gear = gear; this.g = city.geos; this.tex = { ...city.kits, Gear_Kit: gearTex }; this.glb = glb; gear.g.meshes.forEach((m, i) => { this.g[m.name] = { geo: geometryOf(gear, i), kit: 'Gear_Kit' }; }); this.merged = new Map(); }
-  at(n) { for (const g of [this.glb, this.gear]) { const i = g.find(n); if (i >= 0) return V(...(g.g.nodes[i].translation || [0, 0, 0])); } throw new Error('no node ' + n); }
+  constructor(city, glb, gear, gearTex, swat, swatTex) { this.gear = gear; this.swat = swat; this.g = city.geos; this.tex = { ...city.kits, Gear_Kit: gearTex, ...swatTex }; this.glb = glb; swat.g.meshes.forEach((m, i) => { this.g[m.name] = { geo: geometryOf(swat, i), kit: swat.g.materials[m.primitives[0].material].name }; }); gear.g.meshes.forEach((m, i) => { this.g[m.name] = { geo: geometryOf(gear, i), kit: 'Gear_Kit' }; }); this.merged = new Map(); }
+  at(n) { for (const g of [this.glb, this.gear, this.swat]) { const i = g.find(n); if (i >= 0) return V(...(g.g.nodes[i].translation || [0, 0, 0])); } throw new Error('no node ' + n); }
   geo(n) { const g = this.g[n]; if (!g) throw new Error('no part ' + n); return g; }
   skins(amb) { const o = {}; for (const k in this.tex) { o[k] = material(this.tex[k], { gore: k !== 'Gear_Kit' }); o[k].uniforms.amb.value = amb; } return o; }
   mesh(n, skins) { const g = this.geo(n), m = new THREE.Mesh(g.geo, skins[g.kit]); m.name = n; return m; }
@@ -29,7 +29,7 @@ export class Bin {
 export const STOCK_M4 = { Handguard: 'Handguard_Keymod', Muzzle: 'Muzzle_FlashHider', Stock: 'Stock_Classic', Magazine: 'Mag_Polymer', Grip: 'Grip_Standard', Foregrip: '', Trigger: 'Trigger_Curved' };
 
 // how a thing sits in the hand: p = the spot under the palm, tilt = how far the wrist is cocked
-class Item {
+export class Item {
   constructor(bin, kind) { this.bin = bin; this.kind = kind; this.root = new THREE.Group(); this.root.matrixAutoUpdate = true; this.amb = V(.5, .5, .5); this.skins = bin.skins(this.amb); this.p = V(); this.tilt = 0; this.aim = false; this.vel = V(); this.spin = V(); this.trig = 0; this.kick = { r: 0, y: 0, z: 0, vr: 0, vy: 0, vz: 0 }; }
   put(n, at, parent = this.root) { const m = this.bin.mesh(n, this.skins); if (at) m.position.copy(at); parent.add(m); return m; }
   update() { } code() { return ''; }
@@ -122,6 +122,7 @@ export class Radio extends Item {
   light(r, g, b) { this.lamp.material.uniforms.c.value.set(r, g, b); } code() { return 'r'; } }
 
 // ---------- other people's things, from the short code that comes over the network ----------
+export const REMOTE = {};                                                               // letter -> how to build it, for things made in other files
 export function remoteItem(bin, code, skins) {
   const g = new THREE.Group(), mesh = (o, at, p = g) => { const m = new THREE.Mesh(o.geo, skins[o.kit]); if (at) m.position.copy(at); p.add(m); return m; }, one = (n, at, p) => mesh(bin.geo(n), at, p), o = { root: g, code, p: V(), tilt: 0, kind: code[0], aim: false };
   if (code[0] === 'm') { const cfg = {}; ORDER.forEach((s, i) => { cfg[s] = SLOTS[s][+code[1 + i]] || ''; }); const l = bin.layout({ ...cfg, Magazine: '' }); mesh(bin.weld('m' + code.slice(1, 4) + '-' + code.slice(5), l.list)); if (code[4] !== '9') one(cfg.Magazine, bin.at('Socket_Magazine')); Object.assign(o, { p: cm(0, -6.6, -14.9), tilt: .40, aim: true, muzzle: l.muzzle }); }
@@ -134,5 +135,6 @@ export function remoteItem(bin, code, skins) {
   else if (code[0] === 'h') { one('Shotgun_Shell'); o.p.copy(cm(0, 0, -3)); }
   else if (code[0] === 'p') { const n = PARTS[parseInt(code[1], 36)]; if (n) one(n); }
   else if (code[0] === 'r') { mesh(bin.weld('r', [['Radio', V()]])); o.turn = Math.PI; }
+  else if (REMOTE[code[0]]) REMOTE[code[0]](o, code, bin, skins, mesh, one);
   return o;
 }

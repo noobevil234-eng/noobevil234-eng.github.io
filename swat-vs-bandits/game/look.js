@@ -48,7 +48,13 @@ uniform vec3 amb;
 #endif
 out vec2 vT; out vec3 vA; out vec4 vS; out float vF;
 void main(){
-  ${skin ? 'mat4 m = weight.x*B[joint.x] + weight.y*B[joint.y] + weight.z*B[joint.z] + weight.w*B[joint.w]; vec4 w = m*vec4(position, 1.); vec3 n = normalize(mat3(m)*normal);' : 'vec4 w = modelMatrix*vec4(position, 1.); vec3 n = normalize(mat3(modelMatrix)*normal);'}
+  ${skin ? 'mat4 m = weight.x*B[joint.x] + weight.y*B[joint.y] + weight.z*B[joint.z] + weight.w*B[joint.w]; vec4 w = m*vec4(position, 1.); vec3 n = normalize(mat3(m)*normal);' : `
+#ifdef USE_INSTANCING
+  mat4 M = modelMatrix*instanceMatrix;
+#else
+  mat4 M = modelMatrix;
+#endif
+  vec4 w = M*vec4(position, 1.); vec3 n = normalize(mat3(M)*normal);`}
 #ifdef BAKED
   vec3 c = light.rgb;
 #else
