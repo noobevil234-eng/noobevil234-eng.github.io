@@ -46,5 +46,17 @@
         "63:32:3D:F3:BD:08:FB:98:C7:A9:5E:D5:3D:0C:07:73:17:B9:D7:EB:B3:F2:30:45:6E:D6:DE:8C:41:E5:3D:39"
       ]
     }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.noobevil234_eng.swatvsbandits",
+      "sha256_cert_fingerprints": [
+        "05:28:4D:50:93:28:E3:77:19:64:41:66:A6:B7:35:F5:64:52:64:B0:E5:98:99:95:B1:5A:4C:4E:9C:7D:15:7B"
+      ]
+    }
   }
 ]
