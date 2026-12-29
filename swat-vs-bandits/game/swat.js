@@ -41,7 +41,7 @@ const leg = s => Q().setFromEuler(new THREE.Euler(-Math.PI / 2 + .05, 0, -s * .5
 export class LMG extends Item {
   constructor(bin) {
     super(bin, 'lmg'); this.aim = true; this.heavy = true; this.tilt = .24; this.p.copy(cm(0, -.4, -.2)); this.put('LMG'); this.cover = this.put('LMG_Cover', bin.at('LMG_Cover')); this.knob = this.put('LMG_Bolt', bin.at('LMG_Bolt')); this.tr = this.put('LMG_Trigger', bin.at('LMG_Trigger')); for (const [n, s] of [['LMG_Leg_L', 1], ['LMG_Leg_R', -1]]) this.put(n, bin.at(n)).quaternion.copy(leg(s)); this.k0 = this.knob.position.clone(); this.c0 = this.cover.position.clone(); this.tray = bin.at('Socket_Belt_LMG'); this.muzzleAt = bin.at('Socket_Muzzle_LMG');
-    this.n = BELT; this.lid = 0; this.lv = 0; this.up = false; this.cocked = false; this.pull = 0; this.kk = 0; this.wait = 0; this.auto = true; this.back = 0; this.travel = .13; this.mag = null; this.clack = false; this.stats = { rpm: 650, kick: 1.45, spread: .008, quiet: false }; this.belt = new Chain(bin, this.amb); this.root.add(this.belt.mesh); this.inv = new THREE.Matrix4(); }
+    this.n = BELT; this.lid = 0; this.lv = 0; this.wide = 0; this.up = false; this.cocked = false; this.pull = 0; this.kk = 0; this.wait = 0; this.auto = true; this.back = 0; this.travel = .13; this.mag = null; this.clack = false; this.stats = { rpm: 650, kick: 1.45, spread: .008, quiet: false }; this.belt = new Chain(bin, this.amb); this.root.add(this.belt.mesh); this.inv = new THREE.Matrix4(); }
   support() { return { a: V(0, .068, .42), b: V(0, .068, .59), grip: false }; }
   handle() { return this.k0.clone().add(cm(-1.7, .2, -1 - 13 * this.pull)); }
   magSpot() { return null; }
@@ -50,7 +50,9 @@ export class LMG extends Item {
   angle(l) { return Math.atan2(l.y - this.c0.y, this.c0.z - l.z); }
   holdLid(l) { this.lid = clamp((this.angle(l) - .05) / LIFT, 0, 1); this.lv = 0; this.held = this.skip = true; this.up = this.lid > .22; }
   // a hand coming down on top of the open lid pushes it shut
-  push(l) { if (!this.up || this.lid < .05) return; const r = Math.hypot(l.y - this.c0.y, l.z - this.c0.z); if (Math.abs(l.x) > .11 || r < .07 || r > .36) { this.skip = false; return; } if (this.skip) return; const a = (this.angle(l) - .20) / LIFT; if (a < this.lid && a > -.6 && this.lid - a < .5) { this.lid = Math.max(0, a); this.lv = 0; if (this.lid < .10) this.up = false; } }
+  push(l) { if (!this.up || this.lid < .05) return; const r = Math.hypot(l.y - this.c0.y, l.z - this.c0.z); if (Math.abs(l.x) > .11 || r < .07 || r > .36) { this.skip = false; return; } if (this.skip) return; const a = (this.angle(l) - .20) / LIFT; if (a < this.lid && a > -.6 && this.lid - a < .5) { this.lid = Math.max(0, a); this.lv = 0; if (this.lid < .10) this.shut(); } }
+  // let go of it just before it closes: the spring does the rest
+  shut() { this.up = false; this.lid = Math.max(this.lid, .02); this.lv = 0; }
   open() { this.up = true; const n = this.n; this.n = 0; return n; }
   load(n) { this.n = n; }
   setPull(x) { const w = this.pull; this.pull = x; if (x > .85 && w <= .85) { this.cocked = true; return 'back'; } return ''; }
@@ -58,9 +60,10 @@ export class LMG extends Item {
   ready() { return this.cocked && this.n > 0 && this.lid < .05 && !this.up; }
   shoot() { this.n--; this.back = 1; if (this.n <= 0) this.cocked = false; }
   drop() { if (this.cocked) { this.cocked = false; return true; } return false; }       // trigger pulled with nothing to fire: the bolt just slams shut
-  refill() { this.n = BELT; this.lid = this.lv = 0; this.up = false; this.cocked = true; this.pull = 0; }
+  refill() { this.n = BELT; this.lid = this.lv = this.wide = 0; this.clack = false; this.up = false; this.cocked = true; this.pull = 0; }
   update(dt) {
-    this.wait -= dt; this.back = Math.max(0, this.back - dt * 14); if (!this.held) { const h = Math.min(dt, .03); this.lv += (((this.up ? 1 : -.12) - this.lid) * 190 - this.lv * (this.up ? 13 : 6)) * h; this.lid += this.lv * h; if (this.lid <= 0) { if (this.lv < -.3) this.clack = true; this.lid = this.lv = 0; } } this.held = false; const s = this.back * .0012;
+    this.wait -= dt; this.back = Math.max(0, this.back - dt * 14); this.wide = Math.max(this.wide, this.lid); if (!this.held && (this.up || this.lid > 0)) { const h = Math.min(dt, .03); this.lv += (((this.up ? 1 : -.12) - this.lid) * 190 - this.lv * (this.up ? 13 : 6)) * h; this.lid += this.lv * h; if (this.lid <= 0) { this.clack = this.wide > .05; this.lid = this.lv = this.wide = 0; } } this.held = false;                              // a shut lid lies still and makes no sound
+    const s = this.back * .0012;
     this.cover.position.copy(this.c0); this.cover.position.y += s; this.cover.rotation.x = Math.min(1.1, this.lid) * LIFT + s * 3; this.kk = lerp(this.kk, this.pull, Math.min(1, dt * (this.pull ? 60 : 26))); this.knob.position.copy(this.k0); this.knob.position.z -= .13 * this.kk; this.tr.rotation.x = this.trig * .30; this.recoil(dt); }
   swing(dt, W) { const M = this.root.matrixWorld; this.inv.copy(M).invert(); this.inv.b = M; t1.copy(this.tray).applyMatrix4(M); const p = t1.clone(), o = V(1, 0, 0).transformDirection(M); this.belt.swing(dt, p, q1.setFromRotationMatrix(M), o, this.n, (x, z) => W.floor(x, z), this.inv); }
   code() { return 'k' + Math.ceil(this.n / 12) + (this.lid > .35 ? 1 : 0); }
