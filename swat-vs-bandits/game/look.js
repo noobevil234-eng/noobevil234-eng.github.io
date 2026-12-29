@@ -16,12 +16,32 @@ export async function loadGLB(url, onBytes) {
   const parent = g.nodes.map(() => -1); g.nodes.forEach((n, i) => (n.children || []).forEach(c => { parent[c] = i; }));
   const world = [], visit = (i, m) => { const n = g.nodes[i], l = new THREE.Matrix4().compose(new THREE.Vector3(...(n.translation || [0, 0, 0])), new THREE.Quaternion(...(n.rotation || [0, 0, 0, 1])), new THREE.Vector3(1, 1, 1)); world[i] = m ? m.clone().multiply(l) : l; (n.children || []).forEach(c => visit(c, world[i])); };
   g.scenes[0].nodes.forEach(i => visit(i, null));
-  const image = async i => { const v = g.bufferViews[g.images[i].bufferView]; return createImageBitmap(new Blob([raw.subarray(28 + jl + v.byteOffset, 28 + jl + v.byteOffset + v.byteLength)], { type: 'image/png' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
+  const image = async i => { const v = g.bufferViews[g.images[i].bufferView]; return createImageBitmap(new Blob([raw.subarray(28 + jl + v.byteOffset, 28 + jl + v.byteOffset + v.byteLength)], { type: g.images[i].mimeType }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
   return { g, arr, parent, world, image, find: name => g.nodes.findIndex(n => n.name === name) };
 }
 export function pixelTexture(img, repeat) {
   const t = new THREE.Texture(img); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t;
 }
+// Several versions of the same picture lie one below the other (then, for cut-outs, their shapes in black and white). They become the layers of one texture.
+// tiles: a texture for walls and floors, where every tile gets a version of its own; otherwise the corners of the model say which version it is
+export function layered(img, n, tiles, shapes) {
+  const w = img.width, h = img.height / n / (shapes ? 2 : 1), cv = document.createElement('canvas'); cv.width = w; cv.height = img.height; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); const D = x.getImageData(0, 0, w, img.height).data, P = new Uint8Array(D.buffer, 0, w * h * n * 4); if (shapes) for (let i = 3, k = w * h * n * 4; i < P.length; i += 4) P[i] = D[k + i - 3];
+  const t = new THREE.DataArrayTexture(P, w, h, n); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = tiles ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.tiles = tiles ? n : 0; t.needsUpdate = true; if (img.close) img.close(); return t;
+}
+// reading a texture, with or without versions. Neighbouring tiles never get the same one
+const PEEK = `
+#ifdef ARR
+precision highp sampler2DArray; uniform sampler2DArray map; float dice(float k){ return fract(sin(k*12.9898 + 4.1)*43758.5453); }
+#ifdef TILES
+vec4 peek(vec2 v){ vec2 c = floor(v), o = mod(c, 2.); const float K = TILES*.5; return texture(map, vec3(v, mod(floor(dice(c.x)*K) + floor(dice(c.y + 37.)*K) + (o.x + o.y)*K, TILES))); }
+#else
+vec4 peek(vec2 v){ float l = floor(v.x); return texture(map, vec3(v.x - l, v.y, l)); }
+#endif
+#else
+uniform sampler2D map;
+vec4 peek(vec2 v){ return texture(map, v); }
+#endif
+`, kindOf = map => map && map.isDataArrayTexture ? { ARR: 1, ...(map.tiles ? { TILES: map.tiles.toFixed(1) } : {}) } : {};
 export function geometryOf(glb, mesh) {
   const p = glb.g.meshes[mesh].primitives[0], a = p.attributes, b = new THREE.BufferGeometry();
   b.setAttribute('position', new THREE.BufferAttribute(glb.arr(a.POSITION), 3)); b.setAttribute('normal', new THREE.BufferAttribute(glb.arr(a.NORMAL), 3)); b.setAttribute('uv', new THREE.BufferAttribute(glb.arr(a.TEXCOORD_0), 2)); b.setIndex(new THREE.BufferAttribute(glb.arr(p.indices), 1));
@@ -65,13 +85,13 @@ void main(){
   vF = 1. - exp(-pow(distance(w.xyz, cameraPosition)/far, 1.35)); gl_Position = projectionMatrix*(viewMatrix*w);
 }`;
 const frag = `
-precision highp float; precision highp sampler2DShadow;
-uniform sampler2D map; uniform sampler2DShadow sh; uniform vec3 haze; uniform float glow, expo; in vec2 vT; in vec3 vA; in vec4 vS; in float vF; out vec4 o; ${GRADE}
+precision highp float; precision highp sampler2DShadow; ${PEEK}
+uniform sampler2DShadow sh; uniform vec3 haze; uniform float glow, expo; in vec2 vT; in vec3 vA; in vec4 vS; in float vF; out vec4 o; ${GRADE}
 #ifdef GORE
 uniform float gore;
 #endif
 void main(){
-  vec4 t = texture(map, vT);
+  vec4 t = peek(vT);
 #ifdef CUT
   if (t.a < .5) discard;
 #endif
@@ -83,7 +103,7 @@ void main(){
   o = vec4(mix(grade(a*(vA + vec3(1.,.88,.62)*s + glow)*expo), haze, vF), 1.);
 }`;
 export function material(map, { baked = false, joints = 0, cut = false, glow = 0, gore = false, side = THREE.FrontSide } = {}) {
-  const u = { ...look, map: { value: map }, glow: { value: glow } }, d = {}; if (baked) d.BAKED = 1; else u.amb = { value: new THREE.Vector3(.5, .5, .5) }; if (cut) d.CUT = 1; if (gore) { d.GORE = 1; u.gore = { value: 0 }; } if (joints) { d.JOINTS = joints; u.B = { value: null }; }
+  const u = { ...look, map: { value: map }, glow: { value: glow } }, d = kindOf(map); if (baked) d.BAKED = 1; else u.amb = { value: new THREE.Vector3(.5, .5, .5) }; if (cut) d.CUT = 1; if (gore) { d.GORE = 1; u.gore = { value: 0 }; } if (joints) { d.JOINTS = joints; u.B = { value: null }; }
   return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, defines: d, vertexShader: vert(joints > 0), fragmentShader: frag, side });
 }
 
@@ -105,7 +125,7 @@ function makeSky(renderer) {
 export async function buildCity(renderer, glb) {
   const g = glb.g, lots = new Map(), group = new THREE.Group(), KITS = ['M4_Kit', 'Bandit_Kit'], kitMat = KITS.map(k => g.materials.findIndex(m => m.name === k));
   g.nodes.forEach((n, i) => { if (n.mesh === undefined || kitMat.includes(g.meshes[n.mesh].primitives[0].material)) return; for (const p of g.meshes[n.mesh].primitives) { if (!lots.has(p.material)) lots.set(p.material, []); lots.get(p.material).push([i, p]); } });
-  const texs = await Promise.all(g.textures.map(async t => pixelTexture(await glb.image(t.source), g.samplers[t.sampler].wrapS === 10497)));
+  const texs = await Promise.all(g.textures.map(async t => { const e = g.images[t.source].extras, img = await glb.image(t.source), tiles = g.samplers[t.sampler].wrapS === 10497; return e && e.layers ? layered(img, e.layers, tiles, !!e.alpha) : pixelTexture(img, tiles); }));
   const solid = []; let nt = 0;
   for (const [k, l] of lots) {
     const nv = l.reduce((s, [, p]) => s + g.accessors[p.attributes.POSITION].count, 0), ni = l.reduce((s, [, p]) => s + g.accessors[p.indices].count, 0), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), T = new Float32Array(nv * 2), C = new Uint8Array(nv * 4), I = new Uint32Array(ni); let a = 0, b = 0;
@@ -123,7 +143,7 @@ export async function buildCity(renderer, glb) {
   for (const x of [-25, 25]) for (const y of [0, 16]) for (const z of [-64, 64]) [r, u, f].forEach((a, i) => { const d = a.dot(v.set(x, y, z)); lo[i] = Math.min(lo[i], d); hi[i] = Math.max(hi[i], d); }); lo[2] -= 60;
   const k3 = [0, 1, 2].map(i => 2 / (hi[i] - lo[i])), LP = look.LP.value; LP.fromArray([r.x * k3[0], u.x * k3[1], f.x * k3[2], 0, r.y * k3[0], u.y * k3[1], f.y * k3[2], 0, r.z * k3[0], u.z * k3[1], f.z * k3[2], 0, -(hi[0] + lo[0]) / (hi[0] - lo[0]), -(hi[1] + lo[1]) / (hi[1] - lo[1]), -(hi[2] + lo[2]) / (hi[2] - lo[2]), 1]);
   const rt = new THREE.WebGLRenderTarget(SX, SY, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); rt.depthTexture = new THREE.DepthTexture(SX, SY, THREE.UnsignedIntType); rt.depthTexture.compareFunction = THREE.LessEqualCompare; rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.LinearFilter;
-  const cam = new THREE.Camera(), sc = new THREE.Scene(); cam.projectionMatrix.copy(LP); cam.projectionMatrixInverse.copy(LP).invert(); for (const m of group.children) { if (m.name.startsWith('Window')) continue; const c = new THREE.Mesh(m.geometry, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { map: m.material.uniforms.map }, defines: m.material.defines.CUT ? { CUT: 1 } : {}, vertexShader: 'out vec2 q; void main(){ q = uv; gl_Position = projectionMatrix*vec4(position, 1.); }', fragmentShader: 'precision highp float; uniform sampler2D map; in vec2 q; out vec4 o; void main(){\n#ifdef CUT\nif (texture(map, q).a < .5) discard;\n#endif\no = vec4(1.); }' })); c.frustumCulled = false; sc.add(c); }
+  const cam = new THREE.Camera(), sc = new THREE.Scene(); cam.projectionMatrix.copy(LP); cam.projectionMatrixInverse.copy(LP).invert(); for (const m of group.children) { if (m.name.startsWith('Window')) continue; const c = new THREE.Mesh(m.geometry, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { map: m.material.uniforms.map }, defines: m.material.defines.CUT ? { CUT: 1, ...kindOf(m.material.uniforms.map.value) } : {}, vertexShader: 'out vec2 q; void main(){ q = uv; gl_Position = projectionMatrix*vec4(position, 1.); }', fragmentShader: `precision highp float; ${PEEK} in vec2 q; out vec4 o; void main(){\n#ifdef CUT\nif (peek(q).a < .5) discard;\n#endif\no = vec4(1.); }` })); c.frustumCulled = false; sc.add(c); }
   const on = renderer.xr.enabled; renderer.xr.enabled = false; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); renderer.setRenderTarget(null); renderer.xr.enabled = on; look.sh.value = rt.depthTexture; for (const c of sc.children) c.material.dispose();
   const sky = makeSky(renderer);
   const kits = {}; KITS.forEach((k, i) => { kits[k] = texs[g.materials[kitMat[i]].pbrMetallicRoughness.baseColorTexture.index]; });
