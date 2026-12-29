@@ -9,17 +9,26 @@ class Hand {
   buzz(k = .5, ms = 30) { try { const p = this.pad; if (!p) return; const h = p.hapticActuators && p.hapticActuators[0]; if (h && h.pulse) h.pulse(clamp(k, 0, 1), ms); else if (p.vibrationActuator) p.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: clamp(k, 0, 1), weakMagnitude: clamp(k, 0, 1) }); } catch (_) { } }
 }
 export class Rig {
-  constructor(renderer, camera, scene) { this.r = renderer; this.cam = camera; this.group = new THREE.Group(); this.group.add(camera); scene.add(this.group); this.pos = V(); this.yaw = 0; this.lift = 0; this.duck = 0; this.ducked = false; this.stand = 0; this.lh = V(0, 1.6, 0); this.lq = Q(); this.head = V(0, 1.6, 0); this.hq = Q(); this.hands = [new Hand(0), new Hand(1)]; this.sim = null; this.turn = Q(); }
+  constructor(renderer, camera, scene) { this.r = renderer; this.cam = camera; this.group = new THREE.Group(); this.group.add(camera); scene.add(this.group); this.pos = V(); this.yaw = 0; this.lift = 0; this.low = 0; this.stand = 0; this.kept = []; this.tops = []; this.keptT = 0; this.lh = V(0, 1.6, 0); this.lq = Q(); this.head = V(0, 1.6, 0); this.hq = Q(); this.hands = [new Hand(0), new Hand(1)]; this.sim = null; this.turn = Q(); }
   read(frame) {
     if (this.sim) { const s = this.sim; this.lh.copy(s.head.p); this.lq.copy(s.head.q); this.hands.forEach((h, i) => { const o = s.hands[i]; h.lp.copy(o.p); h.la.copy(o.q); h.lf.copy(o.f || o.q); for (const k of ['grip', 'trig', 'a', 'b', 'sx', 'sy', 'sc']) h[k] = o[k] || 0; h.ok = true; h.pad = o.pad || null; }); return true; }
     if (!frame) return false; const ref = this.r.xr.getReferenceSpace(); if (!ref) return false; const v = frame.getViewerPose(ref); if (!v) return false; const p = v.transform.position, o = v.transform.orientation; this.lh.set(p.x, p.y, p.z); this.lq.set(o.x, o.y, o.z, o.w); for (const h of this.hands) h.ok = false;
     for (const s of frame.session.inputSources) { if (!s.gripSpace || !s.gamepad || (s.handedness !== 'left' && s.handedness !== 'right')) continue; const h = this.hands[s.handedness === 'right' ? 1 : 0], g = frame.getPose(s.gripSpace, ref), r = frame.getPose(s.targetRaySpace, ref); h.pad = s.gamepad; const b = s.gamepad.buttons, x = s.gamepad.axes, val = i => b[i] ? Math.max(b[i].value, b[i].pressed ? 1 : 0) : 0; h.trig = val(0); h.grip = val(1); h.sc = !!(b[3] && b[3].pressed); h.a = !!(b[4] && b[4].pressed); h.b = !!(b[5] && b[5].pressed); h.sx = x[2] || x[0] || 0; h.sy = x[3] || x[1] || 0; if (!g || !r) continue; h.ok = true; h.lp.copy(g.transform.position); const a = g.transform.orientation, e = r.transform.orientation; h.lf.set(a.x, a.y, a.z, a.w).multiply(GRIP); h.la.set(e.x, e.y, e.z, e.w).multiply(FLIP); }
     return true;
   }
-  // how tall you are decides how much everyone is lifted, so all players stand eye to eye (also when sitting down)
-  measure(dt, fresh) { const h = this.lh.y; if (fresh || !this.stand) this.stand = clamp(h, .7, 2.1); else if (h > this.stand + .02) this.stand = Math.min(2.1, this.stand + (h - this.stand) * Math.min(1, dt * 2)); this.lift = 1.66 - this.stand; this.duck += ((this.ducked ? .58 : 0) - this.duck) * Math.min(1, dt * 9); }
+  // How tall you are decides how much you are lifted, so all players stand eye to eye (also when sitting down). The only way to duck is to really duck.
+  // Only a height you keep for most of a second counts as standing, so jumping changes nothing.
+  measure(dt, fresh) {
+    const h = this.lh.y, K = this.kept; if (fresh || !this.stand) { this.stand = clamp(h, .7, 2.1); K.length = this.tops.length = this.keptT = 0; }
+    this.keptT -= dt; if (this.keptT <= 0) { this.keptT += .1; K.push(h); if (K.length > 8) K.shift(); const held = Math.min(...K), T = this.tops; if (K.length > 7) { T.push(held); if (T.length > 300) T.shift(); } }
+    const held = K.length > 7 ? Math.min(h, ...K) : 0; if (held > this.stand + .004) this.stand = Math.min(2.1, this.stand + (held - this.stand) * Math.min(1, dt * 3));
+    // ducking: 0 is upright, 1 is a good crouch. On the way down the lift fades, so everybody's hands reach the ground
+    const r = h / this.stand; this.low = clamp((.90 - r) / .25, 0, 1); this.lift = (1.66 - this.stand) * clamp((r - .5) / .42, 0, 1);
+  }
+  // a new life: if you have been sitting down for the last half minute, that is your standing height from now on
+  again() { if (this.tops.length > 250) this.stand = clamp(Math.max(...this.tops), .7, 2.1); this.measure(0); }
   place(dt) {
-    this.turn.setFromAxisAngle(Y, this.yaw); const up = this.lift - this.duck, put = (l, o) => o.copy(l).applyQuaternion(this.turn).add(this.pos).add(t.set(0, up, 0)); put(this.lh, this.head); this.hq.copy(this.turn).multiply(this.lq);
+    this.turn.setFromAxisAngle(Y, this.yaw); const up = this.lift, put = (l, o) => o.copy(l).applyQuaternion(this.turn).add(this.pos).add(t.set(0, up, 0)); put(this.lh, this.head); this.hq.copy(this.turn).multiply(this.lq);
     for (const h of this.hands) { q.copy(h.p); const px = h.p.x, py = h.p.y, pz = h.p.z; put(h.lp, h.p); h.aim.copy(this.turn).multiply(h.la); h.fr.copy(this.turn).multiply(h.lf); if (dt > 0) { h.past.push([h.p.x - px, h.p.y - py, h.p.z - pz, dt]); if (h.past.length > 6) h.past.shift(); let x = 0, y = 0, z = 0, d = 0; for (const e of h.past) { x += e[0]; y += e[1]; z += e[2]; d += e[3]; } h.v.set(x / d, y / d, z / d); } }
     this.group.position.set(this.pos.x, this.pos.y + up, this.pos.z); this.group.quaternion.copy(this.turn); if (this.sim) { this.cam.position.copy(this.lh); this.cam.quaternion.copy(this.lq); }
   }
