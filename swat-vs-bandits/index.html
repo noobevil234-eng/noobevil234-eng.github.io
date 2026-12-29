@@ -31,6 +31,8 @@ html,body{margin:0;height:100%;background:#101a17;overflow:hidden}
 <button id="go" type="button" aria-label="Enter VR" hidden><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M8 15h32a4 4 0 0 1 4 4v12a5 5 0 0 1-5 5h-6.500a4 4 0 0 1-3.300-1.800L27 31a3.600 3.600 0 0 0-6 0l-2.200 3.200a4 4 0 0 1-3.300 1.800H9a5 5 0 0 1-5-5V19a4 4 0 0 1 4-4z"/><path d="M12 15c1-5 6-8 12-8s11 3 12 8"/><circle cx="15" cy="24" r="3"/><circle cx="33" cy="24" r="3"/></svg></button>
 <a id="thanks" href="credits.html" aria-label="Credits"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21 3.600 12.700a5.300 5.300 0 0 1 7.500-7.500l.9.9.9-.9a5.300 5.300 0 0 1 7.500 7.500z"/></svg></a>
 <div id="load" role="progressbar" aria-label="Loading"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="#2a3b34" stroke-width="8"/><circle id="ring" cx="50" cy="50" r="44" fill="none" stroke="#f3f0dc" stroke-width="8" stroke-dasharray="276" stroke-dashoffset="276"/></svg></div>
+<script>/* no 3D on this device, or a file that would not load: the ring turns red */
+addEventListener('error', () => { if (!(window.G && G.ready)) document.getElementById('load').classList.add('bad'); }, true); addEventListener('unhandledrejection', () => { if (!(window.G && G.ready)) document.getElementById('load').classList.add('bad'); });</script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 <script type="module" src="game/main.js"></script>
 </body>

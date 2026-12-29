@@ -61,10 +61,11 @@ const show_ = { who: null, t: 0, p: V(0, 3, 30), at: V(0, 1.4, 10) };
 function watch(dt) { show_.t -= dt; if (!show_.who || show_.who.dead || show_.t < 0 || !G.actors.has(show_.who.id)) { const l = [...G.actors.values()].filter(a => !a.dead), hot = l.filter(a => a.brain && a.brain.target); show_.who = pick(hot.length ? hot : l); show_.t = 11; show_.cut = 1; } const w = show_.who; if (!w || !w.av) return; const f = w.pose.yaw + .32, h = w.pose.head, want = a1.set(h.x - Math.sin(f) * 2.5 - Math.cos(f) * .55, h.y + .42, h.z - Math.cos(f) * 2.5 + Math.sin(f) * .55), d = a2.copy(want).sub(h), l = d.length(); d.divideScalar(l); const t = G.world.ray(h, d, l + .25); if (t < l + .25) want.copy(h).addScaledVector(d, Math.max(.35, t - .25)); show_.near = t < 1.35 ? (show_.near || 0) + dt : 0; if (show_.near > .5) show_.t = 0; const k = show_.cut ? 1 : Math.min(1, dt * 5); show_.cut = 0; show_.p.lerp(want, k); show_.at.lerp(a2.set(h.x + Math.sin(f) * 7, h.y - .35, h.z + Math.cos(f) * 7), k); G.rig.group.position.set(0, 0, 0); G.rig.group.quaternion.identity(); camera.position.copy(show_.p); camera.lookAt(show_.at); G.rig.head.copy(show_.p); }
 
 // ---------- one tick ----------
-let last = 0, expo = 1.4, net = null, tock = 0;
+let last = 0, expo = 1.4, net = null, tock = 0, nudge = 0;
 function frame(ms, xrf) {
   const now = ms / 1000, dt = clamp(now - last, .001, .05); last = now; tick(dt, xrf, now); renderer.render(scene, camera); }
 function tick(dt, xrf, now) {
+  beat = performance.now(); if (wantNet && !net && !dialing && G.player.playing && beat > again) online(); if (G.player.playing && G.snd.ctx && G.snd.ctx.state === 'suspended' && beat > nudge) { nudge = beat + 900; G.snd.resume(); }
   const P = G.player, M = G.match, rig = G.rig, W = G.world; gather(); const seen = rig.read(renderer.xr.isPresenting ? xrf : null); if (P.playing) { if (seen) P.update(dt); } else watch(dt); const eye = P.playing ? rig.head : show_.p; G.fx.eye = eye;
   M.update(dt); const t = performance.now(); for (const a of G.actors.values()) { a.update(dt, t); if (a.items[1] && a.items[1].chuck && !a.dead) { const on = a.items[1].spin; if (on && !a.motor && eye.distanceTo(a.pose.head) < 18) a.motor = G.snd.motor(); if (a.motor) { a.rpm = lerp(a.rpm || 0, on ? 1 : 0, Math.min(1, dt * 8)); a.motor.set(a.rpm, a.dig > 0, a.pose.R.p); a.dig = (a.dig || 0) - dt; if (!on && a.rpm < .03) { a.motor.stop(); a.motor = null; } } } else if (a.motor) { a.motor.stop(); a.motor = null; } }
   for (let i = G.props.length - 1; i >= 0; i--) { const o = G.props[i]; o.t += dt; if (o.t > 9) { o.o.root.removeFromParent(); G.props.splice(i, 1); continue; } if (o.n < 4) { o.v.y -= 9.8 * dt; o.p.addScaledVector(o.v, dt); o.r.premultiply(new THREE.Quaternion().setFromAxisAngle(a1.copy(o.w).normalize(), o.w.length() * dt)); const f = W.floor(o.p.x, o.p.z) + .04; if (o.p.y < f) { o.p.y = f; if (!o.n) G.snd.play('drop', o.p, { v: .9, ref: 2 }); o.n++; o.v.y *= -.25; o.v.x *= .5; o.v.z *= .5; o.w.multiplyScalar(.35); } } o.o.root.matrix.compose(o.p, o.r, a2.set(1, 1, 1)); o.o.root.matrixWorldNeedsUpdate = true; }
@@ -74,29 +75,33 @@ function tick(dt, xrf, now) {
 }
 
 // ---------- going online ----------
+let wantNet = false, dialing = false, beat = performance.now();
+function offline() { const M = G.match; if (net) { net.leave(); net = M.net = G.net = null; } wait.length = 0; for (const a of [...G.actors.values()]) if (!a.brain) { a.gone(); G.actors.delete(a.id); } M.hub = true; M.fillT = 0; G.player.id = 'me'; }
+// headset off, or the app in the background: nothing moves here any more, so step out and come back in when it does
+setInterval(() => { if (net && performance.now() - beat > 5000) offline(); }, 1000);
 function online() {
-  const M = G.match, P = G.player; connect({
+  if (net || dialing) return; dialing = true; const M = G.match, P = G.player; connect({
     hello: () => P.team, role(hub, on) { if (!on) { M.hub = true; P.id = 'me'; for (const a of [...G.actors.values()]) if (!a.brain) { G.actors.delete(a.id); a.gone(); } M.fillT = 0; return; } const was = M.hub; M.hub = hub; for (const a of [...G.actors.values()]) if (!a.brain || !hub) { G.actors.delete(a.id); a.gone(); } if (net) P.id = net.id; else later(() => { P.id = net.id; }); if (hub && !was) M.fillT = 0; },
     join(id, wish) { if (!G.actors.has(id)) { const a = new Actor(G, id, M.side(wish)); a.safe = 2; G.actors.set(id, a); } }, pose(id, p) { const a = G.actors.get(id); if (a) a.hear(p, performance.now()); }, leave(id) { const a = G.actors.get(id); if (a) { G.actors.delete(id); a.gone(); } },
     state: pl => M.state(pl.filter(([id]) => id === P.id || G.actors.has(id))), event: (e, from) => M.event(e, from),
     all(d, me) { const t = performance.now(), keep = new Set(); P.id = me; for (const [id, p, team, hp] of [...d.s, ...(d.b || [])]) { if (id === me) { if (team !== P.team) P.newRound(team); else if (!P.dead && hp > 0) P.hp = hp; continue; } keep.add(id); let a = G.actors.get(id); if (!a) { a = new Actor(G, id, team); G.actors.set(id, a); a.off = !!(p[0] & 1); } if (a.team !== team) a.setTeam(team); a.hp = hp; if (a.off && a.av) { a.av.group.visible = !(p[0] & 1); if (!(p[0] & 1)) a.off = false; } if (a.dead && hp > 0 && !(p[0] & 1)) { a.back = (a.back || 0) + 1; if (a.back > 12) { a.back = 0; M.revive(a); } } else a.back = 0; if (!a.dead) a.hear(p, t); } for (const id of [...G.actors.keys()]) if (!keep.has(id)) { G.actors.get(id).gone(); G.actors.delete(id); } if (d.m) { M.score[0] = d.m[0]; M.score[1] = d.m[1]; if (!d.m[2]) M.phase = 0; } }
-  }, G.netOpts || {}).then(n => { net = M.net = n; G.net = n; for (const f of wait.splice(0)) f(); if (mic) n.setMic(mic); n.onVoice((id, st) => G.voices.add(id, st), id => G.voices.drop(id)); }).catch(() => { });
+  }, G.netOpts || {}).then(n => { dialing = false; if (!wantNet) { n.leave(); return; } net = M.net = n; G.net = n; for (const f of wait.splice(0)) f(); if (mic) n.setMic(mic); n.onVoice((id, st) => G.voices.add(id, st), id => G.voices.drop(id)); }).catch(() => { dialing = false; again = performance.now() + 15000; });
 }
-const wait = [], later = f => { net ? f() : wait.push(f); };
+let again = 0; const wait = [], later = f => { net ? f() : wait.push(f); };
 let mic = null, asked = false;
 async function askMic() { if (asked || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return; asked = true; try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); if (net) net.setMic(mic); } catch (_) { mic = null; } }
 
 // ---------- putting the headset on ----------
 addEventListener('pagehide', () => { if (net) net.leave(); });                               // say goodbye, so the others don't have to wait
 let busy = false;
-function begin() { const P = G.player; if (P.playing) return; G.snd.start(); G.snd.resume(); $('go').hidden = true; P.enter(G.match.side(q.get('team') === '1' ? 1 : q.get('team') === '0' ? 0 : -1)); G.match.fillT = 0; if (!q.has('solo')) online(); }
+function begin() { const P = G.player; if (P.playing) return; G.snd.start(); G.snd.resume(); $('go').hidden = true; P.enter(G.match.side(q.get('team') === '1' ? 1 : q.get('team') === '0' ? 0 : -1)); G.match.fillT = 0; wantNet = !q.has('solo'); if (wantNet) online(); }
 async function enter() {
   if (busy || renderer.xr.isPresenting) return; busy = true; G.snd.start(); G.snd.resume(); try {
     const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['bounded-floor'] }); renderer.xr.setFoveation && renderer.xr.setFoveation(1); await renderer.xr.setSession(s); try { const r = s.supportedFrameRates; if (r && s.updateTargetFrameRate) { const f = [...r].filter(x => x <= 90).pop(); if (f) s.updateTargetFrameRate(Math.min(f, 72)).catch(() => { }); } } catch (_) { }
     // the first frames bring the head's real height; start once they are in
-    const t = setInterval(() => { if (G.rig.lh.y !== 1.6 || !renderer.xr.isPresenting) { clearInterval(t); if (renderer.xr.isPresenting) begin(); } }, 60); s.addEventListener('end', leave);
+    const t = setInterval(() => { if (G.rig.lh.y !== 1.6 || !renderer.xr.isPresenting) { clearInterval(t); if (renderer.xr.isPresenting) begin(); } }, 60); s.addEventListener('end', leave); for (const e of ['selectstart', 'squeezestart']) s.addEventListener(e, () => G.snd.resume());
   } catch (e) { console.warn(e); } busy = false; }
-function leave() { const P = G.player; P.playing = false; P.group.visible = false; P.reset(); G.visor.clear(); G.visor.dark = G.visor.hurt = 0; if (net) { net.leave(); net = G.match.net = G.net = null; } for (const a of [...G.actors.values()]) if (!a.brain) { a.gone(); G.actors.delete(a.id); } G.match.hub = true; P.id = 'me'; G.snd.hush(0); $('go').hidden = false; size(); }
+function leave() { const P = G.player; P.playing = false; P.group.visible = false; P.reset(); G.visor.clear(); G.visor.dark = G.visor.hurt = 0; wantNet = false; offline(); G.snd.hush(0); $('go').hidden = false; size(); }
 async function door() {
   const go = $('go'), xr = navigator.xr; go.addEventListener('click', () => { askMic(); enter(); }); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (G.snd.start()) G.snd.resume(); }, { passive: true }); canvas.addEventListener('click', () => { if (!G.player.playing) show_.t = 0; });               // tap the picture to follow somebody else
   let ok = false; try { ok = !!(xr && await xr.isSessionSupported('immersive-vr')); } catch (_) { } go.hidden = !ok; if (!ok) return;
