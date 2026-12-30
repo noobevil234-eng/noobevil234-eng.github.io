@@ -5,10 +5,12 @@
 //   VIP Extraction    attackers: the VIP walks to one of the open zones and waits when nobody is near him; the others stay round him or go ahead.
 //                     defenders: two watch each open zone, the rest look for him, and everybody comes when he has been seen.
 //   Hostage Rescue    attackers: look into the rooms one after the other, untie him, bring him to the nearest open zone, or cover the player who does.
-//                     defenders: most stay round his room, and hunt whoever takes him away.
+//                     defenders: some stay round his room, the others go round, and all of them hunt whoever takes him away.
 import { rnd, pick } from './look.js';
 import { ATTACK, DEFEND } from './sides.js';
 import { STATE, ID } from './hostage.js';
+
+const WATCH = [0, 1, 2, 2, 3, 3, 3, 4, 4, 4, 4];                                         // how many defenders stay with the hostage when there are this many of them. The others go round in the streets
 
 export class Duties {
   constructor(G, modes) { this.G = G; this.modes = modes; this.reset(); }
@@ -60,7 +62,7 @@ export class Duties {
     this.alone = helper ? 0 : this.alone + step;                                         // how long no real player has been near him: they get the first try
     if (H.state === STATE.BOUND && !H.found) {
       // the first three stay together, the others look into the next room on the list
-      this.plan ||= rooms.map((_, k) => k).sort(() => Math.random() - .5);
+      if (!this.plan) { this.plan = rooms.map((_, k) => k).sort(() => Math.random() - .5); const k = this.plan.indexOf(H.room); if (k > 1) this.plan.splice(k > 3 ? 1 : 0, 0, this.plan.splice(k, 1)[0]); }                  // somebody has given them a hint: he is in the first or the second room they look into
       for (const a of A) rooms.forEach((q, k) => { if (this.far(a, ...q.at) < 6) this.seen.add(k); });
       let left = this.plan.filter(k => !this.seen.has(k)); if (!left.length) { this.seen.clear(); left = this.plan; }
       A.forEach((a, g) => { const q = rooms[left[g > 2 ? Math.min(1, left.length - 1) : 0]]; this.job(a, 'search', q.at[0], q.at[1], 1.6, { y: q.at[2] }); });
@@ -73,6 +75,6 @@ export class Duties {
     }
     // the defenders
     const busy = Z.find(z => z.progress > 0), seen = D.some(d => d.brain.target && M.alive(ATTACK).some(a => a === d.brain.target && a.av.hips.distanceTo(h) < 8)) || D.some(d => this.far(d, h.x, h.z, h.y) < 16 && G.world.sees(d.pose.head, b.av.headJ)); if (seen) this.last = [h.x, h.z, G.match.time, h.y - .8];
-    D.forEach((a, i) => { if (busy) this.job(a, 'stop', busy.mid.x, busy.mid.z, 1.2, { press: this.far(a, busy.mid.x, busy.mid.z, busy.mid.y) > 6, fast: 1, y: this.up(busy.mid.y) }); else if (H.state === STATE.BOUND) { if (i < Math.max(2, D.length - 2)) this.guard(a, h.x, h.z, 1.6, 9, this.up(b.brain.y)); else a.brain.job = null; } else if (this.last && G.match.time - this.last[2] < 8) this.job(a, 'hunt', this.last[0], this.last[1], 2.5, { fast: 1, y: this.up(this.last[3]) }); else if (Z.length) this.guard(a, Z[i % Z.length].mid.x, Z[i % Z.length].mid.z, 2, 11, this.up(Z[i % Z.length].mid.y)); }); }
+    D.forEach((a, i) => { if (busy) this.job(a, 'stop', busy.mid.x, busy.mid.z, 1.2, { press: this.far(a, busy.mid.x, busy.mid.z, busy.mid.y) > 6, fast: 1, y: this.up(busy.mid.y) }); else if (H.state === STATE.BOUND) { if (i < WATCH[Math.min(D.length, WATCH.length - 1)]) this.guard(a, h.x, h.z, 1.6, 9, this.up(b.brain.y)); else a.brain.job = null; } else if (this.last && G.match.time - this.last[2] < 8) this.job(a, 'hunt', this.last[0], this.last[1], 2.5, { fast: 1, y: this.up(this.last[3]) }); else if (Z.length) this.guard(a, Z[i % Z.length].mid.x, Z[i % Z.length].mid.z, 2, 11, this.up(Z[i % Z.length].mid.y)); }); }
 }
 export const ROPES = '=' + ID;                                                          // what is in somebody's hand while he works on the hostage's ropes

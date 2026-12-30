@@ -10,7 +10,7 @@
 //
 // Voice chat goes from everybody to everybody: setMic(stream) sends your mic, onVoice(add, gone) hands each player's voice to the game, and aim(who) says who
 // is near enough to hear you at all: nobody else gets it, because twenty voices for twenty people would be too much.
-const HUB1 = 'swatvsbandits-v14-hub', MAX = 20, ROOMS = 30, STALE = 6000, LIST = 2500;
+const HUB1 = 'swatvsbandits-v15-hub', MAX = 20, ROOMS = 30, STALE = 6000, LIST = 2500;
 const SRC = ['../peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'];
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }] };
 

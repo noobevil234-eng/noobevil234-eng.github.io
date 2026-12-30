@@ -5,6 +5,8 @@ import { material, pane, geometryOf, pixelTexture, clamp, lerp, rnd } from './lo
 import { stumps, lost, SHORT } from './knife.js';
 // how high the cabin of a lift stands at x, z just now, or null (lift.js sets this)
 export const ride = { y: () => null };
+// the same for a ladder (ladder.js): somebody whose head is here hangs on the rungs: { y: where his feet are, x, z: the way to the rungs }
+export const rungs = { at: () => null };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
 const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), q1 = Q(), q2 = Q(), q3 = Q();
 // rotation whose x axis is `dir` and whose y axis leans towards `pole`
@@ -55,7 +57,7 @@ export class Avatar {
 
   // p: {head, hq, yaw, L:{p,q,g}, R:{p,q,g}, vx, vz, s, floor(x,z)}
   live(p, dt) {
-    const s = this.scale = p.s || 1, r = this.m.rest, id = this.m.id, F = a4.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)).clone(), S = V(F.z, 0, -F.x), fy = p.floor(p.head.x, p.head.z, p.head.y - .5), k = this.fk || (this.fk = { q: Q() });
+    const s = this.scale = p.s || 1, r = this.m.rest, id = this.m.id, F = a4.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)).clone(), S = V(F.z, 0, -F.x), rg = this.rung = rungs.at(p.head.x, p.head.y, p.head.z), fy = rg ? rg.y : p.floor(p.head.x, p.head.z, p.head.y - .5), k = this.fk || (this.fk = { q: Q() });
     this.headQ.copy(p.hq).multiply(HEAD_FLIP); this.headJ.copy(p.head).add(a5.set(0, -.105, -.105).multiplyScalar(s).applyQuaternion(this.headQ)); k.q.setFromAxisAngle(Y, p.yaw); q2.copy(k.q).slerp(this.headQ, .45); this.neck.copy(this.headJ).add(a5.set(0, -.08, -.015).multiplyScalar(s).applyQuaternion(q2));
     if (this.jolt.lengthSq() + this.joltV.lengthSq() > 1e-6) { for (const [x, v, k, c] of [[this.jolt, this.joltV, 190, 15], [this.nod, this.nodV, 260, 17]]) { v.addScaledVector(x, -k * dt).multiplyScalar(Math.max(0, 1 - c * dt)); x.addScaledVector(v, dt); } this.neck.add(this.jolt); this.headJ.add(this.jolt); a5.crossVectors(Y, this.nod); const l = a5.length(); if (l > 1e-4) this.headQ.premultiply(q1.setFromAxisAngle(a5.divideScalar(l), Math.min(.7, l * 5))); }
     // the body folds: most of a crouch goes into the knees, the rest leans the back
@@ -79,8 +81,10 @@ export class Avatar {
     const want = (f, o, lead) => { const w = .115 * s * f.side; o.set(this.hips.x + S.x * w + (p.vx || 0) * lead + F.x * .03, 0, this.hips.z + S.z * w + (p.vz || 0) * lead + F.z * .03); return o; };
     if (!this.settled) { for (const f of this.feet) { want(f, f.p, 0); f.p.y = p.floor(f.p.x, f.p.z, fy); f.yaw = p.yaw; f.t = 1; } this.settled = true; }
     // in a lift the ground goes up and down under a foot that stands still: it goes along
-    const cab = ride.y(p.head.x, p.head.z); for (const f of this.feet) if (cab !== null) f.p.y = f.a.y = f.b.y = cab; else if (Math.abs(f.p.y - fy) > .9) { f.p.y = f.b.y = fy; f.t = 1; }
-    if (!busy) { let worst = null, wd = sp > .3 ? .05 : .13 * s; for (const f of this.feet) { want(f, a5, 0); let dy = Math.abs(((p.yaw - f.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI); const d = Math.hypot(a5.x - f.p.x, a5.z - f.p.z) + Math.max(0, dy - .45) * .4 + (f === this.lastFoot ? -.04 : 0); if (d > wd) { wd = d; worst = f; } } if (worst) { const f = worst; this.lastFoot = f; f.a.copy(f.p); want(f, f.b, dur * 1.45); f.b.y = p.floor(f.b.x, f.b.z, fy); f.t = 0; f.d = dur; f.ya = f.yaw; f.yb = f.ya + ((p.yaw - f.ya + Math.PI * 3) % (Math.PI * 2)) - Math.PI; f.big = sp; } }
+    // on a ladder: one foot on every second rung, toes towards the wall
+    const rg = this.rung; if (rg) for (const f of this.feet) { const n = f.side > 0 ? 0 : 1, y = (Math.round((rg.y - rg.y0 - .28) / .58 - n * .5) * 2 + n) * .29 + .28 + rg.y0; a5.set(this.hips.x + rg.x * .20 + S.x * .10 * s * f.side, Math.max(rg.y0, y), this.hips.z + rg.z * .20 + S.z * .10 * s * f.side); f.p.lerp(a5, Math.min(1, dt * 14)); f.t = 1; f.big = 0; f.yaw = Math.atan2(rg.x, rg.z); }
+    const cab = ride.y(p.head.x, p.head.z); if (!rg) for (const f of this.feet) if (cab !== null) f.p.y = f.a.y = f.b.y = cab; else if (Math.abs(f.p.y - fy) > .9) { f.p.y = f.b.y = fy; f.t = 1; }
+    if (!busy && !rg) { let worst = null, wd = sp > .3 ? .05 : .13 * s; for (const f of this.feet) { want(f, a5, 0); let dy = Math.abs(((p.yaw - f.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI); const d = Math.hypot(a5.x - f.p.x, a5.z - f.p.z) + Math.max(0, dy - .45) * .4 + (f === this.lastFoot ? -.04 : 0); if (d > wd) { wd = d; worst = f; } } if (worst) { const f = worst; this.lastFoot = f; f.a.copy(f.p); want(f, f.b, dur * 1.45); f.b.y = p.floor(f.b.x, f.b.z, fy); f.t = 0; f.d = dur; f.ya = f.yaw; f.yb = f.ya + ((p.yaw - f.ya + Math.PI * 3) % (Math.PI * 2)) - Math.PI; f.big = sp; } }
     this.feet.forEach((f, i) => {
       let lift = 0; if (f.t < 1) { f.t = Math.min(1, f.t + dt / f.d); const e = f.t * f.t * (3 - 2 * f.t); f.p.lerpVectors(f.a, f.b, e); f.yaw = lerp(f.ya, f.yb, e); lift = Math.sin(Math.PI * f.t); f.p.y += 0; if (f.t === 1 && this.onStep) this.onStep(f.p, f.big); }
       const far = Math.hypot(f.p.x - this.hips.x, f.p.z - this.hips.z); if (far > .85 * s) { f.p.x = this.hips.x + (f.p.x - this.hips.x) * .85 * s / far; f.p.z = this.hips.z + (f.p.z - this.hips.z) * .85 * s / far; }
@@ -131,6 +135,7 @@ export class Avatar {
 
   // ---------- what a bullet can hit: [part, joint, a, b, radius] ----------
   shapes() {
+    if (!this.hipJ) return [];                                                            // he has only just been made and has not stood up yet
     const id = this.m.id, s = this.scale, h = this.hs || (this.hs = { head: V(), top: V(), low: V(), list: null }); h.head.set(0, .115, .015).multiplyScalar(s).applyQuaternion(this.headQ).add(this.headJ); h.top.copy(this.neck).lerp(this.hips, .12); h.low.copy(this.hips);
     return h.list || (h.list = [['head', id.Head, h.head, h.head, .150], ['body', id.Chest, h.top, h.low, .185], ...[0, 1].flatMap(i => { const n = i ? 'Right' : 'Left'; return [['leg', id[n + 'UpperLeg'], this.hipJ[i], this.knee[i], .10], ['leg', id[n + 'LowerLeg'], this.knee[i], this.ankle[i], .08], ['arm', id[n + 'UpperArm'], this.shoulder[i], this.elbow[i], .065, i, 3], ['arm', id[n + 'LowerArm'], this.elbow[i], this.wrist[i], .058, i, 2]]; })]);
   }

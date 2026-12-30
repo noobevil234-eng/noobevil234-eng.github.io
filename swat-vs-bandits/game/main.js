@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { loadGLB, buildCity, buildHall, pictures, pixelTexture, material, look, clamp, lerp, rnd, pick } from './look.js';
 import { World } from './world.js';
-import { PLACES, weather } from './places.js';
+import { PLACES, weather, below } from './places.js';
 import { MAPS, MODES } from './choices.js';
 import { loadModel, Avatar } from './avatar.js';
 import { Bin, M4, SMG, Shotgun, Drill, Bottle, Lighter, Mag, Shell, Part, ROUNDS } from './items.js';
@@ -24,6 +24,7 @@ import { Smoke } from './kit.js';
 import { Rescue } from './rescue.js';
 import { GameModeManager } from './gamemode.js';
 import { Lifts } from './lift.js';
+import { Ladders } from './ladder.js';
 import { Knives } from './knife.js';
 import { Pieces } from './pieces.js';
 import { Doors } from './doors.js';
@@ -37,18 +38,18 @@ const size = () => { if (renderer.xr.isPresenting) return; const w = innerWidth,
 const ring = $('ring'), show = k => { ring.style.strokeDashoffset = String(276 * (1 - k)); };
 
 async function boot() {
-  size(); let got = 0; const all = 18.0e6, bump = n => { got += n; show(Math.min(.94, got / all)); }, A = 'assets/', snd = G.snd = new Sound();
+  size(); let got = 0; const all = 19.8e6, bump = n => { got += n; show(Math.min(.94, got / all)); }, A = 'assets/', snd = G.snd = new Sound();
   const json = f => fetch(A + f).then(r => r.json()), plans = MAPS.map(m => PLACES[m.id]), [maps, station, stops, gear, swat, duty, rescue, blades, hunt, fxImg, ...ppl] = await Promise.all([Promise.all(plans.map(p => Promise.all([loadGLB(A + p.files[0], bump), json(p.files[1])]))), loadGLB(A + 'hall_2.glb', bump), json('hall.json'), loadGLB(A + 'gear_2.glb', bump), loadGLB(A + 'swat_gear.glb', bump), loadGLB(A + 'duty.glb', bump), loadGLB(A + 'rescue.glb', bump), loadGLB(A + 'knife.glb', bump), loadGLB(A + 'hunt_2.glb', bump), fetch(A + 'fx_2.png').then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })), ...['swat_urban', 'swat_woodland', 'bandit', 'bandit_2', 'vip', 'hostage_3', 'killer_2', 'bandit_3', 'swat_visor', 'bandit_4'].map(n => loadGLB(A + n + '.glb', bump)), Promise.all(['sounds_2.bin', 'sounds_cuffs.bin', 'sounds_modes.bin', 'sounds_knife.bin', 'sounds_lift.bin', 'sounds_hunt_2.bin'].map(f => snd.load(A + f).catch(() => { })))]); ppl.pop();
   // the city comes first: the other places borrow its pictures
   const city = maps[0][0], C = G.city = await buildCity(renderer, city), town = G.town = new THREE.Group(); scene.add(town, C.sky); for (const [i, p] of plans.entries()) { const [glb, level] = maps[i], H = i ? buildHall(glb, { ...C.tex, ...await pictures(glb) }) : C; H.group.visible = !i; town.add(H.group); G.places.push({ ...p, i, level, group: H.group, parts: H.parts, pieces: level.see ? new Pieces(level, H.group) : null, world: new World(level, H.solid, p.bomb && p.bomb.thin, H.soft) }); }
   G.place = G.places[0]; G.world = G.place.world; G.models = await Promise.all(ppl.map(loadModel)); G.models.forEach((m, i) => { m.team = [0, 0, 1, 1, 0, 2, 1, 1, 0, 1][i]; m.kind = ['', '', '', '', 'vip', 'hostage', 'killer', 'fur', 'visor', 'parka'][i]; }); const gearTex = pixelTexture(await gear.image(0), false), fxTex = pixelTexture(fxImg, false); fxTex.minFilter = THREE.NearestFilter; fxTex.generateMipmaps = false;
-  const kits = {}; await Promise.all(swat.g.materials.map(async (m, i) => { kits[m.name] = pixelTexture(await swat.image(swat.g.textures[m.pbrMetallicRoughness.baseColorTexture.index].source), false); })); G.bin = new Bin(C, city, gear, gearTex, swat, kits); G.bin.add(duty, pixelTexture(await duty.image(0), false), 'Duty_Kit'); G.bin.add(blades, pixelTexture(await blades.image(0), false), 'Knife_Kit'); G.bin.add(hunt, pixelTexture(await hunt.image(0), false), 'Hunt_Kit'); G.rescue = new Rescue(G, rescue, pixelTexture(await rescue.image(0), false)); G.fx = new Fx(scene, fxTex, G.world, G.bin); G.fx.onCase = p => snd.play('case', p, { v: .5, ref: .8 }); G.rig = new Rig(renderer, camera, scene); G.visor = new Visor(camera, fxImg); G.voices = new Voices(snd); G.loot = new Loot(G); G.ear = new Ear(G); G.grips = new Grips(G); G.smoke = new Smoke(G); G.lifts = new Lifts(G); G.doors = new Doors(G); G.knives = new Knives(G); G.match = new Match(G); G.modes = new GameModeManager(G); G.player = new Player(G); tables(city); boards(); G.strike = new Strike(G, renderer, camera); G.hall = new Hall(G, renderer, station, stops); G.lobby = new Lobby(G, renderer, camera); G.setPlace(Math.max(0, MAPS.findIndex(m => m.id === q.get('map')))); G.match.map = G.place.i; G.match.mode = Math.max(0, MODES.findIndex(m => m.id === q.get('mode'))); G.modes.start(MODES[G.match.mode].id); show(1);
+  const kits = {}; await Promise.all(swat.g.materials.map(async (m, i) => { kits[m.name] = pixelTexture(await swat.image(swat.g.textures[m.pbrMetallicRoughness.baseColorTexture.index].source), false); })); G.bin = new Bin(C, city, gear, gearTex, swat, kits); G.bin.add(duty, pixelTexture(await duty.image(0), false), 'Duty_Kit'); G.bin.add(blades, pixelTexture(await blades.image(0), false), 'Knife_Kit'); G.bin.add(hunt, pixelTexture(await hunt.image(0), false), 'Hunt_Kit'); G.rescue = new Rescue(G, rescue, pixelTexture(await rescue.image(0), false)); G.fx = new Fx(scene, fxTex, G.world, G.bin); G.fx.onCase = p => snd.play('case', p, { v: .5, ref: .8 }); G.rig = new Rig(renderer, camera, scene); G.visor = new Visor(camera, fxImg); G.voices = new Voices(snd); G.loot = new Loot(G); G.ear = new Ear(G); G.grips = new Grips(G); G.smoke = new Smoke(G); G.lifts = new Lifts(G); G.ladders = new Ladders(G); G.doors = new Doors(G); G.knives = new Knives(G); G.match = new Match(G); G.modes = new GameModeManager(G); G.player = new Player(G); tables(city); boards(); G.strike = new Strike(G, renderer, camera); G.hall = new Hall(G, renderer, station, stops); G.lobby = new Lobby(G, renderer, camera); G.setPlace(Math.max(0, MAPS.findIndex(m => m.id === q.get('map')))); G.match.map = G.place.i; G.match.mode = Math.max(0, MODES.findIndex(m => m.id === q.get('mode'))); G.modes.start(MODES[G.match.mode].id); show(1);
   G.match.update(0); renderer.compile(scene, camera); renderer.setAnimationLoop(frame); $('load').hidden = true; G.ready = true; if (TEST) window.G = Object.assign(G, { THREE, renderer, camera, look, rnd }); door();
 }
 
 // ---------- from one map to another ----------
 G.weather = () => weather(G, renderer);
-G.setPlace = k => { const p = G.places[k] || G.places[0], old = G.place; if (p === old && furnished === p) return; old.group.visible = false; p.group.visible = true; G.place = p; G.world = G.fx.w = p.world; G.weather(); G.fx.wipe(); furnish(p); G.strike.move(p); G.lifts.move(p); G.doors.move(p); show_.cut = 1; show_.t = 0; };
+G.setPlace = k => { const p = G.places[k] || G.places[0], old = G.place; if (p === old && furnished === p) return; old.group.visible = false; p.group.visible = true; G.place = p; G.world = G.fx.w = p.world; G.weather(); G.fx.wipe(); furnish(p); G.strike.move(p); G.lifts.move(p); G.ladders.move(p); G.doors.move(p); show_.cut = 1; show_.t = 0; };
 
 // ---------- things the rest of the game asks for ----------
 const pool = Array.from({ length: 12 }, () => []);
@@ -112,7 +113,7 @@ function tick(dt, xrf, now) {
   const was = G.hall.on; G.hall.update(dt); if (P.playing && M.fade > G.visor.dark) G.visor.dark = M.fade;
   const bodies = [...M.corpses.map(c => c.av)]; for (const b of list) if (b.av && !b.dead) bodies.push(b.av); for (const v of bodies) if (v.small) v.small.visible = v.hips.distanceToSquared(eye) < 330;                 // nobody sees the knife on somebody's ankle from eighteen metres away
   G.strike.update(dt); G.knives.update(dt, bodies); G.fx.update(dt, bodies); shelves(dt); score(now); W.light(eye.x, eye.z, a1, eye.y - .5); G.visor.update(dt, a1.y);
-  const x = eye.x, z = eye.z, want = G.hall.on ? 1.9 : G.place.expo(x, z, eye.y); if (G.place.pieces && !G.hall.on) G.place.pieces.look(W, x, z, P.playing ? rig.pos.y : eye.y - 1.6); expo += (want - expo) * (was !== G.hall.on ? 1 : Math.min(1, dt * 3)); look.expo.value = expo;
+  const x = eye.x, z = eye.z, want = G.hall.on ? 1.9 : G.place.expo(x, z, eye.y); if (G.place.pieces && !G.hall.on) G.place.pieces.look(W, x, z, P.playing ? rig.pos.y : eye.y - 1.6); expo += (want - expo) * (was !== G.hall.on ? 1 : Math.min(1, dt * 3)); look.expo.value = expo; if (!G.hall.on) below(G, eye.y);
   if (P.playing) { const f = a1.set(0, 0, -1).applyQuaternion(rig.hq), u = a2.set(0, 1, 0).applyQuaternion(rig.hq); G.snd.listen(rig.head, f, u); G.radioTalk = G.voices.update(dt, id => { const a = G.actors.get(id); if (a && a.dead) return P.dead && a.ghost ? { p: a.ghost, radio: false } : null; return a && a.av ? { p: a.pose.head, radio: a.radio && G.modes.hears(a, P) } : null; }, P.anchors.radio); tock += dt; if (net && tock > .06) { tock = 0; net.pose(P.wire()); } if (net && (range -= dt) <= 0) { range = .22; net.aim(audible); } } else { camera.getWorldDirection(a1); G.snd.listen(show_.p, a1, a2.set(0, 1, 0)); }
 }
 
@@ -150,5 +151,5 @@ async function door() {
   // in the Quest app there is no button to press: ask for the microphone, then go straight in
   const quest = /OculusBrowser|Quest|Horizon/i.test(navigator.userAgent), app = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || document.referrer.startsWith('android-app://'); if (quest && app) { await Promise.race([askMic(), new Promise(r => setTimeout(r, 12000))]); for (let i = 0; i < 6 && !G.player.playing; i++) { await enter(); await new Promise(r => setTimeout(r, 2500)); } } }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => { });
-Object.assign(G, { begin, leave, tick, online, askMic, step(dt, n = 1) { for (let i = 0; i < n; i++) { last += dt; tick(dt, null, last); } }, draw() { paint(); }, get net_() { return net; }, mkActor(id, t) { const a = new Actor(G, id, t); G.actors.set(id, a); return a; } });
+Object.assign(G, { air: y => below(G, y), begin, leave, tick, online, askMic, step(dt, n = 1) { for (let i = 0; i < n; i++) { last += dt; tick(dt, null, last); } }, draw() { paint(); }, get net_() { return net; }, mkActor(id, t) { const a = new Actor(G, id, t); G.actors.set(id, a); return a; } });
 boot().catch(e => { console.error(e); $('load').classList.add('bad'); });

@@ -66,6 +66,8 @@ const FEEL = t => [[.19, -.36 + .03 * Math.sin(t * 2.3), .37 + .05 * Math.sin(t 
 
 export class HostageAI extends Brain {
   constructor(G, actor, owner, room) { super(G, actor); this.owner = owner; this.x = room.at[0]; this.z = room.at[1]; this.yaw = room.face; this.y = G.world.floor(this.x, this.z, room.at[2]); }
+  // nobody climbs a ladder with a bag over his head: he goes round by the stairs
+  go(x, z, y) { const s = this.sick; if (this.G.ladders.on) this.sick = 1; super.go(x, z, y); this.sick = s; }
   // he has no gun and no plans of his own
   arm() { this.code = ''; this.g = {}; this.ammo = 0; }
   spawn() {

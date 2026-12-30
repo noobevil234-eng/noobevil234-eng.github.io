@@ -58,7 +58,7 @@ export class Hunt {
   // only the police may take something from the weapon tables; and before the round begins the killer has to wait
   tables(b) { return this.kind(b) === COP; }
   pace(b) { return this.wild(b) && !this.live && this.modes.stage !== this.modes.STAGE_.SUMMARY ? 0 : 1; }
-  get area() { return this.modes.scripts.ttt.area; }
+  get area() { const W = this.G.world, f = this.set.field, l = this.modes.scripts.ttt.area; return !f ? l : W.hunt_ ||= l.filter(p => p[0] > f[0] && p[0] < f[1] && p[1] > f[2] && p[1] < f[3]); }
   spot(b) { return this.modes.scripts.ttt.spot(b); }
   // the killer starts at the far end of the map, the police at the other one, everybody else somewhere in between, well away from him and from each other
   spawns(team, who) {
@@ -90,7 +90,7 @@ export class Hunt {
   enter(stage) {
     const G = this.G, M = this.modes, S = M.STAGE_, P = G.player;
     if (stage === S.PREP) {
-      this.here = false; this.ping = null; G.doors.arm(false); G.doors.arm(true); const k = this.mine; for (const a of G.actors.values()) if (M.hub && a.brain) this.equip(a); P.empty(CLOTHES[k]); if (k === KILLER && P.playing) { P.back = new Carbine(G.bin); } this.dress(); const L = G.place.level; this.things.scatter(this.seed || 1, { tops: L.tops || [], floor: L.nooks || this.area.map(p => [p[0], p[2] || 0, p[1]]), rooms: this.rooms.map(r => p => this.near(r, { x: p[0], y: p[1], z: p[2] })) }, RULE.things); }
+      this.here = false; this.ping = null; G.doors.arm(false); G.doors.arm(true); const k = this.mine; for (const a of G.actors.values()) if (M.hub && a.brain) this.equip(a); P.empty(CLOTHES[k]); if (k === KILLER && P.playing) { P.back = new Carbine(G.bin); } this.dress(); const L = G.place.level; this.things.scatter(this.seed || 1, { tops: L.tops || [], floor: L.nooks || this.area.map(p => [p[0], p[2] || 0, p[1]]), rooms: this.rooms.map(r => p => this.near(r, { x: p[0], y: p[1], z: p[2] })) }, this.set.things || RULE.things); }
     if (stage >= S.LIVE && !G.doors.armed) { G.doors.arm(true); if (this.news) G.doors.follow(this.news); }                                                                                                                   // you have come in late
     if (stage === S.LIVE) { if (P.playing && !P.dead) for (const h of G.rig.hands) h.buzz(1, this.mine === KILLER ? 420 : 160); this.shown = 5; }
     if (stage === S.SUMMARY) this.hush(2); }

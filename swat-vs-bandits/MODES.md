@@ -132,7 +132,7 @@ Everybody else only calls `follow()` with it. A guest never works out a result a
    - Two zones are open each round, chosen by luck, never the same two twice in a row.
 
 5. **Hostage rooms.** `at` has to be a place where you can stand, with half a metre of room around it. `face` is the way he looks; people untie him from behind.
-6. **Floors above each other.** In the office every place also says how high it lies: a zone gets `y: 7.2`, a room gets it as the third number, `at: [x, z, 7.2]`. The floors are at 0, 3.6, 7.2 and 10.8 metres.
+6. **Floors above each other.** In the office every place also says how high it lies: a zone gets `y: 7.2`, a room gets it as the third number, `at: [x, z, 7.2]`. The floors are at 0, 3.6, 7.2 and 10.8 metres. The tunnels under the city are at -4.4.
 7. **Check it.** Open `?mode=hostage&map=mymap&solo` and watch one match. The numbers under the markers are metres.
 
 ## Numbers to change
@@ -146,6 +146,22 @@ Everybody else only calls `follow()` with it. A guest never works out a result a
 | Smoke: fuse, how long, how wide | `FUSE`, `LIFE`, `RADIUS` in `kit.js` |
 | Pistol damage | `HURT.pistol` in `match.js` |
 
+## The city and its tunnels
+
+Brick tunnels run under the whole city, 4.4 metres down. There are sixteen ways in and out:
+
+- **Eight flights of stairs:** in the street in front of each base, on the ring street, in the bombed-out house, in the house with the ornate front, in the church and in the machine hall.
+- **Eight ladders** under open manholes. The yellow hoop shows where they are.
+
+**Climbing.** Push the stick towards the hole to get on, keep pushing to go down. Below, walk into the niche and push towards the rungs. On the ladder, forwards takes you where you look. You can also grip the rungs and pull yourself up hand over hand. Blue signs in the tunnels show the ways up, and the map on the table in the SWAT base shows all of it.
+
+| What | Where |
+|---|---|
+| Ladders: where they stand, and the two junctions they join | `ladders` in `assets/level_4.json` |
+| How fast people climb, how much a computer player dislikes ladders | `PACE`, `TOLL` in `ladder.js` |
+| Ways through the map that computer players pick (third number: 1 only streets, -1 only tunnels), how far they push | `lanes`, `deep` in `places.js` |
+| Light, fog and wind down there | `below` and `expo` in `places.js` |
+
 ## One more mode
 
 1. Give it a line in `MODES` in `choices.js` and a picture in `PORTRAIT` in `hall.js`.
@@ -157,7 +173,7 @@ Everybody else only calls `follow()` with it. A guest never works out a result a
 
 Nobody belongs to a side: SWAT and bandits are mixed up, and what somebody wears says nothing. Everybody has armbands in a colour of his own, and the row of heads on the display has the same colours. You are the head between the two white lines.
 
-1. **Twenty seconds to get ready.** Everybody starts somewhere else with nothing but the knife. About 26 guns lie on the map; while you have none, a small gun sign shows the nearest one. Nobody can be hurt yet.
+1. **Twenty seconds to get ready.** Everybody starts somewhere else with nothing but the knife. About 26 guns lie on the map, 36 in the city; while you have none, a small gun sign shows the nearest one. Nobody can be hurt yet.
 2. **The parts are dealt.** The sign over the row tells you what you are.
    - Horns: you are a **traitor**. You see who the others are. Only the traitors' radios work, and your knife kills with one stab from behind.
    - Magnifying glass: you are the **detective**. You wear a suit, so everybody knows you. Lay your hand on a body and you see the footprints of whoever did it.
@@ -183,7 +199,7 @@ With 17 people or more there are five traitors, with 13 to 16 four, with 9 to 12
 One of them is the killer, whether there are ten or twenty. All the others look like the hostage and have nothing but their hands. Five rounds, every time with another killer. It works on all maps.
 
 1. **Twenty seconds to run and hide.** The killer stands in the dark until they are over; he sees nothing but the clock.
-2. **The clock runs until the police come:** 200 seconds, 235 in the office with its four floors, 145 in the city, which has fewer places to hide. The siren comes nearer in the last seconds.
+2. **The clock runs until the police come:** 178 seconds in the city, 195 in the subway, 235 in the office with its four floors. The siren comes nearer in the last seconds.
 3. **The police are the dead.** Everybody the killer has got until then comes back in SWAT gear, with a loaded M4 on the hip, a knife and handcuffs. The more he has killed, the more of them there are; there are at least two. Whoever dies later joins them after eight seconds. A policeman who is shot stays dead for the round.
 4. **The round is over** when nobody is left who hides (the killer has won), or when the killer is dead or in handcuffs, or when he has not managed it 100 seconds after the police came (the others have won).
 
@@ -211,7 +227,7 @@ Your heart beats faster when he is near. You have no radio, no knife and no guns
 
 **Doors.** They stand in the map's level file as `doors`, and `game/doors.js` says at the top what each entry means. `shy: true` is for doors that only exist in this mode, as in the city and the subway. `tops` and `nooks` in the same file are places on tables and on the ground where things can lie. Rooms are found by themselves: every part of the road map that is cut off when all doors are shut.
 
-**Numbers to change** are at the top of `game/rhf.js` (`RULE`): rounds, seconds, how many take part, how much the killer can take. `TOUGH` in `game/doors.js` says what a door stands, `THINGS` in `game/things.js` what every thing does. `rhf` in `game/sites.js` has the seconds until the police come and how good the computer players are on one map.
+**Numbers to change** are at the top of `game/rhf.js` (`RULE`): rounds, seconds, how many take part, how much the killer can take. `TOUGH` in `game/doors.js` says what a door stands, `THINGS` in `game/things.js` what every thing does. `rhf` in `game/sites.js` has the seconds until the police come, how good the computer players are and how many things lie about on one map.
 
 | Part | File |
 |---|---|

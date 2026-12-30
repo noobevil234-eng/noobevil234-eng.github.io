@@ -57,7 +57,7 @@ export class Traitors {
   // where the action is: junctions of the road map that lie flat on a floor, inside the field that sites.js gives (without one: everywhere)
   get area() {
     const W = this.G.world; if (W.area_) return W.area_; const f = this.modes.site.field, D = W.decks, X = W.nav.toll;
-    const l = W.nav.p.filter((p, i) => !(X && X.has(i)) && !(D && !D.some(d => Math.abs(d.y - p[2]) < .06)) && !(f && !(p[0] > f[0] && p[0] < f[1] && p[1] > f[2] && p[1] < f[3]))); return W.area_ = l.length > 30 ? l : W.nav.p; }
+    const flat = p => [[.5, 0], [-.5, 0], [0, .5], [0, -.5]].every(([a, b]) => !(Math.abs(W.at(p[0] + a, p[1] + b, p[2]) - p[2]) > .16)), l = W.nav.p.filter((p, i) => !(X && X.has(i)) && !(D && !flat(p)) && !(f && !(p[0] > f[0] && p[0] < f[1] && p[1] > f[2] && p[1] < f[3]))); return W.area_ = l.length > 30 ? l : W.nav.p; }
   // a place of his own for everybody, well away from the ones that have just been given away
   spawns() {
     const t = this.G.match.time, l = this.area; if (!this.used || t - this.usedAt > 1) this.used = []; this.usedAt = t; let best = null, bs = -1;
@@ -95,7 +95,7 @@ export class Traitors {
 
   // ---------- the guns that lie about. Everybody throws the same dice (the seed), so they lie in the same places for everybody ----------
   scatter() {
-    const G = this.G, W = G.world, R = mulberry(this.seed), l = this.area, at = [], many = RULE.guns + (this.seed % 2 ? 0 : RULE.more); for (let i = 0; i < 1500 && at.length < many; i++) { const p = l[Math.floor(R() * l.length)]; if (at.every(q => Math.hypot(q[0] - p[0], q[1] - p[1], ((q[2] || 0) - (p[2] || 0)) * 2) > RULE.apart)) at.push(p); }
+    const G = this.G, W = G.world, R = mulberry(this.seed), l = this.area, at = [], many = ((this.modes.site.ttt || RULE).guns) + (this.seed % 2 ? 0 : RULE.more); for (let i = 0; i < 1500 && at.length < many; i++) { const p = l[Math.floor(R() * l.length)]; if (at.every(q => Math.hypot(q[0] - p[0], q[1] - p[1], ((q[2] || 0) - (p[2] || 0)) * 2) > RULE.apart)) at.push(p); }
     at.forEach((p, i) => { const k = R(), code = k < .27 ? 'a10' : k < .50 ? 'u1' : k < .67 ? 's0' : k < .93 ? RIFLE[Math.floor(R() * RIFLE.length)] : k < .97 ? 'k90' : 'd00', yaw = R() * Math.PI * 2, x = p[0] + (R() - .5) * .3, z = p[1] + (R() - .5) * .3, ok = W.at(x, z, p[2]) >= 0, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, R() < .5 ? Math.PI / 2 : -Math.PI / 2, 'YXZ')), t = G.loot.add((FIRST + i) * 16 + 1, code, 1, V(ok ? x : p[0], W.floor(p[0], p[1], p[2]) + .035, ok ? z : p[1]), q); t.n = 4; t.t = 1; }); }
   // is it one of those?
   free(t) { return t.id >> 4 >= FIRST; }
