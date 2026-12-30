@@ -12,8 +12,8 @@ const place = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V
 
 // where things are worn, on the body in the pose it was made in. Left hip: ammo. Right hip and back: guns. Right shoulder: radio.
 export const WORN = { Holster: ['Hips', place(-.215, .925, .015, 0, -Math.PI / 2, 0)], Pouch: ['Hips', place(.205, .965, .035, 0, Math.PI / 2 - .25, 0)], Radio: ['Chest', place(-.148, 1.425, .128, -.12, -.16, .06)], Cuffs: ['Chest', place(.085, 1.345, .165, -.06, .12, 0)], Papers: ['Chest', place(.160, 1.468, .118, 0, 0, 0)], Back_Clip: ['Chest', place(-.05, 1.34, -.20, 0, Math.PI, 0)] };
-// the third bandit has a sling across his chest: his zip ties hang further out, where you can see them
-const ASIDE = { fur: { Cuffs: ['Chest', place(.121, 1.332, .152, -.06, .42, 0)] } };
+// the third bandit has a sling across his chest, the fourth a scarf: their zip ties hang further out, where you can see them. And a thick coat needs its holster a little further out
+const ASIDE = { fur: { Cuffs: ['Chest', place(.121, 1.332, .152, -.06, .42, 0)] }, parka: { Cuffs: ['Chest', place(.150, 1.262, .138, -.04, .72, 0)], Holster: ['Hips', place(-.236, .925, .015, 0, -Math.PI / 2, 0)], Pouch: ['Hips', place(.228, .955, .035, 0, Math.PI / 2 - .25, 0)] } };
 export const worn = (m, n) => ASIDE[m.kind] && ASIDE[m.kind][n] || WORN[n];
 // how a gun hangs in the hip holster and across the back (grip point first, then which way it points)
 export const HANG = { hip: ['Hips', place(-.265, 1.02, -.005, Math.PI / 2 - .10, 0, 0)], back: ['Chest', new THREE.Matrix4().compose(V(-.135, 1.36, -.245), Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, .05, -1).normalize(), V(.86, .50, .02).normalize(), V(.50, -.86, -.04).normalize())), ONE)] };
@@ -35,8 +35,8 @@ export function pack(p, flags, codes) { const up = ride.y(p.head.x, p.head.z), a
 export const blank = floor => ({ head: V(0, 1.66, 0), hq: Q(), yaw: 0, s: 1, vx: 0, vz: 0, floor, L: { p: V(.2, 1, .3), q: Q(), g: .4 }, R: { p: V(-.2, 1, .3), q: Q(), g: .4 } });
 export function unpack(a, p) { p.head.set(a[1] / 500, a[2] / 500, a[3] / 500); if (a[0] & 128) p.head.y += ride.y(p.head.x, p.head.z) || 0; unq(a, 4, p.hq); p.yaw = a[7] / 1000; p.s = a[8] / 100; let i = 9; for (const h of [p.L, p.R]) { h.p.set(p.head.x + a[i] / 500, p.head.y + a[i + 1] / 500, p.head.z + a[i + 2] / 500); unq(a, i + 3, h.q); i += 6; } p.L.g = Math.floor(a[21] / 10) / 9; p.R.g = a[21] % 10 / 9; p.vx = a[26] / 50; p.vz = a[27] / 50; return p; }
 
-// Who looks how: three kinds of officer, three kinds of bandit. It depends on somebody's number only, so everybody sees him the same way
-export const OUTFITS = [[0, 1, 8], [2, 3, 7]];
+// Who looks how: three kinds of officer, four kinds of bandit. It depends on somebody's number only, so everybody sees him the same way
+export const OUTFITS = [[0, 1, 8], [2, 3, 7, 9]];
 export function outfit(id, team) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; const l = OUTFITS[team]; return l[h % l.length]; }
 export class Actor {
   constructor(G, id, team) { this.G = G; this.id = id; this.hp = 100; this.dead = false; this.buf = []; this.pose = blank((x, z, y) => G.world.floor(x, z, y)); this.pa = blank(this.pose.floor); this.codes = ['', '', '', '']; this.items = [null, null, null, null]; this.flags = 0; this.radio = false; this.wraps = 0; this.safe = 0; this.tied = this.meek = false; this.left = 0; this.cut = [0, 0]; this.drawn = false; this.setTeam(team); }
