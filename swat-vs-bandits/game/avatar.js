@@ -118,10 +118,11 @@ export class Avatar {
   flinch(dir, part, k = 1) { if (this.dead) return; this.joltV.addScaledVector(dir, (part === 'head' ? .5 : 1.1) * k); if (part === 'head') this.nodV.addScaledVector(dir, 1.5 * k); }
 
   // ---------- ragdoll: fifteen heavy points tied together, with gravity, floors, walls and hands pulling on them ----------
-  fall(push, world) {
-    if (this.dead) return; this.dead = true; const pts = this.rag = {}, add = (n, p, r, w) => { pts[n] = { n, p: p.clone(), o: p.clone(), r, w }; }; const hip = this.hipJ, s = this.scale;
+  // dice: the same in everybody's game, so that the body ends up in the same place for all
+  fall(push, world, dice = Math.random) {
+    if (this.dead) return; this.dead = true; const r1 = () => dice() - .5; const pts = this.rag = {}, add = (n, p, r, w) => { pts[n] = { n, p: p.clone(), o: p.clone(), r, w }; }; const hip = this.hipJ, s = this.scale;
     add('head', a4.set(0, .12, .02).multiplyScalar(s).applyQuaternion(this.headQ).add(this.headJ), .13, .9); add('neck', this.neck, .09, .6); add('hips', this.hips, .13, .5); [0, 1].forEach(i => { add('sh' + i, this.shoulder[i], .07, .8); add('el' + i, this.elbow[i], .05, 1.4); add('wr' + i, this.wrist[i], .045, 1.7); add('hp' + i, hip[i], .10, .6); add('kn' + i, this.knee[i], .07, 1); add('an' + i, this.ankle[i], .07, 1.2); });
-    const v = push || V(); for (const n in pts) { const k = n === 'head' || n === 'neck' || n.startsWith('sh') ? 1 : n === 'hips' || n.startsWith('hp') ? .5 : .25; pts[n].o.addScaledVector(v, -k / 72).add(a4.set(rnd(-.5, .5), 0, rnd(-.5, .5)).multiplyScalar(k / 72)); }
+    const v = push || V(); for (const n in pts) { const k = n === 'head' || n === 'neck' || n.startsWith('sh') ? 1 : n === 'hips' || n.startsWith('hp') ? .5 : .25; pts[n].o.addScaledVector(v, -k / 72).add(a4.set(r1(), 0, r1()).multiplyScalar(k / 72)); }
     // sticks keep their length; props only stop two points folding through each other
     const L = (a, b, k = 1) => [pts[a], pts[b], pts[a].p.distanceTo(pts[b].p), k, 0]; this.links = [L('head', 'neck'), L('neck', 'hips'), L('neck', 'sh0'), L('neck', 'sh1'), L('sh0', 'sh1'), L('sh0', 'hips'), L('sh1', 'hips'), L('hips', 'hp0'), L('hips', 'hp1'), L('hp0', 'hp1'), L('neck', 'hp0'), L('neck', 'hp1'), L('sh0', 'el0'), L('el0', 'wr0'), L('sh1', 'el1'), L('el1', 'wr1'), L('hp0', 'kn0'), L('kn0', 'an0'), L('hp1', 'kn1'), L('kn1', 'an1')];
     for (const [a, b, d] of [['wr0', 'sh0', .16], ['wr1', 'sh1', .16], ['an0', 'hp0', .34], ['an1', 'hp1', .34], ['head', 'hips', .47], ['head', 'sh0', .19], ['head', 'sh1', .19], ['kn0', 'kn1', .13], ['an0', 'an1', .13], ['kn0', 'neck', .35], ['kn1', 'neck', .35], ['wr0', 'hips', .18], ['wr1', 'hips', .18], ['el0', 'hips', .20], ['el1', 'hips', .20]]) this.links.push([pts[a], pts[b], 0, 1, d * s]);

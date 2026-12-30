@@ -3,7 +3,7 @@
 // The first player to arrive becomes the hub: everyone sends the hub where they are, and the hub sends everyone's state back out
 // fifteen times a second. If the hub leaves, the next player to reconnect takes over and the match goes on.
 // Voice chat rides on the same connections: setMic(stream) sends your mic, onVoice(add, gone) hands each player's voice to the game.
-const HUB1 = 'swatvsbandits-v5-hub', MAX = 12, ROOMS = 30, STALE = 6000, TICK = 66;
+const HUB1 = 'swatvsbandits-v6-hub', MAX = 12, ROOMS = 30, STALE = 6000, TICK = 66;
 const SRC = ['../peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'];
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }] };
 
