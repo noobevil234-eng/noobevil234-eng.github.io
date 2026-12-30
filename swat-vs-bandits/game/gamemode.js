@@ -9,6 +9,7 @@
 //   sites.js       SITES              scene setup: where all this stands on each map
 // A mode in which people are not simply SWAT against bandits is a SCRIPT, a file of its own that answers the same questions in its own way:
 //   ttt.js         Traitors           hidden traitors, a detective, bodies that tell what somebody was
+//   rhf.js         Hunt               Run Hide Fight: one killer against people without weapons, and the dead come back as the police
 //
 // WHO DECIDES: one player's game is the "hub" (the server, see net.js). Only the hub runs `referee`, moves the hostage, counts progress and judges hits.
 // Fifteen times a second it sends `pack()` to everybody. All the others only ever call `follow()` with it, and play what they are told.
@@ -23,6 +24,7 @@ import { Duties } from './duties.js';
 import { Hud } from './hud.js';
 import { Fence } from './fence.js';
 import { Traitors } from './ttt.js';
+import { Hunt } from './rhf.js';
 
 export { ATTACK, DEFEND };
 export const STAGE = { OFF: 0, WARMUP: 1, PREP: 2, LIVE: 3, SUMMARY: 4 };
@@ -52,7 +54,7 @@ export class GameModeManager {
     this.duties = new Duties(G, this);
     this.fence = new Fence(G);
     this.hud = new Hud(G, this);
-    this.scripts = { ttt: new Traitors(G, this) };
+    this.scripts = { ttt: new Traitors(G, this), rhf: new Hunt(G, this) };
   }
   // the file that runs this mode, if it has one of its own
   get script() { return this.scripts[this.kind] || null; }
@@ -76,6 +78,9 @@ export class GameModeManager {
   hears(a, b) { const s = this.own; return s ? s.radio(a, b) : a.team === b.team || b.spies(a.team); }
   // every table and every gun is for everybody
   get mixed() { const s = this.own; return !!s && s.mixed; }
+  // may this one take something from the weapon tables? And how fast is he, 1 being normal, 0: he has to stay where he is
+  tables(b) { const s = this.own; return !s || !s.tables || s.tables(b); }
+  pace(b) { const s = this.own; return s && s.pace ? s.pace(b) : 1; }
   get punch() { return this.on ? RULES.punch : 1; }
   get goal() { return this.own ? this.script.rounds : this.on ? RULES.wins : 50; }                                      // what the score boards count up to
   get site() { return SITES[this.mapId] || SITES.city; }

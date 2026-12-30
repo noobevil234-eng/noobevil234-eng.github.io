@@ -1,13 +1,13 @@
 # The modes that are played in rounds
 
-VIP Extraction and Hostage Rescue are described first; TTT has a chapter of its own at the end.
+VIP Extraction and Hostage Rescue are described first; TTT and Run Hide Fight have chapters of their own at the end.
 
 Two modes for the SWAT (attackers, the strike team) against the bandits (defenders, the captors). They work alone against computer players and online with up to twelve people, on every map that has an entry in `game/sites.js`.
 
 ## Try them
 
 - In the station after a match: vote on the **GAME MODE** wall.
-- Straight from a link: `?mode=vip`, `?mode=hostage` or `?mode=ttt`, and `&map=subway` or `&map=office` for the other maps. `&solo` stays offline.
+- Straight from a link: `?mode=vip`, `?mode=hostage`, `?mode=ttt` or `?mode=rhf`, and `&map=subway` or `&map=office` for the other maps. `&solo` stays offline.
 - Without a headset the page shows a match between computer players, so you can watch a mode before you play it.
 
 ## How a match runs
@@ -170,3 +170,44 @@ With 10 people there are three traitors, with 5 to 8 two, with fewer one.
 | The rules, the computer players' thinking, the display | `ttt.js` |
 | Armbands | `bands.js` |
 | Who may hurt or help whom, in every mode: `foe`, `pal`, `wants`, `hears` | `gamemode.js` |
+
+## Run Hide Fight
+
+One of ten is the killer. All the others look like the hostage and have nothing but their hands. Five rounds, every time with another killer. It works on all maps.
+
+1. **Twenty seconds to run and hide.** The killer stands in the dark until they are over; he sees nothing but the clock.
+2. **The clock runs until the police come:** 200 seconds, 210 in the office with its four floors, 135 in the city, which has fewer places to hide. The siren comes nearer in the last seconds.
+3. **The police are the dead.** Everybody the killer has got until then comes back in SWAT gear, with a loaded M4 on the hip, a knife and handcuffs. The more he has killed, the more of them there are; there are at least two. Whoever dies later joins them after eight seconds. A policeman who is shot stays dead for the round.
+4. **The round is over** when nobody is left who hides (the killer has won), or when the killer is dead or in handcuffs, or when he has not managed it 100 seconds after the police came (the others have won).
+
+**If you hide**
+
+| Do this | Result |
+|---|---|
+| Grip the handle or the edge of a door and pull | It moves with your hand. Shut all the way, it clicks: the killer can't open it. |
+| Keep your hand on the handle | It holds two more blows. |
+| Put things down right in front of it | Two more blows for each of the first two. Then nobody gets it open further than a crack, so you can't get out that way either. |
+| Pick something up and throw it | It hurts the killer and throws him off for about a second. Heavy things do more; mugs and bottles break. Swinging it at him works too. |
+
+Your heart beats faster when he is near. You have no radio, no knife and no guns, and the weapon tables are locked.
+
+**If you are the killer**
+
+- An old carbine on your back: 15 shots, the trigger once for each. Reload like the other guns: A or X, a magazine from the pouch on the left hip, pull the handle. A knife on the right ankle; two stabs are enough.
+- A door that is shut: hit it hard with a fist or the gun, or run into it with your shoulder. Three blows, more if somebody has blocked it. The small bars on the door show how many are left.
+- Or shoot at the rings: two bullets for the lock, two for each hinge. With the lock off you can push it open, with both hinges off it falls.
+- Now and then a sign shows where somebody breathes, more often when only a few are left.
+- You can take a lot: a bullet does a quarter of what it does to others. Shouted orders don't work on you.
+
+**What the computer players do.** They look for a room with a door, wait for the others who are on their way there, shut it, pick something up and sit down. When somebody beats on their door the brave ones hold it. When the killer sees them they throw what they have and run. The killer hears doors and things that fall, and goes to look.
+
+**Doors.** They stand in the map's level file as `doors`, and `game/doors.js` says at the top what each entry means. `shy: true` is for doors that only exist in this mode, as in the city and the subway. `tops` and `nooks` in the same file are places on tables and on the ground where things can lie. Rooms are found by themselves: every part of the road map that is cut off when all doors are shut.
+
+**Numbers to change** are at the top of `game/rhf.js` (`RULE`): rounds, seconds, how many take part, how much the killer can take. `TOUGH` in `game/doors.js` says what a door stands, `THINGS` in `game/things.js` what every thing does. `rhf` in `game/sites.js` has the seconds until the police come and how good the computer players are on one map.
+
+| Part | File |
+|---|---|
+| The rules, the police, the computer players' thinking, the display | `rhf.js` |
+| Doors that move, hold and break | `doors.js` |
+| Things to pick up, throw and pile up | `things.js` |
+| The carbine | `carbine.js` |

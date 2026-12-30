@@ -20,6 +20,11 @@ export class Model {
     this.head = this.names.map((n, i) => i).filter(i => /^(Head|Hood)/.test(this.names[i])); this.hose = this.names.map((n, i) => i).filter(i => /^Hose/.test(this.names[i]));
   }
 }
+// the same body for your own eyes, with narrower sleeves: from the inside a thick coat hides half of what you look at. k: how wide they stay
+export function narrow(model, geo, k) {
+  if (geo.slim) return geo.slim; const P = geo.attributes.position, J = geo.attributes.joint, W = geo.attributes.weight, out = new Float32Array(P.array.length), id = model.id, r = model.rest, seg = (p, a, b) => { a2.copy(b).sub(a); return clamp(a3.copy(p).sub(a).dot(a2) / a2.lengthSq(), -.2, 1); };
+  for (let i = 0; i < P.count; i++) { a1.fromBufferAttribute(P, i); for (const s of ['Left', 'Right']) { const U = id[s + 'UpperArm'], L = id[s + 'LowerArm'], H = id[s + 'Hand']; let u = 0, l = 0; for (let c = 0; c < 4; c++) { const j = J.array[i * 4 + c], w = W.array[i * 4 + c]; if (j === U) u += w; else if (j === L) l += w; } const w = u + l; if (w < .05) continue; const [a, b] = l > u ? [r[L], r[H]] : [r[U], r[L]], t = seg(a1, a, b); a4.copy(a).lerp(b, t); a1.sub(a4).multiplyScalar(1 - (1 - k) * clamp(w * 1.15, 0, 1)).add(a4); } a1.toArray(out, i * 3); }
+  geo.slim = P.clone(); geo.slim.array = out; geo.slim.needsUpdate = true; return geo.slim; }
 export async function loadModel(glb) { return new Model(glb, pixelTexture(await glb.image(0), false)); }
 
 // fingers forward, thumb up: from the made pose to a hand frame (x axis = fingers, y axis = thumb)
@@ -29,7 +34,7 @@ export class Avatar {
   constructor(model, { self = false } = {}) {
     const n = model.J; this.m = model; this.self = self; this.P = model.rest.map(p => p.clone()); this.Q = model.rest.map(() => Q()); this.S = new Float32Array(n).fill(1); this.B = new Float32Array(16 * n); this.amb = new THREE.Vector3(.5, .5, .5); this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; this.rigid = []; this.sphere = new THREE.Sphere(V(), 1.4);
     for (const m of model.meshes) {
-      if (self && m.name !== 'Body') continue; const geo = new THREE.BufferGeometry(); for (const k in m.geo.attributes) geo.setAttribute(k, m.geo.attributes[k]); geo.setIndex(m.geo.index); geo.boundingSphere = m.rigid ? m.geo.boundingSphere : this.sphere;
+      if (self && m.name !== 'Body') continue; const geo = new THREE.BufferGeometry(); for (const k in m.geo.attributes) geo.setAttribute(k, m.geo.attributes[k]); if (self && model.kind === 'killer') geo.setAttribute('position', narrow(model, m.geo, .66)); geo.setIndex(m.geo.index); geo.boundingSphere = m.rigid ? m.geo.boundingSphere : this.sphere;
       const mat = material(model.tex, m.rigid ? { gore: true } : { joints: n, gore: true }); mat.uniforms.amb.value = this.amb; if (!m.rigid) mat.uniforms.B.value = this.B; const o = new THREE.Mesh(geo, mat); o.matrixAutoUpdate = false; o.frustumCulled = !self; o.name = m.name; this.group.add(o); if (m.rigid) this.rigid.push({ o, at: m.at, j: model.id.Head, q: m.name === 'NVG' ? Q().setFromAxisAngle(X, -1.69) : Q() }); if (m.name === 'Body') this.skin = mat;
     }
     this.gear = []; this.feet = [0, 1].map(i => ({ p: V(), a: V(), b: V(), t: 1, d: .3, yaw: 0, ya: 0, yb: 0, side: i ? -1 : 1 })); this.settled = false; this.hips = V(); this.neck = V(); this.headJ = V(); this.torso = Q(); this.headQ = Q(); this.elbow = [V(), V()]; this.wrist = [V(), V()]; this.knee = [V(), V()]; this.ankle = [V(), V()]; this.shoulder = [V(), V()]; this.handQ = [Q(), Q()]; this.curl = [0, 0]; this.palm = [V(), V()]; this.stretch = [1, 1]; this.onStep = null; this.scale = 1; this.jolt = V(); this.joltV = V(); this.nod = V(); this.nodV = V(); this.cut = [0, 0]; this.spurt = null;                 // cut: how much of the left and the right arm is gone: 0 nothing, 1 the hand, 2 up to the elbow, 3 most of the arm (knife.js)

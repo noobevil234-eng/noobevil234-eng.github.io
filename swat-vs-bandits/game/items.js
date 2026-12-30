@@ -115,7 +115,7 @@ export class Lighter extends Item {
   update(dt) { this.a = lerp(this.a, this.on ? 1 : 0, Math.min(1, dt * 18)); this.lid.rotation.x = -this.a * 2.15; } code() { return 'l' + (this.on ? 1 : 0); } }
 
 // ================================================================== magazines, shells, spare parts and the radio
-export class Mag extends Item { constructor(bin, type, n) { super(bin, 'mag'); this.type = type; this.n = n; this.put(type); this.p.copy(type === 'SMG_Mag' ? cm(0, -10, 0) : type === 'Pistol_Mag' ? cm(0, -7.6, -1.8) : cm(0, -10.5, 1)); } code() { return 'g' + SLOTS.Magazine.indexOf(this.type); } }
+export class Mag extends Item { constructor(bin, type, n) { super(bin, 'mag'); this.type = type; this.n = n; this.put(type); this.p.copy(type === 'SMG_Mag' ? cm(0, -10, 0) : type === 'Pistol_Mag' ? cm(0, -7.6, -1.8) : type === 'Carbine_Mag' ? cm(0, -6.2, 0) : cm(0, -10.5, 1)); } code() { return 'g' + SLOTS.Magazine.indexOf(this.type); } }
 export class Shell extends Item { constructor(bin) { super(bin, 'shell'); this.put('Shotgun_Shell'); this.p.copy(cm(0, 0, -3)); } code() { return 'h'; } }
 export const PARTS = Object.entries(SLOTS).filter(([k]) => k !== 'Magazine').flatMap(([, l]) => l).filter(Boolean);
 export class Part extends Item { constructor(bin, name) { super(bin, 'part'); this.name = name; this.slot = slotOf(name); const m = this.put(name); m.geometry.computeBoundingBox(); m.geometry.boundingBox.getCenter(this.p); this.p.y -= .01; } code() { return 'p' + PARTS.indexOf(this.name).toString(36); } }

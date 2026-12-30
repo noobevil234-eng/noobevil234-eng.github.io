@@ -5,6 +5,7 @@
 //
 //   fence        warm-up and preparation: nobody gets past the two lines z = fence and z = -fence. They run through the doors of the two bases.
 //   field        [x, x, z, z]: the modes without two sides (TTT) spread people and guns over this part of the map. Without it: everywhere.
+//   rhf          Run Hide Fight: wait = seconds until the police come, sharp = how good the computer players are, [killer, police]
 //   spawn        optional: { attack: [[x, z, angle], ...], defend: [...] }. Without it both teams start where the level file says.
 //   vip          zones: where the VIP can be picked up. They lie on the defenders' half. Every round two of them, chosen by luck, are open.
 //                sharp: how good the computer players are, [attackers, defenders], 1 being normal. It keeps the two sides about even on this map
@@ -19,7 +20,7 @@
 //   high         helicopter and hoist: how high above the ground the rope starts
 export const SITES = {
   city: {
-    fence: 34, field: [-30, 30, -33, 33],
+    fence: 34, field: [-30, 30, -33, 33], rhf: { wait: 135, sharp: [.62, .85] },
     vip: {
       sharp: [1.25, .72],
       zones: [
@@ -70,7 +71,7 @@ export const SITES = {
   },
   // floors above each other: every place also says how high it lies, y in a zone and the third number of a room
   office: {
-    fence: 22.2, field: [-20, 20, -22, 22],
+    fence: 22.2, field: [-20, 20, -22, 22], rhf: { wait: 210, sharp: [1, .66] },
     vip: {
       sharp: [1.9, .5],
       zones: [

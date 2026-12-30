@@ -14,6 +14,7 @@ export const MODES = [
   { id: 'fifty', name: 'FIRST TO 50', art: 'versus' },
   { id: 'vip', name: 'VIP EXTRACTION', art: 'vip' },
   { id: 'hostage', name: 'HOSTAGE RESCUE', art: 'hostage' },
-  { id: 'ttt', name: 'TTT', art: 'ttt' }
+  { id: 'ttt', name: 'TTT', art: 'ttt' },
+  { id: 'rhf', name: 'RUN HIDE FIGHT', art: 'rhf' }
 ];
 export const FRAMES = 3;                                                                 // how many frames a wall shows at least
