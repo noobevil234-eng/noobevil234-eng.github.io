@@ -32,7 +32,22 @@ Best of seven: four round wins take the match. After round three the teams chang
 | VIP | Pistol: A or X, pouch on the left hip, pull the slide | Magazine out, new one in, next round into the chamber. |
 | Attacker | Hold the grip on the hostage's ropes for 3 s | He is free and follows you. |
 | Attacker | A or X on a hand without a gun, up to 9 m away | "Follow me" or "stay here". |
+| Attacker | Say it, up to 9 m away | He does it and nods. See below. |
 | Attacker | Grip the hostage | Lead him by the hand. You walk slower and have one hand for a weapon. |
+
+**What the hostage understands.** Many ways of saying the same thing work, and "hey", "okay", "come on", "please" or "now" around it do no harm. All of them are in `WISHES` in `game/orders.js`.
+
+| Say | He |
+|---|---|
+| follow me, come with me, come here, let's go, stay close | comes along |
+| run, hurry up, go faster | comes along as fast as he can |
+| stay here, wait, stop, don't move, hold on | stays where he is, on his knees |
+| get down, take cover, hide, duck | drops to his knees at once and stays there |
+| get up, stand up | gets up; if he was told to wait, he goes on waiting |
+| stay low, crouch, keep your head down | keeps his head down while he walks |
+| slow down | walks at normal speed again |
+
+As long as he is tied up he can only shake his head. He listens to attackers, not to bandits.
 
 ## The files
 
@@ -72,7 +87,7 @@ Fifteen times a second the hub sends this list with the normal state (`GameModeM
   [untying 0-100, id of the one he follows] ]
 ```
 
-Everybody else only calls `follow()` with it. A guest never works out a result alone. Three requests go from a guest to the hub: the flare (`['g','flare']`), an order to the hostage (`['g','order']`) and a thrown smoke grenade (`['g','smoke', ...]`). Untying needs no message: a hand on the ropes travels with the player's pose, and the hub counts the seconds.
+Everybody else only calls `follow()` with it. A guest never works out a result alone. Three requests go from a guest to the hub: the flare (`['g','flare']`), an order to the hostage (`['g','order', number]`, the number is a place in `ASKED` in `hostage.js`; 0 is the button) and a thrown smoke grenade (`['g','smoke', ...]`). Untying needs no message: a hand on the ropes travels with the player's pose, and the hub counts the seconds.
 
 ## Setting up a map
 

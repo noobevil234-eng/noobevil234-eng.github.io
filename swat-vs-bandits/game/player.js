@@ -58,7 +58,7 @@ export class Player {
     this.vx = lerp(this.vx, vx, Math.min(1, dt * 12)); this.vz = lerp(this.vz, vz, Math.min(1, dt * 12)); const p = { x: o.x, z: o.z }; if (Math.hypot(this.vx, this.vz) > .02) W.slide(p, this.vx * dt, this.vz * dt);
     // somebody pulls you along, or has pushed you
     const g = this.grip && this.G.grips.on.get(this.id); if (g) { const t = this.grip.at(g, pull), dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz), st = Math.min(l, 3.6 * dt); if (l > .04) W.slide(p, dx / l * st, dz / l * st); } if (this.fly) { W.slide(p, this.fly[0] * dt, this.fly[1] * dt); const k = Math.exp(-5.5 * dt); this.fly[0] *= k; this.fly[1] *= k; if (Math.hypot(...this.fly) < .15) this.fly = null; }
-    r.pos.x += p.x - o.x; r.pos.z += p.z - o.z; this.px = p.x; this.pz = p.z; r.pos.y += (W.floor(p.x, p.z) - r.pos.y) * Math.min(1, dt * 12); r.place(0);
+    r.pos.x += p.x - o.x; r.pos.z += p.z - o.z; this.px = p.x; this.pz = p.z; const lift = W.lift(p.x, p.z); if (lift) r.pos.y += lift.dy; r.pos.y += (W.floor(p.x, p.z) - r.pos.y) * Math.min(1, dt * 12); r.place(0);
     // turning: clicks of 45 degrees, or press the right stick for a smooth turn
     if (R.sc && !R.was.sc) this.smooth = !this.smooth; if (this.smooth) { if (Math.abs(R.sx) > .2) r.spin(-R.sx * 2.5 * dt); } else if (Math.abs(R.sx) > .65) { if (!this.snap) { this.snap = 1; r.spin(-Math.sign(R.sx) * Math.PI / 4); } } else if (Math.abs(R.sx) < .35) this.snap = 0; if (this.stun > 0) this.stun -= dt;
     r.place(0); this.px = r.head.x; this.pz = r.head.z; const want = r.facing(), d = turnBy(this.yaw, want); this.yaw += clamp(Math.abs(d) - .38, 0, 4) * Math.sign(d) * Math.min(1, dt * 12) + d * Math.min(1, dt * 1.6);

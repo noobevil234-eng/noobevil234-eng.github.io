@@ -1,12 +1,12 @@
 // HOSTAGE RESCUE: the hostage and everybody who has to do with him.
 //   Hostage          what everybody knows about him: his state, where he is, who killed him
 //   HostageAI        his mind. Only the hub thinks for him, everybody else sees him move like any computer player
-//   EscortSystem     untying him (three seconds), "follow me" and "stay here", who leads him, who is to blame when he is hurt
+//   EscortSystem     untying him (three seconds), what the attackers tell him to do (by voice or with the button), who leads him, who is to blame when he is hurt
 //
 // His states:
 //   BOUND      tied up on his knees in one of the rooms. Nobody can move him, the defenders can only guard him
 //   FOLLOWING  walks behind the attacker who leads him, round corners and through doors, along the same road map the computer players use
-//   HOLDING    stays where he is and ducks
+//   HOLDING    stays where he is and ducks, or stands if he has been told to get up
 //   EXTRACTED  picked up: the attackers have won the round
 //   DEAD       the side that killed him has lost the round
 import * as THREE from 'three';
@@ -19,6 +19,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), e1 = new THREE.Eu
 export const STATE = { NONE: 0, BOUND: 1, FOLLOWING: 2, HOLDING: 3, EXTRACTED: 4, DEAD: 5 };
 export const ID = 'hostage';
 export const UNTIE = 3, CALLING = 9;                                                    // seconds to untie him; metres from which he hears you
+export const ASKED = ['', 'follow', 'stay', 'duck', 'low', 'rise', 'run', 'slow'];      // what he can be asked to do, see EscortSystem.order. '' is the button
 const CLOSE = 1.25, FAR = 1.9;                                                          // he stops this close to his rescuer, and starts again when he is this far behind
 
 // ---------- what everybody knows about him ----------
@@ -70,7 +71,11 @@ export class HostageAI extends Brain {
   spawn() {
     Object.assign(this, { x: 0, z: 0, y: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, path: [], pi: 0, goal: null, target: null, grip: null, fly: null, freeT: 0, sm: null, down: 1, n: rnd(9), again: 0, busy: 0, unarmed: true });
     this.quit = { kind: 'hostage', t: 1e9 };                                            // never struggles, never picks up a gun, and nobody needs to shout at him
+    this.up = this.low = this.fast = false;                                             // what he has been told: stand while you wait, walk with your head down, run
+    this.duckT = this.nod = this.shake = 0;
   }
+  // he has heard you: he nods, or he shakes his head because his hands are still tied
+  reply(yes) { if (yes) { this.nod = .75; this.shake = 0; } else { this.shake = .9; this.nod = 0; } }
   settle() { }
   think(dt) {
     const G = this.G, a = this.a, H = this.owner, E = G.modes.escort;
@@ -83,14 +88,14 @@ export class HostageAI extends Brain {
     this.grip = null;
     const L = H.state === FOLLOWING_ && E.leader ? G.match.body(E.leader) : null;
     if (L && !L.dead && L.av) this.after(L, dt); else { this.still(dt); if (H.state === FOLLOWING_) H.state = STATE.HOLDING; }     // the one he followed is gone: he waits for somebody else
-    const walking = H.state === FOLLOWING_;
-    this.pose(!walking, a.tied ? BACK : walking ? FEEL(this.n) : LAP, dt); }
-  still(dt) { const e = Math.min(1, dt * 7); this.vx = lerp(this.vx, 0, e); this.vz = lerp(this.vz, 0, e); this.path = []; this.y += (this.G.world.floor(this.x, this.z) - this.y) * Math.min(1, dt * 12); }
+    const walking = H.state === FOLLOWING_, stands = walking || this.up && !a.tied;
+    this.pose(!stands, a.tied ? BACK : stands ? FEEL(this.n) : LAP, dt); }
+  still(dt) { const e = Math.min(1, dt * 7); this.vx = lerp(this.vx, 0, e); this.vz = lerp(this.vz, 0, e); this.path = []; this.stand(dt); }
   // keep close behind somebody: straight at him where the way is clear, otherwise along the road map
   after(L, dt) {
-    const W = this.G.world, tx = L.av.hips.x, tz = L.av.hips.z, d = this.near(tx, tz);
-    if (d < CLOSE) this.going = false; else if (d > FAR) this.going = true;
-    let mx = 0, mz = 0;
+    const W = this.G.world, tx = L.av.hips.x, tz = L.av.hips.z, d = this.near(tx, tz) + (Math.abs(W.floor(tx, tz) - this.y) > 1.5 ? 6 : 0);      // on another floor is far away
+    if (d < CLOSE) this.going = false; else if (d > (this.fast ? CLOSE + .2 : FAR)) this.going = true;
+    let mx = 0, mz = 0, wait = null;
     if (this.going) {
       this.again -= dt;
       if (this.again <= 0) { this.again = .3; if (W.open(this.x, this.z, tx, tz, .24)) this.path = []; else if (!this.path.length || Math.hypot(this.goal[0] - tx, this.goal[1] - tz) > 1.5) this.go(tx, tz); }
@@ -99,17 +104,20 @@ export class HostageAI extends Brain {
         while (this.pi < this.path.length - 1 && this.near(...this.path[this.pi]) < .5) this.pi++;
         for (let k = Math.min(this.path.length - 1, this.pi + 3); k > this.pi; k--) if (W.open(this.x, this.z, ...this.path[k], .26)) { this.pi = k; break; }
         to = this.path[this.pi];
+        wait = this.G.lifts.guide(this, to, dt);                                          // a lift has to come first
+        if (wait) to = wait;
       }
-      const l = this.near(...to) || 1, sp = clamp(1.7 + (d - CLOSE) * 1.5, 1.7, 4.7);   // the further behind he is, the faster he runs
+      const l = this.near(...to) || 1, top = this.fast ? 5.6 : this.low ? 2.7 : 4.7, sp = clamp((this.fast ? 3.4 : 1.7) + (d - CLOSE) * 1.5, 1.7, top);      // the further behind he is, the faster he runs
       mx = (to[0] - this.x) / l * sp; mz = (to[1] - this.z) / l * sp;
+      if (wait) { const s = Math.min(1, l * 1.5) * (l > .16 ? 1 : 0) * 1.6 / sp; mx *= s; mz *= s; this.stuck = 0; }
     }
     const e = Math.min(1, dt * 8), px = this.x, pz = this.z;
     this.vx = lerp(this.vx, mx, e); this.vz = lerp(this.vz, mz, e);
     W.slide(this, this.vx * dt, this.vz * dt);
     if (dt > 0) { this.vx = lerp(this.vx, (this.x - px) / dt, .4); this.vz = lerp(this.vz, (this.z - pz) / dt, .4); }
-    this.y += (W.floor(this.x, this.z) - this.y) * Math.min(1, dt * 12);
+    this.stand(dt);
     // stuck behind something? Work out the way again
-    this.stuck = this.going && Math.hypot(this.vx, this.vz) < .25 ? (this.stuck || 0) + dt : 0;
+    this.stuck = this.going && !wait && Math.hypot(this.vx, this.vz) < .25 ? (this.stuck || 0) + dt : 0;
     if (this.stuck > .8) { this.stuck = 0; this.go(tx, tz); W.slide(this, rnd(-.2, .2), rnd(-.2, .2)); }
     const want = Math.atan2(tx - this.x, tz - this.z);
     this.yaw += clamp(near(this.yaw, want), -5 * dt, 5 * dt); }
@@ -117,11 +125,13 @@ export class HostageAI extends Brain {
   pose(kneel, hands, dt) {
     const a = this.a, P = a.pose, m = a.av.m, r = m.rest;
     this.down = clamp((this.down || 0) + (kneel ? 1 : -1) * dt * 2.4, 0, 1);
-    const k = this.down * this.down * (3 - 2 * this.down), deep = r[m.id.LeftUpperLeg].y - .085 - m.bone.LeftUpperLeg.len * .985, sway = Math.sin(this.n * 1.6) * .006 + (a.tied ? Math.sin(this.n * 21) * .0025 : 0), lean = kneel ? .05 : .10;
+    this.duckT = clamp((this.duckT || 0) + (this.low && !kneel ? 1 : -1) * dt * 2.6, 0, 1); this.nod = Math.max(0, this.nod - dt); this.shake = Math.max(0, this.shake - dt);
+    const bow = this.duckT * this.duckT * (3 - 2 * this.duckT), yes = this.nod > 0 ? Math.sin(this.nod / .75 * TURN * 1.5) * .34 : 0, no = this.shake > 0 ? Math.sin(this.shake / .9 * TURN * 2) * .5 : 0;
+    const k = this.down * this.down * (3 - 2 * this.down), deep = r[m.id.LeftUpperLeg].y - .085 - m.bone.LeftUpperLeg.len * .985, sway = Math.sin(this.n * 1.6) * .006 + (a.tied ? Math.sin(this.n * 21) * .0025 : 0), lean = (kneel ? .05 : .10) + .16 * bow;
     P.kneel = kneel;
-    P.head.set(this.x + Math.sin(this.yaw) * lean, this.y + 1.66 - (kneel ? 0 : .07) - deep * k + sway, this.z + Math.cos(this.yaw) * lean);
+    P.head.set(this.x + Math.sin(this.yaw) * lean, this.y + 1.66 - (kneel ? 0 : .07) - deep * k - .46 * bow + sway, this.z + Math.cos(this.yaw) * lean);
     this.arms(hands, dt, kneel ? .35 : .15);
-    P.hq.setFromEuler(e1.set(kneel ? -.34 : -.12, this.yaw + Math.sin(this.n * .8) * (kneel ? .20 : .10) + Math.PI, Math.sin(this.n * .53) * .05, 'YXZ'));
+    P.hq.setFromEuler(e1.set((kneel ? -.34 : -.12) + yes, this.yaw + Math.sin(this.n * .8) * (kneel ? .20 : .10) + no + Math.PI, Math.sin(this.n * .53) * .05, 'YXZ'));
     P.yaw = this.yaw; P.vx = this.vx; P.vz = this.vz; P.s = 1; }
 }
 const FOLLOWING_ = STATE.FOLLOWING;
@@ -141,15 +151,35 @@ export class EscortSystem {
   press() {
     const G = this.G, P = G.player;
     if (this.modes.kind !== 'hostage' || !this.modes.live || P.dead || P.team !== ATTACK || !this.hears(P)) return;
-    for (const h of G.rig.hands) h.buzz(.35, 40);
     G.snd.play('sel', null, { v: .6 });
-    if (this.modes.hub) this.order(P.id); else G.match.tell(['g', 'order']); }
+    this.ask(''); }
+  // you have told him something, with the button or with your own voice (ear.js)
+  ask(what) {
+    const G = this.G, P = G.player;
+    for (const h of G.rig.hands) h.buzz(.35, 40);
+    if (this.modes.hub) this.order(P.id, what); else G.match.tell(['g', 'order', ASKED.indexOf(what)]); }
+  // would he listen to this one? Any attacker close enough to be heard. While he is still tied up only somebody right beside him
+  listens(s) { const b = this.modes.hostage.body, H = this.modes.hostage; return this.modes.kind === 'hostage' && this.modes.live && !!b && !b.dead && !!b.av && !!s && !!s.av && !s.dead && s.team === ATTACK && s.av.hips.distanceTo(b.av.hips) < (H.free ? CALLING : 3); }
   hears(s) { const b = this.modes.hostage.body; return !!b && !b.dead && !!b.av && !!s && !!s.av && !s.dead && this.modes.hostage.free && s.av.hips.distanceTo(b.av.hips) < CALLING; }
-  // the hub does what was asked: whoever gives the order leads him from now on; the one he follows already makes him wait
-  order(id) {
-    const H = this.modes.hostage, s = this.G.match.body(id);
-    if (!this.modes.live || !s || s.team !== ATTACK || !this.hears(s)) return;
-    if (H.state === STATE.FOLLOWING && this.leader === id) H.follow([STATE.HOLDING, H.killer, 1]); else { this.leader = id; H.follow([STATE.FOLLOWING, H.killer, 1]); } }
+  // the hub sees to it that he does what he was asked. Whoever tells him to come along leads him from now on.
+  //   follow, run    comes along; run: as fast as he can. Without anything (the button) it is "stay" when he is already following this one, otherwise "follow"
+  //   stay, duck     stays where he is, down on his knees
+  //   rise           gets up. If he was told to stay he goes on waiting, but on his feet
+  //   low, slow      keeps his head down while he walks; walks normally again
+  order(id, what = '') {
+    const H = this.modes.hostage, b = H.body, s = this.G.match.body(id), mind = b && b.brain;
+    if (!mind || !this.listens(s)) return;
+    if (!H.free) { mind.reply(false); return; }
+    const was = H.state, come = () => { this.leader = id; mind.up = false; H.follow([STATE.FOLLOWING, H.killer, 1]); }, wait = () => { mind.up = false; H.follow([STATE.HOLDING, H.killer, 1]); };
+    if (!what) what = was === STATE.FOLLOWING && this.leader === id ? 'stay' : 'follow';
+    if (what === 'follow') { mind.fast = mind.low = false; come(); }
+    else if (what === 'run') { mind.fast = true; mind.low = false; come(); }
+    else if (what === 'stay' || what === 'duck') { mind.fast = false; wait(); }
+    else if (what === 'rise') { mind.low = false; mind.up = true; }
+    else if (what === 'low') { mind.fast = false; mind.low = true; if (was === STATE.HOLDING) mind.up = false; }
+    else if (what === 'slow') mind.fast = false;
+    mind.reply(true);
+    if (was === H.state) this.G.snd.play('grab', b.av.hips, { v: .4, ref: 2 }); }
 
   update(dt) {
     const M = this.modes, H = M.hostage, G = this.G;

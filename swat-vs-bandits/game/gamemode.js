@@ -15,7 +15,7 @@ import { ATTACK, DEFEND } from './sides.js';
 import { SITES } from './sites.js';
 import { MAPS, MODES } from './choices.js';
 import { VIPController } from './vip.js';
-import { Hostage, EscortSystem, STATE } from './hostage.js';
+import { Hostage, EscortSystem, STATE, ASKED } from './hostage.js';
 import { Extraction } from './extraction.js';
 import { Duties } from './duties.js';
 import { Hud } from './hud.js';
@@ -215,7 +215,7 @@ export class GameModeManager {
     const what = e[1];
     if (what === 'flare') this.vip.hear(e, from);
     else if (what === 'smoke') this.G.smoke.hear(e, from);
-    else if (what === 'order' && this.hub) this.escort.order(from);
+    else if (what === 'order' && this.hub) this.escort.order(from, ASKED[e[2] | 0] || '');
   }
 
   // ---------- every frame ----------
