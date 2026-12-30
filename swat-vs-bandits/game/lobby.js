@@ -1,9 +1,9 @@
 // The first thing you see with the headset on: a black nowhere with an officer and a bandit in it, who copy everything you do like a mirror.
 // Point at one of them and pull the trigger, and you are on that team.
 import * as THREE from 'three';
-import { look, clamp, lerp, rnd } from './look.js';
+import { look, clamp, lerp, rnd, pick } from './look.js';
 import { Avatar } from './avatar.js';
-import { dress, blank, hang } from './actors.js';
+import { dress, blank, hang, OUTFITS } from './actors.js';
 import { remoteItem } from './items.js';
 import { Sign, ICE, SKY, FIRE } from './letters.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Y = V(0, 1, 0), Z = V(0, 0, 1), a1 = V(), a2 = V(), a3 = V(), b1 = V(), b2 = V(), b3 = V(), q1 = Q(), m1 = new THREE.Matrix4(), TURN = Math.PI * 2, turnBy = (a, b) => ((b - a + Math.PI * 3) % TURN) - Math.PI;
@@ -14,11 +14,11 @@ export class Lobby {
   // built the first time it is needed
   build() {
     if (this.scene) return; const G = this.G, S = this.scene = new THREE.Scene(); S.background = new THREE.Color(0, 0, 0); this.pose = blank(() => H);
-    // the bandit on the left, the officer on the right
-    this.who = [[1, 2, -WIDE], [0, 0, WIDE]].map(([team, k, x]) => { const av = dress(new Avatar(G.models[k]), G.bin), at = V(x, H, -FAR), n = a1.set(x, 0, -FAR).normalize().clone(), sign = new Sign(team ? 'BANDITS' : 'SWAT', .0098, ...(team ? FIRE : SKY)); S.add(av.group); sign.mesh.position.set(x, H + 2.06, -FAR); sign.mesh.rotation.y = Math.atan2(-n.x, -n.z); S.add(sign.mesh); const gear = (team ? [['hip', 'u1'], ['back', 's0']] : [['hip', 'm0000000'], ['back', 'm2130001']]).map(([w, c]) => { const o = remoteItem(G.bin, c, av.skins); o.root.matrixAutoUpdate = false; av.group.add(o.root); return [w, o]; }); return { team, av, at, n, sign, gear, pose: blank(() => H), glow: .5, big: 1 }; });
+    // a bandit on the left, an officer on the right: every time you come in it may be another one
+    const b = pick(OUTFITS[1]), s = pick(OUTFITS[0]); this.who = [[1, b, -WIDE], [0, s, WIDE]].map(([team, k, x]) => { const av = dress(new Avatar(G.models[k]), G.bin), at = V(x, H, -FAR), n = a1.set(x, 0, -FAR).normalize().clone(), sign = new Sign(team ? 'BANDITS' : 'SWAT', .0098, ...(team ? FIRE : SKY)); S.add(av.group); sign.mesh.position.set(x, H + 2.06, -FAR); sign.mesh.rotation.y = Math.atan2(-n.x, -n.z); S.add(sign.mesh); const gear = (team ? [['hip', 'u1'], ['back', 's0']] : [['hip', 'm0000000'], ['back', 'm2130001']]).map(([w, c]) => { const o = remoteItem(G.bin, c, av.skins); o.root.matrixAutoUpdate = false; av.group.add(o.root); return [w, o]; }); return { team, av, at, n, sign, gear, pose: blank(() => H), glow: .5, big: 1 }; });
     this.title = [['CHOOSE YOUR TEAM', .0132, 2.62], ['POINT AT ONE AND PULL THE TRIGGER', .0062, 2.43]].map(([s, px, y]) => { const g = new Sign(s, px, ...ICE); g.mesh.position.set(0, H + y, -FAR - .12); S.add(g.mesh); return g; });
     // your own body: a shadow until you point at somebody, then you look like them
-    this.me = [0, 2].map(k => { const av = dress(new Avatar(G.models[k], { self: true }), G.bin); S.add(av.group); av.group.visible = false; return av; }); this.dim = .10;
+    this.me = [s, b].map(k => { const av = dress(new Avatar(G.models[k], { self: true }), G.bin); S.add(av.group); av.group.visible = false; return av; }); this.dim = .10;
     const beam = new THREE.BoxGeometry(.0055, .0055, 1); beam.translate(0, 0, .5); this.beams = [0, 1].map(() => { const m = new THREE.Mesh(beam, G.flat([1, 1, 1])); m.frustumCulled = false; S.add(m); return m; }); this.dots = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(.022, .022, .022), G.flat([1, 1, 1])); m.frustumCulled = false; m.visible = false; S.add(m); return m; });
     // specks of dust drifting about
     const n = 130, P = new Float32Array(n * 3), K = new Float32Array(n); for (let i = 0; i < n; i++) { P[i * 3] = rnd(-4.5, 4.5); P[i * 3 + 1] = H + rnd(-.6, 4); P[i * 3 + 2] = rnd(-5.5, 3); K[i] = rnd(.05, .30); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('k', new THREE.BufferAttribute(K, 1)); this.dust = new THREE.Points(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { t: { value: 0 }, lit: { value: 1 } }, vertexShader: `in float k; uniform float t; out float a; void main(){ vec3 p = position; p.x += sin(t*.11 + k*90.)*.5; p.z += cos(t*.09 + k*70.)*.5; p.y = ${H - .6}.*1. + mod(p.y - ${H - .6}. + t*(.02 + k*.10), 4.6); vec4 v = modelViewMatrix*vec4(p, 1.); a = k; gl_PointSize = clamp(9./-v.z, 1.5, 7.); gl_Position = projectionMatrix*v; }`.replaceAll(`${H - .6}.`, (H - .6).toFixed(2)), fragmentShader: 'precision highp float; uniform float lit; in float a; out vec4 o; void main(){ o = vec4(vec3(a*lit), 1.); }' })); this.dust.frustumCulled = false; S.add(this.dust); }

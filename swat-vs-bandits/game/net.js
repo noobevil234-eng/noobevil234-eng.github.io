@@ -73,9 +73,11 @@ export async function connect(cb, opts = {}) {
     let n = 0; c.on('data', d => { if (!d || d.t !== 'r' || !(d.n > 1)) return; n = d.n | 0; rooms.set(n, { c: d.c | 0, t: now(), by: c }); try { c.send({ t: 'l', l: table() }); } catch (_) { } lonely(); });
     const gone = () => { if (n && rooms.has(n) && rooms.get(n).by === c) rooms.delete(n); }; c.on('close', gone); c.on('error', gone); }
   function report() {
-    if (!isHub) return; lonely(); if (!isHub || roomNo === 1 || desk) return; const say = { t: 'r', n: roomNo, c: people() }; if (link) { if (link.open) try { link.send(say); } catch (_) { } return; }
+    if (!isHub) return; lonely(); if (!isHub || roomNo === 1 || desk) return; const say = () => ({ t: 'r', n: roomNo, c: people() }); if (link) { if (link.open) try { link.send(say()); } catch (_) { } return; }
     let c; try { c = peer.connect(name(1), { label: 'list', serialization: 'json', reliable: true }); } catch (_) { return; } if (!c) return; link = c; const off = () => { if (link === c) { link = null; others = []; } };
-    c.on('open', () => { try { c.send(say); } catch (_) { } }); c.on('data', d => { if (d && d.t === 'l' && Array.isArray(d.l)) { others = d.l; lonely(); } }); c.on('close', off); c.on('error', off); setTimeout(() => { if (link === c && !c.open) { off(); try { c.close(); } catch (_) { } } }, 9000); }
+    c.on('open', () => { try { c.send(say()); } catch (_) { } }); c.on('data', d => { if (d && d.t === 'l' && Array.isArray(d.l)) { others = d.l; lonely(); } }); c.on('close', off); c.on('error', off); setTimeout(() => { if (link === c && !c.open) { off(); try { c.close(); } catch (_) { } } }, 9000); }
+  // somebody has come or gone: whoever keeps the list hears about it at once, so that he sends the next one to the right place
+  let soonT = null; function soon() { if (roomNo > 1 && isHub && !soonT) soonT = setTimeout(() => { soonT = null; if (link && link.open) report(); }, 60); }
   // nobody plays in server 1, so nobody opens the door there: this hub does it as well as its own
   function mind() { if (dead || !isHub || roomNo === 1 || desk) return; const d = desk = mk(name(1)), off = () => { if (desk === d) desk = null; try { d.destroy(); } catch (_) { } }; let up = false; d.on('open', () => { up = true; }); d.on('connection', c => knock(c, true)); d.on('error', e => { if (!up || e && e.type !== 'peer-unavailable') off(); }); d.on('disconnected', () => { if (up && desk === d) setTimeout(() => { try { if (desk === d && !d.destroyed) d.reconnect(); } catch (_) { } }, 3000); }); }
   // all alone here, while others are playing somewhere else
@@ -87,7 +89,7 @@ export async function connect(cb, opts = {}) {
     clearInterval(tick); tick = null; clearInterval(listT); listT = null; clearTimeout(ringT); ringT = null; box.clear(); for (const id of [...calls.keys()]) dropCall(id); for (const g of guests.values()) try { g.c.close(); } catch (_) { } guests.clear(); rooms.clear(); others = []; if (hub) try { hub.c.close(); } catch (_) { } hub = null; if (link) try { link.close(); } catch (_) { } link = null; if (desk) { const d = desk; desk = null; try { d.destroy(); } catch (_) { } }
     const p = peer; peer = null; isHub = false; try { p && p.destroy(); } catch (_) { } }
   function retry() { if (dead) return; cleanup(); for (const id of states.keys()) if (id !== myId) cb.leave(id); states.clear(); cb.role(true, false); fails++; stay = true; patience = 12000; clearTimeout(retryT); retryT = setTimeout(start, Math.min(20000, 500 + Math.random() * 1500 * Math.min(fails, 10))); }
-  function forget(id) { guests.delete(id); if (states.delete(id)) cb.leave(id); if (!guests.size) alone = now(); syncCalls(); pace(); }
+  function forget(id) { guests.delete(id); if (states.delete(id)) { cb.leave(id); soon(); } if (!guests.size) alone = now(); syncCalls(); pace(); }
   function pace() { const ms = guests.size > 8 ? 100 : 66; if (!isHub || beat === ms && tick) return; beat = ms; clearInterval(tick); tick = setInterval(hubTick, ms); }
 
   function hubTick() {
@@ -105,7 +107,7 @@ export async function connect(cb, opts = {}) {
     const gone = () => { if (guests.get(id) === g) forget(id); }; c.on('close', gone); c.on('error', gone); }
   function pose(id, g, s) {
     if (guests.get(id) !== g || typeof s !== 'string') return; const n = NUM[s.charCodeAt(0) & 127]; if (g.n >= 0 && (n - g.n + 91) % 91 > 45) return; g.n = n; const raw = s.slice(2), p = unsqueeze(raw); if (!p) return;                                               // an older one that has come late
-    const isNew = !states.has(id); states.set(id, { p, t: now(), s: raw }); if (isNew) { cb.join(id, +s[1] % 2, +s[1] > 1); syncCalls(); } cb.pose(id, p); }
+    const isNew = !states.has(id); states.set(id, { p, t: now(), s: raw }); if (isNew) { cb.join(id, +s[1] % 2, +s[1] > 1); syncCalls(); soon(); } cb.pose(id, p); }
 
   function becomeHub(p) {
     isHub = true; myId = name(roomNo); fails = 0; alone = now(); cb.role(true, true); p.on('call', onCall); p.on('connection', c => knock(c, false)); beat = 0; pace(); listT = setInterval(report, LIST); report(); }

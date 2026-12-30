@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, lerp, rnd, pick } from './look.js';
 import { Avatar } from './avatar.js';
 import { M4, SMG, Shotgun, Drill, Bottle, Lighter, Mag, Shell, Part, Radio, ROUNDS, SLOTS, slotOf } from './items.js';
-import { WORN, HANG, dress, hang, hold, pack, blank } from './actors.js';
+import { WORN, HANG, dress, hang, hold, pack, blank, outfit } from './actors.js';
 import { UNDER } from './bots.js';
 import { Belt, Roll, bind } from './swat.js';
 import { Cuffs, Hang, shackle, STRAIN } from './grips.js';
@@ -25,7 +25,7 @@ export class Player {
   }
   // ---------- your own body, without the head ----------
   setTeam(t) {
-    this.team = t; this.wraps = 0; if (this.av) { this.av.dispose(); } const G = this.G, look = this.vip ? 4 : this.suit ?? t * 2 + (this.id.length % 2); this.look = look; const av = this.av = dress(new Avatar(G.models[look], { self: true }), G.bin); this.group.add(av.group); av.onStep = (p, sp) => { if (sp > .8) G.snd.play(sp > 3.6 ? 'run' : 'step', null, { v: clamp(sp * .09, .10, .36), lp: 5000 }); }; if (av.cans && !this.vip) { for (const c of av.cans) c.visible = false; av.spare = av.wear(G.bin.mesh('Cuffs_Worn', av.skins), ...WORN.Cuffs); } this.pouch = new THREE.Group(); av.wear(this.pouch, ...WORN.Pouch); this.pouchKind = ''; this.pouch.visible = !this.bare; this.radio.root.visible = !this.alone;
+    this.team = t; this.wraps = 0; if (this.av) { this.av.dispose(); } const G = this.G, look = this.vip ? 4 : this.suit ?? outfit(this.id, t); this.look = look; const av = this.av = dress(new Avatar(G.models[look], { self: true }), G.bin); this.group.add(av.group); av.onStep = (p, sp) => { if (sp > .8) G.snd.play(sp > 3.6 ? 'run' : 'step', null, { v: clamp(sp * .09, .10, .36), lp: 5000 }); }; if (av.cans && !this.vip) { for (const c of av.cans) c.visible = false; av.spare = av.wear(G.bin.mesh('Cuffs_Worn', av.skins), ...WORN.Cuffs); } this.pouch = new THREE.Group(); av.wear(this.pouch, ...WORN.Pouch); this.pouchKind = ''; this.pouch.visible = !this.bare; this.radio.root.visible = !this.alone;
     // the wrist gauge: two bars that grow with the score
     const g = new THREE.Group(), arm = wristSpot(av.m); g.add(G.bin.mesh('Wrist_Gauge', av.skins)); this.bars = [0, 1].map(i => { const m = new THREE.Mesh(BAR, G.flat(i ? [.62, .10, .07] : [.12, .34, .66])); m.position.set(-.0215, .0148, i ? .0065 : -.0065); g.add(m); return m; }); av.wear(g, 'LeftLowerArm', arm); av.write();
   }
@@ -57,7 +57,7 @@ export class Player {
     const G = this.G, s = at || G.freeSpawn(this.team, this, start); this.dead = this.ghost = false; this.hp = 100; this.calm = 0; this.safe = 3; fresh ? this.rig.measure(0, true) : this.rig.again(); this.rig.put(s[0], G.world.floor(s[0], s[1], s[3]), s[1], s[2]); this.px = this.rig.head.x; this.pz = this.rig.head.z; this.yaw = s[2]; this.vx = this.vz = 0; this.av.stand(); G.visor.clear(); G.visor.hurt = 0; this.gore = 0; this.wraps = 0; this.tied = 0; this.cut[0] = this.cut[1] = 0; this.blade = !this.bare; this.grip = this.fly = null; for (const it of [this.hip, this.back, ...this.st.map(h => h.item)]) if (it && GUN[it.kind]) { if (it.refill) it.refill(); if (it.mag) it.mag.n = ROUNDS[it.mag.type]; if (it.kind === 'm4' && it.mag) { it.chamber = true; it.locked = false; } if (it.kind === 'pistol') { if (!it.mag) { it.mag = { type: PISTOL_MAG, n: ROUNDS[PISTOL_MAG] }; it.showMag(); } it.chamber = true; it.locked = false; } if (it.kind === 'carbine') { if (!it.mag) { it.mag = { type: CARBINE_MAG, n: ROUNDS[CARBINE_MAG] }; it.showMag(); } it.chamber = true; } if (it.kind === 'smg' && it.mag) it.cocked = true; if (it.kind === 'shotgun') { it.shell = 'live'; it.open = 0; it.latch = true; } } G.match.tell(['r', this.id, 0]); }
   bodies() { return this.G.bodies().filter(b => b !== this); }
   // bare: dressed like the hostage, with nothing on him at all. alone: no radio and no handcuffs either (that goes for the killer too, see rhf.js)
-  get bare() { return this.look === 5; } get alone() { return this.look > 4; }
+  get bare() { return this.look === 5; } get alone() { return this.look === 5 || this.look === 6; }
   // somebody's thing leaves his hand without being thrown (things.js); everything else is just gone
   scrap(it) { const X = this.G.modes.own; if (it.kind === 'thing' && X && X.things) X.things.hurl(it, V(this.vx * .5, .3, this.vz * .5)); else it.dispose(); }
 
