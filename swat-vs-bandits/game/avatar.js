@@ -14,13 +14,18 @@ export const HEAD_FLIP = Q().setFromAxisAngle(Y, Math.PI);                      
 export class Model {
   constructor(glb, tex) {
     const g = glb.g, sk = g.skins[0].joints; this.glb = glb; this.tex = tex; this.names = sk.map(j => g.nodes[j].name); this.J = sk.length; this.rest = sk.map(j => new THREE.Vector3().setFromMatrixPosition(glb.world[j])); this.up = sk.map(j => sk.indexOf(glb.parent[j]));
-    this.meshes = []; g.nodes.forEach((n, i) => { if (n.mesh === undefined) return; const geo = geometryOf(glb, n.mesh), at = new THREE.Vector3().setFromMatrixPosition(glb.world[i]); this.meshes.push({ name: n.name, geo, rigid: n.skin === undefined, at }); });
+    this.meshes = []; g.nodes.forEach((n, i) => { if (n.mesh === undefined) return; const geo = geometryOf(glb, n.mesh), at = new THREE.Vector3().setFromMatrixPosition(glb.world[i]); if (n.name === 'NVG') at.add(V(0, -.006, -.034)); this.meshes.push({ name: n.name, geo, rigid: n.skin === undefined, at, q: n.name === 'NVG' ? Q().setFromAxisAngle(X, -1.69) : Q() }); });
     const id = this.id = {}; this.names.forEach((n, i) => { id[n] = i; }); const r = n => this.rest[id[n]];
     // how each bone points in the pose the model was made in
     this.bone = {}; const b = (n, to, pole) => { this.bone[n] = { inv: frame(a4.copy(r(to)).sub(r(n)), pole, Q()).invert(), len: r(to).distanceTo(r(n)) }; };
     for (const s of ['Left', 'Right']) { b(s + 'UpperArm', s + 'LowerArm', V(0, 0, -1)); b(s + 'LowerArm', s + 'Hand', V(0, 0, -1)); b(s + 'UpperLeg', s + 'LowerLeg', Z); b(s + 'LowerLeg', s + 'Foot', Z); const f = a4.copy(r(s + 'Fingers')).sub(r(s + 'Hand')).normalize(); this[s + 'HandInv'] = frame(f, Z, Q()).invert(); this[s + 'F'] = f.clone(); }
     this.head = this.names.map((n, i) => i).filter(i => /^(Head|Hood)/.test(this.names[i])); this.hose = this.names.map((n, i) => i).filter(i => /^Hose/.test(this.names[i]));
   }
+  // the whole body in one drawing, for everybody who is not you: helmets, masks and hoses hang on the same bones. Twenty people are a lot of drawings otherwise
+  get whole() {
+    if (this.all) return this.all; const l = this.meshes, nv = l.reduce((s, m) => s + m.geo.attributes.position.count, 0), ni = l.reduce((s, m) => s + m.geo.index.count, 0), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), J = new Uint8Array(nv * 4), W = new Float32Array(nv * 4), I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); let v = 0, i = 0;
+    for (const m of l) { const a = m.geo.attributes, c = a.position.count, x = m.geo.index.array, q = m.q; for (let k = 0; k < c; k++) { a1.fromBufferAttribute(a.position, k); a2.fromBufferAttribute(a.normal, k); if (m.rigid) { a1.applyQuaternion(q).add(m.at); a2.applyQuaternion(q); J[(v + k) * 4] = this.id.Head; W[(v + k) * 4] = 1; } else for (let r = 0; r < 4; r++) { J[(v + k) * 4 + r] = a.joint.getComponent(k, r); W[(v + k) * 4 + r] = a.weight.getComponent(k, r); } a1.toArray(P, (v + k) * 3); a2.toArray(N, (v + k) * 3); U[(v + k) * 2] = a.uv.getX(k); U[(v + k) * 2 + 1] = a.uv.getY(k); } for (let k = 0; k < x.length; k++) I[i + k] = x[k] + v; v += c; i += x.length; }
+    const g = new THREE.BufferGeometry(), j = new THREE.BufferAttribute(J, 4); j.gpuType = THREE.IntType; g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('joint', j); g.setAttribute('weight', new THREE.BufferAttribute(W, 4)); g.setIndex(new THREE.BufferAttribute(I, 1)); return this.all = g; }
 }
 // the same body for your own eyes, with narrower sleeves: from the inside a thick coat hides half of what you look at. k: how wide they stay
 export function narrow(model, geo, k) {
@@ -34,10 +39,10 @@ const HAND_AIM = frame(Z, Y, Q()), PALM = .072, PALM_IN = .030;
 
 export class Avatar {
   constructor(model, { self = false } = {}) {
-    const n = model.J; this.m = model; this.self = self; this.P = model.rest.map(p => p.clone()); this.Q = model.rest.map(() => Q()); this.S = new Float32Array(n).fill(1); this.B = new Float32Array(16 * n); this.amb = new THREE.Vector3(.5, .5, .5); this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; this.rigid = []; this.sphere = new THREE.Sphere(V(), 1.4);
-    for (const m of model.meshes) {
-      if (self && m.name !== 'Body') continue; const geo = new THREE.BufferGeometry(); for (const k in m.geo.attributes) geo.setAttribute(k, m.geo.attributes[k]); if (self && model.kind === 'killer') geo.setAttribute('position', narrow(model, m.geo, .66)); geo.setIndex(m.geo.index); geo.boundingSphere = m.rigid ? m.geo.boundingSphere : this.sphere;
-      const mat = material(model.tex, m.rigid ? { gore: true } : { joints: n, gore: true }); mat.uniforms.amb.value = this.amb; if (!m.rigid) mat.uniforms.B.value = this.B; const o = new THREE.Mesh(geo, mat); o.matrixAutoUpdate = false; o.frustumCulled = !self; o.name = m.name; this.group.add(o); if (m.rigid) this.rigid.push({ o, at: m.name === 'NVG' ? m.at.clone().add(V(0, -.006, -.034)) : m.at, j: model.id.Head, q: m.name === 'NVG' ? Q().setFromAxisAngle(X, -1.69) : Q() }); if (m.name === 'Body') this.skin = mat;
+    const n = model.J; this.m = model; this.self = self; this.P = model.rest.map(p => p.clone()); this.Q = model.rest.map(() => Q()); this.S = new Float32Array(n).fill(1); this.B = new Float32Array(16 * n); this.amb = new THREE.Vector3(.5, .5, .5); this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; this.sphere = new THREE.Sphere(V(), 1.4);
+    for (const m of self ? model.meshes.filter(m => m.name === 'Body') : [{ name: 'Body', geo: model.whole }]) {
+      const geo = new THREE.BufferGeometry(); for (const k in m.geo.attributes) geo.setAttribute(k, m.geo.attributes[k]); if (self && model.kind === 'killer') geo.setAttribute('position', narrow(model, m.geo, .66)); geo.setIndex(m.geo.index); geo.boundingSphere = this.sphere;
+      const mat = material(model.tex, { joints: n, gore: true }); mat.uniforms.amb.value = this.amb; mat.uniforms.B.value = this.B; const o = new THREE.Mesh(geo, mat); o.matrixAutoUpdate = false; o.frustumCulled = !self; o.name = m.name; this.group.add(o); if (m.name === 'Body') this.skin = mat;
     }
     this.gear = []; this.feet = [0, 1].map(i => ({ p: V(), a: V(), b: V(), t: 1, d: .3, yaw: 0, ya: 0, yb: 0, side: i ? -1 : 1 })); this.settled = false; this.hips = V(); this.neck = V(); this.headJ = V(); this.torso = Q(); this.headQ = Q(); this.elbow = [V(), V()]; this.wrist = [V(), V()]; this.knee = [V(), V()]; this.ankle = [V(), V()]; this.shoulder = [V(), V()]; this.handQ = [Q(), Q()]; this.curl = [0, 0]; this.palm = [V(), V()]; this.stretch = [1, 1]; this.onStep = null; this.scale = 1; this.jolt = V(); this.joltV = V(); this.nod = V(); this.nodV = V(); this.cut = [0, 0]; this.spurt = null;                 // cut: how much of the left and the right arm is gone: 0 nothing, 1 the hand, 2 up to the elbow, 3 most of the arm (knife.js)
   }
@@ -114,7 +119,6 @@ export class Avatar {
     const long = (n, to, k) => { const j = m.id[n], o = r[j], a = a4.copy(r[m.id[to]]).sub(o).normalize(), d = k * a.dot(o); m1.set(1 + k * a.x * a.x, k * a.x * a.y, k * a.x * a.z, -d * a.x, k * a.x * a.y, 1 + k * a.y * a.y, k * a.y * a.z, -d * a.y, k * a.x * a.z, k * a.y * a.z, 1 + k * a.z * a.z, -d * a.z, 0, 0, 0, 1); m2.fromArray(B, j * 16).multiply(m1).toArray(B, j * 16); };
     for (const i of [0, 1]) { const n = i ? 'Right' : 'Left', k = this.stretch[i] - 1; if (this.cut[i] === 3) long(n + 'UpperArm', n + 'LowerArm', SHORT - 1); else if (k > .002) { long(n + 'UpperArm', n + 'LowerArm', k); if (this.cut[i] < 2) long(n + 'LowerArm', n + 'Hand', k); } }
     for (const g of this.gear) { g.obj.matrix.fromArray(B, g.j * 16).multiply(g.local); g.obj.matrixWorldNeedsUpdate = true; }
-    for (const g of this.rigid) { g.o.matrix.fromArray(B, g.j * 16).multiply(m1.compose(g.at, g.q, a4.set(1, 1, 1))); g.o.matrixWorldNeedsUpdate = true; }
     this.sphere.center.copy(this.hips); this.sphere.radius = 1.35 * this.scale;
   }
   // a place in the world -> the same spot on the resting model, so marks stay on the skin

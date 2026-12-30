@@ -17,12 +17,15 @@
 import { ATTACK, DEFEND } from './sides.js';
 import { SITES } from './sites.js';
 import { MAPS, MODES } from './choices.js';
+import { SIDE } from './match.js';
 import { VIPController } from './vip.js';
 import { Hostage, EscortSystem, STATE, ASKED } from './hostage.js';
 import { Extraction } from './extraction.js';
 import { Duties } from './duties.js';
 import { Hud } from './hud.js';
 import { Fence } from './fence.js';
+import { build } from './items.js';
+import { pack, unpack } from './actors.js';
 import { Traitors } from './ttt.js';
 import { Hunt } from './rhf.js';
 
@@ -34,7 +37,8 @@ export const RULES = {
   wins: 4,                                                                              // best of seven: the first to win four rounds wins the match
   half: 3,                                                                              // after this many rounds the two teams change sides
   heal: 60,                                                                             // wounds close by themselves up to this much health, no further
-  punch: .42                                                                            // how hard computer players hit: with one life a round everybody lives a little longer
+  punch: .42,                                                                           // how hard computer players hit: with one life a round everybody lives a little longer. For five a side; the more there are, the less one hit counts
+  mercy: .62                                                                            // and how much of that the VIP feels
 };
 const LENGTH = [0, RULES.warmup, RULES.prep, RULES.round, RULES.summary];
 
@@ -81,7 +85,7 @@ export class GameModeManager {
   // may this one take something from the weapon tables? And how fast is he, 1 being normal, 0: he has to stay where he is
   tables(b) { const s = this.own; return !s || !s.tables || s.tables(b); }
   pace(b) { const s = this.own; return s && s.pace ? s.pace(b) : 1; }
-  get punch() { return this.on ? RULES.punch : 1; }
+  get punch() { return !this.on ? 1 : this.script ? RULES.punch : RULES.punch * Math.sqrt(5 / SIDE); }
   get goal() { return this.own ? this.script.rounds : this.on ? RULES.wins : 50; }                                      // what the score boards count up to
   get site() { return SITES[this.mapId] || SITES.city; }
   get mapId() { return MAPS[this.G.place.i].id; }
@@ -146,7 +150,7 @@ export class GameModeManager {
       for (const a of G.actors.values()) {
         if (a.dead) M.revive(a);
         a.hp = 100;
-        if (this.hub && a.brain) { a.brain.arm(); a.brain.spawn(); }
+        if (this.hub && a.brain) { a.brain.arm(); a.brain.spawn(true); }
       }
       if (!X) {
         this.vip.appear();
@@ -211,7 +215,7 @@ export class GameModeManager {
     const G = this.G, M = G.match, P = G.player;
     this.vip.clear();
     this.hostage.remove();
-    for (const a of G.actors.values()) if (a.team < 2) { if (a.dead) M.revive(a); a.setTeam(1 - a.team); if (a.brain) { a.brain.arm(); a.brain.spawn(); } }
+    for (const a of G.actors.values()) if (a.team < 2) { if (a.dead) M.revive(a); a.setTeam(1 - a.team); if (a.brain) { a.brain.arm(); a.brain.spawn(true); } }
     if (P.playing) P.newRound(1 - P.team);
     M.score.reverse();
   }
@@ -221,7 +225,7 @@ export class GameModeManager {
   damage(shooter, victim, amount, part, weapon) {
     if (this.script) return this.script.damage(shooter, victim, amount, part, weapon);
     if (victim.team === 2) return shooter.brain ? 0 : amount;                           // computer players never hurt the hostage by accident; people have to watch out
-    if (victim.id === this.vip.id) return this.vip.absorb(amount, part);
+    if (victim.id === this.vip.id) return this.vip.absorb(shooter.brain ? amount * RULES.mercy : amount, part);        // so many of them shoot at him, and he has only one life
     return amount;
   }
   // somebody has died (hub only)
@@ -235,6 +239,43 @@ export class GameModeManager {
     if (this.own) { this.script.gone(id); return; }
     if (id === this.vip.id && this.live) this.vip.replace(this.round);
     if (id === this.escort.leader) this.escort.leader = null;
+  }
+  // ---------- somebody comes in while a round is being played ----------
+  // The hub: he gets the place of a computer player who is still alive: where that one stands, his gun, and his part in the round. Best one that is not in the middle of something
+  relieve(id) {
+    const G = this.G, M = G.match, X = this.own, a = G.actors.get(id);
+    if (!this.live || M.phase || !a || a.brain) return;
+    if (!a.dead) { const s = G.freeSpawn(a.team, a); this.send(a, s, ''); return; }     // he was here before the round began, but did not know yet
+    if (!a.fresh) return;                                                               // you have one life a round: whoever has lost his looks on
+    const l = [...G.actors.values()].filter(b => b.brain && !b.dead && b.team < 2 && !b.tied && !b.meek && !b.heldBy && !b.brain.quit && !(b.cut[0] | b.cut[1]) && !G.lifts.inside(b.brain)
+      && (X ? X.spare(b) : b.team === a.team && b.id !== this.vip.id && b.id !== this.escort.leader));
+    if (!l.length) return;
+    const busy = b => (b.brain.target ? 2 : 0) + (b.hp < 60 ? 1 : 0) + Math.random(), o = l.sort((p, q) => busy(p) - busy(q))[0], B = o.brain;
+    if (B.thing) B.spill();
+    if (B.unhand) B.unhand(true);
+    const at = [B.x, B.z, B.yaw, B.y], code = B.unarmed ? '' : B.code, pose = pack(o.pose, 0, ['', '', '', '']);
+    if (X) X.relieve(o, a);
+    M.dismiss(o);
+    M.revive(a);
+    unpack(pose, a.pose);
+    a.fresh = false;
+    if (X) X.dress();
+    this.send(a, at, code);
+  }
+  send(a, s, code) { const r = v => Math.round((v || 0) * 1000); if (this.G.match.net) this.G.match.net.one(a.id, ['n', a.team, r(s[0]), r(s[1]), r(s[2]), r(s[3]), code, this.own ? this.own.role(a) : 0]); }
+  // and that is you
+  placed([, team, x, z, yaw, y, code, role]) {
+    const G = this.G, P = G.player, X = this.own;
+    if (!P.playing || !this.live || G.match.phase) return;
+    this.asking = 0;
+    P.placed = performance.now() + 1500;                                                // an older message about your side may still come in
+    if (team !== P.team) P.newRound(team);
+    if (X) X.placed(role); else P.nextRound(false, true);
+    const it = code ? build(G.bin, String(code), 1) : null;
+    if (it) { const k = it.heavy ? 'back' : 'hip'; if (P[k]) P[k].dispose(); P[k] = it; }
+    P.spawn(false, false, [x / 1000, z / 1000, yaw / 1000, y / 1000]);
+    G.visor.dark = 1;
+    for (const h of G.rig.hands) h.buzz(1, 200);
   }
   // buttons on one of your hands
   buttons(i, h, item) {
@@ -255,6 +296,8 @@ export class GameModeManager {
   update(dt) {
     if (!this.on) return;
     if (!this.G.match.phase) this.clock = Math.max(0, this.clock - dt);
+    // just come in: the hub may not know you yet, so ask more than once
+    if (this.asking && (this.askT -= dt) <= 0) { this.askT = .4; if (this.hub || !this.live || !this.G.player.dead) this.asking = 0; else { this.asking--; this.G.match.tell(['n']); } }
     if (this.script) { this.script.update(dt); if (this.hub) this.referee(); this.hud.update(dt); return; }
     this.fence.update(dt);
     this.zones.update(dt);
@@ -287,9 +330,9 @@ export class GameModeManager {
     }
     const fresh = stage !== this.stage;
     if (fresh) this.enter(stage, clock / 10); else if (Math.abs(this.clock - clock / 10) > .4) this.clock = clock / 10;
-    // you have come in while a round was being played: watch until the next one
+    // you have come in while a round was being played: may you take over from a computer player? If there is none, watch until the next round
     const P = this.G.player;
-    if (fresh && (stage === STAGE.LIVE || stage === STAGE.SUMMARY) && P.playing && !P.dead && !this.seen) P.watch();
+    if (fresh && (stage === STAGE.LIVE || stage === STAGE.SUMMARY) && P.playing && !P.dead && !this.seen) { P.watch(); this.asking = stage === STAGE.LIVE ? 12 : 0; this.askT = 0; }
     this.seen = true;
   }
 }

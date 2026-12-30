@@ -2,7 +2,14 @@
 
 VIP Extraction and Hostage Rescue are described first; TTT and Run Hide Fight have chapters of their own at the end.
 
-Two modes for the SWAT (attackers, the strike team) against the bandits (defenders, the captors). They work alone against computer players and online with up to twelve people, on every map that has an entry in `game/sites.js`.
+Two modes for the SWAT (attackers, the strike team) against the bandits (defenders, the captors). They are played ten against ten. Computer players fill the empty places, so they work alone and online with up to twenty people, on every map that has an entry in `game/sites.js`.
+
+## Teams and servers
+
+- **Ten a side.** `SIDE` in `game/match.js`. Computer players take every place that nobody real has. In TTT and Run Hide Fight they fill up to ten people altogether, and up to twenty real people can play.
+- **Somebody new** goes to the team with fewer real people. When both have the same number he gets the one he pointed at. A computer player of that team leaves.
+- **In the middle of a round** he takes over from a computer player who is still alive: he stands where that one stood, with his gun and his part in the round (`relieve` and `placed` in `game/gamemode.js`). If there is none left he looks on until the next round. Whoever has died does not get a second life this way.
+- **Servers.** Up to twenty people play in one server. Everybody is sent to the biggest server that still has room; when all are full a new one opens. Somebody who is alone in his server goes to where the others are, and after a match a whole server moves into a bigger one if everybody fits in (`choose`, `lonely` and `merge` in `game/net.js`).
 
 ## Try them
 
@@ -79,7 +86,7 @@ The rest of the game asks `G.modes` a few questions and tells it a few things:
 
 One player's game is the hub, which is the server. Only the hub runs `referee()`, moves the hostage, counts the untying and the pick-up, and judges hits. If the hub leaves, the next one plays the interrupted round again.
 
-Fifteen times a second the hub sends this list with the normal state (`GameModeManager.pack`):
+Ten to fifteen times a second the hub sends this list with the normal state (`GameModeManager.pack`):
 
 ```
 [ stage, clock in tenths, round, winner of the last round, why,
@@ -159,7 +166,7 @@ Nobody belongs to a side: SWAT and bandits are mixed up, and what somebody wears
 4. **Bodies talk.** Hold an open hand (no buttons) on a body's chest for a second, and everybody sees what the dead man was. You can also drag a body away and hide it.
 5. After five rounds everybody goes to the station.
 
-With 10 people there are three traitors, with 5 to 8 two, with fewer one.
+With 17 people or more there are five traitors, with 13 to 16 four, with 9 to 12 three, with 5 to 8 two, with fewer one. There is one detective, and from 14 people on there are two.
 
 **What the computer players do.** Innocent ones walk about, look at bodies and go to see what a shot was. If one of them sees somebody attack a person who had done nothing, he goes after the attacker, and four to six seconds later he has told all the others (an orange sign over the attacker, and his head blinks). One stray bullet is forgiven. When a dead man turns out to be a traitor, nothing is held against whoever shot him. Traitors wait until they are alone with somebody, and get bolder the longer nothing happens.
 
@@ -173,7 +180,7 @@ With 10 people there are three traitors, with 5 to 8 two, with fewer one.
 
 ## Run Hide Fight
 
-One of ten is the killer. All the others look like the hostage and have nothing but their hands. Five rounds, every time with another killer. It works on all maps.
+One of them is the killer, whether there are ten or twenty. All the others look like the hostage and have nothing but their hands. Five rounds, every time with another killer. It works on all maps.
 
 1. **Twenty seconds to run and hide.** The killer stands in the dark until they are over; he sees nothing but the clock.
 2. **The clock runs until the police come:** 200 seconds, 235 in the office with its four floors, 145 in the city, which has fewer places to hide. The siren comes nearer in the last seconds.

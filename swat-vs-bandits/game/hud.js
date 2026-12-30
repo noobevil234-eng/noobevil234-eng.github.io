@@ -53,7 +53,7 @@ const VS = `precision highp float; in vec4 iP, iO, iU, iC; out vec2 q; out vec4 
 void main(){ vec3 to = cameraPosition - iP.xyz; float d = length(to), k = iP.w > 0. ? iP.w : -iP.w*d; vec3 r = normalize(cross(vec3(0., 1., 0.), to)), u = cross(to/d, r);
   vec2 p = iO.xy + position.xy*iO.zw; q = (iU.xy + vec2(position.x, 1. - position.y)*iU.zw)/${SHEET}.; c = iC; gl_Position = projectionMatrix*(viewMatrix*vec4(iP.xyz + (r*p.x + u*p.y)*k, 1.)); }`;
 const FS = 'precision highp float; uniform sampler2D map; in vec2 q; in vec4 c; out vec4 o; void main(){ vec4 t = texture(map, q); if (t.r > .5) o = vec4(c.rgb, 1.); else if (t.g > .5 && c.a > .5) o = vec4(.02, .025, .03, 1.); else discard; }';
-const MOST = 220;
+const MOST = 300;
 
 export class Hud {
   constructor(G, modes) {
@@ -80,9 +80,9 @@ export class Hud {
     const M = this.modes, G = this.G, p = this.p, k = .0046, S = M.STAGE_, live = M.live, s = Math.ceil(M.clock - .02), sc = G.match.score, late = live && s <= 20;
     this.number(Math.floor(Math.max(0, s) / 60) + ':' + String(Math.max(0, s) % 60).padStart(2, '0'), p, k, 0, 5, late && s % 2 ? RED : live ? WHITE : GOLD, 'B');
     for (const t of [ATTACK, DEFEND]) {
-      const d = t ? 1 : -1, all = G.bodies().filter(b => b.team === t), n = all.filter(b => !b.dead).length, most = Math.max(5, all.length, this.crowd ? this.crowd[t] : 0); this.crowd = this.crowd || [5, 5]; if (!live) this.crowd[t] = Math.max(5, all.length);
-      for (let i = 0; i < Math.min(8, most); i++) this.put('man', p, k, d * (27 + i * 5), 5, i < n ? SIDE[t] : DIM);
-      this.put(t ? 'mask' : 'helmet', p, k, d * (27 + Math.min(8, most) * 5 + 6), 5, SIDE[t]);
+      const d = t ? 1 : -1, all = G.bodies().filter(b => b.team === t), n = all.filter(b => !b.dead).length, most = Math.min(10, Math.max(5, all.length, this.crowd ? this.crowd[t] : 0)); this.crowd = this.crowd || [5, 5]; if (!live) this.crowd[t] = Math.max(5, all.length);
+      for (let i = 0; i < most; i++) this.put('man', p, k, d * (27 + i * 5), 5, i < n ? SIDE[t] : DIM);
+      this.put(t ? 'mask' : 'helmet', p, k, d * (27 + most * 5 + 6), 5, SIDE[t]);
       for (let i = 0; i < 4; i++) this.bar(p, k, d > 0 ? 25 + i * 7 : -31 - i * 7, -8, 6, 3, i < sc[t] ? SIDE[t] : DIM);
     }
     // the middle: what is going on

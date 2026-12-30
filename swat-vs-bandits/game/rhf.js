@@ -11,7 +11,7 @@
 // The hub picks the killer, judges and thinks for the computer players; everybody else is told (pack / follow). See gamemode.js for the questions that are asked here.
 import * as THREE from 'three';
 import { clamp, lerp, rnd, pick } from './look.js';
-import { band, COLOURS, INK } from './bands.js';
+import { band, colour, INK } from './bands.js';
 import { M4 } from './items.js';
 import { Carbine } from './carbine.js';
 import { Things } from './things.js';
@@ -35,7 +35,8 @@ export class Hunt {
   constructor(G, modes) {
     this.G = G; this.modes = modes; this.mixed = false;
     this.length = [0, 8, RULE.run, RULE.wait, 9];                                       // seconds for each stage
-    this.rounds = RULE.rounds; this.list = []; const own = this; Object.defineProperty(this.length, 3, { get: () => own.set.wait || RULE.wait }); this.wins = []; this.had = new Map(); this.home = new Map(); this.tones = new Map(); this.things = new Things(G); this.siren = null; this.clear(); }
+    this.rounds = RULE.rounds; this.list = []; const own = this; Object.defineProperty(this.length, 3, { get: () => Math.round((own.set.wait || RULE.wait) * (1 + Math.max(0, own.list.length - RULE.crew) * .05)) });                 // more people take him longer
+    this.wins = []; this.had = new Map(); this.home = new Map(); this.tones = new Map(); this.things = new Things(G); this.siren = null; this.clear(); }
   clear() { this.here = false; this.fled = false; this.ping = null; this.pinged = 0; this.pingT = 9; this.look = this.t = this.beat = this.full = 0; this.turn = 0; this.news = null; }
   entry(id) { return this.list.find(e => e.id === id) || null; }
   kind(b) { const e = b && this.entry(b.id); return e ? e.kind : PREY; }
@@ -76,7 +77,7 @@ export class Hunt {
   fill() { const G = this.G, M = G.match, bots = [...G.actors.values()].filter(a => a.brain && a.team < 2), want = Math.max(0, RULE.crew - M.people.length); if (bots.length < want) M.enlist(0); else if (bots.length > want) { const o = bots.find(a => this.kind(a) !== KILLER) || bots[0]; this.list = this.list.filter(e => e.id !== o.id); M.dismiss(o); } }
   enrol() {
     const G = this.G, all = [...G.actors.values()].filter(a => a.team < 2); if (G.player.playing) all.push(G.player); this.list = this.list.filter(e => all.some(b => b.id === e.id));
-    for (const b of all) { if (this.entry(b.id)) continue; if (!this.home.has(b.id)) this.home.set(b.id, b.team); let k = this.tones.get(b.id); if (k === undefined || this.list.some(e => e.tone === k)) { const free = COLOURS.map((_, i) => i).filter(i => !this.list.some(e => e.tone === i)); k = free.length ? pick(free) : 0; this.tones.set(b.id, k); }
+    for (const b of all) { if (this.entry(b.id)) continue; if (!this.home.has(b.id)) this.home.set(b.id, b.team); let k = this.tones.get(b.id); if (k === undefined || this.list.some(e => e.tone === k)) { k = colour(i => this.list.some(e => e.tone === i)); this.tones.set(b.id, k); }
       // whoever comes in while a round is being played comes with the police
       const late = this.modes.stage >= this.modes.STAGE_.LIVE; this.list.push({ id: b.id, tone: k, kind: PREY, dead: late, back: late && this.here ? RULE.back : 0 });
       if (late && G.match.hub && !b.brain) { if (b.team !== 0) { if (b === G.player) b.newRound(0); else b.setTeam(0); } if (b === G.player) b.watch(); else if (!b.dead) b.sitOut(); this.full = 0; } } }
@@ -105,6 +106,11 @@ export class Hunt {
     if (v.brain && v.brain.mind) v.brain.mind.cold = 0; return amount; }
   killed(v, s) { const e = this.entry(v.id); if (!e) return; e.dead = true; if (v.brain) { if (v.brain.thing) v.brain.spill(); v.brain.unhand(true); } if (s && s !== v && s.brain && s.brain.mind && this.kind(s) === KILLER) s.brain.mind.paper = this.G.match.time + .5; if (e.kind === PREY && this.here) e.back = RULE.back; }
   gone(id) { const e = this.entry(id); if (!e) return; if (e.kind === KILLER && this.live) this.fled = true; this.list = this.list.filter(q => q !== e); }
+  // a newcomer in the middle of a round: whose place can he have, and what does he become (gamemode.js)
+  spare(b) { const e = this.entry(b.id); return !!e && !e.dead && e.kind !== KILLER; }
+  role(b) { return this.kind(b); }
+  relieve(o, a) { this.list = this.list.filter(e => e.id !== a.id); if (!this.home.has(a.id)) this.home.set(a.id, a.team); const e = this.entry(o.id); this.tones.delete(o.id); this.home.delete(o.id); this.tones.set(a.id, e.tone); e.id = a.id; if (a.team !== 0) { a.setTeam(0); a.sitOut(); } }
+  placed(k) { const P = this.G.player; this.asked = this.modes.round; if (k === COP) this.badge(); else { P.empty(CLOTHES[k]); if (k === KILLER) P.back = new Carbine(this.G.bin); } this.shown = 5; }
   rename(old, now) { const e = this.entry(old); if (e) e.id = now; for (const m of [this.tones, this.had, this.home]) if (m.has(old)) { m.set(now, m.get(old)); m.delete(old); } }
   judge() {
     // the killer is dead, or gone, or the police have put handcuffs on him
@@ -118,7 +124,7 @@ export class Hunt {
     for (let n = this.alive(COP).length; n < RULE.least; n++) { const a = M.enlist(0), e = { id: a.id, tone: 0, kind: COP, dead: false, back: 0 }; this.list.push(e); this.recruit(e); } G.snd.play('horn', null, { v: .5, wob: 0, r: 1.5 }); this.pingT = 4; }
   // one of the dead comes back as a policeman
   recruit(e) {
-    const G = this.G, b = G.match.body(e.id); e.kind = COP; e.dead = false; e.back = 0; if (!b) return; if (b === G.player) { this.badge(); return; } if (!b.brain) { b.dressAs(null); return; }                                    // somebody else's game does it for himself when it hears the news
+    const G = this.G, b = G.match.body(e.id); e.kind = COP; e.dead = false; e.back = 0; if (!b) return; if (b === G.player) { this.badge(); return; } if (!b.brain) { b.fresh = false; b.dressAs(null); return; }                                    // somebody else's game does it for himself when it hears the news
     b.dressAs(null); G.match.revive(b); b.safe = 1.5; b.brain.arm(); b.brain.spawn(); this.equip(b); G.match.tell(['r', b.id, 0]); }
   // that is you: SWAT gear, and a loaded carbine on your hip
   badge() { const G = this.G, P = G.player; if (!P.playing) return; P.empty(null); const x = new M4(G.bin); x.chamber = true; P.hip = x; for (const h of G.rig.hands) h.buzz(1, 300); G.snd.play('radioOn', null, { v: .7 }); this.shown = 5; }
@@ -240,7 +246,7 @@ export class Hunt {
     H.number(live ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s, p, k, 0, 9, late && s % 2 ? RED : live ? WHITE : GOLD, 'B'); if (M.stage === S.WARMUP) H.put('wait', p, k, 24, 10, GOLD); else if (M.stage === S.PREP) H.put(me && mine === KILLER ? 'lock' : 'run', p, k, 24, 10, me && mine === KILLER ? RED : GOLD); else if (live) H.put('helmet', p, k, 27, 10, this.here ? BLUE : late && s % 2 ? BLUE : DIM);
     if (live && me && this.shown > 0) H.put(mine === KILLER ? 'pot' : mine === COP ? 'helmet' : 'sack', p, k, 0, 32, mine === KILLER ? RED : mine === COP ? BLUE : WHITE, 1.5);
     // a head for everybody: white hides, blue is a policeman, crossed out is dead. The killer stands apart, with what is left of him under it
-    const l = this.list.filter(e => e.kind !== KILLER), w = 9, x0 = -(l.length - 1) / 2 * w; l.forEach((e, i) => { const x = x0 + i * w, c = e.kind === COP ? BLUE : INK[e.tone]; H.put('head', p, k, x, -7, e.dead ? DIM : c); if (e.dead) H.put('cross', p, k, x, -7.5, e.kind === PREY ? BLUE : DIM); if (e.id === P.id && me) for (const s of [-1, 1]) H.bar(p, k, x + s * 4.5 - .5, -7, 1, 8, WHITE); });
+    const l = this.list.filter(e => e.kind !== KILLER), w = l.length > 12 ? 7 : 9, x0 = -(l.length - 1) / 2 * w; l.forEach((e, i) => { const x = x0 + i * w, c = e.kind === COP ? BLUE : INK[e.tone]; H.put('head', p, k, x, -7, e.dead ? DIM : c); if (e.dead) H.put('cross', p, k, x, -7.5, e.kind === PREY ? BLUE : DIM); if (e.id === P.id && me) for (const s of [-1, 1]) H.bar(p, k, x + s * 4.5 - .5, -7, 1, 8, WHITE); });
     const K = this.beast; if (M.stage >= S.PREP) { const x = x0 - 17; H.put('pot', p, k, x, -4, K && !K.dead ? RED : DIM); if (K && !K.dead && live) H.gauge(p, k, x, -16, 11, 2, K.hp / 100, RED); }
     for (let i = 0; i < this.rounds; i++) H.bar(p, k, (i - (this.rounds - 1) / 2) * 7 - 3, -20, 6, 3, i < this.wins.length ? this.wins[i] ? RED : BLUE : DIM); }
   marks(H, eye) {
@@ -249,6 +255,6 @@ export class Hunt {
     const q = this.leaf; if (q) { if (mine === KILLER && M.live) { const s = q.local(eye.x, eye.z)[1] < 0 ? -1 : 1, at = (u, y) => a2.set(q.x + q.s * u + q.c * s * .07, q.y + y, q.z + q.c * u - q.s * s * .07); if (q.lock > 0) H.put('ring', at(q.w - .16, 1.05), k, 0, 5.5, GOLD, .8); [.36, 1.86].forEach((y, n) => { if (q.pins[n] > 0) H.put('ring', at(.06, y), k, 0, 4.5, WHITE, .6); }); const n = G.doors.need(q); for (let i = 0; i < n; i++) H.bar(at(q.w * .5, 1.45), k, (i - n / 2) * 6, 0, 5, 3, i < q.hits ? RED : DIM); } else if (mine === PREY && !P.st.some(h => h.role)) { const p = a2.set(q.x + q.s * (q.w - .16), q.y + 1.28, q.z + q.c * (q.w - .16)); if (eye.distanceTo(p) > .55) H.put(q.latched ? 'lock' : 'hand', p, k, 0, 7, q.latched ? BLUE : WHITE, .8); } }
     // where he was a moment ago, for the police and for those who only look on; where somebody breathes, for him
     const g = this.ping; if (g && M.live && (g.k === KILLER ? !me || mine === COP : me && mine === KILLER)) { const f = 1 + .25 * Math.sin(H.tick * 8); H.put(g.k === KILLER ? 'pot' : 'sack', g.p, k * f, 0, 9, g.k === KILLER ? RED : WHITE); H.number(away(g.p), g.p, k, 0, -5, WHITE); } }
-  score(H, p, k, e) { const w = this.modes.winner, l = this.list; H.put(w ? 'pot' : 'helmet', p, k * e, 0, 34, w ? RED : BLUE, 2.5); l.forEach((q, i) => { const x = (i - (l.length - 1) / 2) * 14; H.put(q.kind === KILLER ? 'pot' : 'head', p, k * e, x, 0, q.kind === KILLER ? RED : q.dead ? INK[q.tone].map(v => v * .4) : INK[q.tone], q.kind === KILLER ? 1 : 1.4); if (q.dead) H.put('cross', p, k * e, x, 0, DIM, 1.2); if (q.kind === COP) H.put('helmet', p, k * e, x, -13, BLUE); }); }
+  score(H, p, k, e) { const w = this.modes.winner, l = this.list, gap = Math.min(14, 190 / l.length); H.put(w ? 'pot' : 'helmet', p, k * e, 0, 34, w ? RED : BLUE, 2.5); l.forEach((q, i) => { const x = (i - (l.length - 1) / 2) * gap; H.put(q.kind === KILLER ? 'pot' : 'head', p, k * e, x, 0, q.kind === KILLER ? RED : q.dead ? INK[q.tone].map(v => v * .4) : INK[q.tone], q.kind === KILLER || gap < 12 ? 1 : 1.4); if (q.dead) H.put('cross', p, k * e, x, 0, DIM, 1.2); if (q.kind === COP) H.put('helmet', p, k * e, x, -13, BLUE); }); }
 }
 const dist = (q, p) => Math.hypot(p[0] - q.x - Math.sin(q.shut) * .6, p[1] - q.z - Math.cos(q.shut) * .6), dir = (x, z, p) => { const l = Math.hypot(p[0] - x, p[1] - z) || 1; return [(p[0] - x) / l, 0, (p[1] - z) / l]; };

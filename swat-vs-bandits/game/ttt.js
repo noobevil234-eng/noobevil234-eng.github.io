@@ -11,14 +11,15 @@
 // through gamemode.js: may these two hurt each other (foe), help each other (pal), whom does a computer player shoot at (wants).
 import * as THREE from 'three';
 import { clamp, rnd, pick, mulberry } from './look.js';
-import { band, COLOURS, INK } from './bands.js';
+import { band, colour, INK } from './bands.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a1 = V(), a2 = V(), a3 = V(), r2 = v => Math.round(v * 100);
 
 export const PART = { INNOCENT: 0, TRAITOR: 1, DETECTIVE: 2 };
 const { INNOCENT, TRAITOR, DETECTIVE } = PART, SIGN = ['halo', 'horns', 'lens'], RED = [1, .24, .16], GREEN = [.34, .95, .50], BLUE = [.40, .68, 1], TONE = [GREEN, RED, BLUE], WHITE = [.95, .94, .86], GOLD = [1, .74, .18], DIM = [.27, .29, .30];
 export const RULE = {
   rounds: 5, prep: 20,                                                                  // rounds in a match; seconds to find a gun before the parts are dealt
-  guns: 26, apart: 5,                                                                   // how many guns lie about, and how far from each other at least
+  crew: 10,                                                                             // how many take part when there are not enough people
+  guns: 26, more: 14, apart: 5,                                                         // how many guns lie about, how many more when there are more than twelve people, and how far from each other at least
   touch: 1,                                                                             // seconds with your hand on a body
   tell: 4,                                                                              // a computer player who has seen a murder tells the others after this many seconds, if he is still alive
   stab: 7,                                                                              // how much worse a traitor's knife is from behind
@@ -67,16 +68,18 @@ export class Traitors {
   stop() { for (const b of [...this.G.actors.values(), this.G.player, ...this.G.match.corpses]) if (b && b.av) band(b.av, -1); for (const a of this.G.actors.values()) { if (a.look !== a.own) a.dressAs(null); if (a.brain) a.brain.mind = null; } this.list = []; this.wins = []; this.clear(); if (this.trail) this.trail.hide(); }
   over() { if (this.modes.round < this.rounds) return -1; const s = this.G.match.score; return s[1] > s[0] ? 1 : 0; }
   // the hub, before a round: who takes part, and in which colour
-  choose() { this.seed = 1 + Math.floor(rnd(1e6)); this.list = []; this.enrol(); this.list.sort(() => Math.random() - .5); }
+  choose() { this.list = []; this.enrol(); this.list.sort(() => Math.random() - .5); this.seed = 2 * Math.floor(1 + rnd(5e5)) + (this.list.length > 12 ? 0 : 1); }                  // an even seed: there are many of us
+  // computer players take the empty places, whatever side they are on
+  fill() { const M = this.G.match, all = [...this.G.actors.values()].filter(a => a.team < 2), bots = all.filter(a => a.brain), want = Math.max(0, RULE.crew - M.people.length), n = t => all.filter(a => a.team === t).length; if (bots.length < want) M.enlist(n(1) < n(0) ? 1 : 0); else if (bots.length > want) M.dismiss(bots.find(a => a.dead) || bots[0]); }
   enrol() {
     const G = this.G, all = [...G.actors.values()].filter(a => a.team < 2); if (G.player.playing) all.push(G.player);
     this.list = this.list.filter(e => all.some(b => b.id === e.id));
-    for (const b of all) { if (this.entry(b.id)) continue; let k = this.tones.get(b.id); if (k === undefined || this.list.some(e => e.tone === k)) { const free = COLOURS.map((_, i) => i).filter(i => !this.list.some(e => e.tone === i) && ![...this.tones].some(([id, t]) => t === i && all.some(x => x.id === id))); k = free.length ? pick(free) : 0; this.tones.set(b.id, k); } this.list.push({ id: b.id, tone: k, part: INNOCENT, dead: false, found: false, called: false, traced: false }); } }
+    for (const b of all) { if (this.entry(b.id)) continue; let k = this.tones.get(b.id); if (k === undefined || this.list.some(e => e.tone === k)) { k = colour(i => this.list.some(e => e.tone === i) || [...this.tones].some(([id, t]) => t === i && all.some(x => x.id === id))); this.tones.set(b.id, k); } this.list.push({ id: b.id, tone: k, part: INNOCENT, dead: false, found: false, called: false, traced: false }); } }
   // who gets which part: whoever has waited longest is the most likely, and people a little more than computer players
   deal() {
-    this.enrol(); const l = this.list, n = l.length, bad = n < 5 ? 1 : n < 9 ? 2 : 3, r = this.modes.round, G = this.G, wait = (e, k) => r - (this.had.get(e.id + k) ?? 0), luck = (e, k) => rnd(2.4) + Math.min(3, wait(e, k)) * .5 + (G.match.body(e.id) && !G.match.body(e.id).brain ? .35 : 0);
+    this.enrol(); const l = this.list, n = l.length, bad = n < 5 ? 1 : n < 9 ? 2 : n < 13 ? 3 : n < 17 ? 4 : 5, r = this.modes.round, G = this.G, wait = (e, k) => r - (this.had.get(e.id + k) ?? 0), luck = (e, k) => rnd(2.4) + Math.min(3, wait(e, k)) * .5 + (G.match.body(e.id) && !G.match.body(e.id).brain ? .35 : 0);
     for (const e of l) Object.assign(e, { part: INNOCENT, dead: false, found: false, called: false, traced: false }); const draw = (k, part, free) => { const e = free.map(e => [luck(e, k), e]).sort((a, b) => b[0] - a[0])[0][1]; e.part = part; this.had.set(e.id + k, r); };
-    for (let i = 0; i < bad; i++) draw('t', TRAITOR, l.filter(e => !e.part)); if (n > 4) draw('d', DETECTIVE, l.filter(e => !e.part)); }
+    for (let i = 0; i < bad; i++) draw('t', TRAITOR, l.filter(e => !e.part)); for (let i = 0; i < (n < 5 ? 0 : n < 14 ? 1 : 2); i++) draw('d', DETECTIVE, l.filter(e => !e.part)); }
 
   enter(stage) {
     const G = this.G, M = this.modes, S = M.STAGE_, P = G.player;
@@ -92,7 +95,7 @@ export class Traitors {
 
   // ---------- the guns that lie about. Everybody throws the same dice (the seed), so they lie in the same places for everybody ----------
   scatter() {
-    const G = this.G, W = G.world, R = mulberry(this.seed), l = this.area, at = []; for (let i = 0; i < 900 && at.length < RULE.guns; i++) { const p = l[Math.floor(R() * l.length)]; if (at.every(q => Math.hypot(q[0] - p[0], q[1] - p[1], ((q[2] || 0) - (p[2] || 0)) * 2) > RULE.apart)) at.push(p); }
+    const G = this.G, W = G.world, R = mulberry(this.seed), l = this.area, at = [], many = RULE.guns + (this.seed % 2 ? 0 : RULE.more); for (let i = 0; i < 1500 && at.length < many; i++) { const p = l[Math.floor(R() * l.length)]; if (at.every(q => Math.hypot(q[0] - p[0], q[1] - p[1], ((q[2] || 0) - (p[2] || 0)) * 2) > RULE.apart)) at.push(p); }
     at.forEach((p, i) => { const k = R(), code = k < .27 ? 'a10' : k < .50 ? 'u1' : k < .67 ? 's0' : k < .93 ? RIFLE[Math.floor(R() * RIFLE.length)] : k < .97 ? 'k90' : 'd00', yaw = R() * Math.PI * 2, x = p[0] + (R() - .5) * .3, z = p[1] + (R() - .5) * .3, ok = W.at(x, z, p[2]) >= 0, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, R() < .5 ? Math.PI / 2 : -Math.PI / 2, 'YXZ')), t = G.loot.add((FIRST + i) * 16 + 1, code, 1, V(ok ? x : p[0], W.floor(p[0], p[1], p[2]) + .035, ok ? z : p[1]), q); t.n = 4; t.t = 1; }); }
   // is it one of those?
   free(t) { return t.id >> 4 >= FIRST; }
@@ -128,6 +131,11 @@ export class Traitors {
     // it was a traitor: whoever shot at him had a good reason
     if (e.part === TRAITOR) for (const [id, set] of this.guilt) { if (!set.delete(v.id) || set.size) continue; const q = this.entry(id); if (q && q.part !== TRAITOR) { q.called = false; for (const a of this.G.actors.values()) if (a.brain && a.brain.mind) { a.brain.mind.foes.delete(id); if (a.brain.mind.tell && a.brain.mind.tell.id === id) a.brain.mind.tell = null; } } } }
   gone(id) { const e = this.entry(id); if (e) { e.dead = true; e.found = true; } }
+  // a newcomer in the middle of a round: whose place can he have, and what does he become (gamemode.js)
+  spare(b) { const e = this.entry(b.id); return !!e && !e.dead && !e.called && e.part !== DETECTIVE; }
+  role(b) { return this.part(b); }
+  relieve(o, a) { this.list = this.list.filter(e => e.id !== a.id); this.rename(o.id, a.id); for (const m of [this.steps, this.guilt]) if (m.has(o.id)) { m.set(a.id, m.get(o.id)); m.delete(o.id); } for (const d of this.deeds.values()) if (d.by === o.id) d.by = a.id; }
+  placed(part) { this.G.player.reset(); this.greet = part; }
   rename(old, now) { const e = this.entry(old); if (e) e.id = now; if (this.tones.has(old)) { this.tones.set(now, this.tones.get(old)); this.tones.delete(old); } }
   judge() { if (!this.standing(true).length) this.modes.win(0, 1); else if (!this.standing(false).length) this.modes.win(1, 1); }
   won(team) { this.wins.push(team); }
@@ -192,6 +200,7 @@ export class Traitors {
   update(dt) {
     const G = this.G, P = G.player, M = this.modes, S = M.STAGE_; if ((this.look -= dt) <= 0) { this.look = .2; if (M.hub && M.stage < S.LIVE) this.enrol(); this.dress(); this.glance(); }
     if (M.hub) { if (M.stage !== S.SUMMARY) this.think(dt); if (this.live && (this.rec -= dt) <= 0) { this.rec = .35; this.tread(); } }
+    if (this.greet !== undefined && P.playing && !P.dead) { const t = this.greet; this.greet = undefined; G.snd.play(t ? 'slice' : 'bell', null, { v: .8, r: t ? .7 : 1 }); for (const h of G.rig.hands) h.buzz(1, t ? 420 : 160); this.shown = 5; }
     this.shown = Math.max(0, (this.shown || 0) - dt); if (this.trail) this.trail.update(dt); if (P.playing && !P.dead && this.live) this.feel(dt); }
   // the hub remembers where everybody has walked for the last minute and a half
   tread() { const t = this.G.match.time; for (const b of this.G.bodies()) { if (b.dead || b.team > 1 || !b.av) continue; let l = this.steps.get(b.id); if (!l) this.steps.set(b.id, l = []); const [x, z, y] = this.spot(b), q = l[l.length - 1]; if (q && Math.hypot(q[1] - x, q[2] - z) < .75) { continue; } l.push([t, x, z, y]); while (l.length && t - l[0][0] > 100) l.shift(); } }
@@ -216,7 +225,7 @@ export class Traitors {
 
   // ---------- the display ----------
   strip(H, p, k) {
-    const G = this.G, M = this.modes, S = M.STAGE_, P = G.player, live = M.live, me = P.playing && !P.dead, bad = me && this.mine === TRAITOR, l = this.list, w = 9, all = !me || M.stage === S.SUMMARY; this.chime();
+    const G = this.G, M = this.modes, S = M.STAGE_, P = G.player, live = M.live, me = P.playing && !P.dead, bad = me && this.mine === TRAITOR, l = this.list, w = l.length > 12 ? 7 : 9, all = !me || M.stage === S.SUMMARY; this.chime();
     if (live) { if (me) { const big = this.shown > 0 ? 2 : 1; H.put(SIGN[this.mine], p, k, 0, 11 * big, TONE[this.mine], big); } } else { H.number(Math.ceil(Math.max(0, M.clock - .02)), p, k, 0, 9, GOLD, 'B'); if (M.stage === S.PREP) H.put('lock', p, k, 20, 10, GOLD); else if (M.stage === S.WARMUP) H.put('wait', p, k, 20, 10, GOLD); }
     // a head for everybody. Crossed out: his body has been found (and in which colour: what he was). Traitors know more
     l.forEach((e, i) => { const x = (i - (l.length - 1) / 2) * w, known = e.found || all, out = e.dead && (known || bad), hot = e.called && !out && H.tick * 3 % 1 < .5; H.put('head', p, k, x, -5, out ? DIM : hot ? WHITE : INK[e.tone]); if (e.id === P.id && me) for (const s of [-1, 1]) H.bar(p, k, x + s * 4.5 - .5, -5, 1, 8, WHITE);                       // the one between the two lines is you
@@ -232,7 +241,7 @@ export class Traitors {
       const b = G.match.body(e.id); if (!b || b === P || b.dead || !b.av) continue; const h = b.av.headJ, d = eye.distanceTo(h), see = this.near.has(b.id), show = all ? e.part || see : bad && e.part === TRAITOR || see && (e.part === DETECTIVE || e.called); if (!show || d < 1.1) continue; const p = a2.set(h.x, h.y + .40 + d * .012, h.z);
       const known = all || e.part === DETECTIVE || bad && e.part === TRAITOR; H.put(known ? SIGN[e.part] : 'alarm', p, k, 0, 9, known ? TONE[e.part] : GOLD); if (known && !see) H.number(away(h), p, k, 0, -4, WHITE); }
     for (const c of G.match.corpses) { const e = this.entry(c.id); if (!e || !this.near.has(c.n) || this.at && this.at[0] === c) continue; const p = a3.copy(c.av.neck).lerp(c.av.hips, .4), d = eye.distanceTo(p); p.y += .42 + d * .01; if (e.found) { H.put(SIGN[e.part], p, k, 0, 7, TONE[e.part]); if (me && this.mine === DETECTIVE && !e.traced && d < 9) H.put('hand', p, k, 0, 20, BLUE); } else if (d < 9 && me) H.put('hand', p, k, 0, 7, WHITE); } }
-  score(H, p, k, e) { const w = this.modes.winner, l = this.list; H.put(w ? 'horns' : 'halo', p, k * e, 0, 34, TONE[w ? TRAITOR : INNOCENT], 2.5); l.forEach((q, i) => { const x = (i - (l.length - 1) / 2) * 14; H.put('head', p, k * e, x, 0, q.dead ? INK[q.tone].map(v => v * .4) : INK[q.tone], 1.4); if (q.dead) H.put('cross', p, k * e, x, 0, DIM, 1.2); H.put(SIGN[q.part], p, k * e, x, -13, TONE[q.part]); }); }
+  score(H, p, k, e) { const w = this.modes.winner, l = this.list, gap = Math.min(14, 190 / l.length); H.put(w ? 'horns' : 'halo', p, k * e, 0, 34, TONE[w ? TRAITOR : INNOCENT], 2.5); l.forEach((q, i) => { const x = (i - (l.length - 1) / 2) * gap; H.put('head', p, k * e, x, 0, q.dead ? INK[q.tone].map(v => v * .4) : INK[q.tone], gap < 12 ? 1 : 1.4); if (q.dead) H.put('cross', p, k * e, x, 0, DIM, 1.2); H.put(SIGN[q.part], p, k * e, x, -13, TONE[q.part]); }); }
 }
 
 // ---------- footprints that only the detective sees: they appear one after the other, the way the killer went ----------

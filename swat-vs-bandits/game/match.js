@@ -11,7 +11,7 @@ import { TIED, shackle } from './grips.js';
 import { REACH, CHANCE, BEHIND } from './orders.js';
 import { end } from './knife.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a1 = V(), a2 = V(), a3 = V(), r3 = v => Math.round(v * 1000), r2 = v => Math.round(v * 100);
-export const GOAL = 50, SIDE = 5, CROWD = 6;                                            // kills to win; players per side once the computer has filled up the gaps; most people on one side
+export const GOAL = 50, SIDE = 10;                                                      // kills to win; players per side once the computer has filled up the gaps
 export const CHEER = 8, TALK = 120, REVEAL = 4;                                         // seconds: the winners' moment, then talking and voting in the station, then showing what comes next
 const ORDER = ['down', 'drop', 'hands'], KINDS = ['m4', 'smg', 'shotgun', 'lmg', 'pistol', 'carbine'], WEAPONS = ['m4', 'smg', 'shotgun', 'drill', 'fire', 'bottle', 'lmg', 'bomb', 'pistol', 'knife', 'carbine', 'thing'];
 const HURT = { m4: { head: 88, body: 27, arm: 18, leg: 19 }, smg: { head: 66, body: 23, arm: 15, leg: 16 }, shotgun: { head: 26, body: 16, arm: 9, leg: 10 }, lmg: { head: 92, body: 36, arm: 24, leg: 25 }, pistol: { head: 105, body: 44, arm: 26, leg: 28 }, carbine: { head: 125, body: 48, arm: 28, leg: 30 } };
@@ -121,7 +121,7 @@ export class Match {
   bindUp(v, n, load, codes) { const G = this.G, me = v === G.player; v.tied = me ? rnd(...TIED) : true; this.letGo(v, n, load, codes); if (v.brain) v.brain.bound(); if (me) v.disarmed(); if (v.av) G.snd.play(v.team === 1 ? 'cuffOn' : 'tieOn', me ? null : v.av.wrist[1], { v: me ? .9 : 1.2, ref: 2.2 }); }
   untie(v) { if (!v || !v.tied) return; if (!this.hub) { this.tell(['u', v.id]); return; } this.tell(['c', v.id, '']); this.loosen(v); }
   loosen(v) { const G = this.G, me = v === G.player; v.tied = me ? 0 : false; if (v.brain) v.brain.freed(); if (v.av) G.snd.play(v.team === 1 ? 'unlock' : 'snip', me ? null : v.av.wrist[1], { v: me ? .8 : 1, ref: 2 }); if (me) for (const h of G.rig.hands) h.buzz(.7, 120); }
-  revive(v) { const dead = v.dead; v.dead = false; v.hp = 100; v.wraps = 0; if (v.cut) v.cut[0] = v.cut[1] = 0; v.meek = v.tied = false; if (v.pose) v.pose.kneel = false; v.safe = 2.5; v.stun = 0; if (v.body) v.body(dead); v.buf = []; }
+  revive(v) { const dead = v.dead; v.dead = v.fresh = false; v.hp = 100; v.wraps = 0; if (v.cut) v.cut[0] = v.cut[1] = 0; v.meek = v.tied = false; if (v.pose) v.pose.kneel = false; v.safe = 2.5; v.stun = 0; if (v.body) v.body(dead); v.buf = []; }
 
   // ---------- fire bottles ----------
   toss(s, p, v, lit) { this.tell(['t', s.id, r3(p.x), r3(p.y), r3(p.z), r3(v.x), r3(v.y), r3(v.z), lit ? 1 : 0]); this.bottle(s, p, v, lit, true); }
@@ -131,7 +131,8 @@ export class Match {
 
   // ---------- messages ----------
   event(e, from) {
-    const G = this.G; if (!Array.isArray(e)) return; const k = e[0]; if (this.hub && 'str'.includes(k) || this.hub && k === 'f') this.net.cast(e, from);
+    const G = this.G; if (!Array.isArray(e)) return; const k = e[0]; if (this.hub && k === 'r') { const v = this.body(from); if (e[1] !== from || v && v.fresh && !G.modes.open) return; }                 // somebody who has come in late is not in the round because his own game says so
+    if (this.hub && 'str'.includes(k) || this.hub && k === 'f') this.net.cast(e, from);
     if (k === 's') { const s = this.body(e[1]); if (s && s !== G.player) this.shot(s, KINDS[e[2]] || 'm4', V(e[3] / 1000, e[4] / 1000, e[5] / 1000), V(e[6] / 1000, e[7] / 1000, e[8] / 1000).normalize(), !!e[9], e[10], e[11] / 1000, 0); }
     else if (k === 'h' && this.hub) { const v = this.body(e[2]), s = this.body(e[1]); if (!v || !s || e[1] !== from) return; if (!v.dead && !this.phase && !(v.safe > 0) && (G.modes.foe(s, v) || v.heldBy)) this.replay(v, s, e.slice(4)); this.judge(e, from); }
     else if (k === 'w') { const v = this.body(e[1]), s = this.body(e[2]); if (!v) return; v.hp = e[3]; if (s !== G.player && !v.dead) this.replay(v, s, e.slice(4)); if (v === G.player) v.hurtBy(s, e[4], e[12] / 100, e[14] / 100, WEAPONS[e[15]]); }
@@ -150,6 +151,7 @@ export class Match {
     else if (k === 'f') { const s = this.body(e[1]); const b = this.bottles.find(x => !x.real && x.s === s); if (b) { b.it.root.removeFromParent(); this.bottles = this.bottles.filter(x => x !== b); } this.smash({ lit: !!e[5], s }, V(e[2] / 1000, e[3] / 1000, e[4] / 1000)); }
     else if (k === 'p') { const s = this.body(e[1]), v = this.body(e[2]), i = e[3] ? 1 : 0; if (this.hub) { if (e[1] === from) this.mend(s, v, i); } else if (s && v) this.bound(s, v, i); }
     else if (k === 'g') G.modes.event(e, from);
+    else if (k === 'n') { if (this.hub) G.modes.relieve(from); else G.modes.placed(e); }
     else if (k === 'j') { if (this.hub) G.lifts.event(e, from); }
     else if (k === 'b') G.strike.hear(e, from);
     else if (k === 'v') { if (this.hub && G.actors.has(from)) this.ballot(from, e.slice(1)); }
@@ -159,12 +161,13 @@ export class Match {
 
   // ---------- who plays ----------
   count(team, humans) { let n = 0; for (const a of this.G.actors.values()) if (a.team === team && (humans ? !a.brain : a.brain)) n++; const p = this.G.player; if (humans && p && p.playing && p.team === team) n++; return n; }
-  side(wish) { const a = this.count(0, true), b = this.count(1, true); if (wish === 0 || wish === 1) return (wish ? b : a) < CROWD ? wish : 1 - wish;                 // the team you asked for, unless it is full
-    return a < b ? 0 : b < a ? 1 : Math.random() < .5 ? 0 : 1; }
+  // A newcomer goes to the side with fewer real people. Only when both have the same number does it matter which one he pointed at. back: he was here a moment ago (the hub
+  // has left, or his line was cut) and gets his side again
+  side(wish, back) { const a = this.count(0, true), b = this.count(1, true); if (back && (wish ? b : a) < SIDE) return wish; return a < b ? 0 : b < a ? 1 : wish === 0 || wish === 1 ? wish : Math.random() < .5 ? 0 : 1; }
   // computer players take the empty places, and make room for people. In a round that is being played nobody comes or goes
   enlist(t) { const id = 'bot' + this.nextBot++, a = new Actor(this.G, id, t); this.G.actors.set(id, a); a.brain = new Brain(this.G, a); a.show(1, a.brain.code); a.safe = 1; return a; }
   dismiss(o) { this.G.actors.delete(o.id); o.gone(); }
-  fill(now) { if (!now && !this.G.modes.open) return; const X = this.G.modes.own; if (X && X.fill) { X.fill(); return; } for (const t of [0, 1]) { const want = Math.max(0, SIDE - this.count(t, true)), have = this.count(t, false); if (have < want) this.enlist(t); else if (have > want) { const l = [...this.G.actors.values()].filter(a => a.brain && a.team === t), vip = this.G.modes.vip.id, o = l.find(a => a.dead && a.id !== vip) || l.find(a => a.id !== vip) || l[0]; this.dismiss(o); } } }
+  fill(now) { if (!now && !this.G.modes.open) return; const X = this.G.modes.own; if (X && X.fill) { X.fill(); return; } for (const t of [0, 1]) { const want = Math.max(0, SIDE - this.count(t, true)), have = this.count(t, false); if (have < want) for (let i = have; i < Math.min(want, have + 2); i++) this.enlist(t); else if (have > want) { const l = [...this.G.actors.values()].filter(a => a.brain && a.team === t), vip = this.G.modes.vip.id, o = l.find(a => a.dead && a.id !== vip) || l.find(a => a.id !== vip) || l[0]; this.dismiss(o); } } }
   state(players) { const G = this.G, team = id => { const b = this.body(id); return b ? [b.team, b.dead ? 0 : Math.max(1, Math.round(b.hp))] : [0, 100]; }; return { s: players.map(([id, p]) => [id, p, ...team(id)]), b: [...G.actors.values()].filter(a => a.brain).map(a => [a.id, a.list || (a.list = pack(a.pose, (a.dead ? 1 : 0) | a.wraps << 2 | (a.pose.kneel ? 16 : 0) | (a.tied ? 32 : 0) | (a.meek ? 64 : 0) | a.cut[0] << 8 | a.cut[1] << 10 | (a.drawn ? 4096 : 0), a.codes)), a.team, a.dead ? 0 : Math.max(1, Math.round(a.hp))]), m: [this.score[0], this.score[1], this.phase, ...G.strike.news, Math.round(this.clock * 10) / 10, this.map, this.mode, ...(this.choice || [-1, -1])], ...(this.phase === 2 ? { v: this.ballots().map(([id, , b]) => [id, ...b]) } : {}), ...(G.modes.on ? { g: G.modes.pack() } : {}), ...(G.lifts.on && this.phase !== 2 ? { j: G.lifts.pack() } : {}) }; }
   // what the hub says about all this. The news about a new phase travels separately, so a short disagreement is normal; somebody who has only just come in goes there at once
   follow([s0, s1, ph, w, n, id, clock, map, mode, c0, c1], v) {
@@ -184,7 +187,8 @@ export class Match {
     // standing in a fire hurts, whoever lit it
     for (const f of G.fx.fires) { if (f.snd && f.t > f.life - .6) { f.snd.stop(); f.snd = null; } if (!this.hub) continue; f.tick -= dt; if (f.tick > 0) continue; f.tick = .3; for (const b of G.bodies()) { if (b.dead || b.safe > 0 || Math.hypot(b.av.hips.x - f.p.x, b.av.hips.z - f.p.z) > f.r || Math.abs(b.av.hips.y - f.p.y - .8) > 1.7) continue; if (G.modes.calm) continue; const s = f.s && G.modes.foe(f.s, b) ? f.s : b; this.judge(['h', s.id, b.id, 7, 'body', b.av.m.id.Hips, 0, 950, 0, 0, 100, 0, 0, 100, 0, 4], s.id); } }
     if (this.phase) this.clock -= dt; if (!this.hub) return; this.fillT -= dt; if (this.fillT <= 0) { this.fillT = .4; this.fill(); }
-    if (this.phase === 1 && this.clock <= 0) { if (this.people.length) this.gather(); else this.restart(); } else if (this.phase === 2) this.station();
+    if (this.phase === 1 && this.clock <= 0) { if (this.net && (this.net.going || this.net.merge())) return; if (this.people.length) this.gather(); else this.restart(); }                 // everybody goes on in a bigger server, if there is one with room for all of them
+    else if (this.phase === 2) this.station();
     for (const a of G.actors.values()) { if (a.safe > 0 && a.brain) a.safe -= dt; if (!a.brain) { a.calm = (a.calm || 0) + dt; if (!a.dead && a.calm > 5 && a.hp < G.modes.heal) a.hp = Math.min(G.modes.heal, a.hp + dt * 14); continue; } a.list = null; if (a.dead) { a.deadT += dt; if (a.deadT > 4.5 && !this.phase && G.modes.respawn) { this.revive(a); a.brain.arm(); a.brain.spawn(); a.codes[1] = ''; a.show(1, a.brain.code); this.tell(['r', a.id, 0]); } continue; } a.calm = (a.calm || 0) + dt; if (a.calm > 6 && a.hp < G.modes.heal && a.team < 2) a.hp = Math.min(G.modes.heal, a.hp + dt * 10); a.brain.think(dt); }
     const p = G.player; if (p && p.playing && !p.dead) { p.calm = (p.calm || 0) + dt; if (p.calm > 5 && p.hp < G.modes.heal) p.hp = Math.min(G.modes.heal, p.hp + dt * 14); }
   }

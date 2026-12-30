@@ -1,11 +1,14 @@
 // ARMBANDS: in the modes where nobody belongs to a side, everybody wears a colour of his own round both upper arms, so you can tell people apart
 // ("red shot blue!"). The same colours stand for them on the display (hud.js).
 import * as THREE from 'three';
-import { material, mulberry } from './look.js';
+import { material, mulberry, pick } from './look.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ROUND = 9, HALF = .052;            // how many sides a band has; half its height
 
-export const COLOURS = [[214, 44, 34], [44, 96, 214], [238, 202, 40], [46, 158, 66], [238, 124, 28], [140, 66, 186], [232, 228, 210], [240, 122, 178], [52, 196, 206], [132, 82, 40], [168, 220, 62], [92, 98, 104]];
-export const INK = COLOURS.map(c => c.map(v => Math.min(1, v / 235)));                      // for the display
+export const COLOURS = [[214, 44, 34], [44, 96, 214], [238, 202, 40], [46, 158, 66], [238, 124, 28], [140, 66, 186], [232, 228, 210], [240, 122, 178], [52, 196, 206], [132, 82, 40], [168, 220, 62], [92, 98, 104],
+  [30, 44, 124], [122, 20, 38], [122, 124, 36], [18, 114, 104], [190, 160, 240], [250, 190, 140], [150, 240, 190], [236, 40, 170]];                  // the last eight only when more than twelve take part
+// one that nobody wears yet. taken: is this one gone?
+export const colour = taken => { const l = COLOURS.map((_, i) => i).filter(i => !taken(i)), a = l.filter(i => i < 12); return a.length ? pick(a) : l.length ? pick(l) : 0; };
+export const INK = COLOURS.map(c => { const k = Math.max(1, 150 / Math.max(...c)); return c.map(v => Math.min(1, v * k / 235)); });                      // for the display
 
 // cloth in one of the colours: faded, dirty at the edges, with a seam
 const cloths = new Map();

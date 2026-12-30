@@ -28,7 +28,7 @@ MAKE.n = (bin, code) => { const k = new Knife(bin, +code[1]); if (code[2] === '1
 const packs = new Map();
 export function sheath(av, bin, team) {
   const geo = full => { const k = team + '/' + full; if (!packs.has(k)) packs.set(k, bin.weldAt([['Sheath_' + NAME[team], m1.identity().clone()], ...(full ? [['Knife_' + NAME[team], SHIN.clone()]] : [])]).geo); return packs.get(k); };
-  const m = new THREE.Mesh(geo(true), av.skins.Knife_Kit); m.name = 'Sheath'; av.wear(m, LEG, new THREE.Matrix4()); av.shin = full => { if (m.full !== full) { m.full = full; m.geometry = geo(full); } }; m.full = true; }
+  const m = new THREE.Mesh(geo(true), av.skins.Knife_Kit); m.name = 'Sheath'; av.wear(m, LEG, new THREE.Matrix4()); if (!av.self) av.small = m; av.shin = full => { if (m.full !== full) { m.full = full; m.geometry = geo(full); } }; m.full = true; }
 export const atShin = (av, out) => out.setFromMatrixPosition(m1.fromArray(av.B, av.m.id[LEG] * 16).multiply(SHIN));
 
 // ---------- a piece of an arm by itself, cut out of that body's own model. Its cut end is the origin, z runs towards the fingers ----------

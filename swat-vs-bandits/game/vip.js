@@ -12,7 +12,7 @@ import { ATTACK, DEFEND } from './sides.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a1 = V(), a2 = V(), a3 = V();
 
 export const AURA = 8, FASTER = 1.12;                                                   // metres; how much faster his teammates move in there
-export const VEST = 150, CATCH = .65;                                                    // points of armour, and how much of a hit on the body it takes until it is used up
+export const VEST = 240, CATCH = .74;                                                    // points of armour, and how much of a hit on the body it takes until it is used up
 export const FLARE = 20, CALL = 8;                                                      // seconds between two flares; how long one can be seen
 const SPOT = 3, SIGHT = 55, CONE = Math.cos(.72);                                       // spotted: seconds after the last look; how far; how wide a look is
 

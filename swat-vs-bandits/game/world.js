@@ -36,7 +36,7 @@ class Tree {
   normal(out, dx, dy, dz) { const t = this.hit * 9, T = this.T; if (t < 0) return out.set(0, 1, 0); const ax = T[t + 3] - T[t], ay = T[t + 4] - T[t + 1], az = T[t + 5] - T[t + 2], bx = T[t + 6] - T[t], by = T[t + 7] - T[t + 1], bz = T[t + 8] - T[t + 2]; out.set(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx).normalize(); if (out.x * dx + out.y * dy + out.z * dz > 0) out.negate(); return out; }
 }
 
-const EDGE = 120, KNEE = .5;                                                            // beyond this line lies the station, a small world of its own. KNEE: a floor up to this much above you still counts as the one you stand on
+const EDGE = 120, KNEE = .5, SEATS = 14;                                                            // beyond this line lies the station, a small world of its own. KNEE: a floor up to this much above you still counts as the one you stand on
 // Some maps have floors one above the other (`decks`). Then every question about a spot needs a height as well: it is answered for the highest floor that is not
 // above your knees. In the grids 255 means that nobody can stand there, 254 that there is no floor: look at the one below. Stairs belong to the floor they start from.
 export class World {
@@ -44,7 +44,14 @@ export class World {
   constructor(level, solid, thin, soft) {
     const w = level.walk, grid = b64 => { const run = bytes(b64), f = new Uint8Array(w.nx * w.nz); for (let i = 0, o = 0; i < run.length; i += 2) { f.fill(run[i + 1], o, o + run[i]); o += run[i]; } return f; }; this.w = w; this.u = w.unit || 1 / 200; this.decks = w.floors ? w.floors.map(d => { const f = grid(d.run); return { y: d.y, f, b: this.spread(f) }; }) : null; if (!this.decks) { this.f = grid(w.run); if (w.fill) this.b = this.spread(this.f); } this.thin = thin;
     this.gl = level.gloom; this.g = level.gloom.floors ? null : bytes(level.gloom.rgb); if (this.decks) this.decks.forEach((d, k) => { d.g = bytes(level.gloom.floors[k]); }); this.nav = level.nav; this.spawn = level.spawn; this.own = this.tree = new Tree(solid); this.veil = soft && soft.length ? new Tree(soft) : null; this.gate = 0; this.things = []; this.lifts = []; this.doors = []; this.hatch = null; this.shut = new Set(); if (this.decks) this.chart();                     // tree: the one that was hit last
+    this.spawn = { s: this.seats(level.spawn.s, level.spawn.b), b: this.seats(level.spawn.b, level.spawn.s) };
   }
+  // The level files have six places for each side to start from. Here come more of them, in the same room and an arm's length and a half apart, so that ten people don't stand in each other
+  seats(l, others, n = SEATS) {
+    const middle = l => [0, 1].map(k => l.reduce((s, q) => s + q[k], 0) / l.length), out = l.map(s => [...s]), y = l[0][3], h0 = this.at(l[0][0], l[0][1], y), mid = middle(l), far = middle(others), room = [], ok = (x, z) => Math.abs(this.at(x, z, y) - h0) < .12; if (!(h0 >= 0)) return out;
+    for (let x = mid[0] - 7; x <= mid[0] + 7; x += .5) for (let z = mid[1] - 6; z <= mid[1] + 6; z += .5) { let free = ok(x, z) && Math.hypot(x - far[0], z - far[1]) > Math.hypot(x - mid[0], z - mid[1]) + .8; for (let k = 0; k < 8 && free; k++) free = ok(x + Math.sin(k * Math.PI / 4) * .5, z + Math.cos(k * Math.PI / 4) * .5); if (free && l.some(s => Math.hypot(s[0] - x, s[1] - z) < 4.5 && this.open(x, z, s[0], s[1], .3, y))) room.push([x, z]); }
+    while (out.length < n && room.length) { let best = -1, bs = 1.15; room.forEach((p, i) => { const d = Math.min(...out.map(s => Math.hypot(s[0] - p[0], s[1] - p[1]))), c = Math.min(d, 2.2) - Math.hypot(p[0] - mid[0], p[1] - mid[1]) * .06; if (d >= 1.15 && c > bs - 1.15 + .01) { bs = c + 1.15; best = i; } }); if (best < 0) break; const [q] = room.splice(best, 1), near = l.reduce((a, b) => Math.hypot(a[0] - q[0], a[1] - q[1]) < Math.hypot(b[0] - q[0], b[1] - q[1]) ? a : b); out.push([q[0], q[1], ...near.slice(2)]); }
+    return out; }
   annex(w) { this.far = w; }
   // Things that are only there for a while, such as a parked van: boxes [x, y, z, x, y, z] that stop people and bullets.
   // The points of the road map that lie inside one are closed for as long

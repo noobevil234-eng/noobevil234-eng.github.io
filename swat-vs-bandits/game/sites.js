@@ -22,7 +22,7 @@ export const SITES = {
   city: {
     fence: 34, field: [-30, 30, -33, 33], rhf: { wait: 145, sharp: [.64, .82] },
     vip: {
-      sharp: [1.25, .72],
+      sharp: [1.47, .64],
       zones: [
         { kind: 'van', box: [18.9, 21.2, -27.6, -22.6], at: [22.5, -25.1], turn: Math.PI },
         { kind: 'heli', box: [-16, -10, -33.4, -28.8], at: [-13, -31.1], turn: Math.PI / 2, high: 17 },
@@ -30,7 +30,7 @@ export const SITES = {
       ]
     },
     hostage: {
-      sharp: [1.0, .92],
+      sharp: [.94, .98],
       zones: [
         { kind: 'van', box: [-21.2, -18.9, 22.6, 27.6], at: [-22.5, 25.1], turn: 0 },
         { kind: 'heli', box: [10, 16, 28.8, 33.4], at: [13, 31.1], turn: -Math.PI / 2, high: 17 },
@@ -45,9 +45,9 @@ export const SITES = {
     }
   },
   subway: {
-    fence: 35.3, field: [-24, 24, -34, 34],
+    fence: 35.3, field: [-24, 24, -34, 34], rhf: { wait: 190, sharp: [.92, .76] },
     vip: {
-      sharp: [1.35, .66],
+      sharp: [1.75, .54],
       zones: [
         { kind: 'rail', box: [-3.3, .7, -30.2, -24.6], at: [2.25, -24.7], turn: Math.PI },
         { kind: 'hoist', box: [6.4, 9.9, -25.4, -19.6], at: [8.2, -22.6], turn: 0, high: 3.4 },
@@ -55,7 +55,7 @@ export const SITES = {
       ]
     },
     hostage: {
-      sharp: [1.6, .62],
+      sharp: [1.40, .71],
       zones: [
         { kind: 'rail', box: [-.7, 3.3, 24.6, 30.2], at: [-2.25, 24.7], turn: 0 },
         { kind: 'hoist', box: [-9.9, -6.4, 19.6, 25.4], at: [-8.2, 22.6], turn: 0, high: 3.4 },
@@ -73,7 +73,7 @@ export const SITES = {
   office: {
     fence: 22.2, field: [-20, 20, -22, 22], rhf: { wait: 235, sharp: [1.06, .62] },
     vip: {
-      sharp: [1.9, .5],
+      sharp: [1.88, .50],
       zones: [
         { kind: 'hoist', box: [-9.6, -6.0, 14.7, 17.3], at: [-7.8, 16], turn: 0, high: 3, y: 10.8 },       // the corner office on the fourth floor
         { kind: 'gate', box: [-2.4, .4, -21.9, -20.1], at: [-1, -21.2], turn: 0, y: 7.2 },                 // behind the cubicles on the third
@@ -81,7 +81,7 @@ export const SITES = {
       ]
     },
     hostage: {
-      sharp: [1.45, .7],
+      sharp: [1.55, .66],
       zones: [
         { kind: 'van', box: [-15.9, -13.2, 12.6, 17.4], at: [-17.2, 15], turn: 0, y: 0 },                  // in the street
         { kind: 'gate', box: [3.1, 5.8, 19.2, 21.9], at: [4.45, 21.2], turn: Math.PI, y: 3.6 },            // the end of the big room on the second floor
