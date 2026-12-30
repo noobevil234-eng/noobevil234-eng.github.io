@@ -18,7 +18,7 @@ export class Grips {
     for (const a of G.actors.values()) { const have = a.pulls || (a.pulls = [null, null]); for (const i of [0, 1]) { const c = a.dead ? '' : a.codes[i] || ''; if (c[0] === '@') alive(a, i, c.slice(1), a.av.palm[i]); let g = have[i]; if (g && (g.code !== c || g.c.gone)) { if (!g.c.gone) g.av.letGo(g); have[i] = g = null; } if (c[0] === '#') { if (!g) { const [n, spot] = c.slice(1).split(':'), b = G.loot.body(+n), q = b && b.av.rag && b.av.rag[spot]; if (q) { g = have[i] = { code: c, c: b, av: b.av, q, at: V().copy(a.av.palm[i]), off: V() }; b.av.pull.push(g); b.av.calm = 0; } } if (g) g.at.copy(a.av.palm[i]); } } }
     for (const b of G.bodies()) { const g = on.get(b.id); b.heldBy = g ? g.by : null; } }
   // the enemy's own man this one is hiding behind, if any
-  cover(b) { for (const [id, g] of this.on) if (g.by === b) { const v = this.G.match.body(id); if (v && v.team !== b.team) return v; } return null; }
+  cover(b) { for (const [id, g] of this.on) if (g.by === b) { const v = this.G.match.body(id); if (v && this.G.modes.foe(v, b)) return v; } return null; }
   drop(a) { for (const g of a.pulls || []) if (g && !g.c.gone) g.av.letGo(g); a.pulls = null; }
 }
 

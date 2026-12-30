@@ -26,6 +26,9 @@ export const PIC = {
   lock: '...###...|..#...#..|..#...#..|.#######.|.#######.|.###.###.|.###.###.|.#######.', wait: '#########|.#.....#.|..#####..|...###...|....#....|...###...|..#####..|.#######.|#########',
   skull: '..#####..|.#######.|#########|##..#..##|##..#..##|####.####|.#######.|..#.#.#..|..#.#.#..', eye: '...#####...|.##.....##.|#...###...#|#..#####..#|#...###...#|.##.....##.|...#####...',
   hand: '..#.#.#..|..#.#.#.#|..#.#.#.#|#.#######|#########|.########|..#######|...#####.|...#####.', follow: '##...##....|.##...##...|..##...##..|...##...##.|..##...##..|.##...##...|##...##....',
+  halo: '...#####...|..#.....#..|...#####...|...........|...#####...|..#######..|.##.###.##.|.#########.|.##.....##.|..##...##..|...#####...', horns: '#.........#|##.......##|##..###..##|###########|.#########.|.#..###..#.|.##..#..##.|.#########.|..#######..|..##...##..|...#####...',
+  lens: '..#####....|.##...##...|##.....##..|#.......#..|#.......#..|##.....##..|.##...##...|..#######..|.......###.|........###|.........##', head: '..###..|.#####.|.#####.|.#####.|..###..|.#####.|#######', cross: '#.....#|.#...#.|..#.#..|...#...|..#.#..|.#...#.|#.....#',
+  alarm: '.###.|.###.|.###.|.###.|..#..|..#..|.....|.###.|.###.', gun: '.#........#|###########|###########|###..#.....|.##..#.....|.####......|.##........',
   knot: '..##...##..|.#..#.#..#.|.#..###..#.|..#######..|....###....|..#######..|.##.....##.|##.......##', check: '..........#|.........##|........##.|#......##..|##....##...|.##..##....|..####.....|...##......',
   swap: '...#.......|..##.......|.#########.|..##.......|...#...#...|.......##..|.#########.|.......##..|.......#...', shield: '#######|#######|#######|#######|.#####.|..###..|...#...', ring: '...#####...|..#.....#..|.#.......#.|#.........#|#.........#|#.........#|#.........#|#.........#|.#.......#.|..#.....#..|...#####...', dot: '#'
 };
@@ -72,6 +75,7 @@ export class Hud {
 
   // ---------- the strip ----------
   strip() {
+    if (this.modes.script) { this.modes.script.strip(this, this.p, .0046); return; }
     const M = this.modes, G = this.G, p = this.p, k = .0046, S = M.STAGE_, live = M.live, s = Math.ceil(M.clock - .02), sc = G.match.score, late = live && s <= 20;
     this.number(Math.floor(Math.max(0, s) / 60) + ':' + String(Math.max(0, s) % 60).padStart(2, '0'), p, k, 0, 5, late && s % 2 ? RED : live ? WHITE : GOLD, 'B');
     for (const t of [ATTACK, DEFEND]) {
@@ -97,7 +101,7 @@ export class Hud {
 
   // ---------- the panel after a round ----------
   score() {
-    const M = this.modes, p = this.q || (this.q = V()), k = .0062, w = M.winner, sc = this.G.match.score; if (w < 0) return; const e = Math.min(1, this.age * 5);
+    const M = this.modes, p = this.q || (this.q = V()), k = .0062, w = M.winner, sc = this.G.match.score; if (w < 0) return; const e = Math.min(1, this.age * 5); if (M.script) { M.script.score(this, p, k, e); return; }
     this.put(w ? 'mask' : 'helmet', p, k * e, 0, 30, SIDE[w], 2);
     const why = { 1: M.kind === 'vip' ? 'star' : 'sack', 2: 'skull', 3: 'wait', 4: 'star', 5: 'sack' }[M.why]; if (why) { this.put(why, p, k * e, M.why === 2 || M.why === 3 ? 0 : -8, 6, M.why === 2 ? SIDE[1 - w] : WHITE); if (M.why === 1) this.put('check', p, k * e, 8, 4, GREEN); if (M.why > 3) this.put('skull', p, k * e, 8, 5, RED); }
     for (const t of [ATTACK, DEFEND]) for (let i = 0; i < 4; i++) { const x = t ? 6 + i * 9 : -13 - i * 9, n = i === sc[t] - 1 && t === w && this.tick * 3 % 1 < .4; this.bar(p, k * e, x, -11, 7, 5, i < sc[t] && !n ? SIDE[t] : DIM); }
@@ -105,6 +109,7 @@ export class Hud {
 
   // ---------- markers in the world ----------
   marks(eye) {
+    if (this.modes.script) { this.modes.script.marks(this, eye); return; }
     const M = this.modes, G = this.G, P = G.player, k = -.0029, side = P.playing ? P.team : -1, away = p => Math.max(1, Math.round(eye.distanceTo(p)));
     if (M.stage === M.STAGE_.WARMUP || M.stage === M.STAGE_.SUMMARY) return;
     for (const z of M.zones.active) {

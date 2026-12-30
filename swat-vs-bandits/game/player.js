@@ -20,17 +20,17 @@ export class Player {
   constructor(G) {
     this.G = G; this.rig = G.rig; this.id = 'me'; this.team = 0; this.hp = 100; this.dead = false; this.playing = false; this.safe = 0; this.yaw = 0; this.hip = null; this.back = null; this.loose = []; this.pose = blank((x, z, y) => G.world.floor(x, z, y)); this.vx = this.vz = 0; this.run = false; this.smooth = false; this.snap = 0; this.deadT = 0; this.flags = 0; this.hurtT = 0; this.gore = 0; this.bumps = 0; this.away = false; this.wraps = 0;
     this.st = [0, 1].map(i => ({ i, item: null, role: null, vp: V(), vq: Q(), curl: .2, wiped: 0 })); this.radio = new Radio(G.bin); this.radio.root.matrixAutoUpdate = false; this.radioIn = null; this.group = new THREE.Group(); G.scene.add(this.group); this.group.add(this.radio.root); this.group.visible = false; this.back0 = V(); this.anchors = { hip: V(), back: V(), pouch: V(), radio: V(), cuffs: V(), shin: V() }; this.tied = 0; this.blade = true; this.cut = [0, 0];                                     // blade: your knife is in its sheath. cut: what has been cut off your left and right arm (knife.js)
-    this.grip = null; this.heldBy = null; this.fly = null; this.slip = new Map(); this.vip = false; this.smokes = 0; this.kept = null; this.ghost = false;
+    this.grip = null; this.heldBy = null; this.fly = null; this.slip = new Map(); this.vip = false; this.suit = null; this.smokes = 0; this.kept = null; this.ghost = false;
   }
   // ---------- your own body, without the head ----------
   setTeam(t) {
-    this.team = t; this.wraps = 0; if (this.av) { this.av.dispose(); } const G = this.G, look = this.vip ? 4 : t * 2 + (this.id.length % 2); this.look = look; const av = this.av = dress(new Avatar(G.models[look], { self: true }), G.bin); this.group.add(av.group); av.onStep = (p, sp) => { if (sp > .8) G.snd.play(sp > 3.6 ? 'run' : 'step', null, { v: clamp(sp * .09, .10, .36), lp: 5000 }); }; this.pouch = new THREE.Group(); av.wear(this.pouch, ...WORN.Pouch); this.pouchKind = '';
+    this.team = t; this.wraps = 0; if (this.av) { this.av.dispose(); } const G = this.G, look = this.vip ? 4 : this.suit ?? t * 2 + (this.id.length % 2); this.look = look; const av = this.av = dress(new Avatar(G.models[look], { self: true }), G.bin); this.group.add(av.group); av.onStep = (p, sp) => { if (sp > .8) G.snd.play(sp > 3.6 ? 'run' : 'step', null, { v: clamp(sp * .09, .10, .36), lp: 5000 }); }; if (av.cans && !this.vip) { for (const c of av.cans) c.visible = false; av.spare = av.wear(G.bin.mesh('Cuffs_Worn', av.skins), ...WORN.Cuffs); } this.pouch = new THREE.Group(); av.wear(this.pouch, ...WORN.Pouch); this.pouchKind = '';
     // the wrist gauge: two bars that grow with the score
     const g = new THREE.Group(), arm = wristSpot(av.m); g.add(G.bin.mesh('Wrist_Gauge', av.skins)); this.bars = [0, 1].map(i => { const m = new THREE.Mesh(BAR, G.flat(i ? [.62, .10, .07] : [.12, .34, .66])); m.position.set(-.0215, .0148, i ? .0065 : -.0065); g.add(m); return m; }); av.wear(g, 'LeftLowerArm', arm); av.write();
   }
-  enter(team) { this.playing = true; this.vip = false; this.group.visible = true; this.setTeam(team); this.reset(); this.spawn(true); }
+  enter(team) { this.playing = true; this.vip = false; this.suit = null; this.group.visible = true; this.setTeam(team); this.reset(); this.spawn(true); }
   reset() { this.blade = true; this.cut[0] = this.cut[1] = 0; this.tied = 0; this.grip = this.fly = null; for (const h of this.st) { if (h.item && h.item !== this.radio) h.item.dispose(); h.item = null; h.role = null; } for (const k of ['hip', 'back']) if (this[k]) { this[k].dispose(); this[k] = null; } for (const l of this.loose) l.it.dispose(); this.loose = []; this.radioIn = null; for (const k of this.kept || []) if (k) k.dispose(); this.kept = null; this.smokes = 0; }
-  newRound(team) { if (!this.playing) return; const v = this.vip; this.vip = false; if (v || team !== this.team || !this.av) this.setTeam(team); this.reset(); this.spawn(false); }
+  newRound(team) { if (!this.playing) return; const v = this.vip || this.suit !== null; this.vip = false; this.suit = null; if (v || team !== this.team || !this.av) this.setTeam(team); this.reset(); this.spawn(false); }
   // ---------- the objective modes: from one round to the next, as the VIP or as one of the others ----------
   // You keep the guns you carried. As the VIP they are put away for you until your turn is over. now: you take over in the middle of a round, where you stand
   nextRound(vip, now) {
@@ -43,6 +43,10 @@ export class Player {
       this.vip = vip; this.setTeam(this.team); }
     if (vip) { if (!this.hip || this.hip.kind !== 'pistol') { if (this.hip) this.hip.dispose(); this.hip = new Pistol(G.bin); } this.smokes = 2; }
     if (!now) this.spawn(false); }
+  // ---------- the modes with rules of their own: a round in which you start with nothing but your knife. look: whose clothes you wear, null for your own ----------
+  empty(look = null) { if (!this.playing) return; const v = this.vip || this.suit !== look || !this.av; this.vip = false; this.suit = look; if (v) this.setTeam(this.team); this.reset(); this.spawn(false); }
+  // other clothes in the middle of a round
+  wear(look) { if (this.suit === look) return; this.suit = look; this.setTeam(this.team); }
   // you have come in while a round is being played: look on until the next one starts
   watch() { if (this.dead) return; for (const i of [0, 1]) this.drop(i); this.dead = true; this.hp = 0; this.deadT = 9; }
   // the VIP can't take up rifles, shotguns and machine guns. code: the short code of a gun
@@ -67,7 +71,7 @@ export class Player {
   }
 
   // how much what you hold slows you down
-  get burden() { let k = this.tied > 0 ? .62 : 1; if (this.heldBy) k *= .18; for (const h of this.st) { const r = h.role; if (r && r.t === 'hold') k = Math.min(k, r.v.team === this.team ? .88 : .74); else if (r && r.t === 'drag') k = Math.min(k, r.up ? .70 : .85); } return k; }
+  get burden() { let k = this.tied > 0 ? .62 : 1; if (this.heldBy) k *= .18; for (const h of this.st) { const r = h.role; if (r && r.t === 'hold') k = Math.min(k, this.G.modes.foe(this, r.v) ? .74 : .88); else if (r && r.t === 'drag') k = Math.min(k, r.up ? .70 : .85); } return k; }
 
   // ================================================================== hands
   spots(name) { return this.anchors[name]; }
@@ -83,15 +87,15 @@ export class Player {
     if (this.vip) { if (this.smokes > 0) try_(P.distanceTo(A.cuffs) / .15, () => { this.smokes--; this.take(i, new SmokeCan(G.bin)); }); } else if (!(o && o.kind === 'cuffs')) try_(P.distanceTo(A.cuffs) / .135, () => { this.take(i, new Cuffs(G.bin, this.team)); G.snd.play(this.team ? 'grab' : 'jingle', null, { v: .6 }); });
     // the knife on your right shin
     if (this.blade) try_(P.distanceTo(A.shin) / .23, () => { this.blade = false; this.take(i, new Knife(G.bin, this.team)); G.snd.play('knifeOut', null, { v: .8 }); });
-    if (this.team === 0) try_(G.strike.near(P) / .12, () => G.strike.ask());
-    for (const s of G.spots) { if (s.gone > 0 || s.team !== undefined && s.team !== this.team || !this.may(PRIMARY[s.what])) continue; const d = s.near(P); try_(d / .10, () => { s.gone = 1.6; this.take(i, s.make()); }); } for (const l of this.loose) if (l.keep) try_(l.it.root.position.distanceTo(P) / .24, () => { this.loose.splice(this.loose.indexOf(l), 1); this.take(i, l.it); });
+    if (this.team === 0 && !G.modes.own) try_(G.strike.near(P) / .12, () => G.strike.ask());
+    for (const s of G.spots) { if (s.gone > 0 || s.team !== undefined && s.team !== this.team && !G.modes.mixed || !this.may(PRIMARY[s.what])) continue; const d = s.near(P); try_(d / .10, () => { s.gone = 1.6; this.take(i, s.make()); }); } for (const l of this.loose) if (l.keep) try_(l.it.root.position.distanceTo(P) / .24, () => { this.loose.splice(this.loose.indexOf(l), 1); this.take(i, l.it); });
     // what the dead have left behind
     G.loot.reach(P, (d, id) => this.may(G.loot.code(id)) && try_(d, () => { const it = G.loot.take(id); if (it) this.take(i, it); }));
     if (act) { act(); h.buzz(.45, 25); if (me.role) G.snd.play('grab', null, { v: .22 }); return; }
     // the hostage's ropes: hold on for three seconds and he is free
     if (G.modes.escort.reach(P)) { me.role = { t: 'untie', id: HOSTAGE }; h.buzz(.5, 40); G.snd.play('grab', null, { v: .4 }); return; }
     // somebody alive, friend or enemy. A teammate with tied hands: take hold of the ties and they come off
-    let who = null, wd = .085; for (const b of this.bodies()) { if (b.dead || !b.av || b.av.hips.distanceToSquared(P) > 1.7 || b.safe > 0 && b.team !== this.team || (this.slip.get(b.id) || 0) > G.match.time || b.team > 1 && !G.modes.escort.lead(this)) continue; if (b.tied && b.team === this.team && Math.min(b.av.wrist[0].distanceTo(P), b.av.wrist[1].distanceTo(P)) < .17) { me.role = { t: 'free', id: b.id, k: 0 }; h.buzz(.4, 30); return; } const t = b.av.touch(P, wd); if (t && t.part !== 'leg') { wd = t.d; who = b; } } if (who) { this.hold(i, who); return; }
+    let who = null, wd = .085; for (const b of this.bodies()) { if (b.dead || !b.av || b.av.hips.distanceToSquared(P) > 1.7 || b.safe > 0 && G.modes.foe(this, b) || (this.slip.get(b.id) || 0) > G.match.time || b.team > 1 && !G.modes.escort.lead(this)) continue; if (b.tied && G.modes.pal(this, b) && Math.min(b.av.wrist[0].distanceTo(P), b.av.wrist[1].distanceTo(P)) < .17) { me.role = { t: 'free', id: b.id, k: 0 }; h.buzz(.4, 30); return; } const t = b.av.touch(P, wd); if (t && t.part !== 'leg') { wd = t.d; who = b; } } if (who) { this.hold(i, who); return; }
     for (const c of G.match.corpses) { const g = c.av.grab(P, .20); if (g) { me.role = { t: 'drag', g, c }; h.buzz(.5, 40); G.snd.play('grab', null, { v: .3, r: .8 }); return; } }
   }
   // take hold of somebody who is alive
@@ -163,7 +167,7 @@ export class Player {
   // ---------- the drill: hold the bit against somebody and it goes in ----------
   drill(i, it, dt) {
     const G = this.G, h = this.rig.hands[i], M = it.root.matrixWorld, tip = V().copy(it.tip).applyMatrix4(M), base = V().copy(it.chuckAt).applyMatrix4(M), d = tip.clone().sub(base).normalize(); it.load = 0; if (it.rpm > .05) h.buzz(.12 + .25 * it.rpm, 24); if (!this.motor && it.rpm > .02) this.motor = G.snd.motor(); it.gore = Math.max(0, it.gore - dt * .012);
-    let who = null, hit = null; for (const b of [...this.bodies(), ...G.match.corpses]) { if (!b.av || !b.corpse && (b.dead || b.team === this.team)) continue; for (const f of [1, .6, .25]) { a1.copy(base).lerp(tip, f); const t = b.av.touch(a1, .008); if (t) { who = b; hit = t; break; } } if (who) break; }
+    let who = null, hit = null; for (const b of [...this.bodies(), ...G.match.corpses]) { if (!b.av || !b.corpse && (b.dead || !G.modes.foe(this, b))) continue; for (const f of [1, .6, .25]) { a1.copy(base).lerp(tip, f); const t = b.av.touch(a1, .008); if (t) { who = b; hit = t; break; } } if (who) break; }
     if (who) {
       it.load = 1; if (it.rpm > .28) {
         h.buzz(.65 + rnd(.35), 26); it.gore = Math.min(.92, it.gore + dt * .8); it.tick = (it.tick || 0) - dt; if (it.tick <= 0) {
@@ -177,7 +181,7 @@ export class Player {
   patch(i, it, dt) {
     const G = this.G, h = this.rig.hands[i], j = 1 - i, p = V().setFromMatrixPosition(it.root.matrixWorld), on = (a, b) => { a2.copy(b).sub(a); const k = clamp(a3.copy(p).sub(a).dot(a2) / Math.max(1e-6, a2.lengthSq()), .15, .85); return V().copy(a).addScaledVector(a2, k); }; let who = null, at = null, d = .125, side = j;
     { const c = on(this.av.elbow[j], this.av.wrist[j]), e = c.distanceTo(p) - .055; if (e < d) { d = e; who = this; at = c; } }
-    for (const b of this.bodies()) { if (b.team !== this.team || b.dead || !b.av || b.av.hips.distanceTo(p) > 1.5) continue; for (const [part, joint, a, z, r] of b.av.shapes()) { if (part === 'head' || part === 'body') continue; const c = on(a, z), e = c.distanceTo(p) - r; if (e < d) { d = e; who = b; at = c; side = joint === b.av.m.id.LeftUpperArm || joint === b.av.m.id.LeftLowerArm || joint === b.av.m.id.LeftUpperLeg || joint === b.av.m.id.LeftLowerLeg ? 0 : 1; } } }
+    for (const b of this.bodies()) { if (!G.modes.pal(this, b) || b.dead || !b.av || b.av.hips.distanceTo(p) > 1.5) continue; for (const [part, joint, a, z, r] of b.av.shapes()) { if (part === 'head' || part === 'body') continue; const c = on(a, z), e = c.distanceTo(p) - r; if (e < d) { d = e; who = b; at = c; side = joint === b.av.m.id.LeftUpperArm || joint === b.av.m.id.LeftLowerArm || joint === b.av.m.id.LeftUpperLeg || joint === b.av.m.id.LeftLowerLeg ? 0 : 1; } } }
     it.cool = (it.cool || 0) - dt; if (it.cool > 0 || !who || who.hp >= 100 && who.wraps >> side & 1) { it.last = null; it.tail.visible = false; it.idle += dt; if (it.idle > 2.5) it.k = 0; return; } it.idle = 0; const rel = a1.copy(p).sub(at); if (it.last && it.who === who) { const m = Math.min(.09, rel.distanceTo(it.last)), w = it.k; it.k += m / 1.05; it.a += m * 22; if (Math.floor(it.k * 4) !== Math.floor(w * 4) || w === 0 && m > 0) { G.snd.play('wrap', null, { v: 1 }); h.buzz(.3, 30); } } it.last = (it.last || V()).copy(rel); it.who = who; it.side = side; if (it.k > .02) it.strip(p, at.addScaledVector(rel, .05 / Math.max(.05, rel.length()))); else it.tail.visible = false;
     if (it.k >= 1) { it.k = 0; it.uses--; it.cool = .9; it.last = null; it.tail.visible = false; G.match.patch(this, who, side); G.snd.play('tear', null, { v: .9 }); h.buzz(.9, 70); if (it.uses <= 0) { this.st[i].item = null; it.dispose(); } } }
   // a bandage is on, whoever put it there
@@ -196,8 +200,8 @@ export class Player {
     if (!this.playing) return; this.dt = dt; const G = this.G, r = this.rig, S = this.st; if (this.away) G.strike.take(r.hands); r.measure(dt); if (this.safe > 0) this.safe -= dt;
     if (this.dead) { this.deadT += dt; G.visor.dark = clamp(this.deadT / .45, 0, 1) * .97; r.place(dt); if (!G.modes.respawn && this.deadT > 2.4) this.drift(dt); if (this.deadT > 4.4 && !G.match.phase && G.modes.respawn) this.spawn(false); this.hearts(dt); this.group.visible = false; r.latch(); return; } this.group.visible = true; G.visor.dark = Math.max(0, G.visor.dark - dt * 1.6);
     // in somebody's hands, or with your own hands tied: shaking them hard helps
-    { const g = G.grips.on.get(this.id), v = (r.hands[0].v.length() + r.hands[1].v.length()) / 2; if (g && !(this.freeT > 0)) { if (!this.grip || !this.grip.same(g)) { this.grip = new Hang(g, this.px, this.pz, this.yaw); for (const h of r.hands) h.buzz(.8, 130); G.snd.play('grab', null, { v: .5, r: .8 }); } if (v > 1.5) this.grip.shake += dt * v; if (this.grip.shake > (g.by.team === this.team ? 1.2 : this.tied > 0 ? 9 : 3.2)) { this.grip = null; this.freeT = 1; G.match.tearLoose(g.by.id, this.id); } } else { this.grip = null; this.freeT = (this.freeT || 0) - dt; } if (this.tied > 0) { this.tied -= dt * (1 + clamp(v - 1.2, 0, 4)); if (this.tied <= 0) { this.tied = .01; if (!(this.askT > G.match.time)) { this.askT = G.match.time + .5; G.match.untie(this); } } } }
-    r.place(dt); this.move(dt); for (const i of [0, 1]) { const h = r.hands[i]; h.gripped = h.grip > (h.was.grip ? .35 : .55); if (h.gripped && !h.was.grip && !S[i].item && !S[i].role && !this.away && !(this.tied > 0) && !this.cut[i]) this.grab(i); else if (h.trig > .5 && !h.was.trig && !S[i].item && !S[i].role && !this.away && this.team === 0 && G.strike.near(h.p) < .10) G.strike.ask(); if (!h.gripped && h.was.grip) this.drop(i); }
+    { const g = G.grips.on.get(this.id), v = (r.hands[0].v.length() + r.hands[1].v.length()) / 2; if (g && !(this.freeT > 0)) { if (!this.grip || !this.grip.same(g)) { this.grip = new Hang(g, this.px, this.pz, this.yaw); for (const h of r.hands) h.buzz(.8, 130); G.snd.play('grab', null, { v: .5, r: .8 }); } if (v > 1.5) this.grip.shake += dt * v; if (this.grip.shake > (!G.modes.foe(this, g.by) ? 1.2 : this.tied > 0 ? 9 : 3.2)) { this.grip = null; this.freeT = 1; G.match.tearLoose(g.by.id, this.id); } } else { this.grip = null; this.freeT = (this.freeT || 0) - dt; } if (this.tied > 0) { this.tied -= dt * (1 + clamp(v - 1.2, 0, 4)); if (this.tied <= 0) { this.tied = .01; if (!(this.askT > G.match.time)) { this.askT = G.match.time + .5; G.match.untie(this); } } } }
+    r.place(dt); this.move(dt); for (const i of [0, 1]) { const h = r.hands[i]; h.gripped = h.grip > (h.was.grip ? .35 : .55); if (h.gripped && !h.was.grip && !S[i].item && !S[i].role && !this.away && !(this.tied > 0) && !this.cut[i]) this.grab(i); else if (h.trig > .5 && !h.was.trig && !S[i].item && !S[i].role && !this.away && this.team === 0 && !G.modes.own && G.strike.near(h.p) < .10) G.strike.ask(); if (!h.gripped && h.was.grip) this.drop(i); }
     for (const i of [0, 1]) { G.modes.buttons(i, r.hands[i], S[i].item); this.buttons(i); } G.world.light(r.head.x, r.head.z, a1, r.pos.y + .5); const am = a1.clone(); this.av.amb.copy(am); this.radio.amb.copy(am);
     // guns first: where they point decides where the other hand goes
     for (const i of [0, 1]) { const it = S[i].item; if (it) { S[i].t += dt; this.wield(i, it, dt); } } this.join(); for (const i of [0, 1]) { this.roles(i, dt); this.trigger(i, dt); }
@@ -223,12 +227,12 @@ export class Player {
   // holding on to somebody
   keep(i, r, h, dt) {
     const G = this.G, me = this.st[i], v = G.match.body(r.id); if (!v) { me.role = null; return; } if (v.dead) { const c = G.match.corpses.find(c => c.id === r.id), g = c && c.av.grab(h.p, .7); me.role = g ? { t: 'drag', g, c } : null; h.buzz(1, 120); return; }                                   // he died in your hands: now you are holding his body
-    r.v = v; if (!v.av || !v.av.touch(h.p, .62)) { this.drop(i); this.slip.set(r.id, G.match.time + .5); return; } if (!v.brain) v.mine = r.hang.at({ by: this, i, p: h.p }, {}); if (v.team !== this.team && !v.tied && !v.meek && Math.random() < dt * 5) h.buzz(rnd(.3, .7), 40); }
+    r.v = v; if (!v.av || !v.av.touch(h.p, .62)) { this.drop(i); this.slip.set(r.id, G.match.time + .5); return; } if (!v.brain) v.mine = r.hang.at({ by: this, i, p: h.p }, {}); if (G.modes.foe(this, v) && !v.tied && !v.meek && Math.random() < dt * 5) h.buzz(rnd(.3, .7), 40); }
   // a body you hold up gets heavy: after a while, or after a dozen bullets, it slips out of your hands
   haul(dt) { const G = this.G, S = this.st; let old = null; for (const i of [0, 1]) { const r = S[i].role; if (!r || r.t !== 'drag' || r.c === old) continue; const c = old = r.c, two = S[1 - i].role && S[1 - i].role.c === c; if (r.up) { c.strain = (c.strain || 0) + dt * (two ? .7 : 1); if (c.strain > STRAIN * .65 && Math.random() < dt * 14) this.rig.hands[i].buzz(.35, 25); } if (c.strain >= STRAIN) { c.strain = STRAIN * .55; c.tired = 4; for (const j of [0, 1]) if (S[j].role && S[j].role.c === c) { this.drop(j); this.rig.hands[j].buzz(1, 160); } } } }
   // the cuffs in your hand against somebody's arm, hand or back: quick when he has given up or is held, slower from the front in the middle of a fight
   snapOn(i, it, dt) {
-    const G = this.G, h = this.rig.hands[i]; it.low.updateMatrixWorld(true); const p = V().setFromMatrixPosition(it.low.children[1].matrixWorld); let who = null; for (const b of this.bodies()) { if (b.team === this.team || b.dead || b.tied || !b.av || b.safe > 0 || b.av.hips.distanceToSquared(h.p) > 1.6) continue; for (const q of [p, h.p]) { const t = b.av.touch(q, .10); if (t && t.part !== 'leg' || Math.min(b.av.wrist[0].distanceTo(q), b.av.wrist[1].distanceTo(q)) < .15) { who = b; break; } } if (who) break; }
+    const G = this.G, h = this.rig.hands[i]; it.low.updateMatrixWorld(true); const p = V().setFromMatrixPosition(it.low.children[1].matrixWorld); let who = null; for (const b of this.bodies()) { if (!G.modes.foe(this, b) || b.team > 1 || b.dead || b.tied || !b.av || b.safe > 0 || b.av.hips.distanceToSquared(h.p) > 1.6) continue; for (const q of [p, h.p]) { const t = b.av.touch(q, .10); if (t && t.part !== 'leg' || Math.min(b.av.wrist[0].distanceTo(q), b.av.wrist[1].distanceTo(q)) < .15) { who = b; break; } } if (who) break; }
     if (!who) { it.k = Math.max(0, it.k - dt * 2); return; } const y = who.pose.yaw, m = this.av.hips, n = who.av.hips, behind = (m.x - n.x) * Math.sin(y) + (m.z - n.z) * Math.cos(y) < 0, need = who.meek || who.heldBy === this ? .22 : behind ? .5 : 1.15, w = it.k; it.k += dt / need; h.buzz(.2 + .6 * it.k, 20); if (Math.floor(it.k * 4) > Math.floor(w * 4)) G.snd.play('sel', null, { v: .35, r: 1.6 });
     if (it.k >= 1) { it.dispose(); this.st[i].item = null; G.match.tie(this, who); h.buzz(1, 120); this.hold(i, who); } }
   // how your hands look

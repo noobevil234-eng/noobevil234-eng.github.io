@@ -4,6 +4,7 @@
 // All positions are metres on the ground: x to the left when you look along +z, z towards the SWAT base. Angles are in radians, 0 looks along +z.
 //
 //   fence        warm-up and preparation: nobody gets past the two lines z = fence and z = -fence. They run through the doors of the two bases.
+//   field        [x, x, z, z]: the modes without two sides (TTT) spread people and guns over this part of the map. Without it: everywhere.
 //   spawn        optional: { attack: [[x, z, angle], ...], defend: [...] }. Without it both teams start where the level file says.
 //   vip          zones: where the VIP can be picked up. They lie on the defenders' half. Every round two of them, chosen by luck, are open.
 //                sharp: how good the computer players are, [attackers, defenders], 1 being normal. It keeps the two sides about even on this map
@@ -18,7 +19,7 @@
 //   high         helicopter and hoist: how high above the ground the rope starts
 export const SITES = {
   city: {
-    fence: 34,
+    fence: 34, field: [-30, 30, -33, 33],
     vip: {
       sharp: [1.25, .72],
       zones: [
@@ -43,7 +44,7 @@ export const SITES = {
     }
   },
   subway: {
-    fence: 35.3,
+    fence: 35.3, field: [-24, 24, -34, 34],
     vip: {
       sharp: [1.35, .66],
       zones: [
@@ -69,7 +70,7 @@ export const SITES = {
   },
   // floors above each other: every place also says how high it lies, y in a zone and the third number of a room
   office: {
-    fence: 22.2,
+    fence: 22.2, field: [-20, 20, -22, 22],
     vip: {
       sharp: [1.9, .5],
       zones: [

@@ -1,11 +1,13 @@
-# VIP Extraction and Hostage Rescue
+# The modes that are played in rounds
+
+VIP Extraction and Hostage Rescue are described first; TTT has a chapter of its own at the end.
 
 Two modes for the SWAT (attackers, the strike team) against the bandits (defenders, the captors). They work alone against computer players and online with up to twelve people, on every map that has an entry in `game/sites.js`.
 
 ## Try them
 
 - In the station after a match: vote on the **GAME MODE** wall.
-- Straight from a link: `?mode=vip` or `?mode=hostage`, and `&map=subway` or `&map=office` for the other maps. `&solo` stays offline.
+- Straight from a link: `?mode=vip`, `?mode=hostage` or `?mode=ttt`, and `&map=subway` or `&map=office` for the other maps. `&solo` stays offline.
 - Without a headset the page shows a match between computer players, so you can watch a mode before you play it.
 
 ## How a match runs
@@ -143,3 +145,28 @@ Everybody else only calls `follow()` with it. A guest never works out a result a
 2. Add its zones to `SITES`.
 3. Decide in `GameModeManager.judge()` when a round is won.
 4. Tell the computer players what to do in `Duties.update()`.
+
+## TTT
+
+Nobody belongs to a side: SWAT and bandits are mixed up, and what somebody wears says nothing. Everybody has armbands in a colour of his own, and the row of heads on the display has the same colours. You are the head between the two white lines.
+
+1. **Twenty seconds to get ready.** Everybody starts somewhere else with nothing but the knife. About 26 guns lie on the map; while you have none, a small gun sign shows the nearest one. Nobody can be hurt yet.
+2. **The parts are dealt.** The sign over the row tells you what you are.
+   - Horns: you are a **traitor**. You see who the others are. Only the traitors' radios work, and your knife kills with one stab from behind.
+   - Magnifying glass: you are the **detective**. You wear a suit, so everybody knows you. Lay your hand on a body and you see the footprints of whoever did it.
+   - Halo: you are **innocent**.
+3. **Everybody can hurt everybody.** There is no clock: the round is over when all traitors are dead, or everybody else is.
+4. **Bodies talk.** Hold an open hand (no buttons) on a body's chest for a second, and everybody sees what the dead man was. You can also drag a body away and hide it.
+5. After five rounds everybody goes to the station.
+
+With 10 people there are three traitors, with 5 to 8 two, with fewer one.
+
+**What the computer players do.** Innocent ones walk about, look at bodies and go to see what a shot was. If one of them sees somebody attack a person who had done nothing, he goes after the attacker, and four to six seconds later he has told all the others (an orange sign over the attacker, and his head blinks). One stray bullet is forgiven. When a dead man turns out to be a traitor, nothing is held against whoever shot him. Traitors wait until they are alone with somebody, and get bolder the longer nothing happens.
+
+**Numbers to change** are at the top of `game/ttt.js` (`RULE`): rounds, seconds, how many guns, how good the computer players are. `field` in `game/sites.js` says over which part of a map people and guns are spread; a new map works without it.
+
+| Part | File |
+|---|---|
+| The rules, the computer players' thinking, the display | `ttt.js` |
+| Armbands | `bands.js` |
+| Who may hurt or help whom, in every mode: `foe`, `pal`, `wants`, `hears` | `gamemode.js` |

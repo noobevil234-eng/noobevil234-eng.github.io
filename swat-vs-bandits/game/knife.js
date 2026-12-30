@@ -62,7 +62,7 @@ export class Knives {
     if (it.sp > 3.4 && it.air <= 0) { it.air = .32; G.snd.play('whoosh', null, { v: .32, r: 1.55 }); }
     const n = clamp(Math.ceil(Math.max(va.length(), vb.length()) / .03), 1, 12), l = G.match.time, p = V(); let done = false;
     for (const v of [...P.bodies(), ...G.match.corpses]) {
-      if (!v.av || !v.corpse && (v.dead || v.team === P.team && !G.modes.foe(P, v) || v.team > 1 && !G.modes.foe(P, v)) || v.av.hips.distanceToSquared(b) > 2.6 || (it.hits.get(v) || -9) > l) continue; let hit = null;
+      if (!v.av || !v.corpse && (v.dead || v.team > 1 || !G.modes.foe(P, v)) || v.av.hips.distanceToSquared(b) > 2.6 || (it.hits.get(v) || -9) > l) continue; let hit = null;
       for (let s = 1; s <= n && !hit; s++) for (const f of [1, .75, .5, .25, 0]) { p.copy(L[0]).lerp(a3.copy(L[1]), f).add(a3.copy(va).lerp(vb, f).multiplyScalar(s / n)); hit = this.feel(v.av, p); if (hit) { hit.f = f; break; } }
       if (!hit) continue; const w = V().copy(va).lerp(vb, hit.f).sub(go).divideScalar(dt), q = w.length(); if (q < EDGE[0]) continue; it.hits.set(v, l + .34); done = true; this.cut(i, it, v, hit, p.clone(), w.divideScalar(q), q, V().copy(b).sub(a).normalize()); }
     // against a wall

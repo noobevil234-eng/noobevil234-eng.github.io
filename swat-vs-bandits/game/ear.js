@@ -15,7 +15,7 @@ export class Ear {
   // enemy computer players nearby: how far, and are you behind their back?
   look() {
     const G = this.G, P = G.player, l = []; if (!P.playing || P.dead || G.match.phase || P.away) return l; const h = G.rig.head; for (const a of G.actors.values()) {
-      if (!String(a.id).startsWith('bot') || a.team === P.team || a.dead || !a.av || a.meek || a.tied) continue; const m = P.av.hips, x = m.x - a.av.hips.x, z = m.z - a.av.hips.z, d = Math.min(Math.hypot(x, z), Math.hypot(h.x - a.pose.head.x, h.z - a.pose.head.z)); if (d > NEAR || Math.abs(h.y - a.av.headJ.y) > 1.8) continue; const y = a.pose.yaw, f = G.rig.facing(), ahead = (x * Math.sin(y) + z * Math.cos(y)) / Math.max(.01, d), aim = -(x * Math.sin(f) + z * Math.cos(f)) / Math.max(.01, d);
+      if (!String(a.id).startsWith('bot') || !G.modes.foe(P, a) || a.dead || !a.av || a.meek || a.tied) continue; const m = P.av.hips, x = m.x - a.av.hips.x, z = m.z - a.av.hips.z, d = Math.min(Math.hypot(x, z), Math.hypot(h.x - a.pose.head.x, h.z - a.pose.head.z)); if (d > NEAR || Math.abs(h.y - a.av.headJ.y) > 1.8) continue; const y = a.pose.yaw, f = G.rig.facing(), ahead = (x * Math.sin(y) + z * Math.cos(y)) / Math.max(.01, d), aim = -(x * Math.sin(f) + z * Math.cos(f)) / Math.max(.01, d);
       l.push({ a, d, behind: ahead < -.25, aim, seen: d < .8 || G.world.sees(h, a.av.headJ) }); } return l; }
   // can the hostage hear you, and would he listen to you?
   friend() { const G = this.G, P = G.player; return P.playing && !P.away && !G.match.phase && G.modes.escort.listens(P); }
