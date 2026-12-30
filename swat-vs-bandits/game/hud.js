@@ -108,7 +108,7 @@ export class Hud {
     const M = this.modes, G = this.G, P = G.player, k = -.0029, side = P.playing ? P.team : -1, away = p => Math.max(1, Math.round(eye.distanceTo(p)));
     if (M.stage === M.STAGE_.WARMUP || M.stage === M.STAGE_.SUMMARY) return;
     for (const z of M.zones.active) {
-      if (P.playing && z.has(eye.x, eye.z) && M.live) continue; const p = a1.copy(z.mid); p.y += 2.15; const c = z.contested ? (this.tick * 4 % 1 < .5 ? RED : WHITE) : z.progress > 0 ? WHITE : GREEN; this.put(icon(z), p, k, 0, 9, c); this.number(away(z.mid), p, k, 0, -3, WHITE);
+      if (P.playing && z.has(eye.x, eye.z) && Math.abs(eye.y - z.mid.y - 1.4) < 2 && M.live) continue; const p = a1.copy(z.mid); p.y += 2.15; const c = z.contested ? (this.tick * 4 % 1 < .5 ? RED : WHITE) : z.progress > 0 ? WHITE : GREEN; this.put(icon(z), p, k, 0, 9, c); this.number(away(z.mid), p, k, 0, -3, WHITE);
       if (z.progress > .01) for (let i = 0; i < 5; i++) this.bar(p, k, -17 + i * 7, 17, 6, 3, z.progress * 5 > i + .5 ? c : DIM); }
     const over = (b, name, c, big = 1) => { if (!b || b.dead || !b.av || b === P) return; const h = b.av.headJ, d = eye.distanceTo(h); if (P.playing && d < 2.2) return; const p = a2.set(h.x, h.y + .42 + d * .012, h.z); this.put(name, p, k * big, 0, 9, c); this.number(away(h), p, k, 0, -3, WHITE); };
     if (M.kind === 'vip') { const v = M.vip; if (side !== DEFEND) { const call = v.call > 0; over(v.body, 'star', GOLD, call ? 1.25 + .35 * Math.sin(this.tick * 9) : 1); if (call && v.body !== P) { const p = a2.copy(v.at), s = 1 + (this.tick * 1.1 % 1) * 3; this.put('ring', p, k, 0, 5.5 * s, GOLD, s); } } else if (v.spotted > 0 && M.live) over(v.body, 'star', RED); }

@@ -117,7 +117,7 @@ export class Smoke {
       const c = this.cans[i]; c.t += dt; c.puff += dt;
       if (!c.rest) while (c.puff > STEP) { c.puff -= STEP; if (!c.rest) this.fly(c); }
       if (!c.rest) c.root.rotation.set(c.root.rotation.x + c.w.x * dt, c.root.rotation.y + c.w.y * dt, c.root.rotation.z + c.w.z * dt); else { c.root.rotation.z = lerp(c.root.rotation.z, Math.PI / 2, Math.min(1, dt * 9)); c.root.rotation.x = lerp(c.root.rotation.x, 0, Math.min(1, dt * 9)); }
-      c.root.position.copy(c.p); G.world.light(c.p.x, c.p.z, c.amb);
+      c.root.position.copy(c.p); G.world.light(c.p.x, c.p.z, c.amb, c.p.y);
       if (!c.cloud && c.t > FUSE) { c.cloud = this.burst(c); G.snd.play('pop', c.p, { v: 1.4, ref: 4 }); c.hiss = G.snd.hiss && G.snd.hiss(c.p); }
       if (c.cloud) { c.cloud.p.x = c.p.x; c.cloud.p.z = c.p.z; c.cloud.p.y = c.p.y + 1.15; }
       if (c.t > FUSE + LIFE) { if (c.hiss) c.hiss.stop(); c.root.removeFromParent(); for (const k in c.skins) c.skins[k].dispose(); this.cans.splice(i, 1); }

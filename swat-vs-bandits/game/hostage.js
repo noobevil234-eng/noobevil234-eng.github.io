@@ -65,7 +65,7 @@ const BACK = [[.045, -.735, -.405, -.25, -1, -.05, 0, .05, 1], [-.045, -.735, -.
 const FEEL = t => [[.19, -.36 + .03 * Math.sin(t * 2.3), .37 + .05 * Math.sin(t * 1.7), -.1, .25, 1, .8, .6, 0], [-.17, -.30 + .03 * Math.sin(t * 1.9 + 1), .42 + .04 * Math.sin(t * 2.6), .05, .3, 1, -.8, .6, 0]];
 
 export class HostageAI extends Brain {
-  constructor(G, actor, owner, room) { super(G, actor); this.owner = owner; this.x = room.at[0]; this.z = room.at[1]; this.yaw = room.face; this.y = G.world.floor(this.x, this.z); }
+  constructor(G, actor, owner, room) { super(G, actor); this.owner = owner; this.x = room.at[0]; this.z = room.at[1]; this.yaw = room.face; this.y = G.world.floor(this.x, this.z, room.at[2]); }
   // he has no gun and no plans of his own
   arm() { this.code = ''; this.g = {}; this.ammo = 0; }
   spawn() {
@@ -83,7 +83,7 @@ export class HostageAI extends Brain {
     this.n += dt;
     a.tied = H.state === STATE.BOUND;
     const g = H.free ? G.grips.on.get(a.id) : null;
-    if (this.fly) { const f = this.fly, k = Math.exp(-5.5 * dt); if (H.free) G.world.slide(this, f[0] * dt, f[1] * dt); f[0] *= k; f[1] *= k; if (Math.hypot(f[0], f[1]) < .15) this.fly = null; }
+    if (this.fly) { const f = this.fly, k = Math.exp(-5.5 * dt); if (H.free) G.world.slide(this, f[0] * dt, f[1] * dt, this.y); f[0] *= k; f[1] *= k; if (Math.hypot(f[0], f[1]) < .15) this.fly = null; }
     if (g && g.by.team === ATTACK) { this.held(g, dt); this.pose(false, FEEL(this.n), dt); return; }      // an attacker leads him by the hand
     this.grip = null;
     const L = H.state === FOLLOWING_ && E.leader ? G.match.body(E.leader) : null;
@@ -93,32 +93,32 @@ export class HostageAI extends Brain {
   still(dt) { const e = Math.min(1, dt * 7); this.vx = lerp(this.vx, 0, e); this.vz = lerp(this.vz, 0, e); this.path = []; this.stand(dt); }
   // keep close behind somebody: straight at him where the way is clear, otherwise along the road map
   after(L, dt) {
-    const W = this.G.world, tx = L.av.hips.x, tz = L.av.hips.z, d = this.near(tx, tz) + (Math.abs(W.floor(tx, tz) - this.y) > 1.5 ? 6 : 0);      // on another floor is far away
+    const W = this.G.world, tx = L.av.hips.x, tz = L.av.hips.z, ty = this.foot(L), d = this.near(tx, tz, ty);                                 // on another floor is far away
     if (d < CLOSE) this.going = false; else if (d > (this.fast ? CLOSE + .2 : FAR)) this.going = true;
     let mx = 0, mz = 0, wait = null;
     if (this.going) {
       this.again -= dt;
-      if (this.again <= 0) { this.again = .3; if (W.open(this.x, this.z, tx, tz, .24)) this.path = []; else if (!this.path.length || Math.hypot(this.goal[0] - tx, this.goal[1] - tz) > 1.5) this.go(tx, tz); }
+      if (this.again <= 0) { this.again = .3; if (W.open(this.x, this.z, tx, tz, .24, this.y, ty)) this.path = []; else if (!this.path.length || Math.hypot(this.goal[0] - tx, this.goal[1] - tz, (this.goal[2] || 0) - ty) > 1.5) this.go(tx, tz, ty); }
       let to = [tx, tz];
       if (this.path.length) {
-        while (this.pi < this.path.length - 1 && this.near(...this.path[this.pi]) < .5) this.pi++;
-        for (let k = Math.min(this.path.length - 1, this.pi + 3); k > this.pi; k--) if (W.open(this.x, this.z, ...this.path[k], .26)) { this.pi = k; break; }
+        this.pi = W.along(this.x, this.z, this.y, this.path, this.pi);
+        for (let k = Math.min(this.path.length - 1, this.pi + 3); k > this.pi; k--) if (W.open(this.x, this.z, this.path[k][0], this.path[k][1], .26, this.y, this.path[k][2])) { this.pi = k; break; }
         to = this.path[this.pi];
         wait = this.G.lifts.guide(this, to, dt);                                          // a lift has to come first
         if (wait) to = wait;
       }
-      const l = this.near(...to) || 1, top = this.fast ? 5.6 : this.low ? 2.7 : 4.7, sp = clamp((this.fast ? 3.4 : 1.7) + (d - CLOSE) * 1.5, 1.7, top);      // the further behind he is, the faster he runs
+      const l = this.near(to[0], to[1]) || 1, top = this.fast ? 5.6 : this.low ? 2.7 : 4.7, sp = clamp((this.fast ? 3.4 : 1.7) + (d - CLOSE) * 1.5, 1.7, top);      // the further behind he is, the faster he runs
       mx = (to[0] - this.x) / l * sp; mz = (to[1] - this.z) / l * sp;
       if (wait) { const s = Math.min(1, l * 1.5) * (l > .16 ? 1 : 0) * 1.6 / sp; mx *= s; mz *= s; this.stuck = 0; }
     }
     const e = Math.min(1, dt * 8), px = this.x, pz = this.z;
     this.vx = lerp(this.vx, mx, e); this.vz = lerp(this.vz, mz, e);
-    W.slide(this, this.vx * dt, this.vz * dt);
+    W.slide(this, this.vx * dt, this.vz * dt, this.y);
     if (dt > 0) { this.vx = lerp(this.vx, (this.x - px) / dt, .4); this.vz = lerp(this.vz, (this.z - pz) / dt, .4); }
     this.stand(dt);
     // stuck behind something? Work out the way again
     this.stuck = this.going && !wait && Math.hypot(this.vx, this.vz) < .25 ? (this.stuck || 0) + dt : 0;
-    if (this.stuck > .8) { this.stuck = 0; this.go(tx, tz); W.slide(this, rnd(-.2, .2), rnd(-.2, .2)); }
+    if (this.stuck > .8) { this.stuck = 0; this.go(tx, tz, ty); W.slide(this, rnd(-.2, .2), rnd(-.2, .2), this.y); }
     const want = Math.atan2(tx - this.x, tz - this.z);
     this.yaw += clamp(near(this.yaw, want), -5 * dt, 5 * dt); }
   // head, hands and knees

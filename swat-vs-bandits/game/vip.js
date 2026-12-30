@@ -91,7 +91,7 @@ export class VIPController {
   boost(b) {
     const v = this.modes.live && this.alive ? this.body : null;
     if (!v || b === v || b.team !== ATTACK || !b.av) return 1;
-    return Math.hypot(b.av.hips.x - v.av.hips.x, b.av.hips.z - v.av.hips.z) < AURA ? FASTER : 1;
+    return b.av.hips.distanceTo(v.av.hips) < AURA ? FASTER : 1;
   }
 
   // ---------- the flare ----------

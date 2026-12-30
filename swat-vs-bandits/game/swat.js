@@ -25,7 +25,7 @@ export class Chain {
       for (let r = 0; r < 9; r++) {
         for (let i = hold; i < this.k; i++) { const a = P[i - 1], b = P[i]; t2.copy(b).sub(a); const d = t2.length() || 1e-6, e = (d - SEG) / d; if (i - 1 < hold) b.addScaledVector(t2, -e); else { a.addScaledVector(t2, e * .5); b.addScaledVector(t2, -e * .5); } }
         for (let i = hold + 1; i < this.k; i++) { const a = P[i - 2], b = P[i]; t2.copy(b).sub(a); const d = t2.length() || 1e-6; if (d < tie) { const e = (d - tie) / d * .25; if (i - 2 >= hold) a.addScaledVector(t2, e); b.addScaledVector(t2, i - 2 >= hold ? -e : -2 * e); } } }
-      for (let i = hold; i < this.k; i++) { const a = P[i], f = floor(a.x, a.z) + .009; if (a.y < f) { a.y = f; const b = O[i]; b.x = lerp(b.x, a.x, .5); b.z = lerp(b.z, a.z, .5); b.y = f; } if (gun) { t2.copy(a).applyMatrix4(gun); if (t2.x < .036 && t2.x > -.02 && t2.y > -.02 && t2.y < .13 && t2.z > -.3 && t2.z < .6) { t2.set(1, 0, 0).transformDirection(gun.b); a.addScaledVector(t2, .006); } } }
+      for (let i = hold; i < this.k; i++) { const a = P[i], f = floor(a.x, a.z, a.y) + .009; if (a.y < f) { a.y = f; const b = O[i]; b.x = lerp(b.x, a.x, .5); b.z = lerp(b.z, a.z, .5); b.y = f; } if (gun) { t2.copy(a).applyMatrix4(gun); if (t2.x < .036 && t2.x > -.02 && t2.y > -.02 && t2.y < .13 && t2.z > -.3 && t2.z < .6) { t2.set(1, 0, 0).transformDirection(gun.b); a.addScaledVector(t2, .006); } } }
     }
     // now lay the rounds along it: each one points the way the one before it did, as far as the bend allows
     t3.set(0, 0, 1).applyQuaternion(q); const c = Math.min(this.max, Math.ceil(links)), M = this.mesh; let w = 0; for (let j = c - 1; j >= 0; j--) { const s = Math.max(0, links - j - .5) * PITCH / SEG, i = Math.min(this.k - 2, Math.floor(s)), f = s - i, a = P[i], b = P[i + 1]; t2.copy(b).sub(a).normalize(); if (f > .5 && i + 2 < this.k && i + 2 <= k) t2.lerp(t4.copy(P[i + 2]).sub(b).normalize(), f - .5).normalize(); t3.addScaledVector(t2, -t3.dot(t2)); if (t3.lengthSq() < 1e-5) t3.set(t2.y, t2.z, t2.x).addScaledVector(t2, -(t2.x * t2.y + t2.y * t2.z + t2.z * t2.x)); t3.normalize(); t4.crossVectors(t2, t3); m1.makeBasis(t4, t2, t3).setPosition(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f); M.setMatrixAt(w++, m1); }
@@ -65,7 +65,7 @@ export class LMG extends Item {
     this.wait -= dt; this.back = Math.max(0, this.back - dt * 14); this.wide = Math.max(this.wide, this.lid); if (!this.held && (this.up || this.lid > 0)) { const h = Math.min(dt, .03); this.lv += (((this.up ? 1 : -.12) - this.lid) * 190 - this.lv * (this.up ? 13 : 6)) * h; this.lid += this.lv * h; if (this.lid <= 0) { this.clack = this.wide > .05; this.lid = this.lv = this.wide = 0; } } this.held = false;                              // a shut lid lies still and makes no sound
     const s = this.back * .0012;
     this.cover.position.copy(this.c0); this.cover.position.y += s; this.cover.rotation.x = Math.min(1.1, this.lid) * LIFT + s * 3; this.kk = lerp(this.kk, this.pull, Math.min(1, dt * (this.pull ? 60 : 26))); this.knob.position.copy(this.k0); this.knob.position.z -= .13 * this.kk; this.tr.rotation.x = this.trig * .30; this.recoil(dt); }
-  swing(dt, W) { const M = this.root.matrixWorld; this.inv.copy(M).invert(); this.inv.b = M; t1.copy(this.tray).applyMatrix4(M); const p = t1.clone(), o = V(1, 0, 0).transformDirection(M); this.belt.swing(dt, p, q1.setFromRotationMatrix(M), o, this.n, (x, z) => W.floor(x, z), this.inv); }
+  swing(dt, W) { const M = this.root.matrixWorld; this.inv.copy(M).invert(); this.inv.b = M; t1.copy(this.tray).applyMatrix4(M); const p = t1.clone(), o = V(1, 0, 0).transformDirection(M); this.belt.swing(dt, p, q1.setFromRotationMatrix(M), o, this.n, (x, z, y) => W.floor(x, z, y), this.inv); }
   code() { return 'k' + Math.ceil(this.n / 12) + (this.lid > .35 ? 1 : 0); }
   dispose() { this.belt.free(); super.dispose(); }
 }
@@ -73,7 +73,7 @@ export class LMG extends Item {
 // ---------- a fresh belt in your hand
 export class Belt extends Item {
   constructor(bin, n = BELT) { super(bin, 'belt'); this.n = n; this.belt = new Chain(bin, this.amb); this.root.add(this.belt.mesh); this.rattle = 0; }
-  swing(dt, W) { const M = this.root.matrixWorld; t1.setFromMatrixPosition(M); this.belt.swing(dt, t1.clone(), q1.setFromRotationMatrix(M), null, this.n, (x, z) => W.floor(x, z)); }
+  swing(dt, W) { const M = this.root.matrixWorld; t1.setFromMatrixPosition(M); this.belt.swing(dt, t1.clone(), q1.setFromRotationMatrix(M), null, this.n, (x, z, y) => W.floor(x, z, y)); }
   code() { return 'b' + Math.ceil(this.n / 12); } dispose() { this.belt.free(); super.dispose(); }
 }
 
@@ -91,8 +91,8 @@ export class Roll extends Item {
 REMOTE.k = (o, code, bin, skins, mesh, one) => {
   if (!bin.merged.has('k')) { const at = n => m1.clone().compose(bin.at(n), Q(), ONE); bin.merged.set('k', bin.weldAt([['LMG', new THREE.Matrix4()], ['LMG_Bolt', at('LMG_Bolt')], ['LMG_Trigger', at('LMG_Trigger')], ...[['LMG_Leg_L', 1], ['LMG_Leg_R', -1]].map(([n, s]) => [n, new THREE.Matrix4().compose(bin.at(n), leg(s), ONE)])])); }
   mesh(bin.merged.get('k')); const cover = one('LMG_Cover', bin.at('LMG_Cover')), belt = new Chain(bin, skins.Swat_Kit.uniforms.amb.value, 36), tray = bin.at('Socket_Belt_LMG'), inv = new THREE.Matrix4(); o.root.add(belt.mesh); Object.assign(o, { p: cm(0, -.4, -.2), tilt: .24, aim: true, muzzle: bin.at('Socket_Muzzle_LMG'), a: 0, recode(c) { o.code = c; o.n = +c[1] * 12.5; o.open = c[2] === '1'; }, free: () => belt.free(),
-    swing(dt, W, M = o.root.matrix) { o.a = lerp(o.a, o.open ? 1 : 0, Math.min(1, dt * 12)); cover.rotation.x = o.a * LIFT; inv.copy(M).invert(); inv.b = M; belt.swing(dt, V().copy(tray).applyMatrix4(M), Q().setFromRotationMatrix(M), V(1, 0, 0).transformDirection(M), o.n, (x, z) => W.floor(x, z), inv); } }); o.recode(code); };
-REMOTE.b = (o, code, bin, skins) => { const belt = new Chain(bin, skins.Swat_Kit.uniforms.amb.value, 36); o.root.add(belt.mesh); Object.assign(o, { recode(c) { o.code = c; o.n = +c[1] * 12.5; }, free: () => belt.free(), swing(dt, W, M = o.root.matrix) { belt.swing(dt, V().setFromMatrixPosition(M), Q().setFromRotationMatrix(M), null, o.n, (x, z) => W.floor(x, z)); } }); o.recode(code); };
+    swing(dt, W, M = o.root.matrix) { o.a = lerp(o.a, o.open ? 1 : 0, Math.min(1, dt * 12)); cover.rotation.x = o.a * LIFT; inv.copy(M).invert(); inv.b = M; belt.swing(dt, V().copy(tray).applyMatrix4(M), Q().setFromRotationMatrix(M), V(1, 0, 0).transformDirection(M), o.n, (x, z, y) => W.floor(x, z, y), inv); } }); o.recode(code); };
+REMOTE.b = (o, code, bin, skins) => { const belt = new Chain(bin, skins.Swat_Kit.uniforms.amb.value, 36); o.root.add(belt.mesh); Object.assign(o, { recode(c) { o.code = c; o.n = +c[1] * 12.5; }, free: () => belt.free(), swing(dt, W, M = o.root.matrix) { belt.swing(dt, V().setFromMatrixPosition(M), Q().setFromRotationMatrix(M), null, o.n, (x, z, y) => W.floor(x, z, y)); } }); o.recode(code); };
 REMOTE.w = (o, code, bin, skins, mesh, one) => { one('Bandage_Roll'); o.p.copy(HELD); };
 MAKE.k = (bin, code, load) => { const x = new LMG(bin); x.n = clamp(Math.round(BELT * load), 6, BELT); x.cocked = true; return x; }; MAKE.b = (bin, code, load) => new Belt(bin, clamp(Math.round(BELT * load), 6, BELT)); MAKE.w = bin => new Roll(bin);
 

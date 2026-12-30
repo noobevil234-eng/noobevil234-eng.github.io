@@ -7,7 +7,8 @@
 // Until there are more of them, the walls show some empty frames.
 export const MAPS = [
   { id: 'city', name: 'CITY', view: [7.5, 7.5, 24, -3, 2.2, -14, 62] },
-  { id: 'subway', name: 'SUBWAY', view: [-5.4, 3.2, 23.8, -2.2, 2, 6, 65], light: 2.7 }
+  { id: 'subway', name: 'SUBWAY', view: [-5.4, 3.2, 23.8, -2.2, 2, 6, 65], light: 2.7 },
+  { id: 'office', name: 'OFFICE', view: [-7.6, 5.55, -12.6, -11, 4.3, -21, 72], light: 2.4 }
 ];
 export const MODES = [
   { id: 'fifty', name: 'FIRST TO 50', art: 'versus' },

@@ -14,7 +14,8 @@ export async function loadGLB(url, onBytes) {
   else raw = new Uint8Array(await res.arrayBuffer());
   const dv = new DataView(raw.buffer, raw.byteOffset); if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not a GLB: ' + url);
   const jl = dv.getUint32(12, true), g = JSON.parse(new TextDecoder().decode(raw.subarray(20, 20 + jl))), bin = raw.byteOffset + 28 + jl;
-  const arr = i => { const a = g.accessors[i], v = g.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type] * a.count, T = { 5126: Float32Array, 5123: Uint16Array, 5121: Uint8Array }[a.componentType]; return new T(raw.buffer.slice(bin + v.byteOffset, bin + v.byteOffset + n * T.BYTES_PER_ELEMENT)); };
+  // extras.s: the numbers were made small to save space, times s they are what they were
+  const arr = i => { const a = g.accessors[i], v = g.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type] * a.count, T = { 5126: Float32Array, 5123: Uint16Array, 5122: Int16Array, 5121: Uint8Array, 5120: Int8Array }[a.componentType], l = new T(raw.buffer.slice(bin + v.byteOffset, bin + v.byteOffset + n * T.BYTES_PER_ELEMENT)); return a.extras && a.extras.s ? Float32Array.from(l, x => x * a.extras.s) : l; };
   const parent = g.nodes.map(() => -1); g.nodes.forEach((n, i) => (n.children || []).forEach(c => { parent[c] = i; }));
   const world = [], visit = (i, m) => { const n = g.nodes[i], l = new THREE.Matrix4().compose(new THREE.Vector3(...(n.translation || [0, 0, 0])), new THREE.Quaternion(...(n.rotation || [0, 0, 0, 1])), new THREE.Vector3(1, 1, 1)); world[i] = m ? m.clone().multiply(l) : l; (n.children || []).forEach(c => visit(c, world[i])); };
   g.scenes[0].nodes.forEach(i => visit(i, null));
@@ -79,6 +80,9 @@ void main(){
   vec4 w = M*vec4(position, 1.); vec3 n = normalize(mat3(M)*normal);`}
 #ifdef BAKED
   vec3 c = light.rgb;
+#ifdef USE_INSTANCING_COLOR
+  c *= instanceColor;
+#endif
 #else
   vec3 c = amb;
 #endif
@@ -156,8 +160,8 @@ export async function buildCity(renderer, glb) {
 
 // ---------- the station, the subway and the office: already one drawing per texture. They borrow the city's pictures and may bring some of their own.
 // A model's part can say of itself: cut = a picture with holes, soft = hides people but does not stop bullets (the cloth walls of the cubicles), glow = shines,
-// part = belongs to something that moves (the lifts, see lift.js) ----------
+// part = belongs to something that moves (the lifts, see lift.js), zones = where the pieces of the building start in it and how long they are (pieces.js) ----------
 export async function pictures(glb) { const o = {}; await Promise.all((glb.g.images || []).map(async (m, i) => { const e = m.extras || {}, img = await glb.image(i); o[m.name] = e.layers ? layered(img, e.layers, !!e.tiles, !!e.alpha) : pixelTexture(img, !!e.tiles); })); return o; }
 export function buildHall(glb, tex) {
-  const group = new THREE.Group(), solid = [], soft = [], parts = {}; for (const m of glb.g.meshes) { const e = m.extras || {}, map = tex[e.map || m.name], p = m.primitives[0], a = p.attributes, geo = new THREE.BufferGeometry(), P = glb.arr(a.POSITION), I = glb.arr(p.indices), cut = m.name === 'Cutouts' || !!e.cut; geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(glb.arr(a.NORMAL), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(glb.arr(a.TEXCOORD_0), 2)); geo.setAttribute('light', new THREE.BufferAttribute(glb.arr(a.COLOR_0), 4, true)); geo.setIndex(new THREE.BufferAttribute(I, 1)); if (!map) throw new Error('no picture ' + m.name); const o = new THREE.Mesh(geo, material(map, { baked: true, cut, glow: m.name === 'Lamp_Glow' ? 5 : e.glow || 0 })); o.name = m.name; o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = cut ? 5 : 0; if (e.part) { (parts[e.part] ||= []).push(o); continue; } group.add(o); if (!cut) (e.soft ? soft : solid).push([P, I]); }
+  const group = new THREE.Group(), solid = [], soft = [], parts = {}; for (const m of glb.g.meshes) { const e = m.extras || {}, map = tex[e.map || m.name], p = m.primitives[0], a = p.attributes, geo = new THREE.BufferGeometry(), P = glb.arr(a.POSITION), I = glb.arr(p.indices), cut = m.name === 'Cutouts' || !!e.cut; geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(glb.arr(a.NORMAL), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(glb.arr(a.TEXCOORD_0), 2)); let C = glb.arr(a.COLOR_0); if (glb.g.accessors[a.COLOR_0].type === 'VEC3') { const c = C, k = c.length / 3; C = new Uint8Array(k * 4).fill(255); for (let i = 0; i < k; i++) { C[i * 4] = c[i * 3]; C[i * 4 + 1] = c[i * 3 + 1]; C[i * 4 + 2] = c[i * 3 + 2]; } } geo.setAttribute('light', new THREE.BufferAttribute(C, 4, true)); geo.setIndex(new THREE.BufferAttribute(I, 1)); if (!map) throw new Error('no picture ' + m.name); const o = new THREE.Mesh(geo, material(map, { baked: true, cut, glow: m.name === 'Lamp_Glow' ? 5 : e.glow || 0 })); o.name = m.name; o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = cut ? 5 : 0; if (e.part) { (parts[e.part] ||= []).push(o); continue; } if (e.zones) o.zones = e.zones; group.add(o); if (!cut) (e.soft ? soft : solid).push([P, I]); }
   return { group, solid, soft, parts, tex }; }

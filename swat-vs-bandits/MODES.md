@@ -5,7 +5,7 @@ Two modes for the SWAT (attackers, the strike team) against the bandits (defende
 ## Try them
 
 - In the station after a match: vote on the **GAME MODE** wall.
-- Straight from a link: `?mode=vip` or `?mode=hostage`, and `&map=subway` for the subway. `&solo` stays offline.
+- Straight from a link: `?mode=vip` or `?mode=hostage`, and `&map=subway` or `&map=office` for the other maps. `&solo` stays offline.
 - Without a headset the page shows a match between computer players, so you can watch a mode before you play it.
 
 ## How a match runs
@@ -123,7 +123,8 @@ Everybody else only calls `follow()` with it. A guest never works out a result a
    - Two zones are open each round, chosen by luck, never the same two twice in a row.
 
 5. **Hostage rooms.** `at` has to be a place where you can stand, with half a metre of room around it. `face` is the way he looks; people untie him from behind.
-6. **Check it.** Open `?mode=hostage&map=mymap&solo` and watch one match. The numbers under the markers are metres.
+6. **Floors above each other.** In the office every place also says how high it lies: a zone gets `y: 7.2`, a room gets it as the third number, `at: [x, z, 7.2]`. The floors are at 0, 3.6, 7.2 and 10.8 metres.
+7. **Check it.** Open `?mode=hostage&map=mymap&solo` and watch one match. The numbers under the markers are metres.
 
 ## Numbers to change
 

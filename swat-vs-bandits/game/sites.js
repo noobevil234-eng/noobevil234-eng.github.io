@@ -66,5 +66,31 @@ export const SITES = {
         { at: [-17.4, -11.0], face: .9 }         // the pump room
       ]
     }
+  },
+  // floors above each other: every place also says how high it lies, y in a zone and the third number of a room
+  office: {
+    fence: 22.2,
+    vip: {
+      sharp: [1.9, .5],
+      zones: [
+        { kind: 'hoist', box: [-9.6, -6.0, 14.7, 17.3], at: [-7.8, 16], turn: 0, high: 3, y: 10.8 },       // the corner office on the fourth floor
+        { kind: 'gate', box: [-2.4, .4, -21.9, -20.1], at: [-1, -21.2], turn: 0, y: 7.2 },                 // behind the cubicles on the third
+        { kind: 'heli', box: [-6.5, -2.7, -.2, 2.2], at: [-3.55, 1], turn: Math.PI, high: 17, y: 10.8 }    // through the broken roof of the hall, at the top of the open stairs
+      ]
+    },
+    hostage: {
+      sharp: [1.45, .7],
+      zones: [
+        { kind: 'van', box: [-15.9, -13.2, 12.6, 17.4], at: [-17.2, 15], turn: 0, y: 0 },                  // in the street
+        { kind: 'gate', box: [3.1, 5.8, 19.2, 21.9], at: [4.45, 21.2], turn: Math.PI, y: 3.6 },            // the end of the big room on the second floor
+        { kind: 'hoist', box: [-6.1, -2.8, -18.6, -14.8], at: [-4.45, -16.7], turn: 0, high: 3, y: 0 }     // between the cubicles on the first
+      ],
+      rooms: [
+        { at: [-10, -2.4, 7.2], face: .6 },      // the server room
+        { at: [11.4, 20.4, 10.8], face: -2.4 },  // the corner office
+        { at: [-10.3, 1.9, 10.8], face: 2.2 },   // the boss
+        { at: [10.6, -20.6, 7.2], face: -.8 }    // the conference room
+      ]
+    }
   }
 };

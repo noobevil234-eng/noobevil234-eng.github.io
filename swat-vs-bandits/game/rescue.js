@@ -18,10 +18,10 @@ class Prop {
     const G = this.G = kit.G, [x, z] = spec.at;
     this.kit = kit; this.spec = spec; this.zone = zone; this.t = rnd(9); this.loops = []; this.quiet = 0; this.gone = false; this.solids = [];
     this.root = new THREE.Group();
-    this.root.position.set(x, G.world.floor(x, z), z);
+    this.root.position.set(x, G.world.floor(x, z, spec.y), z);
     this.root.rotation.y = spec.turn;
     this.mat = material(kit.tex);
-    G.world.light(x, z, this.mat.uniforms.amb.value);
+    G.world.light(x, z, this.mat.uniforms.amb.value, this.root.position.y + .5);
     G.town.add(this.root); }
   // a part of it, where it sits in the model; lamp = a colour that shines by itself
   part(name, parent = this.root, lamp) { const m = new THREE.Mesh(this.kit.geo[name], lamp ? this.G.flat(lamp) : this.mat); m.position.copy(this.kit.pos[name]); m.name = name; parent.add(m); return m; }
