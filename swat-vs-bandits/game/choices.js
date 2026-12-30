@@ -10,6 +10,8 @@ export const MAPS = [
   { id: 'subway', name: 'SUBWAY', view: [-5.4, 3.2, 23.8, -2.2, 2, 6, 65], light: 2.7 }
 ];
 export const MODES = [
-  { id: 'fifty', name: 'FIRST TO 50', art: 'versus' }
+  { id: 'fifty', name: 'FIRST TO 50', art: 'versus' },
+  { id: 'vip', name: 'VIP EXTRACTION', art: 'vip' },
+  { id: 'hostage', name: 'HOSTAGE RESCUE', art: 'hostage' }
 ];
 export const FRAMES = 3;                                                                 // how many frames a wall shows at least

@@ -31,6 +31,9 @@ export class Sound {
   // a falling bomb: the whistle and the roar of its motor, coming from wherever it is
   bomb() { if (!this.ctx || !this.buf.fall) return null; const pan = this.panner({ x: 0, y: 118, z: 0 }, 11, .95, 500); pan.connect(this.out); const a = this.loop('fall', pan), b = this.loop('roar', pan); return { set: (p, k) => { this.move(pan, p); a.set(.15 + 1.1 * k, 1.28 - .5 * k, .08); b.set(1.1, .8 + .35 * k, .08); }, stop: () => { a.stop(.02); b.stop(.05); setTimeout(() => pan.disconnect(), 600); } }; }
   fire(p, v = 1) { if (!this.ctx || !this.buf.burn) return null; const pan = this.panner(p, 2, 1.3); pan.connect(this.out); const a = this.loop('burn', pan), b = this.loop('burn', pan); a.set(1.2 * v, 1, .3); b.set(1.0 * v, .72, .4); return { stop: () => { a.stop(.3); b.stop(.3); setTimeout(() => pan.disconnect(), 2000); } }; }
+  // a recording that goes round and round at one place in the world: set(volume, speed), move(place), stop(seconds)
+  around(name, p, ref = 2, roll = 1.2) { if (!this.ctx || !this.buf[name] || !this.loops[name]) return null; const pan = this.panner(p, ref, roll, 300); pan.connect(this.out); const l = this.loop(name, pan); return { set: (v, r = 1, t = .1) => l.set(v, r, t), move: q => this.move(pan, q), stop: (t = .3) => { l.stop(t); setTimeout(() => pan.disconnect(), t * 8000); } }; }
+  hiss(p) { const l = this.around('hiss', p, 2.2, 1.3); if (l) l.set(.8, 1, .05); return l; }
   // everything goes dull when you are badly hurt or dead
   hush(k) { if (this.lp) this.lp.frequency.setTargetAtTime(20000 * Math.pow(.03, clamp(k, 0, 1)), this.ctx.currentTime, .1); }
 }

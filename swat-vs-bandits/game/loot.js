@@ -9,9 +9,9 @@ import { WORN, HANG, hold, hang } from './actors.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), ONE = V(1, 1, 1), a1 = V(), a2 = V(), a3 = V(), q1 = Q(), m1 = new THREE.Matrix4(), r2 = v => Math.round(v * 100), r3 = v => Math.round(v * 1000);
 // which of a body's sixteen numbers is what: 0 and 1 the hands, then holsters, pouch and radio
 export const HIP = 2, BACK = 3, POUCH = 4, RADIO = 12, ATTIC = 14;                       // ATTIC: at most this many bodies at a time
-const FALLS = 'muskdflghpbw';                                                            // these can lie on the ground
+const FALLS = 'muskdflghpbwae';                                                            // these can lie on the ground
 // what somebody with this gun carries in the pouch
-const POCKET = { m: c => ['w', ...Array(2).fill('g' + (c[4] === '9' ? 0 : c[4]))], k: () => ['w', 'b9'], u: () => ['g3', 'g3', 'f0'], s: () => ['h', 'h', 'h', 'f0'], d: () => ['l0', 'f0'] };
+const POCKET = { m: c => ['w', ...Array(2).fill('g' + (c[4] === '9' ? 0 : c[4]))], k: () => ['w', 'b9'], u: () => ['g3', 'g3', 'f0'], s: () => ['h', 'h', 'h', 'f0'], d: () => ['l0', 'f0'], a: () => ['g4', 'g4', 'e1'] };
 
 export class Loot {
   constructor(G) { this.G = G; this.list = []; this.taken = new Map(); }
@@ -25,7 +25,7 @@ export class Loot {
       const t = this.add(n * 16 + i, code, load, V(), Q(), v, w); hold(t.o, av.palm[i], av.handQ[i], av.scale).decompose(t.p, t.r, a1); if (!(W.at(t.p.x, t.p.z) >= 0)) { t.p.x = av.hips.x; t.p.z = av.hips.z; } this.set(t); }); }
   // what the body c still has on it
   dress(c, codes, load) {
-    c.has = new Map(); for (const [k, where] of [[HIP, 'hip'], [BACK, 'back']]) { const code = codes[k]; if (!code || !FALLS.includes(code[0])) continue; const o = remoteItem(this.G.bin, code, c.av.skins); o.root.matrixAutoUpdate = false; c.av.group.add(o.root); c.has.set(k, { code, load, o, where }); }
+    c.has = new Map(); if (c.team > 1) return; for (const [k, where] of [[HIP, 'hip'], [BACK, 'back']]) { const code = codes[k]; if (!code || !FALLS.includes(code[0])) continue; const o = remoteItem(this.G.bin, code, c.av.skins); o.root.matrixAutoUpdate = false; c.av.group.add(o.root); c.has.set(k, { code, load, o, where }); }
     const gun = codes.find(x => x && POCKET[x[0]]); (gun ? POCKET[gun[0]](gun) : c.team ? ['g3', 'f0'] : ['w', 'g0']).forEach((code, i) => c.has.set(POUCH + i, { code, load: 1 })); c.has.set(RADIO, { code: 'r', load: 1 }); this.wear(c, 0); }
   // the guns in a body's holsters move along with it
   wear(c, dt) { if (!c.has) return; for (const k of [HIP, BACK]) { const t = c.has.get(k); if (!t) continue; if (!(c.av.still && t.set)) { hang(t.o, c.av, t.where); t.o.root.matrixWorldNeedsUpdate = true; t.set = c.av.still; t.t = 0; } if (t.o.swing && (t.t = (t.t || 0) + dt) < 2) t.o.swing(dt, this.G.world); } }
@@ -40,6 +40,8 @@ export class Loot {
     for (const t of this.list) { if (t.a.distanceToSquared(P) > 1) continue; a1.copy(t.b).sub(t.a); const k = clamp(a2.copy(P).sub(t.a).dot(a1) / Math.max(1e-6, a1.lengthSq()), -.15, 1), d = a1.multiplyScalar(k).add(t.a).distanceTo(P); f(d / .15, t.id, t); }
     for (const c of this.G.match.corpses) { if (!c.has || c.av.hips.distanceToSquared(P) > 1.7) continue; const at = ([j, m], r) => a1.setFromMatrixPosition(m1.fromArray(c.av.B, c.av.m.id[j] * 16).multiply(m)).distanceTo(P) / r, p = this.pocket(c); if (c.has.has(HIP)) f(at(HANG.hip, .17), c.n * 16 + HIP); if (c.has.has(BACK)) f(at(HANG.back, .22), c.n * 16 + BACK); if (p) f(at(WORN.Pouch, .15), c.n * 16 + p); if (c.has.has(RADIO)) f(at(WORN.Radio, .09), c.n * 16 + RADIO); } }
   pocket(c) { for (let k = POUCH; k < RADIO; k++) if (c.has.has(k)) return k; return 0; }
+  // its short code, if it is still there
+  code(id) { const t = this.find(id); if (t) return t.code; const c = this.body(id >> 4), h = c && c.has && c.has.get(id & 15); return h ? h.code : ''; }
   // take it away from where it is; what it was comes back
   remove(id) {
     const i = this.list.findIndex(t => t.id === id); if (i >= 0) { const [t] = this.list.splice(i, 1); this.free(t); return t; } const c = this.body(id >> 4), k = id & 15, t = c && c.has && c.has.get(k); if (!t) return null; c.has.delete(k); if (t.o) { t.o.root.removeFromParent(); if (t.o.free) t.o.free(); } if (k === RADIO && c.av.radio) c.av.radio.visible = false; return t; }

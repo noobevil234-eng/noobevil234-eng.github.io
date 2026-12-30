@@ -1,0 +1,129 @@
+# VIP Extraction and Hostage Rescue
+
+Two modes for the SWAT (attackers, the strike team) against the bandits (defenders, the captors). They work alone against computer players and online with up to twelve people, on every map that has an entry in `game/sites.js`.
+
+## Try them
+
+- In the station after a match: vote on the **GAME MODE** wall.
+- Straight from a link: `?mode=vip` or `?mode=hostage`, and `&map=subway` for the subway. `&solo` stays offline.
+- Without a headset the page shows a match between computer players, so you can watch a mode before you play it.
+
+## How a match runs
+
+| Stage | Length | What happens |
+|---|---|---|
+| Warm-up | 15 s | Before the first round. Everybody is in their base, nobody can be hurt. |
+| Preparation | 15 s | Everybody back in their base. Take weapons from the tables. Hazard tape closes the doors. |
+| Round | 3 min | One life. Who dies looks on as a ghost until the round is over. |
+| Summary | 7 s | Who won the round, how, and the score. |
+
+Best of seven: four round wins take the match. After round three the teams change sides and take their round wins along.
+
+**VIP Extraction.** One attacker is the VIP. Attackers win when he stays five seconds in an open zone, or when all defenders are dead. Defenders win when he dies or the time runs out.
+
+**Hostage Rescue.** The hostage is tied up in one of four rooms. Attackers win when he stays five seconds in an open zone, or when all defenders are dead. Defenders win when all attackers are dead or the time runs out. Whoever kills the hostage loses the round at once.
+
+## Controls
+
+| Who | Do this | Result |
+|---|---|---|
+| VIP | B or Y | Flare: his team sees where he is for 8 s. Ready again after 20 s. |
+| VIP | Grip the middle of the chest | Take a smoke grenade. Trigger pulls the pin, then throw it. |
+| VIP | Pistol: A or X, pouch on the left hip, pull the slide | Magazine out, new one in, next round into the chamber. |
+| Attacker | Hold the grip on the hostage's ropes for 3 s | He is free and follows you. |
+| Attacker | A or X on a hand without a gun, up to 9 m away | "Follow me" or "stay here". |
+| Attacker | Grip the hostage | Lead him by the hand. You walk slower and have one hand for a weapon. |
+
+## The files
+
+All of them are in `game/`.
+
+| Part | File | Class |
+|---|---|---|
+| Rounds, clock, score, half-time, who has won | `gamemode.js` | `GameModeManager` |
+| VIP: drawing him, weapons, vest, aura, flare, gold outline | `vip.js` | `VIPController`, `Outline` |
+| Hostage: states, following, untying, orders, who is to blame | `hostage.js` | `Hostage`, `HostageAI`, `EscortSystem` |
+| Pick-up zones: who is inside, countdown, stopped by a defender | `extraction.js` | `ExtractionZone`, `Extraction` |
+| Display, distances, progress bars, result | `hud.js` | `Hud` |
+| Scene setup of every map | `sites.js` | `SITES` |
+| Van, helicopter, ceiling rope, gate | `rescue.js` | `Rescue` |
+| Pistol, smoke grenade, smoke clouds | `kit.js` | `Pistol`, `SmokeCan`, `Smoke` |
+| What the computer players do | `duties.js` | `Duties` |
+| Hazard tape across the doors | `fence.js` | `Fence` |
+
+The rest of the game asks `G.modes` a few questions and tells it a few things:
+
+- `match.js`: `G.modes.calm` (can anybody be hurt?), `damage()`, `killed()`, `pack()` and `follow()`.
+- `player.js`: `nextRound()`, `watch()`, `may()` (what the VIP can't take), `drift()` (looking on after death).
+- `bots.js`: `job`, which `duties.js` gives to each computer player.
+- `world.js`: `gate` (the fence) and `block()` (a parked van).
+
+## Who decides
+
+One player's game is the hub, which is the server. Only the hub runs `referee()`, moves the hostage, counts the untying and the pick-up, and judges hits. If the hub leaves, the next one plays the interrupted round again.
+
+Fifteen times a second the hub sends this list with the normal state (`GameModeManager.pack`):
+
+```
+[ stage, clock in tenths, round, winner of the last round, why,
+  open zones as bits, countdown 0-100, busy zone * 2 + stopped,
+  [VIP id, vest points, spotted, dead],
+  [hostage state, side that killed him, found],
+  [untying 0-100, id of the one he follows] ]
+```
+
+Everybody else only calls `follow()` with it. A guest never works out a result alone. Three requests go from a guest to the hub: the flare (`['g','flare']`), an order to the hostage (`['g','order']`) and a thrown smoke grenade (`['g','smoke', ...]`). Untying needs no message: a hand on the ropes travels with the player's pose, and the hub counts the seconds.
+
+## Setting up a map
+
+1. **Add an entry to `SITES` in `game/sites.js`** under the id the map has in `choices.js`.
+
+   ```js
+   mymap: {
+     fence: 34,                                   // the doors of the two bases are at z = 34 and z = -34
+     vip: {
+       sharp: [1.2, .75],                         // how good computer attackers and defenders are here
+       zones: [ /* three or more, on the defenders' half (z below 0) */ ]
+     },
+     hostage: {
+       sharp: [1.0, .9],
+       zones: [ /* three or more, on the attackers' half (z above 0) */ ],
+       rooms: [ { at: [x, z], face: angle }, /* three or four */ ]
+     }
+   }
+   ```
+
+2. **Fence.** Choose the z of the doors of the bases. Every place where that line can be crossed gets its tape by itself.
+3. **Spawn zones.** Both teams start at the `spawn` lists of the map's level file (`s` for SWAT, `b` for bandits). To use other places, add `spawn: { attack: [[x, z, angle], ...], defend: [...] }` next to `fence`.
+4. **Extraction zones.** One zone looks like this:
+
+   ```js
+   { kind: 'van', box: [18.9, 21.2, -27.6, -22.6], at: [22.5, -25.1], turn: Math.PI }
+   ```
+
+   - `box` is the area on the ground: x from, x to, z from, z to. Two by five metres is a good size.
+   - `at` and `turn` place the vehicle. The van's open door is on its left side, so the box belongs there.
+   - `kind` is `van`, `rail` (van on tracks), `heli`, `hoist` (rope through the ceiling) or `gate`. A gate moves back to the wall behind it by itself.
+   - `high` is the height of a helicopter or of a rope without a ceiling.
+   - Two zones are open each round, chosen by luck, never the same two twice in a row.
+
+5. **Hostage rooms.** `at` has to be a place where you can stand, with half a metre of room around it. `face` is the way he looks; people untie him from behind.
+6. **Check it.** Open `?mode=hostage&map=mymap&solo` and watch one match. The numbers under the markers are metres.
+
+## Numbers to change
+
+| What | Where |
+|---|---|
+| Length of every stage, rounds to win, half-time | `RULES` in `gamemode.js` |
+| Untying time, how far the hostage hears you | `UNTIE`, `CALLING` in `hostage.js` |
+| Countdown, zones open at a time | `COUNT`, `OPEN` in `extraction.js` |
+| Aura, vest, flare | `AURA`, `FASTER`, `VEST`, `CATCH`, `FLARE`, `CALL` in `vip.js` |
+| Smoke: fuse, how long, how wide | `FUSE`, `LIFE`, `RADIUS` in `kit.js` |
+| Pistol damage | `HURT.pistol` in `match.js` |
+
+## One more mode
+
+1. Give it a line in `MODES` in `choices.js` and a picture in `PORTRAIT` in `hall.js`.
+2. Add its zones to `SITES`.
+3. Decide in `GameModeManager.judge()` when a round is won.
+4. Tell the computer players what to do in `Duties.update()`.

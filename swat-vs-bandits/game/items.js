@@ -10,8 +10,10 @@ export const slotOf = part => Object.keys(SLOTS).find(k => SLOTS[k].includes(par
 
 // ---------- the parts bin ----------
 export class Bin {
-  constructor(city, glb, gear, gearTex, swat, swatTex) { this.gear = gear; this.swat = swat; this.g = city.geos; this.tex = { ...city.kits, Gear_Kit: gearTex, ...swatTex }; this.glb = glb; swat.g.meshes.forEach((m, i) => { this.g[m.name] = { geo: geometryOf(swat, i), kit: swat.g.materials[m.primitives[0].material].name }; }); gear.g.meshes.forEach((m, i) => { this.g[m.name] = { geo: geometryOf(gear, i), kit: 'Gear_Kit' }; }); this.merged = new Map(); }
-  at(n) { for (const g of [this.glb, this.gear, this.swat]) { const i = g.find(n); if (i >= 0) return V(...(g.g.nodes[i].translation || [0, 0, 0])); } throw new Error('no node ' + n); }
+  constructor(city, glb, gear, gearTex, swat, swatTex) { this.more = []; this.gear = gear; this.swat = swat; this.g = city.geos; this.tex = { ...city.kits, Gear_Kit: gearTex, ...swatTex }; this.glb = glb; swat.g.meshes.forEach((m, i) => { this.g[m.name] = { geo: geometryOf(swat, i), kit: swat.g.materials[m.primitives[0].material].name }; }); gear.g.meshes.forEach((m, i) => { this.g[m.name] = { geo: geometryOf(gear, i), kit: 'Gear_Kit' }; }); this.merged = new Map(); }
+  // a box of parts from a file of its own, all painted from one picture
+  add(glb, tex, kit) { this.more.push(glb); this.tex[kit] = tex; glb.g.meshes.forEach((m, i) => { this.g[m.name] = { geo: geometryOf(glb, i), kit }; }); }
+  at(n) { for (const g of [this.glb, this.gear, this.swat, ...this.more]) { const i = g.find(n); if (i >= 0) return V(...(g.g.nodes[i].translation || [0, 0, 0])); } throw new Error('no node ' + n); }
   geo(n) { const g = this.g[n]; if (!g) throw new Error('no part ' + n); return g; }
   skins(amb) { const o = {}; for (const k in this.tex) { o[k] = material(this.tex[k], { gore: k !== 'Gear_Kit' }); o[k].uniforms.amb.value = amb; } return o; }
   mesh(n, skins) { const g = this.geo(n), m = new THREE.Mesh(g.geo, skins[g.kit]); m.name = n; return m; }
@@ -113,7 +115,7 @@ export class Lighter extends Item {
   update(dt) { this.a = lerp(this.a, this.on ? 1 : 0, Math.min(1, dt * 18)); this.lid.rotation.x = -this.a * 2.15; } code() { return 'l' + (this.on ? 1 : 0); } }
 
 // ================================================================== magazines, shells, spare parts and the radio
-export class Mag extends Item { constructor(bin, type, n) { super(bin, 'mag'); this.type = type; this.n = n; this.put(type); this.p.copy(type === 'SMG_Mag' ? cm(0, -10, 0) : cm(0, -10.5, 1)); } code() { return 'g' + SLOTS.Magazine.indexOf(this.type); } }
+export class Mag extends Item { constructor(bin, type, n) { super(bin, 'mag'); this.type = type; this.n = n; this.put(type); this.p.copy(type === 'SMG_Mag' ? cm(0, -10, 0) : type === 'Pistol_Mag' ? cm(0, -7.6, -1.8) : cm(0, -10.5, 1)); } code() { return 'g' + SLOTS.Magazine.indexOf(this.type); } }
 export class Shell extends Item { constructor(bin) { super(bin, 'shell'); this.put('Shotgun_Shell'); this.p.copy(cm(0, 0, -3)); } code() { return 'h'; } }
 export const PARTS = Object.entries(SLOTS).filter(([k]) => k !== 'Magazine').flatMap(([, l]) => l).filter(Boolean);
 export class Part extends Item { constructor(bin, name) { super(bin, 'part'); this.name = name; this.slot = slotOf(name); const m = this.put(name); m.geometry.computeBoundingBox(); m.geometry.boundingBox.getCenter(this.p); this.p.y -= .01; } code() { return 'p' + PARTS.indexOf(this.name).toString(36); } }

@@ -7,7 +7,8 @@
 //   shift, board                 where each team's tables, bombs and laptop stand, counted from where they stand in the city; where its score board hangs
 //   deep, lanes                  how far into the other half the computer players push; ways through the map [x, x] they spread over (each life takes one)
 //   bomb                         where it can go [x, x, z, z], how much of the map the laptop shows and how bright, how bright the pilot sees it,
-//                                and ceilings it breaks through: everything above `h` inside these fields [x, x, z, z]
+//                                and ceilings it breaks through: everything above `h` inside these fields [x, x, z, z].
+//                                Without this line there are no air bombs on that map: no laptop on the table and no bombs in the rack
 import * as THREE from 'three';
 import { look, HAZE } from './look.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -21,8 +22,7 @@ export const PLACES = {
   subway: {
     files: ['subway.glb', 'subway.json'], sky: false, sun: 0, haze: V(.046, .056, .048), far: 78, clear: 0x040605, wind: [.08, .5],
     expo: () => 2.2,
-    shift: [[0, 1, -9.6], [0, 1, 9.6]], board: [[0, 4.32, 35.47], [0, 4.32, -35.47]], deep: 33, lanes: [[-19, -10.6], [-10.4, -4], [-3.9, 3.9], [4, 10.4], [10.9, 21.4]],
-    bomb: { lim: [-10, 21, -30, 30], plan: [56, 33.9, 5], view: 2.4, thin: { h: 4.05, at: [[-10.4, 10.4, -30, 30], [10.9, 21.3, -13.6, 13.6]] } } }
+    shift: [[0, 1, -9.6], [0, 1, 9.6]], board: [[0, 4.32, 35.47], [0, 4.32, -35.47]], deep: 33, lanes: [[-19, -10.6], [-10.4, -4], [-3.9, 3.9], [4, 10.4], [10.9, 21.4]] }
 };
 // the station between two rounds has its own air
 export const STATION = { sky: false, sun: 0, haze: V(.036, .044, .040), far: 62, clear: 0x030504, wind: [.10, .55] };

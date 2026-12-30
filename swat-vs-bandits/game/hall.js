@@ -4,6 +4,10 @@ import { look, buildHall, material, clamp, lerp, rnd, GRADE } from './look.js';
 import { World } from './world.js';
 import { BIG, SMALL, width, glyphs } from './letters.js';
 import { MAPS, MODES, FRAMES } from './choices.js';
+import { PIC as HUDPIC } from './hud.js';
+import { remoteItem } from './items.js';
+import { hold } from './actors.js';
+import { shackle } from './grips.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0, 0, 1), a1 = V(), a2 = V(), AT = 200;            // the station lies this far beside the city
 const WALL = -4.236, SIDE = 3.62, BW = 424, BH = 219, WIDE = 5.30, HIGH = 2.74, LOW = .16;
 const CREAM = [236, 226, 190], DIM = [92, 98, 88], AMBER = [255, 158, 34], TEAM = [[44, 122, 255], [255, 44, 28]], POST = V(AT, 1.02, 1.25);
@@ -24,6 +28,11 @@ class Pix {
 const SHOW = `precision highp float; uniform sampler2D map; uniform vec3 haze, lit; uniform float expo, lamps; in vec2 q; in float vF; out vec4 o; ${GRADE}
 void main(){ vec4 t = texture(map, q); vec2 p = vec2(abs(q.x - .5)*${WIDE.toFixed(2)} - 1.55, q.y*${HIGH.toFixed(2)} + .16); float l = mix(1., .20 + 1.02/(1. + dot(p*vec2(.95, .72), p*vec2(.95, .72))), lamps); o = vec4(mix(grade(pow(t.rgb, vec3(2.2))*(lit*l + (1. - t.a)*2.6)*expo), haze, vF), 1.); }`;
 function hang(pix, w, h, lit, lamps = 0) { const g = new THREE.PlaneGeometry(w, h), u = g.attributes.uv; for (let i = 0; i < 4; i++) u.setY(i, 1 - u.getY(i)); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { map: { value: pix.tex }, haze: look.haze, expo: look.expo, far: look.far, lit: { value: V(...lit) }, lamps: { value: lamps } }, vertexShader: 'uniform float far; out vec2 q; out float vF; void main(){ q = uv; vec4 w = modelMatrix*vec4(position, 1.); vF = 1. - exp(-pow(distance(w.xyz, cameraPosition)/far, 1.35)); gl_Position = projectionMatrix*(viewMatrix*w); }', fragmentShader: SHOW })); m.frustumCulled = false; return m; }
+// who is on the picture of a mode, what is behind him, and which sign hangs in the corner
+const PORTRAIT = {
+  vip: { body: 4, rays: [[26, 44, 74], [40, 66, 104]], rim: [255, 190, 46], sign: 'star', ink: [255, 190, 46], hands: [[.02, -.34, .40, 0, .1, 1, 0, 1, 0], [-.02, -.33, .42, 0, .1, 1, 0, 1, 0]], code: 'a10', cam: [.55, 1.50, 1.95, .02, 1.40, 0, 31] },
+  hostage: { body: 5, rays: [[74, 22, 17], [102, 32, 23]], rim: [236, 224, 186], sign: 'knot', ink: [236, 224, 186], kneel: true, hands: [[.045, -.735, -.405, -.25, -1, -.05, 0, .05, 1], [-.045, -.735, -.405, .25, -1, -.05, 0, .05, 1]], cam: [-.45, 1.06, 1.9, .02, .95, 0, 33] }
+};
 const noise = s => () => { s = Math.imul(s ^ s >>> 15, 2246822519) + 1 | 0; return ((s ^ s >>> 13) >>> 0) / 4294967296; };
 
 // ---------- one of the two walls: a title, and a picture with a name for everything you can choose ----------
@@ -65,8 +74,17 @@ export class Hall {
   }
   // a photograph of a map for its frame
   photo({ view: [x, y, z, tx, ty, tz, fov = 60], light = 1.75 }) { const G = this.G, r = this.r, w = 504, h = 378, c = new THREE.PerspectiveCamera(fov, w / h, .1, 320), rt = new THREE.WebGLRenderTarget(w, h), D = new Uint8Array(w * h * 4), o = { w, h, D: new Uint8Array(w * h * 4) }, xr = r.xr.enabled, vis = G.visor.mesh.visible, ex = look.expo.value; c.position.set(x, y, z); c.lookAt(tx, ty, tz); r.xr.enabled = false; G.visor.mesh.visible = false; look.expo.value = light; r.setRenderTarget(rt); r.clear(); r.render(G.scene, c); r.readRenderTargetPixels(rt, 0, 0, w, h, D); r.setRenderTarget(null); r.xr.enabled = xr; G.visor.mesh.visible = vis; look.expo.value = ex; rt.dispose(); for (let j = 0; j < h; j++) o.D.set(D.subarray((h - 1 - j) * w * 4, (h - j) * w * 4), j * w * 4); return o; }
+  // somebody in front of rays of colour, with a bright rim round him and a sign in the corner
+  portrait({ body, rays, rim, sign, ink, kneel, hands, code, cam: [cx, cy, cz, tx, ty, tz, fov] }) {
+    const G = this.G, r = this.r, w = 504, h = 378, scene = new THREE.Scene(), av = G.takeBody(body), P = { head: V(0, kneel ? 1.18 : 1.66, 0), hq: new THREE.Quaternion().setFromEuler(new THREE.Euler(kneel ? -.22 : -.03, Math.PI + .12, 0, 'YXZ')), yaw: 0, s: 1, vx: 0, vz: 0, kneel, floor: () => 0, L: { p: V(), q: new THREE.Quaternion(), g: .8 }, R: { p: V(), q: new THREE.Quaternion(), g: .8 } }, O = { w, h, D: new Uint8Array(w * h * 4) }, D = new Uint8Array(w * h * 4);
+    [P.L, P.R].forEach((q, i) => { const [x, y, z, a, b, c, d, e, f] = hands[i], F = V(a, b, c).normalize(), U = V(d, e, f).addScaledVector(F, -V(d, e, f).dot(F)).normalize(); q.p.set(x, P.head.y + y, z); q.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(U, F), U, F)); }); scene.add(av.group); av.stand(); for (let i = 0; i < 40; i++) av.live(P, .02); av.amb.set(.92, .86, .70); if (kneel) shackle(av, 'c1'); let gun = null; if (code) { gun = remoteItem(G.bin, code, av.skins); gun.root.matrixAutoUpdate = false; av.group.add(gun.root); hold(gun, av.palm[1], av.handQ[1], 1); gun.root.matrixWorldNeedsUpdate = true; }
+    const c = new THREE.PerspectiveCamera(fov, w / h, .05, 50), rt = new THREE.WebGLRenderTarget(w, h), xr = r.xr.enabled, ex = look.expo.value, sun = look.sun.value, col = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(); c.position.set(cx, cy, cz); c.lookAt(tx, ty, tz); r.xr.enabled = false; look.expo.value = 1.55; look.sun.value = 0; r.setClearColor(0, 0); r.setRenderTarget(rt); r.clear(); r.render(scene, c); r.readRenderTargetPixels(rt, 0, 0, w, h, D); r.setRenderTarget(null); r.setClearColor(col, al); r.xr.enabled = xr; look.expo.value = ex; look.sun.value = sun; rt.dispose(); if (gun) { gun.root.removeFromParent(); } shackle(av, ''); G.putBack(av);
+    const at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && D[((h - 1 - y) * w + x) * 4 + 3] > 127, R = noise(body + 3), pic = HUDPIC[sign].split('|');
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4, i = ((h - 1 - y) * w + x) * 4; let q; if (at(x, y)) q = [D[i], D[i + 1], D[i + 2]]; else { let near = false; for (let a = 0; a < 8 && !near; a++) near = at(Math.round(x + Math.cos(a * .785) * 5), Math.round(y + Math.sin(a * .785) * 5)); const X = Math.floor((x - 26) / 9), Y = Math.floor((y - 24) / 9), on = Y >= 0 && Y < pic.length && pic[Y][X] === '#'; if (near) q = rim; else if (on) q = ink; else { const ang = Math.atan2(y - h * .62, x - w * .5) / Math.PI * 12, k = .80 + .30 * R() + .25 * (1 - y / h); q = rays[Math.floor(ang + 24) & 1].map(v => v * k); } } O.D.set([Math.min(255, q[0]), Math.min(255, q[1]), Math.min(255, q[2]), 255], o); }
+    return O; }
   // the picture for a game mode
   poster(art) {
+    if (PORTRAIT[art]) return this.portrait(PORTRAIT[art]);
     const w = 126, h = 94, P = new Pix(w, h), R = noise(11), { data: D, width: W } = this.G.city.tex.Cutouts.image, icon = (sx, sy, s, X, Y, size, ink) => { for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const k = ((sy + Math.floor(j * s / size)) * W + sx + Math.floor(i * s / size)) * 4; if (D[k + 3] > 127) { const l = (D[k] + D[k + 1] + D[k + 2]) / 3; P.dot(X + i, Y + j, ink ? ink.map(v => v * Math.min(1, .62 + l / 190)) : [D[k], D[k + 1], D[k + 2]]); } } };
     if (art === 'versus') { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = .86 + R() * .26, left = i + (j - h / 2) * .42 < w / 2, e = Math.abs(i + (j - h / 2) * .42 - w / 2); P.dot(i, j, e < 2.2 ? [214, 206, 172] : (left ? [38, 62, 98] : [116, 34, 24]).map(v => v * k * (.72 + .28 * Math.min(1, e / 30)))); } icon(514, 134, 80, 7, 7, 52); icon(598, 134, 80, w - 60, 33, 52, CREAM); P.text('50', 10, 70, [14, 17, 15], BIG, 2); P.text('50', 9, 69, CREAM, BIG, 2); P.text('50', w - 48, 9, [14, 17, 15], BIG, 2); P.text('50', w - 49, 8, CREAM, BIG, 2); } return P; }
 
