@@ -103,7 +103,7 @@ export class Hunt {
   damage(s, v, amount, part, weapon) {
     if (!this.live) return 0; const R = RULE; if (this.wild(v)) amount *= weapon === 'thing' ? R.tough.thing : weapon === 'knife' ? R.tough.knife : R.tough.gun; if (this.wild(s) && s !== v) amount *= weapon === 'knife' ? R.claws.knife : weapon === 'thing' ? 1 : s.brain ? R.claws.bot : R.claws.gun;
     if (v.brain && v.brain.mind) v.brain.mind.cold = 0; return amount; }
-  killed(v) { const e = this.entry(v.id); if (!e) return; e.dead = true; if (v.brain && v.brain.thing) v.brain.spill(); if (e.kind === PREY && this.here) e.back = RULE.back; }
+  killed(v, s) { const e = this.entry(v.id); if (!e) return; e.dead = true; if (v.brain) { if (v.brain.thing) v.brain.spill(); v.brain.unhand(true); } if (s && s !== v && s.brain && s.brain.mind && this.kind(s) === KILLER) s.brain.mind.paper = this.G.match.time + .5; if (e.kind === PREY && this.here) e.back = RULE.back; }
   gone(id) { const e = this.entry(id); if (!e) return; if (e.kind === KILLER && this.live) this.fled = true; this.list = this.list.filter(q => q !== e); }
   rename(old, now) { const e = this.entry(old); if (e) e.id = now; for (const m of [this.tones, this.had, this.home]) if (m.has(old)) { m.set(now, m.get(old)); m.delete(old); } }
   judge() {
@@ -172,7 +172,7 @@ export class Hunt {
     m.mood = 'go'; }
   near(r, p) { const N = this.G.world.nav.p; return r.nodes.some(n => Math.hypot(N[n][0] - p.x, N[n][1] - p.z) < 2.2 && Math.abs((N[n][2] || 0) - p.y) < 1.6); }
   taken(id, a) { for (const b of this.G.actors.values()) if (b !== a && b.brain && b.brain.mind && b.brain.mind.want === id) return true; return false; }
-  grab(a, t) { const id = t.id, k = +t.code[1]; this.G.loot.claim(id, a.id); a.brain.thing = { id, k }; }
+  grab(a, t) { const id = t.id, k = parseInt(t.code[1], 36); this.G.loot.claim(id, a.id); a.brain.thing = { id, k }; }
   // where to: a room with a door if there is one, otherwise a corner nobody can see from afar
   settle(a, m, K) {
     const G = this.G, B = a.brain, N = G.world.nav.p, L = this.rooms, k = K && K.av && !K.dead ? K.av.hips : null, full = r => this.list.filter(e => { const b = e.id !== a.id && !e.dead && G.match.body(e.id); return b && b.brain && b.brain.mind && b.brain.mind.room === r; }).length; m.room = null; m.spot = null; m.late = 40; m.lost = 0; m.mood = 'go';
@@ -189,6 +189,8 @@ export class Hunt {
   // ---------- the killer ----------
   stalk(a, m, step) {
     const G = this.G, B = a.brain, now = G.match.time; if (!this.live) { B.job = null; B.path = []; B.goal = [B.x, B.z, B.y]; return; } if (!B.unarmed && B.code[0] !== 'j') { B.takeUp('j1', 1); a.show(3, ''); } const T = B.target;
+    // he has got somebody and nobody else is about: out comes a paper with a heart on it
+    if (B.love) { if (T && T.av || (a.stun || 0) > 0) B.unhand(true); else { this.job(a, 'letter', [B.x, B.z, B.y], 3); B.path = []; B.goal = [B.x, B.z, B.y]; return; } } else if (m.paper && now > m.paper && !(T && T.av)) { if (now - m.paper < 5 && !B.slash && !a.cut[0] && !B.unarmed && B.busy <= 0) B.love = { t: 0 }; m.paper = 0; }
     // he has somebody in sight: straight at him, shooting on the way
     if (T && T.av) { m.lead = null; m.prey = T.id; this.job(a, 'chase', this.spot(T), 1.0, { press: 2, pace: 3.9, fast: 1 }); return; }
     if (B.lastT > 0 && B.last) { this.job(a, 'follow', B.last, 1.2, { pace: 4.6 }); if (B.near(...B.last) < 1.4) B.last = null; m.lead = null; return; }

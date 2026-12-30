@@ -20,7 +20,7 @@ export class Player {
   get id() { return this.id_; } set id(v) { const old = this.id_; this.id_ = v; if (old !== v && this.G.modes) this.G.modes.rename(old, v); }
   constructor(G) {
     this.G = G; this.rig = G.rig; this.id = 'me'; this.team = 0; this.hp = 100; this.dead = false; this.playing = false; this.safe = 0; this.yaw = 0; this.hip = null; this.back = null; this.loose = []; this.pose = blank((x, z, y) => G.world.floor(x, z, y)); this.vx = this.vz = 0; this.run = false; this.smooth = false; this.snap = 0; this.deadT = 0; this.flags = 0; this.hurtT = 0; this.gore = 0; this.bumps = 0; this.away = false; this.wraps = 0;
-    this.st = [0, 1].map(i => ({ i, item: null, role: null, vp: V(), vq: Q(), curl: .2, wiped: 0 })); this.radio = new Radio(G.bin); this.radio.root.matrixAutoUpdate = false; this.radioIn = null; this.group = new THREE.Group(); G.scene.add(this.group); this.group.add(this.radio.root); this.group.visible = false; this.back0 = V(); this.anchors = { hip: V(), back: V(), pouch: V(), radio: V(), cuffs: V(), shin: V() }; this.tied = 0; this.blade = true; this.cut = [0, 0];                                     // blade: your knife is in its sheath. cut: what has been cut off your left and right arm (knife.js)
+    this.st = [0, 1].map(i => ({ i, item: null, role: null, vp: V(), vq: Q(), curl: .2, wiped: 0 })); this.radio = new Radio(G.bin); this.radio.root.matrixAutoUpdate = false; this.radioIn = null; this.group = new THREE.Group(); G.scene.add(this.group); this.group.add(this.radio.root); this.group.visible = false; this.back0 = V(); this.anchors = { hip: V(), back: V(), pouch: V(), radio: V(), cuffs: V(), shin: V(), papers: V() }; this.tied = 0; this.blade = true; this.cut = [0, 0];                                     // blade: your knife is in its sheath. cut: what has been cut off your left and right arm (knife.js)
     this.grip = null; this.heldBy = null; this.fly = null; this.slip = new Map(); this.vip = false; this.suit = null; this.smokes = 0; this.kept = null; this.ghost = false;
   }
   // ---------- your own body, without the head ----------
@@ -80,7 +80,7 @@ export class Player {
 
   // ================================================================== hands
   spots(name) { return this.anchors[name]; }
-  place() { const av = this.av, at = (w, o) => { const [j, m] = w; m1.fromArray(av.B, av.m.id[j] * 16).multiply(m); return o.setFromMatrixPosition(m1); }; at(HANG.hip, this.anchors.hip); at(HANG.back, this.anchors.back); at(WORN.Pouch, this.anchors.pouch); at(WORN.Radio, this.anchors.radio); at(WORN.Cuffs, this.anchors.cuffs); this.anchors.back.y += .07; atShin(av, this.anchors.shin); }
+  place() { const av = this.av, at = (w, o) => { const [j, m] = w; m1.fromArray(av.B, av.m.id[j] * 16).multiply(m); return o.setFromMatrixPosition(m1); }; at(HANG.hip, this.anchors.hip); at(HANG.back, this.anchors.back); at(WORN.Pouch, this.anchors.pouch); at(WORN.Radio, this.anchors.radio); at(WORN.Cuffs, this.anchors.cuffs); at(WORN.Papers, this.anchors.papers); this.anchors.back.y += .07; atShin(av, this.anchors.shin); }
   toGun(it, p, out) { return out.copy(p).applyMatrix4(m1.copy(it.root.matrixWorld).invert()); }
 
   // squeeze: take the nearest thing
@@ -90,6 +90,8 @@ export class Player {
     const A = this.anchors; if (!this.radioIn && this.radioIn !== 0 && !this.alone) try_(P.distanceTo(A.radio) / .14, () => this.take(i, this.radio)); if (G.hall.on) { if (act) { act(); h.buzz(.45, 25); } return; } if (this.hip) try_(P.distanceTo(A.hip) / .20, () => { const it = this.hip; this.hip = null; this.take(i, it); }); if (this.back) try_(P.distanceTo(A.back) / .29, () => { const it = this.back; this.back = null; this.take(i, it); }); if (!this.bare) try_(P.distanceTo(A.pouch) / .19, () => { const it = this.ammo(o); if (it) this.take(i, it); });
     // the middle of your chest: handcuffs for the SWAT team, zip ties for the bandits
     if (this.vip) { if (this.smokes > 0) try_(P.distanceTo(A.cuffs) / .15, () => { this.smokes--; this.take(i, new SmokeCan(G.bin)); }); } else if (!(o && o.kind === 'cuffs') && !this.alone) try_(P.distanceTo(A.cuffs) / .135, () => { this.take(i, new Cuffs(G.bin, this.team)); G.snd.play(this.team ? 'grab' : 'jingle', null, { v: .6 }); });
+    // the killer's left shoulder: a paper with a heart on it
+    if (this.look === 6 && G.modes.own && G.modes.own.things && !(o && o.kind === 'thing')) try_(P.distanceTo(A.papers) / .15, () => this.take(i, G.modes.own.things.letter()));
     // the knife on your right shin
     if (this.blade) try_(P.distanceTo(A.shin) / .23, () => { this.blade = false; this.take(i, new Knife(G.bin, this.team)); G.snd.play('knifeOut', null, { v: .8 }); });
     if (this.team === 0 && !G.modes.own) try_(G.strike.near(P) / .12, () => G.strike.ask());
@@ -128,7 +130,7 @@ export class Player {
   drop(i) {
     const me = this.st[i], h = this.rig.hands[i], G = this.G, r = me.role, it = me.item; me.role = null; if (r) { if (r.t === 'cock') { const was = r.it.pull; if (r.it.letGo()) { G.snd.play(r.it.kind === 'pistol' ? 'slideHome' : 'boltHome', null, { v: .7 }); h.buzz(.8, 40); } else if (was > .1) G.snd.play('sel', null, { v: .3 }); } if (r.t === 'door') { if (r.q.by === this.id) r.q.by = null; if (!G.match.hub) G.match.tell(['g', 'grip', r.q.i, 0]); } if (r.t === 'drag' && !r.c.gone) { const v = h.v.clone(); r.g.q.o.addScaledVector(v, -1 / 72); r.g.av.letGo(r.g); } if (r.t === 'hold' && Math.hypot(h.v.x, h.v.z) > .9) G.match.push(r.id, h.v.x * 1.25, h.v.z * 1.25); return; } if (!it) return; me.item = null; const ot = this.st[1 - i]; if (ot.role && ot.role.it === it) ot.role = null;
     // a mug, a brick, a chair: it flies
-    if (it.kind === 'thing') { const X = G.modes.own; if (X && X.things) X.things.hurl(it, v0(h.v, this)); else it.dispose(); return; }
+    if (it.kind === 'thing') { const X = G.modes.own; if (it.k === 10 && this.look === 6 && h.p.distanceTo(this.anchors.papers) < .16) { it.dispose(); G.snd.play('paper', null, { v: .5 }); return; } if (X && X.things) X.things.hurl(it, v0(h.v, this)); else it.dispose(); return; }
     // a smoke grenade: without its pin it flies, with the pin still in it goes back on your chest
     if (it.kind === 'smoke') { const p = V().setFromMatrixPosition(it.root.matrixWorld), pin = it.pin; it.dispose(); if (pin) { this.smokes = Math.min(2, this.smokes + 1); G.snd.play('grab', null, { v: .35 }); } else { G.smoke.toss(p, h.v.clone().multiplyScalar(1.25).add(V(this.vx, 0, this.vz)), true); G.snd.play('whoosh', null, { v: .4 }); } return; }
     // the knife: back into its sheath

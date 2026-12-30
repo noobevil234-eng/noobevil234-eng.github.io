@@ -176,7 +176,7 @@ With 10 people there are three traitors, with 5 to 8 two, with fewer one.
 One of ten is the killer. All the others look like the hostage and have nothing but their hands. Five rounds, every time with another killer. It works on all maps.
 
 1. **Twenty seconds to run and hide.** The killer stands in the dark until they are over; he sees nothing but the clock.
-2. **The clock runs until the police come:** 200 seconds, 210 in the office with its four floors, 135 in the city, which has fewer places to hide. The siren comes nearer in the last seconds.
+2. **The clock runs until the police come:** 200 seconds, 235 in the office with its four floors, 145 in the city, which has fewer places to hide. The siren comes nearer in the last seconds.
 3. **The police are the dead.** Everybody the killer has got until then comes back in SWAT gear, with a loaded M4 on the hip, a knife and handcuffs. The more he has killed, the more of them there are; there are at least two. Whoever dies later joins them after eight seconds. A policeman who is shot stays dead for the round.
 4. **The round is over** when nobody is left who hides (the killer has won), or when the killer is dead or in handcuffs, or when he has not managed it 100 seconds after the police came (the others have won).
 
@@ -197,6 +197,7 @@ Your heart beats faster when he is near. You have no radio, no knife and no guns
 - A door that is shut: hit it hard with a fist or the gun, or run into it with your shoulder. Three blows, more if somebody has blocked it. The small bars on the door show how many are left.
 - Or shoot at the rings: two bullets for the lock, two for each hinge. With the lock off you can push it open, with both hinges off it falls.
 - Now and then a sign shows where somebody breathes, more often when only a few are left.
+- Papers with a heart on them are in the strap on your left shoulder. Grip there to pull one out, open your hand to let it float to the ground. Anybody can pick it up. When a computer player is the killer, he takes one out after he has got somebody and nobody else is about.
 - You can take a lot: a bullet does a quarter of what it does to others. Shouted orders don't work on you.
 
 **What the computer players do.** They look for a room with a door, wait for the others who are on their way there, shut it, pick something up and sit down. When somebody beats on their door the brave ones hold it. When the killer sees them they throw what they have and run. The killer hears doors and things that fall, and goes to look.
@@ -209,5 +210,5 @@ Your heart beats faster when he is near. You have no radio, no knife and no guns
 |---|---|
 | The rules, the police, the computer players' thinking, the display | `rhf.js` |
 | Doors that move, hold and break | `doors.js` |
-| Things to pick up, throw and pile up | `things.js` |
+| Things to pick up, throw and pile up, and the killer's papers | `things.js` |
 | The carbine | `carbine.js` |

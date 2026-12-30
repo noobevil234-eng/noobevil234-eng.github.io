@@ -11,7 +11,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THR
 const place = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V(x, y, z), Q().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), ONE);
 
 // where things are worn, on the body in the pose it was made in. Left hip: ammo. Right hip and back: guns. Right shoulder: radio.
-export const WORN = { Holster: ['Hips', place(-.215, .925, .015, 0, -Math.PI / 2, 0)], Pouch: ['Hips', place(.205, .965, .035, 0, Math.PI / 2 - .25, 0)], Radio: ['Chest', place(-.148, 1.425, .128, -.12, -.16, .06)], Cuffs: ['Chest', place(.085, 1.345, .165, -.06, .12, 0)], Back_Clip: ['Chest', place(-.05, 1.34, -.20, 0, Math.PI, 0)] };
+export const WORN = { Holster: ['Hips', place(-.215, .925, .015, 0, -Math.PI / 2, 0)], Pouch: ['Hips', place(.205, .965, .035, 0, Math.PI / 2 - .25, 0)], Radio: ['Chest', place(-.148, 1.425, .128, -.12, -.16, .06)], Cuffs: ['Chest', place(.085, 1.345, .165, -.06, .12, 0)], Papers: ['Chest', place(.160, 1.468, .118, 0, 0, 0)], Back_Clip: ['Chest', place(-.05, 1.34, -.20, 0, Math.PI, 0)] };
 // how a gun hangs in the hip holster and across the back (grip point first, then which way it points)
 export const HANG = { hip: ['Hips', place(-.265, 1.02, -.005, Math.PI / 2 - .10, 0, 0)], back: ['Chest', new THREE.Matrix4().compose(V(-.135, 1.36, -.245), Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, .05, -1).normalize(), V(.86, .50, .02).normalize(), V(.50, -.86, -.04).normalize())), ONE)] };
 

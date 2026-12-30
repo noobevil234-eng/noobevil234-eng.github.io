@@ -20,7 +20,7 @@
 //   high         helicopter and hoist: how high above the ground the rope starts
 export const SITES = {
   city: {
-    fence: 34, field: [-30, 30, -33, 33], rhf: { wait: 135, sharp: [.62, .85] },
+    fence: 34, field: [-30, 30, -33, 33], rhf: { wait: 145, sharp: [.64, .82] },
     vip: {
       sharp: [1.25, .72],
       zones: [
@@ -71,7 +71,7 @@ export const SITES = {
   },
   // floors above each other: every place also says how high it lies, y in a zone and the third number of a room
   office: {
-    fence: 22.2, field: [-20, 20, -22, 22], rhf: { wait: 210, sharp: [1, .66] },
+    fence: 22.2, field: [-20, 20, -22, 22], rhf: { wait: 235, sharp: [1.06, .62] },
     vip: {
       sharp: [1.9, .5],
       zones: [
