@@ -26,6 +26,8 @@ export class Fx {
     this.w = world; this.map = map; this.cards = new Cards(map, 900, false); this.marks = new Cards(map, 420, true); scene.add(this.marks.mesh, this.cards.mesh); this.p = []; this.m = []; this.next = 0; this.dirty = false; this.fires = []; this.holes = []; this.wounds = []; this.flash = 0; this.fan = 0;
     const cs = this.cs = new THREE.InstancedMesh(bin.geo('Casing').geo, material(bin.tex.Gear_Kit, { gore: false }), 40); cs.frustumCulled = false; cs.count = 0; this.cases = []; scene.add(cs); this.skin = cs.material; this.tmp = new THREE.Object3D(); this.stuck = [];
   }
+  // a new round: nothing from the last one lies about
+  wipe() { this.p.length = this.cases.length = this.stuck.length = 0; this.next = 0; this.blast = null; this.marks.flush(0); this.dirty = false; look.lb.value.w = 0; }
   // ---------- loose pixels ----------
   add(o) { if (this.p.length > 640) this.p.shift(); this.w.light(o.x, o.z, li); o.l = Math.max(li.x, li.y, li.z); o.t = 0; this.p.push(o); return o; }
   // drops thrown along `d`; they fall, and leave a mark where they land
@@ -50,6 +52,8 @@ export class Fx {
     for (let i = 0; i < 32; i++) go('col', rnd(6.28), rnd(0, 1.1), rnd(1.4, 4.6), { s: rnd(1.5, 3.3), u: puff(), life: rnd(3, 8), wait: rnd(.1, 1.3) });
     for (let i = 0; i < 9; i++) { const a = rnd(6.28), q = i ? rnd(.7, 2.7) : 0; if (low) { const x = p.x + Math.cos(a) * q, z = p.z + Math.sin(a) * q, h = this.w.at(x, z); if (h >= 0) this.mark(V(x, h + .003 * i, z), V(0, 1, 0), 'scorch', rnd(1.7, 2.6)); } else if (i < 4) this.mark(V(p.x, p.y, p.z).addScaledVector(n, -.34 + .003 * i), n, 'scorch', rnd(1.6, 2.4)); }
     this.blast = { p: p.clone(), t: 0 }; }
+  // something heavy comes through the ceiling: `n` is the way the ceiling faces
+  burst(p, n) { const puff = () => SHEET['puff' + Math.floor(rnd(3))]; for (let i = 0; i < 34; i++) this.add({ k: 'grit', x: p.x + rnd(-.7, .7), y: p.y - .1, z: p.z + rnd(-.7, .7), vx: rnd(-2, 2), vy: rnd(-6, -1), vz: rnd(-2, 2), s: rnd(.05, .24), c: pick([[.30, .28, .22], [.20, .19, .15], [.12, .11, .09]]), life: 2 }); for (let i = 0; i < 10; i++) this.add({ k: 'ball', x: p.x + rnd(-.6, .6), y: p.y - .3, z: p.z + rnd(-.6, .6), vx: rnd(-2.5, 2.5), vy: rnd(-4, -.5), vz: rnd(-2.5, 2.5), r: rnd(6.28), n: Math.floor(rnd(97)), s: rnd(.8, 1.8), u: puff(), life: rnd(.8, 1.6), t0: .7 }).t = .5; for (let i = 0; i < 5; i++) this.mark(V(p.x, p.y, p.z).addScaledVector(n, .004 * i).add(V(rnd(-.2, .2), 0, rnd(-.2, .2))), n, 'scorch', rnd(1.2, 1.9), rnd(6.28), .35); }
   tracer(p, q) { const d = a.copy(q).sub(p), l = d.length(); if (l < 3) return; d.divideScalar(l); this.add({ k: 'trace', x: p.x, y: p.y, z: p.z, dx: d.x, dy: d.y, dz: d.z, l, life: Math.min(.25, l / 220) }); }
   // ---------- marks that stay ----------
   mark(p, n, name, s, turn = rnd(6.28), dim = 1) { const u = SHEET[name], i = this.next++ % this.marks.n; a.set(Math.abs(n.y) > .9 ? 1 : 0, Math.abs(n.y) > .9 ? 0 : 1, 0); b.crossVectors(a, n).normalize(); a.crossVectors(n, b); const k = Math.cos(turn), q = Math.sin(turn), W = s, H = s * u[3] / u[2]; this.w.light(p.x, p.z, li); const M = this.marks; M.set(i, 'iA', p.x + n.x * .006, p.y + n.y * .006, p.z + n.z * .006, 0); M.set(i, 'iX', (b.x * k + a.x * q) * W, (b.y * k + a.y * q) * W, (b.z * k + a.z * q) * W, 0); M.set(i, 'iY', (a.x * k - b.x * q) * H, (a.y * k - b.y * q) * H, (a.z * k - b.z * q) * H, 0); M.set(i, 'iU', ...u); M.set(i, 'iC', li.x * dim, li.y * dim, li.z * dim, 0); this.dirty = true; return i; }

@@ -1,11 +1,11 @@
 // The station: where everybody goes between two rounds. Two minutes to talk, and two walls to point at: one picks the next map, the other the game mode.
 import * as THREE from 'three';
-import { look, buildHall, material, clamp, lerp, rnd, HAZE, GRADE } from './look.js';
+import { look, buildHall, material, clamp, lerp, rnd, GRADE } from './look.js';
 import { World } from './world.js';
 import { BIG, SMALL, width, glyphs } from './letters.js';
 import { MAPS, MODES, FRAMES } from './choices.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0, 0, 1), a1 = V(), a2 = V(), AT = 200;            // the station lies this far beside the city
-const WALL = -4.236, SIDE = 3.62, BW = 424, BH = 219, WIDE = 5.30, HIGH = 2.74, LOW = .16, DARK = new THREE.Vector3(.036, .044, .040);
+const WALL = -4.236, SIDE = 3.62, BW = 424, BH = 219, WIDE = 5.30, HIGH = 2.74, LOW = .16;
 const CREAM = [236, 226, 190], DIM = [92, 98, 88], AMBER = [255, 158, 34], TEAM = [[44, 122, 255], [255, 44, 28]], POST = V(AT, 1.02, 1.25);
 
 // ---------- a picture made pixel by pixel. The first row is the top one; e = how much a pixel glows by itself ----------
@@ -55,8 +55,8 @@ function shrink(p, w, h) { const o = { w, h, D: new Uint8Array(w * h * 4) }; for
 
 export class Hall {
   constructor(G, renderer, glb, level) {
-    this.G = G; this.r = renderer; this.on = false; this.t = 0; const H = buildHall(glb, G.city.tex), g = this.group = H.group; g.visible = false; G.scene.add(g); this.world = new World(level, H.solid); G.world.annex(this.world); this.mine = [-1, -1, 0]; this.over = [null, null]; this.held = [0, 0]; this.down = [true, true]; this.push = 0; this.cool = 0; this.told = 0;
-    this.walls = [new Wall('NEXT MAP', MAPS, MAPS.map(m => this.photo(m.view)), -1), new Wall('GAME MODE', MODES, MODES.map(m => this.poster(m.art)), 1)]; for (const w of this.walls) g.add(w.mesh);
+    this.G = G; this.r = renderer; this.on = false; this.t = 0; const H = buildHall(glb, G.city.tex), g = this.group = H.group; g.visible = false; G.scene.add(g); this.world = new World(level, H.solid); for (const p of G.places) p.world.annex(this.world); this.mine = [-1, -1, 0]; this.over = [null, null]; this.held = [0, 0]; this.down = [true, true]; this.push = 0; this.cool = 0; this.told = 0;
+    this.walls = [new Wall('NEXT MAP', MAPS, MAPS.map((m, i) => { G.setPlace(i); return this.photo(m); }), -1), new Wall('GAME MODE', MODES, MODES.map(m => this.poster(m.art)), 1)]; for (const w of this.walls) g.add(w.mesh);
     // the clock, with the score of the last round beside it
     this.face = new Pix(56, 19); const c = hang(this.face, 1.72, .58, [.7, .68, .6]); c.position.set(AT, 3.61, -1.5 + .133); g.add(c);
     // the button: everybody who has had enough of talking hits it, and when all have, the round starts
@@ -64,7 +64,7 @@ export class Hall {
     const b = new THREE.BoxGeometry(.005, .005, 1); b.translate(0, 0, .5); this.beams = [0, 1].map(() => { const m = new THREE.Mesh(b, G.flat([.92, .90, .78])); m.frustumCulled = false; m.visible = false; g.add(m); return m; }); this.dots = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(.035, .035, .012), G.flat([1, 1, .92])); m.frustumCulled = false; m.visible = false; g.add(m); return m; }); this.show();
   }
   // a photograph of a map for its frame
-  photo([x, y, z, tx, ty, tz, fov = 60]) { const G = this.G, r = this.r, w = 504, h = 378, c = new THREE.PerspectiveCamera(fov, w / h, .1, 320), rt = new THREE.WebGLRenderTarget(w, h), D = new Uint8Array(w * h * 4), o = { w, h, D: new Uint8Array(w * h * 4) }, xr = r.xr.enabled, vis = G.visor.mesh.visible, ex = look.expo.value; c.position.set(x, y, z); c.lookAt(tx, ty, tz); r.xr.enabled = false; G.visor.mesh.visible = false; look.expo.value = 1.75; r.setRenderTarget(rt); r.clear(); r.render(G.scene, c); r.readRenderTargetPixels(rt, 0, 0, w, h, D); r.setRenderTarget(null); r.xr.enabled = xr; G.visor.mesh.visible = vis; look.expo.value = ex; rt.dispose(); for (let j = 0; j < h; j++) o.D.set(D.subarray((h - 1 - j) * w * 4, (h - j) * w * 4), j * w * 4); return o; }
+  photo({ view: [x, y, z, tx, ty, tz, fov = 60], light = 1.75 }) { const G = this.G, r = this.r, w = 504, h = 378, c = new THREE.PerspectiveCamera(fov, w / h, .1, 320), rt = new THREE.WebGLRenderTarget(w, h), D = new Uint8Array(w * h * 4), o = { w, h, D: new Uint8Array(w * h * 4) }, xr = r.xr.enabled, vis = G.visor.mesh.visible, ex = look.expo.value; c.position.set(x, y, z); c.lookAt(tx, ty, tz); r.xr.enabled = false; G.visor.mesh.visible = false; look.expo.value = light; r.setRenderTarget(rt); r.clear(); r.render(G.scene, c); r.readRenderTargetPixels(rt, 0, 0, w, h, D); r.setRenderTarget(null); r.xr.enabled = xr; G.visor.mesh.visible = vis; look.expo.value = ex; rt.dispose(); for (let j = 0; j < h; j++) o.D.set(D.subarray((h - 1 - j) * w * 4, (h - j) * w * 4), j * w * 4); return o; }
   // the picture for a game mode
   poster(art) {
     const w = 126, h = 94, P = new Pix(w, h), R = noise(11), { data: D, width: W } = this.G.city.tex.Cutouts.image, icon = (sx, sy, s, X, Y, size, ink) => { for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) { const k = ((sy + Math.floor(j * s / size)) * W + sx + Math.floor(i * s / size)) * 4; if (D[k + 3] > 127) { const l = (D[k] + D[k + 1] + D[k + 2]) / 3; P.dot(X + i, Y + j, ink ? ink.map(v => v * Math.min(1, .62 + l / 190)) : [D[k], D[k + 1], D[k + 2]]); } } };
@@ -72,7 +72,7 @@ export class Hall {
 
   // ---------- coming and going ----------
   set(on) {
-    if (on === this.on) return; const G = this.G; this.on = on; this.group.visible = on; G.town.visible = G.city.sky.visible = !on; look.sun.value = on ? 0 : 1; look.haze.value = on ? DARK : HAZE; look.far.value = on ? 62 : 115; this.r.setClearColor(on ? 0x030504 : 0x999770); if (G.snd.breeze) G.snd.breeze.set(on ? .10 : .26, on ? .55 : 1, .4); G.voices.reach(on ? 7 : 2, on ? 60 : 25); this.down = [true, true]; this.over = [null, null]; if (this.crackle) { this.crackle.stop(); this.crackle = null; } if (on) { this.fresh(); this.crackle = G.snd.fire(V(AT - 8.7, .9, 2.75), .42); } }
+    if (on === this.on) return; const G = this.G; this.on = on; this.group.visible = on; G.weather(); G.voices.reach(on ? 7 : 2, on ? 60 : 25); this.down = [true, true]; this.over = [null, null]; if (this.crackle) { this.crackle.stop(); this.crackle = null; } if (on) { this.fresh(); this.crackle = G.snd.fire(V(AT - 8.7, .9, 2.75), .42); } }
   // empty ballot
   fresh() { this.mine = [-1, -1, 0]; this.said = ''; this.beeped = false; this.show(); }
   // where the i-th player of a team arrives

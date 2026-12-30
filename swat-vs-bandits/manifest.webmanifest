@@ -1,7 +1,7 @@
 {
   "name": "SWAT vs Bandits",
   "short_name": "SWAT vs Bandits",
-  "description": "A VR shooter for Meta Quest: SWAT against bandits in a ruined city. First team to 50 kills wins.",
+  "description": "A VR shooter for Meta Quest: SWAT against bandits in a ruined city or an old subway. First team to 50 kills wins.",
   "start_url": "https://noobevil234-eng.github.io/swat-vs-bandits/",
   "scope": "https://noobevil234-eng.github.io/swat-vs-bandits/",
   "display": "standalone",

@@ -21,7 +21,7 @@ export class Sound {
     const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = r * (1 + rnd(-wob, wob)); g.gain.value = v; let n = s.connect(g); if (lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; n = n.connect(f); } if (p) n = n.connect(this.panner(p, ref, roll)); n.connect(this.out); this.live++; s.onended = () => { this.live--; try { n.disconnect(); } catch (_) { } }; s.start(c.currentTime + late); }
   // a recording that goes round and round; change it with set(volume, speed)
   loop(name, to) { const c = this.ctx, b = this.buf[name]; if (!c || !b) return null; const s = c.createBufferSource(), g = c.createGain(), [a, z] = this.loops[name]; s.buffer = b; s.loop = true; s.loopStart = a; s.loopEnd = z; g.gain.value = 0; s.connect(g).connect(to || this.out); s.start(0, a + rnd(z - a)); return { set(v, r = 1, t = .03) { g.gain.setTargetAtTime(v, c.currentTime, t); s.playbackRate.setTargetAtTime(r, c.currentTime, t); }, stop(t = .05) { g.gain.setTargetAtTime(0, c.currentTime, t); setTimeout(() => { try { s.stop(); g.disconnect(); } catch (_) { } }, t * 6000); } }; }
-  wind() { if (this.breeze) return; this.breeze = this.loop('wind'); if (this.breeze) this.breeze.set(.26, 1, 1.5); }
+  wind() { if (this.breeze) return; this.breeze = this.loop('wind'); if (this.breeze) this.breeze.set(...(this.air || [.26, 1]), 1.5); }
   // the drill: one recording of it running free, one of it working its way in
   motor() {
     if (!this.ctx || !this.buf.drill) return null; const pan = this.panner({ x: 0, y: 0, z: 0 }, 1.3, 1.5); pan.connect(this.out); const a = this.loop('drill', pan), b = this.loop('drillIn', pan); let j = 1;

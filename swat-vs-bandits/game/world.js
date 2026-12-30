@@ -37,15 +37,17 @@ class Tree {
 
 const EDGE = 120;                                                                        // beyond this line lies the station, a small world of its own
 export class World {
-  constructor(level, solid) {
-    const w = level.walk, run = bytes(w.run); this.w = w; this.f = new Uint8Array(w.nx * w.nz); for (let i = 0, o = 0; i < run.length; i += 2) { this.f.fill(run[i + 1], o, o + run[i]); o += run[i]; }
+  constructor(level, solid, thin) {
+    const w = level.walk, run = bytes(w.run); this.w = w; this.f = new Uint8Array(w.nx * w.nz); for (let i = 0, o = 0; i < run.length; i += 2) { this.f.fill(run[i + 1], o, o + run[i]); o += run[i]; } if (w.fill) this.spread(); this.thin = thin;
     this.gl = level.gloom; this.g = bytes(level.gloom.rgb); this.nav = level.nav; this.spawn = level.spawn; this.own = this.tree = new Tree(solid);                     // tree: the one that was hit last
   }
   annex(w) { this.far = w; }
+  // where nobody can stand, things still have to land on something: the height of the nearest floor
+  spread() { const { nx, nz } = this.w, g = this.b = this.f.slice(); let q = []; for (let i = 0; i < g.length; i++) if (g[i] !== 255) q.push(i); while (q.length) { const n = []; for (const i of q) { const x = i % nx; for (const k of [x ? i - 1 : -1, x < nx - 1 ? i + 1 : -1, i - nx, i + nx]) if (k >= 0 && k < g.length && g[k] === 255) { g[k] = g[i]; n.push(k); } } q = n; } }
   // height of the floor here, or NaN where nobody can stand
   at(x, z) { if (x > EDGE && this.far) return this.far.floorAt(x, z); return this.floorAt(x, z); }
   floorAt(x, z) { const w = this.w, i = Math.floor((x - w.x0) / w.cs), j = Math.floor((z - w.z0) / w.cs), v = i < 0 || j < 0 || i >= w.nx || j >= w.nz ? 255 : this.f[j * w.nx + i]; return v === 255 ? NaN : v / 200; }
-  floor(x, z) { const h = this.at(x, z); return h >= 0 ? h : 0; }
+  floor(x, z) { const h = this.at(x, z); if (h >= 0) return h; if (!this.b || x > EDGE) return 0; const w = this.w, i = clamp(Math.floor((x - w.x0) / w.cs), 0, w.nx - 1), j = clamp(Math.floor((z - w.z0) / w.cs), 0, w.nz - 1); return this.b[j * w.nx + i] / 200; }
   // walk from p by dx, dz and glide along whatever is in the way; p has x and z
   slide(p, dx, dz, step = .45) {
     const h0 = this.floor(p.x, p.z), cs = this.w.cs, free = (x, z) => Math.abs(this.at(x, z) - h0) <= step, go = (x, z) => { if (!free(p.x + x, p.z + z)) return false; p.x += x; p.z += z; return true; }; if (go(dx, dz)) return true;
@@ -56,6 +58,11 @@ export class World {
   // can you walk in a straight line from a to b?
   open(ax, az, bx, bz, need = 0) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / .16); let ph = this.at(ax, az); if (!(ph >= 0)) return false; const sx = d > .01 ? -(bz - az) / d * need : 0, sz = d > .01 ? (bx - ax) / d * need : 0; for (let i = 1; i <= n; i++) { const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, h = this.at(x, z); if (!(Math.abs(h - ph) <= .42) || need && (!(this.at(x + sx, z + sz) >= 0) || !(this.at(x - sx, z - sz) >= 0))) return false; ph = h; } return true; }
   ray(o, d, max, any) { this.tree = o.x > EDGE && this.far ? this.far.own : this.own; return this.tree.ray(o.x, o.y, o.z, d.x, d.y, d.z, max, any); }
+  // the same for a bomb on its way down: it breaks through ceilings that are marked as thin
+  frail(x, y, z) { const t = this.thin; return !!t && y > t.h && t.at.some(f => x > f[0] && x < f[1] && z > f[2] && z < f[3]); }
+  fall(o, d, max) { let t = 0; for (let i = 0; i < 12; i++) { const r = this.own.ray(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, d.x, d.y, d.z, max - t); if (r >= max - t) return max; t += r; this.tree = this.own; if (!this.frail(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t)) return t; t += .02; } return max; }
+  // nothing but sky (or a thin ceiling) above this spot?
+  sky(x, y, z) { const t = this.thin, r = this.own.ray(x, y, z, 0, 1, 0, 60, !t); return r >= 60 || this.frail(x, y + r, z); }
   sees(a, b) { if (a.x > EDGE && this.far) return this.far.see(a, b); return this.see(a, b); }
   see(a, b) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz); return l < .05 || this.own.ray(a.x, a.y, a.z, dx / l, dy / l, dz / l, l - .02, true) >= l - .021; }
   // baked light at a spot, blended between the four nearest samples
@@ -63,9 +70,10 @@ export class World {
   lit(x, z, out) { const g = this.gl, u = clamp(x - g.x0 - .5, 0, g.nx - 1.001), v = clamp(z - g.z0 - .5, 0, g.nz - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = this.g, at = k => { const o = (j * g.nx + i) * 3 + k, q = g.nx * 3; return ((p[o] * (1 - a) + p[o + 3] * a) * (1 - b) + (p[o + q] * (1 - a) + p[o + q + 3] * a) * b) / 255; }; return out.set(at(0), at(1), at(2)); }
   // ---------- the road map ----------
   nearest(x, z, see = true) { const P = this.nav.p; let best = -1, bd = 1e9; for (let i = 0; i < P.length; i++) { const d = (P[i][0] - x) ** 2 + (P[i][1] - z) ** 2; if (d < bd && (!see || d > 90 || this.open(x, z, P[i][0], P[i][1]))) { bd = d; best = i; } } return best >= 0 ? best : see ? this.nearest(x, z, false) : 0; }
-  route(ax, az, bx, bz) {
+  // lane: a strip [x, x] this one would rather walk in
+  route(ax, az, bx, bz, lane) {
     const { p: P, l: L } = this.nav, s = this.nearest(ax, az), e = this.nearest(bx, bz), G = new Map([[s, 0]]), from = new Map(), H = i => Math.hypot(P[i][0] - P[e][0], P[i][1] - P[e][1]), heap = [[H(s), s]], done = new Set(); let found = s === e;
-    while (heap.length) { let k = 0; for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[k][0]) k = i; const [, n] = heap[k]; heap[k] = heap[heap.length - 1]; heap.pop(); if (done.has(n)) continue; if (n === e) { found = true; break; } done.add(n); for (const m of L[n]) { if (done.has(m)) continue; const g = G.get(n) + Math.hypot(P[n][0] - P[m][0], P[n][1] - P[m][1]); if (g < (G.get(m) ?? 1e9)) { G.set(m, g); from.set(m, n); heap.push([g + H(m), m]); } } }
+    while (heap.length) { let k = 0; for (let i = 1; i < heap.length; i++) if (heap[i][0] < heap[k][0]) k = i; const [, n] = heap[k]; heap[k] = heap[heap.length - 1]; heap.pop(); if (done.has(n)) continue; if (n === e) { found = true; break; } done.add(n); for (const m of L[n]) { if (done.has(m)) continue; const g = G.get(n) + Math.hypot(P[n][0] - P[m][0], P[n][1] - P[m][1]) * (lane && !(P[m][0] > lane[0] && P[m][0] < lane[1]) ? 1.7 : 1); if (g < (G.get(m) ?? 1e9)) { G.set(m, g); from.set(m, n); heap.push([g + H(m), m]); } } }
     if (!found) return []; const o = [[bx, bz]]; for (let n = e; n !== undefined; n = from.get(n)) o.push(P[n]); return o.reverse();
   }
 }
