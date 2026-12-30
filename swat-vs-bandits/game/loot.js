@@ -6,10 +6,11 @@ import * as THREE from 'three';
 import { clamp, mulberry } from './look.js';
 import { remoteItem, build } from './items.js';
 import { WORN, HANG, hold, hang } from './actors.js';
+import { atShin } from './knife.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), ONE = V(1, 1, 1), a1 = V(), a2 = V(), a3 = V(), q1 = Q(), m1 = new THREE.Matrix4(), r2 = v => Math.round(v * 100), r3 = v => Math.round(v * 1000);
-// which of a body's sixteen numbers is what: 0 and 1 the hands, then holsters, pouch and radio
-export const HIP = 2, BACK = 3, POUCH = 4, RADIO = 12, ATTIC = 14;                       // ATTIC: at most this many bodies at a time
-const FALLS = 'muskdflghpbwae';                                                            // these can lie on the ground
+// which of a body's sixteen numbers is what: 0 and 1 the hands, then holsters, pouch, radio and the knife on the shin
+export const HIP = 2, BACK = 3, POUCH = 4, RADIO = 12, BLADE = 13, ATTIC = 14;                       // ATTIC: at most this many bodies at a time
+const FALLS = 'muskdflghpbwaen';                                                            // these can lie on the ground
 // what somebody with this gun carries in the pouch
 const POCKET = { m: c => ['w', ...Array(2).fill('g' + (c[4] === '9' ? 0 : c[4]))], k: () => ['w', 'b9'], u: () => ['g3', 'g3', 'f0'], s: () => ['h', 'h', 'h', 'f0'], d: () => ['l0', 'f0'], a: () => ['g4', 'g4', 'e1'] };
 
@@ -26,7 +27,7 @@ export class Loot {
   // what the body c still has on it
   dress(c, codes, load) {
     c.has = new Map(); if (c.team > 1) return; for (const [k, where] of [[HIP, 'hip'], [BACK, 'back']]) { const code = codes[k]; if (!code || !FALLS.includes(code[0])) continue; const o = remoteItem(this.G.bin, code, c.av.skins); o.root.matrixAutoUpdate = false; c.av.group.add(o.root); c.has.set(k, { code, load, o, where }); }
-    const gun = codes.find(x => x && POCKET[x[0]]); (gun ? POCKET[gun[0]](gun) : c.team ? ['g3', 'f0'] : ['w', 'g0']).forEach((code, i) => c.has.set(POUCH + i, { code, load: 1 })); c.has.set(RADIO, { code: 'r', load: 1 }); this.wear(c, 0); }
+    const gun = codes.find(x => x && POCKET[x[0]]); (gun ? POCKET[gun[0]](gun) : c.team ? ['g3', 'f0'] : ['w', 'g0']).forEach((code, i) => c.has.set(POUCH + i, { code, load: 1 })); c.has.set(RADIO, { code: 'r', load: 1 }); if (c.av.shin && !codes.some(x => x && x[0] === 'n')) c.has.set(BLADE, { code: 'n' + (c.team ? 1 : 0), load: 1 }); this.wear(c, 0); }
   // the guns in a body's holsters move along with it
   wear(c, dt) { if (!c.has) return; for (const k of [HIP, BACK]) { const t = c.has.get(k); if (!t) continue; if (!(c.av.still && t.set)) { hang(t.o, c.av, t.where); t.o.root.matrixWorldNeedsUpdate = true; t.set = c.av.still; t.t = 0; } if (t.o.swing && (t.t = (t.t || 0) + dt) < 2) t.o.swing(dt, this.G.world); } }
   body(n) { return this.G.match.corpses.find(c => c.n === n); }
@@ -38,13 +39,13 @@ export class Loot {
   // everything within reach of a hand, each as f(how far away it is, 1 being just out of reach, its number)
   reach(P, f) {
     for (const t of this.list) { if (t.a.distanceToSquared(P) > 1) continue; a1.copy(t.b).sub(t.a); const k = clamp(a2.copy(P).sub(t.a).dot(a1) / Math.max(1e-6, a1.lengthSq()), -.15, 1), d = a1.multiplyScalar(k).add(t.a).distanceTo(P); f(d / .15, t.id, t); }
-    for (const c of this.G.match.corpses) { if (!c.has || c.av.hips.distanceToSquared(P) > 1.7) continue; const at = ([j, m], r) => a1.setFromMatrixPosition(m1.fromArray(c.av.B, c.av.m.id[j] * 16).multiply(m)).distanceTo(P) / r, p = this.pocket(c); if (c.has.has(HIP)) f(at(HANG.hip, .17), c.n * 16 + HIP); if (c.has.has(BACK)) f(at(HANG.back, .22), c.n * 16 + BACK); if (p) f(at(WORN.Pouch, .15), c.n * 16 + p); if (c.has.has(RADIO)) f(at(WORN.Radio, .09), c.n * 16 + RADIO); } }
+    for (const c of this.G.match.corpses) { if (!c.has || c.av.hips.distanceToSquared(P) > 1.7) continue; const at = ([j, m], r) => a1.setFromMatrixPosition(m1.fromArray(c.av.B, c.av.m.id[j] * 16).multiply(m)).distanceTo(P) / r, p = this.pocket(c); if (c.has.has(HIP)) f(at(HANG.hip, .17), c.n * 16 + HIP); if (c.has.has(BACK)) f(at(HANG.back, .22), c.n * 16 + BACK); if (p) f(at(WORN.Pouch, .15), c.n * 16 + p); if (c.has.has(RADIO)) f(at(WORN.Radio, .09), c.n * 16 + RADIO); if (c.has.has(BLADE)) f(atShin(c.av, a1).distanceTo(P) / .15, c.n * 16 + BLADE); } }
   pocket(c) { for (let k = POUCH; k < RADIO; k++) if (c.has.has(k)) return k; return 0; }
   // its short code, if it is still there
   code(id) { const t = this.find(id); if (t) return t.code; const c = this.body(id >> 4), h = c && c.has && c.has.get(id & 15); return h ? h.code : ''; }
   // take it away from where it is; what it was comes back
   remove(id) {
-    const i = this.list.findIndex(t => t.id === id); if (i >= 0) { const [t] = this.list.splice(i, 1); this.free(t); return t; } const c = this.body(id >> 4), k = id & 15, t = c && c.has && c.has.get(k); if (!t) return null; c.has.delete(k); if (t.o) { t.o.root.removeFromParent(); if (t.o.free) t.o.free(); } if (k === RADIO && c.av.radio) c.av.radio.visible = false; return t; }
+    const i = this.list.findIndex(t => t.id === id); if (i >= 0) { const [t] = this.list.splice(i, 1); this.free(t); return t; } const c = this.body(id >> 4), k = id & 15, t = c && c.has && c.has.get(k); if (!t) return null; c.has.delete(k); if (t.o) { t.o.root.removeFromParent(); if (t.o.free) t.o.free(); } if (k === RADIO && c.av.radio) c.av.radio.visible = false; if (k === BLADE && c.av.shin) c.av.shin(false); return t; }
   free(t) { t.o.root.removeFromParent(); if (t.o.free) t.o.free(); for (const k in t.skins) t.skins[k].dispose(); }
   // you take it: you have it at once, and the hub is told. If somebody else was quicker it is taken back out of your hand
   take(id) { const G = this.G, M = G.match, t = this.remove(id); if (!t) return null; const it = build(G.bin, t.code, t.load); if (!it) return null; it.from = id; if (it.kind === 'radio') { const c = this.body(id >> 4); it.team = c ? c.team : -1; } if (M.hub) { this.taken.set(id, G.player.id); M.tell(['l', id, G.player.id]); } else M.tell(['l', id]); return it; }
@@ -71,6 +72,6 @@ export class Loot {
   pack() { const M = this.G.match; return [M.corpses.map(c => [c.id, c.n, c.av.k, c.team, Object.values(c.av.rag).flatMap(q => [r2(q.p.x), r2(q.p.y), r2(q.p.z)]), c.has ? [...c.has].map(([k, t]) => [k, t.code, r2(t.load)]) : []]), this.list.map(t => [t.id, t.code, r2(t.load), r2(t.p.x), r2(t.p.y), r2(t.p.z), r3(t.r.x), r3(t.r.y), r3(t.r.z), r3(t.r.w)])]; }
   unpack([bodies, things]) {
     const G = this.G, M = G.match; for (const [id, n, k, team, P, has] of bodies || []) {
-      M.serial = Math.max(M.serial, n | 0); if (this.body(n) || !G.models[k] || !Array.isArray(P)) continue; const av = G.takeBody(k); av.stand(); const p = { head: V(P[0] / 100, P[1] / 100 + .1, P[2] / 100), hq: Q(), yaw: 0, s: 1, vx: 0, vz: 0, floor: (x, z) => G.world.floor(x, z), L: { p: V(P[0] / 100 + .2, P[1] / 100, P[2] / 100), q: Q(), g: .3 }, R: { p: V(P[0] / 100 - .2, P[1] / 100, P[2] / 100), q: Q(), g: .3 } }; p.head.y = G.world.floor(p.head.x, p.head.z) + 1.66; p.L.p.y = p.R.p.y = p.head.y - .7; av.live(p, .02); const c = M.lay(av, V(), id, n, team); Object.values(av.rag).forEach((q, i) => { q.p.set(P[i * 3] / 100, P[i * 3 + 1] / 100, P[i * 3 + 2] / 100); q.o.copy(q.p); }); av.ragT = 1; c.wet = true; c.has = new Map(); for (const [s, code, load] of has || []) { const t = { code, load: load / 100 }; if (s === HIP || s === BACK) { t.o = remoteItem(G.bin, code, av.skins); t.where = s === HIP ? 'hip' : 'back'; t.o.root.matrixAutoUpdate = false; av.group.add(t.o.root); } c.has.set(s, t); } if (av.radio) av.radio.visible = c.has.has(RADIO); }
+      M.serial = Math.max(M.serial, n | 0); if (this.body(n) || !G.models[k] || !Array.isArray(P)) continue; const av = G.takeBody(k); av.stand(); const p = { head: V(P[0] / 100, P[1] / 100 + .1, P[2] / 100), hq: Q(), yaw: 0, s: 1, vx: 0, vz: 0, floor: (x, z) => G.world.floor(x, z), L: { p: V(P[0] / 100 + .2, P[1] / 100, P[2] / 100), q: Q(), g: .3 }, R: { p: V(P[0] / 100 - .2, P[1] / 100, P[2] / 100), q: Q(), g: .3 } }; p.head.y = G.world.floor(p.head.x, p.head.z) + 1.66; p.L.p.y = p.R.p.y = p.head.y - .7; av.live(p, .02); const c = M.lay(av, V(), id, n, team); Object.values(av.rag).forEach((q, i) => { q.p.set(P[i * 3] / 100, P[i * 3 + 1] / 100, P[i * 3 + 2] / 100); q.o.copy(q.p); }); av.ragT = 1; c.wet = true; c.has = new Map(); for (const [s, code, load] of has || []) { const t = { code, load: load / 100 }; if (s === HIP || s === BACK) { t.o = remoteItem(G.bin, code, av.skins); t.where = s === HIP ? 'hip' : 'back'; t.o.root.matrixAutoUpdate = false; av.group.add(t.o.root); } c.has.set(s, t); } if (av.radio) av.radio.visible = c.has.has(RADIO); if (av.shin) av.shin(c.has.has(BLADE)); }
     for (const [id, code, load, x, y, z, a, b, c, d] of things || []) if (M.serial = Math.max(M.serial, id >> 4), !this.find(id)) { const t = this.add(id, code, load / 100, V(x / 100, y / 100, z / 100), Q().set(a / 1000, b / 1000, c / 1000, d / 1000).normalize()); t.n = 4; t.t = 1; } }
 }

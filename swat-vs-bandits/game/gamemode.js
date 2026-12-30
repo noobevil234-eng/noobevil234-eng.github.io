@@ -61,6 +61,8 @@ export class GameModeManager {
   get heal() { return this.live ? RULES.heal : 100; }
   // how sharp the computer players of one side are, 1 being normal
   sharp(team) { const s = this.site[this.kind]; return s && s.sharp && team < 2 ? s.sharp[team] : 1; }
+  // can these two hurt each other although they are on the same side? Only in modes where nobody knows who is who
+  foe(a, b) { return false; }
   get punch() { return this.on ? RULES.punch : 1; }
   get goal() { return this.on ? RULES.wins : 50; }                                      // what the score boards count up to
   get site() { return SITES[this.mapId] || SITES.city; }

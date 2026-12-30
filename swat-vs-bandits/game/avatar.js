@@ -2,8 +2,9 @@
 // Characters face +z with +x on their left. A "hand frame" is z = forwards, y = thumb side, x = left, the same way round as a gun.
 import * as THREE from 'three';
 import { material, geometryOf, pixelTexture, clamp, lerp, rnd } from './look.js';
+import { stumps, lost, SHORT } from './knife.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
-const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), m1 = new THREE.Matrix4(), q1 = Q(), q2 = Q(), q3 = Q();
+const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), q1 = Q(), q2 = Q(), q3 = Q();
 // rotation whose x axis is `dir` and whose y axis leans towards `pole`
 const frame = (dir, pole, out) => { a1.copy(dir).normalize(); a2.copy(pole).addScaledVector(a1, -pole.dot(a1)); if (a2.lengthSq() < 1e-8) a2.set(a1.y, a1.z, a1.x).addScaledVector(a1, -(a1.x * a1.y + a1.y * a1.z + a1.z * a1.x)); a2.normalize(); a3.crossVectors(a1, a2); return out.setFromRotationMatrix(m1.makeBasis(a1, a2, a3)); };
 export const HEAD_FLIP = Q().setFromAxisAngle(Y, Math.PI);                                        // a camera looks down -z, a character down +z
@@ -31,7 +32,7 @@ export class Avatar {
       if (self && m.name !== 'Body') continue; const geo = new THREE.BufferGeometry(); for (const k in m.geo.attributes) geo.setAttribute(k, m.geo.attributes[k]); geo.setIndex(m.geo.index); geo.boundingSphere = m.rigid ? m.geo.boundingSphere : this.sphere;
       const mat = material(model.tex, m.rigid ? { gore: true } : { joints: n, gore: true }); mat.uniforms.amb.value = this.amb; if (!m.rigid) mat.uniforms.B.value = this.B; const o = new THREE.Mesh(geo, mat); o.matrixAutoUpdate = false; o.frustumCulled = !self; o.name = m.name; this.group.add(o); if (m.rigid) this.rigid.push({ o, at: m.at, j: model.id.Head, q: m.name === 'NVG' ? Q().setFromAxisAngle(X, -1.69) : Q() }); if (m.name === 'Body') this.skin = mat;
     }
-    this.gear = []; this.feet = [0, 1].map(i => ({ p: V(), a: V(), b: V(), t: 1, d: .3, yaw: 0, ya: 0, yb: 0, side: i ? -1 : 1 })); this.settled = false; this.hips = V(); this.neck = V(); this.headJ = V(); this.torso = Q(); this.headQ = Q(); this.elbow = [V(), V()]; this.wrist = [V(), V()]; this.knee = [V(), V()]; this.ankle = [V(), V()]; this.shoulder = [V(), V()]; this.handQ = [Q(), Q()]; this.curl = [0, 0]; this.palm = [V(), V()]; this.stretch = [1, 1]; this.onStep = null; this.scale = 1; this.jolt = V(); this.joltV = V(); this.nod = V(); this.nodV = V();
+    this.gear = []; this.feet = [0, 1].map(i => ({ p: V(), a: V(), b: V(), t: 1, d: .3, yaw: 0, ya: 0, yb: 0, side: i ? -1 : 1 })); this.settled = false; this.hips = V(); this.neck = V(); this.headJ = V(); this.torso = Q(); this.headQ = Q(); this.elbow = [V(), V()]; this.wrist = [V(), V()]; this.knee = [V(), V()]; this.ankle = [V(), V()]; this.shoulder = [V(), V()]; this.handQ = [Q(), Q()]; this.curl = [0, 0]; this.palm = [V(), V()]; this.stretch = [1, 1]; this.onStep = null; this.scale = 1; this.jolt = V(); this.joltV = V(); this.nod = V(); this.nodV = V(); this.cut = [0, 0]; this.spurt = null;                 // cut: how much of the left and the right arm is gone: 0 nothing, 1 the hand, 2 up to the elbow, 3 most of the arm (knife.js)
   }
   // hang something on a joint; `local` is its place on the body in the pose the model was made in
   wear(obj, joint, local) { obj.matrixAutoUpdate = false; this.gear.push({ obj, j: this.m.id[joint], local }); this.group.add(obj); return obj; }
@@ -88,7 +89,9 @@ export class Avatar {
     });
     if (id.Bag !== undefined) from('Bag', 'Hips', this.hips, this.torso);
     m.hose.forEach((j, k) => { const t = [0, .34, .68, 1][k]; a4.copy(r[j]).sub(r[id.Head]).multiplyScalar(s).applyQuaternion(this.headQ).add(this.headJ); a5.copy(r[j]).sub(r[id.Hips]).multiplyScalar(s).applyQuaternion(this.torso).add(this.hips); P[j].lerpVectors(a4, a5, t); R[j].copy(this.headQ).slerp(this.torso, t); });
-    this.write();
+    // what has been cut off shrinks to a point at the end of what is left
+    for (const i of [0, 1]) { const l = this.cut[i]; if (!l) continue; const n = i ? 'Right' : 'Left', at = l === 1 ? this.wrist[i] : l === 2 ? this.elbow[i] : a4.copy(this.shoulder[i]).lerp(this.elbow[i], SHORT); for (const p of lost(l)) { const j = id[n + p]; if (j === undefined) continue; P[j].copy(at); K[j] = .0001; } }
+    this.write(); if (this.binMesh) stumps(this);
   }
   write() {
     const { P, Q: R, S: K, B, m } = this, r = m.rest;
@@ -97,6 +100,8 @@ export class Avatar {
       const e0 = (1 - 2 * (yy + zz)) * k, e1 = 2 * (xy + wz) * k, e2 = 2 * (xz - wy) * k, e4 = 2 * (xy - wz) * k, e5 = (1 - 2 * (xx + zz)) * k, e6 = 2 * (yz + wx) * k, e8 = 2 * (xz + wy) * k, e9 = 2 * (yz - wx) * k, e10 = (1 - 2 * (xx + yy)) * k;
       B[i] = e0; B[i + 1] = e1; B[i + 2] = e2; B[i + 3] = 0; B[i + 4] = e4; B[i + 5] = e5; B[i + 6] = e6; B[i + 7] = 0; B[i + 8] = e8; B[i + 9] = e9; B[i + 10] = e10; B[i + 11] = 0; B[i + 12] = p.x - (e0 * o.x + e4 * o.y + e8 * o.z); B[i + 13] = p.y - (e1 * o.x + e5 * o.y + e9 * o.z); B[i + 14] = p.z - (e2 * o.x + e6 * o.y + e10 * o.z); B[i + 15] = 1;
     }
+    // a whole arm is off: the upper arm that is left keeps its thickness and gets short
+    for (const i of [0, 1]) if (this.cut[i] === 3) { const n = i ? 'Right' : 'Left', j = m.id[n + 'UpperArm'], o = r[j], a = a4.copy(r[m.id[n + 'LowerArm']]).sub(o).normalize(), k = SHORT - 1, d = k * a.dot(o); m1.set(1 + k * a.x * a.x, k * a.x * a.y, k * a.x * a.z, -d * a.x, k * a.x * a.y, 1 + k * a.y * a.y, k * a.y * a.z, -d * a.y, k * a.x * a.z, k * a.y * a.z, 1 + k * a.z * a.z, -d * a.z, 0, 0, 0, 1); m2.fromArray(B, j * 16).multiply(m1).toArray(B, j * 16); }
     for (const g of this.gear) { g.obj.matrix.fromArray(B, g.j * 16).multiply(g.local); g.obj.matrixWorldNeedsUpdate = true; }
     for (const g of this.rigid) { g.o.matrix.fromArray(B, g.j * 16).multiply(m1.compose(g.at, g.q, a4.set(1, 1, 1))); g.o.matrixWorldNeedsUpdate = true; }
     this.sphere.center.copy(this.hips); this.sphere.radius = 1.35 * this.scale;
@@ -108,11 +113,11 @@ export class Avatar {
   // ---------- what a bullet can hit: [part, joint, a, b, radius] ----------
   shapes() {
     const id = this.m.id, s = this.scale, h = this.hs || (this.hs = { head: V(), top: V(), low: V(), list: null }); h.head.set(0, .115, .015).multiplyScalar(s).applyQuaternion(this.headQ).add(this.headJ); h.top.copy(this.neck).lerp(this.hips, .12); h.low.copy(this.hips);
-    return h.list || (h.list = [['head', id.Head, h.head, h.head, .150], ['body', id.Chest, h.top, h.low, .185], ...[0, 1].flatMap(i => { const n = i ? 'Right' : 'Left'; return [['leg', id[n + 'UpperLeg'], this.hipJ[i], this.knee[i], .10], ['leg', id[n + 'LowerLeg'], this.knee[i], this.ankle[i], .08], ['arm', id[n + 'UpperArm'], this.shoulder[i], this.elbow[i], .065], ['arm', id[n + 'LowerArm'], this.elbow[i], this.wrist[i], .058]]; })]);
+    return h.list || (h.list = [['head', id.Head, h.head, h.head, .150], ['body', id.Chest, h.top, h.low, .185], ...[0, 1].flatMap(i => { const n = i ? 'Right' : 'Left'; return [['leg', id[n + 'UpperLeg'], this.hipJ[i], this.knee[i], .10], ['leg', id[n + 'LowerLeg'], this.knee[i], this.ankle[i], .08], ['arm', id[n + 'UpperArm'], this.shoulder[i], this.elbow[i], .065, i, 3], ['arm', id[n + 'LowerArm'], this.elbow[i], this.wrist[i], .058, i, 2]]; })]);
   }
-  hit(o, d, max) { let best = null, bt = max; if (raySeg(o, d, this.neck, this.ankle[0], this.ankle[1]) > 1.3) return null; for (const h of this.shapes()) { const t = rayCapsule(o, d, h[2], h[3], h[4] * this.scale); if (t >= 0 && t < bt) { bt = t; best = h; } } return best && { t: bt, part: best[0], joint: best[1] }; }
+  hit(o, d, max) { let best = null, bt = max; if (raySeg(o, d, this.neck, this.ankle[0], this.ankle[1]) > 1.3) return null; for (const h of this.shapes()) { if (h[6] && this.cut[h[5]] >= h[6]) continue; const t = rayCapsule(o, d, h[2], h[3], h[4] * this.scale); if (t >= 0 && t < bt) { bt = t; best = h; } } return best && { t: bt, part: best[0], joint: best[1] }; }
   // the shape nearest a point, and how deep the point is inside it
-  touch(p, reach = 0) { let best = null, bd = reach; for (const h of this.shapes()) { const d = pointSeg(p, h[2], h[3]) - h[4] * this.scale; if (d < bd) { bd = d; best = h; } } return best && { d: bd, part: best[0], joint: best[1], a: best[2], b: best[3], r: best[4] * this.scale }; }
+  touch(p, reach = 0) { let best = null, bd = reach; for (const h of this.shapes()) { if (h[6] && this.cut[h[5]] >= h[6]) continue; const d = pointSeg(p, h[2], h[3]) - h[4] * this.scale; if (d < bd) { bd = d; best = h; } } return best && { d: bd, part: best[0], joint: best[1], a: best[2], b: best[3], r: best[4] * this.scale }; }
 
   // a bullet's push on somebody who is still standing
   flinch(dir, part, k = 1) { if (this.dead) return; this.joltV.addScaledVector(dir, (part === 'head' ? .5 : 1.1) * k); if (part === 'head') this.nodV.addScaledVector(dir, 1.5 * k); }
@@ -152,7 +157,7 @@ export class Avatar {
     this.neck.copy(pts.neck.p); this.hips.copy(pts.hips.p); a5.copy(pts.sh0.p).sub(pts.sh1.p); const up = a4.copy(this.neck).sub(this.hips).clone(), F = V().crossVectors(a5, up); frame(up, F, q3); this.torso.copy(q3).multiply(SPINE_INV); a5.copy(pts.head.p).sub(this.neck); q1.copy(this.torso).multiply(this.headRel); a4.set(0, 1, 0).applyQuaternion(q1); q2.setFromUnitVectors(a4, a5.normalize()); this.headQ.copy(q2).multiply(q1); this.headJ.copy(pts.head.p).add(a4.set(0, -.12, -.02).multiplyScalar(this.scale).applyQuaternion(this.headQ));
     [0, 1].forEach(i => { this.shoulder[i].copy(pts['sh' + i].p); this.elbow[i].copy(pts['el' + i].p); this.wrist[i].copy(pts['wr' + i].p); this.hipJ[i].copy(pts['hp' + i].p); this.knee[i].copy(pts['kn' + i].p); this.ankle[i].copy(pts['an' + i].p); this.stretch[i] = 1; this.curl[i] = lerp(this.curl[i], .35, Math.min(1, dt * 4)); });
     this.bones(); [0, 1].forEach(i => { const n = i ? 'Right' : 'Left'; this.handQ[i].copy(this.Q[this.m.id[n + 'LowerArm']]).multiply(this.handRel[i]); this.footQ[i].copy(this.Q[this.m.id[n + 'LowerLeg']]); }); }
-  stand() { this.dead = false; this.rag = null; this.settled = false; this.kneel = 0; this.still = false; this.marks = []; this.jolt.set(0, 0, 0); this.joltV.set(0, 0, 0); this.nod.set(0, 0, 0); this.nodV.set(0, 0, 0); }
+  stand() { this.dead = false; this.rag = null; this.settled = false; this.kneel = 0; this.still = false; this.marks = []; this.cut[0] = this.cut[1] = 0; this.spurt = null; this.jolt.set(0, 0, 0); this.joltV.set(0, 0, 0); this.nod.set(0, 0, 0); this.nodV.set(0, 0, 0); }
   dispose() { this.group.removeFromParent(); this.group.traverse(o => { if (o.material) o.material.dispose(); }); }
 }
 const SPINE_INV = frame(Y, Z, Q()).invert();
