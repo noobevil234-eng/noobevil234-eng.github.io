@@ -1,7 +1,7 @@
 // The SWAT team's extra gear: a machine gun with a floppy belt that you load by hand, and bandages you wind round an arm.
 import * as THREE from 'three';
 import { material, clamp, lerp } from './look.js';
-import { Item, REMOTE } from './items.js';
+import { Item, REMOTE, MAKE } from './items.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), cm = (x, y, z) => new THREE.Vector3(x / 100, y / 100, z / 100), Q = () => new THREE.Quaternion(), UP = V(0, 1, 0), ONE = V(1, 1, 1), t1 = V(), t2 = V(), t3 = V(), t4 = V(), q1 = Q(), m1 = new THREE.Matrix4();
 
 export const BELT = 100;                                                                // rounds on a full belt; every link you see stands for two
@@ -94,6 +94,7 @@ REMOTE.k = (o, code, bin, skins, mesh, one) => {
     swing(dt, W, M = o.root.matrix) { o.a = lerp(o.a, o.open ? 1 : 0, Math.min(1, dt * 12)); cover.rotation.x = o.a * LIFT; inv.copy(M).invert(); inv.b = M; belt.swing(dt, V().copy(tray).applyMatrix4(M), Q().setFromRotationMatrix(M), V(1, 0, 0).transformDirection(M), o.n, (x, z) => W.floor(x, z), inv); } }); o.recode(code); };
 REMOTE.b = (o, code, bin, skins) => { const belt = new Chain(bin, skins.Swat_Kit.uniforms.amb.value, 36); o.root.add(belt.mesh); Object.assign(o, { recode(c) { o.code = c; o.n = +c[1] * 12.5; }, free: () => belt.free(), swing(dt, W, M = o.root.matrix) { belt.swing(dt, V().setFromMatrixPosition(M), Q().setFromRotationMatrix(M), null, o.n, (x, z) => W.floor(x, z)); } }); o.recode(code); };
 REMOTE.w = (o, code, bin, skins, mesh, one) => { one('Bandage_Roll'); o.p.copy(HELD); };
+MAKE.k = (bin, code, load) => { const x = new LMG(bin); x.n = clamp(Math.round(BELT * load), 6, BELT); x.cocked = true; return x; }; MAKE.b = (bin, code, load) => new Belt(bin, clamp(Math.round(BELT * load), 6, BELT)); MAKE.w = bin => new Roll(bin);
 
 // ================================================================== the wound-up bandage on somebody's forearm
 const cuffs = new Map(), WIDE = .062;

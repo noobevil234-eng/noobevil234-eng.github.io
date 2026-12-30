@@ -138,3 +138,12 @@ export function remoteItem(bin, code, skins) {
   else if (REMOTE[code[0]]) REMOTE[code[0]](o, code, bin, skins, mesh, one);
   return o;
 }
+// ---------- and the other way round: a real one for your own hands. load: how full it still is, from 0 to 1
+export const MAKE = {};                                                                 // letter -> how to make it, for things from other files
+export function build(bin, code, load = 1) {
+  const k = code[0], some = (m, least) => clamp(Math.round(m * load), Math.min(m, least), m); if (MAKE[k]) return MAKE[k](bin, code, load);
+  if (k === 'm') { const cfg = {}; ORDER.forEach((s, i) => { cfg[s] = SLOTS[s][+code[1 + i]] || ''; }); const t = cfg.Magazine, x = new M4(bin, { ...cfg, Magazine: t || 'Mag_Polymer' }); x.magType = x.mag.type; if (t) { x.mag.n = some(ROUNDS[t], 4); x.chamber = true; } else { x.mag = null; x.showMag(); } return x; }
+  if (k === 'u') { const x = new SMG(bin); if (code[1] === '1') { x.mag.n = some(32, 4); x.cocked = true; } else { x.mag = null; x.showMag(); } return x; }
+  if (k === 's') return new Shotgun(bin); if (k === 'd') { const x = new Drill(bin); if (code[2] === '1') x.gore = .5; return x; } if (k === 'f') return new Bottle(bin); if (k === 'l') return new Lighter(bin);
+  if (k === 'g') { const t = SLOTS.Magazine[+code[1]]; return new Mag(bin, t, some(ROUNDS[t], 1)); } if (k === 'h') return new Shell(bin); if (k === 'p') return new Part(bin, PARTS[parseInt(code[1], 36)]); if (k === 'r') return new Radio(bin); return null;
+}

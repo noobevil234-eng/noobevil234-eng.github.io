@@ -3,7 +3,7 @@
 // The first player to arrive becomes the hub: everyone sends the hub where they are, and the hub sends everyone's state back out
 // fifteen times a second. If the hub leaves, the next player to reconnect takes over and the match goes on.
 // Voice chat rides on the same connections: setMic(stream) sends your mic, onVoice(add, gone) hands each player's voice to the game.
-const HUB1 = 'swatvsbandits-v4-hub', MAX = 12, ROOMS = 30, STALE = 6000, TICK = 66;
+const HUB1 = 'swatvsbandits-v5-hub', MAX = 12, ROOMS = 30, STALE = 6000, TICK = 66;
 const SRC = ['../peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'];
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }] };
 
@@ -71,6 +71,8 @@ export async function connect(cb, opts = {}) {
     pose(p) { mine = p; }, get id() { return myId; }, get hub() { return isHub; }, get number() { return roomNo; }, get players() { return states.size; }, get voices() { return calls.size; },
     // a client tells the hub; the hub tells everybody else
     send(ev) { if (evConn && evConn.open) try { evConn.send({ e: [ev] }); } catch (_) { } }, cast(ev, except) { for (const [id, c] of evs) if (id !== except && c.open) try { c.send({ e: [ev] }); } catch (_) { } },
+    // the hub tells one player only; and can a client reach the hub already?
+    one(id, ev) { const c = evs.get(id); if (c && c.open) try { c.send({ e: [ev] }); } catch (_) { } }, get ready() { return !isHub && !!evConn && evConn.open; },
     // your mic: swapped into every call that's already open, and sent in every new one
     setMic(stream) { micStream = stream; const tr = stream && stream.getAudioTracks()[0]; if (tr) for (const e of calls.values()) { try { const s = e.call.peerConnection.getSenders().find(x => x.track && x.track.kind === 'audio') || e.call.peerConnection.getSenders()[0]; if (s) s.replaceTrack(tr); } catch (_) { } } },
     onVoice(add, gone) { voiceCbs.push(add); goneCbs.push(gone); }, leave() { dead = true; clearTimeout(retryT); cleanup(); }

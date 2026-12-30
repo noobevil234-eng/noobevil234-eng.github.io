@@ -3,6 +3,8 @@ import * as THREE from 'three';
 
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, f) => a + (b - a) * f, rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 export const pick = l => l[Math.floor(Math.random() * l.length)];
+// dice that fall the same way in everybody's game, as long as they start with the same number
+export const mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 // ---------- read a .glb the way a game engine would ----------
 export async function loadGLB(url, onBytes) {
