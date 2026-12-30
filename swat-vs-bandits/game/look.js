@@ -106,11 +106,19 @@ void main(){
   if (gore > 0.) { vec2 q = floor(vT*vec2(textureSize(map, 0))*.5); float h = fract(sin(dot(q, vec2(12.9898, 78.233)))*43758.5453), g = fract(sin(dot(floor(q*.25), vec2(39.3, 11.1)))*24634.63); if (h*.45 + g*.55 < gore) a = mix(vec3(.030,.0015,.001), vec3(.20,.012,.006), h*g); }
 #endif
   float s = vS.w > .001 ? texture(sh, vec3(vS.xy, vS.z - .0004))*vS.w : 0.;
+#ifdef PANE
+  o = vec4(mix(grade(mix(vec3(.16,.19,.20), vec3(.92,.95,.96), t.r)*(vA + vec3(1.,.88,.62)*s)*expo), haze, vF), .13 + t.r*.82); return;
+#endif
   o = vec4(mix(grade(a*(vA + vec3(1.,.88,.62)*s + glow)*expo), haze, vF), 1.);
 }`;
 export function material(map, { baked = false, joints = 0, cut = false, glow = 0, gore = false, side = THREE.FrontSide } = {}) {
   const u = { ...look, map: { value: map }, glow: { value: glow } }, d = kindOf(map); if (baked) d.BAKED = 1; else u.amb = { value: new THREE.Vector3(.5, .5, .5) }; if (cut) d.CUT = 1; if (gore) { d.GORE = 1; u.gore = { value: 0 }; } if (joints) { d.JOINTS = joints; u.B = { value: null }; }
   return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, defines: d, vertexShader: vert(joints > 0), fragmentShader: frag, side });
+}
+
+// a clear sheet that hangs on the skeleton. Its picture is grey: how much light it throws back. Where it is black, you look through
+export function pane(map, joints) {
+  const m = material(map, { joints, side: THREE.DoubleSide }); m.transparent = true; m.depthWrite = false; m.defines.PANE = 1; return m;
 }
 
 // ---------- the sky: painted once into a small picture, then wrapped round the player ----------

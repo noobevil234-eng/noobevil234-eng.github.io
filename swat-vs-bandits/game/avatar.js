@@ -1,7 +1,7 @@
 // Bodies. One solver moves every character: it gets a head, two hands and a speed, and works out the spine, arms, legs and steps.
 // Characters face +z with +x on their left. A "hand frame" is z = forwards, y = thumb side, x = left, the same way round as a gun.
 import * as THREE from 'three';
-import { material, geometryOf, pixelTexture, clamp, lerp, rnd } from './look.js';
+import { material, pane, geometryOf, pixelTexture, clamp, lerp, rnd } from './look.js';
 import { stumps, lost, SHORT } from './knife.js';
 // how high the cabin of a lift stands at x, z just now, or null (lift.js sets this)
 export const ride = { y: () => null };
@@ -22,10 +22,13 @@ export class Model {
     this.head = this.names.map((n, i) => i).filter(i => /^(Head|Hood)/.test(this.names[i])); this.hose = this.names.map((n, i) => i).filter(i => /^Hose/.test(this.names[i]));
   }
   // the whole body in one drawing, for everybody who is not you: helmets, masks and hoses hang on the same bones. Twenty people are a lot of drawings otherwise
-  get whole() {
-    if (this.all) return this.all; const l = this.meshes, nv = l.reduce((s, m) => s + m.geo.attributes.position.count, 0), ni = l.reduce((s, m) => s + m.geo.index.count, 0), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), J = new Uint8Array(nv * 4), W = new Float32Array(nv * 4), I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); let v = 0, i = 0;
+  get whole() { return this.all ||= this.weld(this.meshes.filter(m => m.name !== 'Visor')); }
+  // the clear sheet in front of an officer's face is drawn after everything else, so it stays a thing of its own
+  get sheet() { const l = this.meshes.filter(m => m.name === 'Visor'); return l.length ? this.clear ||= this.weld(l) : null; }
+  weld(l) {
+    const nv = l.reduce((s, m) => s + m.geo.attributes.position.count, 0), ni = l.reduce((s, m) => s + m.geo.index.count, 0), P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), J = new Uint8Array(nv * 4), W = new Float32Array(nv * 4), I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); let v = 0, i = 0;
     for (const m of l) { const a = m.geo.attributes, c = a.position.count, x = m.geo.index.array, q = m.q; for (let k = 0; k < c; k++) { a1.fromBufferAttribute(a.position, k); a2.fromBufferAttribute(a.normal, k); if (m.rigid) { a1.applyQuaternion(q).add(m.at); a2.applyQuaternion(q); J[(v + k) * 4] = this.id.Head; W[(v + k) * 4] = 1; } else for (let r = 0; r < 4; r++) { J[(v + k) * 4 + r] = a.joint.getComponent(k, r); W[(v + k) * 4 + r] = a.weight.getComponent(k, r); } a1.toArray(P, (v + k) * 3); a2.toArray(N, (v + k) * 3); U[(v + k) * 2] = a.uv.getX(k); U[(v + k) * 2 + 1] = a.uv.getY(k); } for (let k = 0; k < x.length; k++) I[i + k] = x[k] + v; v += c; i += x.length; }
-    const g = new THREE.BufferGeometry(), j = new THREE.BufferAttribute(J, 4); j.gpuType = THREE.IntType; g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('joint', j); g.setAttribute('weight', new THREE.BufferAttribute(W, 4)); g.setIndex(new THREE.BufferAttribute(I, 1)); return this.all = g; }
+    const g = new THREE.BufferGeometry(), j = new THREE.BufferAttribute(J, 4); j.gpuType = THREE.IntType; g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('joint', j); g.setAttribute('weight', new THREE.BufferAttribute(W, 4)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g; }
 }
 // the same body for your own eyes, with narrower sleeves: from the inside a thick coat hides half of what you look at. k: how wide they stay
 export function narrow(model, geo, k) {
@@ -44,6 +47,7 @@ export class Avatar {
       const geo = new THREE.BufferGeometry(); for (const k in m.geo.attributes) geo.setAttribute(k, m.geo.attributes[k]); if (self && model.kind === 'killer') geo.setAttribute('position', narrow(model, m.geo, .66)); geo.setIndex(m.geo.index); geo.boundingSphere = this.sphere;
       const mat = material(model.tex, { joints: n, gore: true }); mat.uniforms.amb.value = this.amb; mat.uniforms.B.value = this.B; const o = new THREE.Mesh(geo, mat); o.matrixAutoUpdate = false; o.frustumCulled = !self; o.name = m.name; this.group.add(o); if (m.name === 'Body') this.skin = mat;
     }
+    if (!self && model.sheet) { const geo = new THREE.BufferGeometry(), mat = pane(model.tex, n); for (const k in model.sheet.attributes) geo.setAttribute(k, model.sheet.attributes[k]); geo.setIndex(model.sheet.index); geo.boundingSphere = this.sphere; mat.uniforms.amb.value = this.amb; mat.uniforms.B.value = this.B; const o = new THREE.Mesh(geo, mat); o.matrixAutoUpdate = false; o.name = 'Visor'; this.group.add(o); }
     this.gear = []; this.feet = [0, 1].map(i => ({ p: V(), a: V(), b: V(), t: 1, d: .3, yaw: 0, ya: 0, yb: 0, side: i ? -1 : 1 })); this.settled = false; this.hips = V(); this.neck = V(); this.headJ = V(); this.torso = Q(); this.headQ = Q(); this.elbow = [V(), V()]; this.wrist = [V(), V()]; this.knee = [V(), V()]; this.ankle = [V(), V()]; this.shoulder = [V(), V()]; this.handQ = [Q(), Q()]; this.curl = [0, 0]; this.palm = [V(), V()]; this.stretch = [1, 1]; this.onStep = null; this.scale = 1; this.jolt = V(); this.joltV = V(); this.nod = V(); this.nodV = V(); this.cut = [0, 0]; this.spurt = null;                 // cut: how much of the left and the right arm is gone: 0 nothing, 1 the hand, 2 up to the elbow, 3 most of the arm (knife.js)
   }
   // hang something on a joint; `local` is its place on the body in the pose the model was made in
