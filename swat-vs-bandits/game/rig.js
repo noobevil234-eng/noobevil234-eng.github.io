@@ -1,7 +1,7 @@
 // Your real head and hands. In a headset they come from WebXR; without one (and in tests) from a pretend pair of hands.
 import * as THREE from 'three';
 import { clamp } from './look.js';
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Y = V(0, 1, 0), t = V(), q = Q();
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Y = V(0, 1, 0), t = V(), q = Q(), M = new THREE.Matrix4();
 const FLIP = Q().setFromAxisAngle(Y, Math.PI), GRIP = Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, 0, -1), V(0, -1, 0)));   // controller spaces -> a hand frame: z forwards, y thumb side, x left
 
 class Hand {
@@ -13,9 +13,14 @@ export class Rig {
   read(frame) {
     if (this.sim) { const s = this.sim; this.lh.copy(s.head.p); this.lq.copy(s.head.q); this.hands.forEach((h, i) => { const o = s.hands[i]; h.lp.copy(o.p); h.la.copy(o.q); h.lf.copy(o.f || o.q); for (const k of ['grip', 'trig', 'a', 'b', 'sx', 'sy', 'sc']) h[k] = o[k] || 0; h.ok = true; h.pad = o.pad || null; }); return true; }
     if (!frame) return false; const ref = this.r.xr.getReferenceSpace(); if (!ref) return false; const v = frame.getViewerPose(ref); if (!v) return false; const p = v.transform.position, o = v.transform.orientation; this.lh.set(p.x, p.y, p.z); this.lq.set(o.x, o.y, o.z, o.w); for (const h of this.hands) h.ok = false;
-    for (const s of frame.session.inputSources) { if (!s.gripSpace || !s.gamepad || (s.handedness !== 'left' && s.handedness !== 'right')) continue; const h = this.hands[s.handedness === 'right' ? 1 : 0], g = frame.getPose(s.gripSpace, ref), r = frame.getPose(s.targetRaySpace, ref); h.pad = s.gamepad; const b = s.gamepad.buttons, x = s.gamepad.axes, val = i => b[i] ? Math.max(b[i].value, b[i].pressed ? 1 : 0) : 0; h.trig = val(0); h.grip = val(1); h.sc = !!(b[3] && b[3].pressed); h.a = !!(b[4] && b[4].pressed); h.b = !!(b[5] && b[5].pressed); h.sx = x[2] || x[0] || 0; h.sy = x[3] || x[1] || 0; if (!g || !r) continue; h.ok = true; h.lp.copy(g.transform.position); const a = g.transform.orientation, e = r.transform.orientation; h.lf.set(a.x, a.y, a.z, a.w).multiply(GRIP); h.la.set(e.x, e.y, e.z, e.w).multiply(FLIP); }
+    const now = performance.now(); for (const s of frame.session.inputSources) { if (!s.gripSpace || !s.gamepad || (s.handedness !== 'left' && s.handedness !== 'right')) continue; const h = this.hands[s.handedness === 'right' ? 1 : 0], g = frame.getPose(s.gripSpace, ref), r = frame.getPose(s.targetRaySpace, ref); h.pad = s.gamepad; const b = s.gamepad.buttons, x = s.gamepad.axes, val = i => b[i] ? Math.max(b[i].value, b[i].pressed ? 1 : 0) : 0; h.trig = val(0); h.grip = val(1); h.sc = !!(b[3] && b[3].pressed); h.a = !!(b[4] && b[4].pressed); h.b = !!(b[5] && b[5].pressed); h.sx = x[2] || x[0] || 0; h.sy = x[3] || x[1] || 0; if (!g || !r) continue; h.ok = true; h.lp.copy(g.transform.position); const a = g.transform.orientation, e = r.transform.orientation; h.lf.set(a.x, a.y, a.z, a.w).multiply(GRIP); h.la.set(e.x, e.y, e.z, e.w).multiply(FLIP); h.seen = now; }
+    for (const h of this.hands) if (!h.ok && now - (h.seen ?? -1e9) > 350) this.hang(h, now - (h.seen ?? -1e9) > 1500 && frame.session.visibilityState !== 'visible-blurred');
     return true;
   }
+  // A controller that is out of sight, asleep on the table, or not there at all: its hand hangs down beside you, instead of staying where it was seen last. gone: and lets go (but not while the headset's own menu is open)
+  hang(h, gone) {
+    const a = this.facing(this.lq), s = h.i ? -1 : 1, F = V(Math.sin(a), 0, Math.cos(a)), p = V(F.z, 0, -F.x).multiplyScalar(.25 * s).addScaledVector(F, .05).add(this.lh); p.y -= .74; if (h.lp.distanceTo(p) > 1.2) h.lp.copy(p); else h.lp.lerp(p, .12);
+    const z = V(F.x * .12, -1, F.z * .12).normalize(), x = V().crossVectors(F, z).normalize(); q.setFromRotationMatrix(M.makeBasis(x, V().crossVectors(z, x), z)); h.lf.slerp(q, .2); h.la.copy(h.lf); if (gone) { h.grip = h.trig = h.sx = h.sy = 0; h.a = h.b = h.sc = false; } }
   // How tall you are decides how much you are lifted, so all players stand eye to eye (also when sitting down). The only way to duck is to really duck.
   // Only a height you keep for most of a second counts as standing, so jumping changes nothing.
   measure(dt, fresh) {

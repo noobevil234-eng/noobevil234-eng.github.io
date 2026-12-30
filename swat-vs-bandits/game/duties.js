@@ -30,7 +30,9 @@ export class Duties {
     this.post.set(a.id, { key, at, t: this.G.match.time + rnd(9, 18) }); return at; }
   guard(a, x, z, near, far, y) { const p = this.watch(a, x, z, near, far, y); this.job(a, 'guard', p[0], p[1], .8, { face: [x, z], y: p[2] }); }
   // stay close to somebody who is moving: each one keeps to his own side of him
-  follow(a, b, i, more) { const y = b.rig ? b.yaw : b.pose.yaw, k = [[.9, 3], [-1, 2.6], [1.6, -1.6], [-1.7, -1.8], [0, 4.5]][i % 5], s = Math.sin(y), c = Math.cos(y), h = b.av.hips, W = this.G.world, f = W.floor(h.x, h.z, h.y); let x = h.x + c * k[0] + s * k[1], z = h.z - s * k[0] + c * k[1]; if (!(W.at(x, z, f) >= 0) || !W.open(h.x, h.z, x, z, 0, f)) { x = h.x; z = h.z; } this.job(a, 'escort', x, z, 1.8, { fast: 1, y: this.up(f), ...more }); }
+  follow(a, b, i, more) {
+    const cab = this.G.lifts.on && this.G.lifts.shared(a.brain, b); if (cab) { this.job(a, 'escort', a.brain.x, a.brain.z, 2, { ...more, y: a.brain.y }); return; }                                       // in the same lift: he stays where he stands
+    const y = b.rig ? b.yaw : b.pose.yaw, k = [[.9, 3], [-1, 2.6], [1.6, -1.6], [-1.7, -1.8], [0, 4.5]][i % 5], s = Math.sin(y), c = Math.cos(y), h = b.av.hips, W = this.G.world, f = W.floor(h.x, h.z, h.y); let x = h.x + c * k[0] + s * k[1], z = h.z - s * k[0] + c * k[1]; if (!(W.at(x, z, f) >= 0) || !W.open(h.x, h.z, x, z, 0, f)) { x = h.x; z = h.z; } this.job(a, 'escort', x, z, 1.8, { fast: 1, y: this.up(f), ...more }); }
   // heights only matter where there are floors above each other
   up(y) { return this.G.world.decks ? y : undefined; }
   far(a, x, z, y) { return a.brain.near(x, z, this.up(y)); }

@@ -121,7 +121,7 @@ export class Match {
   bindUp(v, n, load, codes) { const G = this.G, me = v === G.player; v.tied = me ? rnd(...TIED) : true; this.letGo(v, n, load, codes); if (v.brain) v.brain.bound(); if (me) v.disarmed(); if (v.av) G.snd.play(v.team === 1 ? 'cuffOn' : 'tieOn', me ? null : v.av.wrist[1], { v: me ? .9 : 1.2, ref: 2.2 }); }
   untie(v) { if (!v || !v.tied) return; if (!this.hub) { this.tell(['u', v.id]); return; } this.tell(['c', v.id, '']); this.loosen(v); }
   loosen(v) { const G = this.G, me = v === G.player; v.tied = me ? 0 : false; if (v.brain) v.brain.freed(); if (v.av) G.snd.play(v.team === 1 ? 'unlock' : 'snip', me ? null : v.av.wrist[1], { v: me ? .8 : 1, ref: 2 }); if (me) for (const h of G.rig.hands) h.buzz(.7, 120); }
-  revive(v) { v.dead = false; v.hp = 100; v.wraps = 0; if (v.cut) v.cut[0] = v.cut[1] = 0; v.meek = v.tied = false; if (v.pose) v.pose.kneel = false; v.safe = 2.5; v.stun = 0; if (v.body) v.body(); v.buf = []; }
+  revive(v) { const dead = v.dead; v.dead = false; v.hp = 100; v.wraps = 0; if (v.cut) v.cut[0] = v.cut[1] = 0; v.meek = v.tied = false; if (v.pose) v.pose.kneel = false; v.safe = 2.5; v.stun = 0; if (v.body) v.body(dead); v.buf = []; }
 
   // ---------- fire bottles ----------
   toss(s, p, v, lit) { this.tell(['t', s.id, r3(p.x), r3(p.y), r3(p.z), r3(v.x), r3(v.y), r3(v.z), lit ? 1 : 0]); this.bottle(s, p, v, lit, true); }

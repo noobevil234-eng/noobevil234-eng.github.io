@@ -50,6 +50,13 @@ export class Lift {
   // ---------- who is inside, who is in the way ----------
   spot(b) { return b === this.G.player ? [b.px, b.pz] : b.brain ? [b.brain.x, b.brain.z] : [b.pose.head.x, b.pose.head.z]; }
   riders() { return this.G.bodies().filter(b => !b.dead && this.over(...this.spot(b))).map(b => b.id); }
+  // Six places to stand in a cabin, two rows of three. A computer player keeps his until he is out again: the back ones first, and as far from somebody real as possible
+  seat(b) {
+    if (b.seat && b.seat.l === this) return b.seat.p; const all = this.G.bodies(), taken = all.filter(q => q.brain && q.brain !== b && q.brain.seat && q.brain.seat.l === this).map(q => q.brain.seat.i), real = all.filter(q => !q.brain && !q.dead && q.team < 2).map(q => this.spot(q)).filter(([x, z]) => Math.hypot(x - this.m, z - this.c) < 3); let best = 0, bs = -9; for (let i = 0; i < 6; i++) { const [x, z] = this.place(i), c = (taken.includes(i) ? -5 : 0) + (i < 3 ? .5 : 0) + Math.min(1.5, ...real.map(q => Math.hypot(q[0] - x, q[1] - z))) * 1.2; if (c > bs) { bs = c; best = i; } }
+    b.seat = { l: this, i: best, p: this.place(best) }; return b.seat.p; }
+  place(i) { return [this.front - this.s * (i < 3 ? 1.62 : .82), this.c + (i % 3 - 1) * .62]; }
+  // may one more computer player get in? Four of them at the most, and fewer when somebody real is in there or on his way in: nobody wants a helmet in his face
+  admits(b) { let bots = 0, real = 0; for (const q of this.G.bodies()) { if (q.brain === b || q.dead || q.team > 1) continue; const [x, z] = this.spot(q), up = Math.abs((q.av ? q.av.hips.y - .9 : 0) - this.y) < 1.4; if (q.brain ? q.brain.seat && q.brain.seat.l === this || up && this.over(x, z) : up && (this.over(x, z) || Math.hypot(x - this.front - this.s * .6, z - this.c) < 1)) q.brain ? bots++ : real++; } return bots < (real ? Math.max(1, 4 - real * 2) : 4); }
   inDoor() { return this.G.bodies().some(q => { if (q.dead || !q.av || Math.abs(q.av.hips.y - this.y - .8) > 1.5) return false; const [x, z] = this.spot(q), u = this.half - (x - this.m) * this.s; return u > -.44 && u < .24 && Math.abs(z - this.c) < .62; }); }
 
   // ---------- the hub's part ----------
@@ -120,9 +127,18 @@ export class Lifts {
   // b: something with x, y, z that walks from junction to junction; p: the one it is heading for. Comes back with where to stand while it has to wait, or null if it can go on
   guide(b, p, dt) {
     if (!p) return null; const P = this.G.world.nav.p, id = String(b.id), mine = (id.length * 7 + (id ? id.charCodeAt(id.length - 1) : 0)) % 3 - 1; for (const l of this.l) {
-      const g = l.cab.findIndex(i => P[i] === p), inn = l.over(b.x, b.z); if (inn) {
-        const f = g >= 0 ? g : l.near_(p[2]); if (l.k >= 1 && l.at === f) { if (g < 0 && !l.want) l.press(l.n + f); return g >= 0 || l.door > .7 ? null : [l.m, l.c + mine * .45]; } b.asked = (b.asked || 0) - dt; if (b.asked <= 0 && !(l.call >> f & 1) && l.at !== f) { b.asked = .8; l.press(l.n + f); this.click(l, l.n + f); } return [l.m - l.s * .2, l.c + mine * .55]; }
-      if (g < 0) continue; if (l.open(g) > .7) return null; const a = P[l.land[g]], d = Math.hypot(b.x - a[0], b.z - a[1]); if (d > 2.2) return null; b.asked = (b.asked || 0) - dt; if (b.asked <= 0 && !(l.k < 1 && l.at === g) && !(l.call >> g & 1)) { b.asked = 1.2; l.press(g); this.click(l, g); } return [a[0] + l.s * .25, a[1] + mine * .62]; } return null; }
+      const g = l.cab.findIndex(i => P[i] === p), inn = l.over(b.x, b.z), bot = !!b.a; if (!inn && b.seat && b.seat.l === l && Math.hypot(b.x - l.front, b.z - l.c) > 2.4) b.seat = null; if (inn) {
+        const f = g >= 0 ? g : l.near_(p[2]); if (l.k >= 1 && l.at === f) { if (g < 0 && !l.want) l.press(l.n + f); if (g >= 0 || l.door > .7) return null; return bot ? l.seat(b) : [l.m, l.c + mine * .45]; } b.asked = (b.asked || 0) - dt; if (b.asked <= 0 && !(l.call >> f & 1) && l.at !== f) { b.asked = .8; l.press(l.n + f); this.click(l, l.n + f); } return bot ? l.seat(b) : [l.m - l.s * .2, l.c + mine * .55]; }
+      const full = g >= 0 && bot && l.k >= 1 && l.at === g && !(b.seat && b.seat.l === l) && !l.admits(b); if (g < 0) continue; if (l.open(g) > .7 && !full) { if (bot) l.seat(b); return null; } const a = P[l.land[g]], d = Math.hypot(b.x - a[0], b.z - a[1]); if (d > 2.2) return null; b.asked = (b.asked || 0) - dt; if (b.asked <= 0 && !full && !(l.k < 1 && l.at === g) && !(l.call >> g & 1)) { b.asked = 1.2; l.press(g); this.click(l, g); } return [a[0] + l.s * .25, a[1] + mine * .62]; } return null; }
+
+  // is he in the same cabin as b? Then there is nothing to do for him but to ride along
+  shared(b, who) { return this.l.find(l => l.over(b.x, b.z) && l.over(...l.spot(who)) && Math.abs(b.y - l.y) < 1.2) || null; }
+  // Somebody who has nowhere to go stands in a cabin or in front of its door, for example because the VIP is in there: on to his place inside, or a step back. A door that somebody
+  // stands in never closes. Where he should go, or null
+  clear(b) {
+    for (const l of this.l) {
+      const u = l.half - (b.x - l.m) * l.s, inn = l.over(b.x, b.z); if (u < -.75 || u > l.half * 2 || Math.abs(b.z - l.c) > 1.25) continue; if (inn && (b.seat && b.seat.l === l || l.admits(b))) return l.seat(b);
+      if (inn || Math.abs(b.z - l.c) < .8) { const a = this.G.world.nav.p[l.land[l.near_(b.y)]]; return [a[0] + l.s * .35, l.c + (b.z >= l.c ? .95 : -.95)]; } } return null; }
 
   // ---------- drawing ----------
   show() {
