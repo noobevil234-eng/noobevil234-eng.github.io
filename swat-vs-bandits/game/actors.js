@@ -1,7 +1,7 @@
 // Everybody else: other players and the computer players. Their poses arrive as a short list of numbers and are played back smoothly.
 import * as THREE from 'three';
 import { material, clamp, lerp } from './look.js';
-import { Avatar } from './avatar.js';
+import { Avatar, ride } from './avatar.js';
 import { remoteItem } from './items.js';
 import { bind } from './swat.js';
 import { shackle } from './grips.js';
@@ -26,7 +26,7 @@ export function dress(av, bin) { if (av.m.kind !== 'hostage') { av.skins = bin.s
 
 const R3 = v => Math.round(v * 1000), P5 = v => Math.round(v * 500), quat = (a, q) => { const s = q.w < 0 ? -1 : 1; a.push(R3(q.x * s), R3(q.y * s), R3(q.z * s)); }, unq = (a, i, q) => { const x = a[i] / 1000, y = a[i + 1] / 1000, z = a[i + 2] / 1000; return q.set(x, y, z, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z))).normalize(); };
 // Somebody in the cabin of a lift: his height travels counted from its floor, so he stands on it for everybody, however late the news is. y(x, z): height of the cabin here, or null (lift.js)
-export const ride = { y: () => null };
+export { ride };
 // a pose -> a list of numbers, and back
 export function pack(p, flags, codes) { const up = ride.y(p.head.x, p.head.z), a = [up === null ? flags : flags | 128, P5(p.head.x), P5(p.head.y - (up || 0)), P5(p.head.z)]; quat(a, p.hq); a.push(R3(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw))), Math.round((p.s || 1) * 100)); for (const h of [p.L, p.R]) { a.push(P5(h.p.x - p.head.x), P5(h.p.y - p.head.y), P5(h.p.z - p.head.z)); quat(a, h.q); } a.push(Math.round(p.L.g * 9) * 10 + Math.round(p.R.g * 9), ...codes, Math.round((p.vx || 0) * 50), Math.round((p.vz || 0) * 50)); return a; }
 export const blank = floor => ({ head: V(0, 1.66, 0), hq: Q(), yaw: 0, s: 1, vx: 0, vz: 0, floor, L: { p: V(.2, 1, .3), q: Q(), g: .4 }, R: { p: V(-.2, 1, .3), q: Q(), g: .4 } });

@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { material, geometryOf, pixelTexture, clamp, lerp, rnd } from './look.js';
 import { stumps, lost, SHORT } from './knife.js';
+// how high the cabin of a lift stands at x, z just now, or null (lift.js sets this)
+export const ride = { y: () => null };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
 const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), q1 = Q(), q2 = Q(), q3 = Q();
 // rotation whose x axis is `dir` and whose y axis leans towards `pole`
@@ -67,6 +69,8 @@ export class Avatar {
     const s = this.scale, id = this.m.id, r = this.m.rest, sp = Math.hypot(p.vx || 0, p.vz || 0), dur = clamp(.34 - .035 * sp, .17, .34), up = this.m.bone.LeftUpperLeg.len, lo = this.m.bone.LeftLowerLeg.len, busy = this.feet.some(f => f.t < 1);
     const want = (f, o, lead) => { const w = .115 * s * f.side; o.set(this.hips.x + S.x * w + (p.vx || 0) * lead + F.x * .03, 0, this.hips.z + S.z * w + (p.vz || 0) * lead + F.z * .03); return o; };
     if (!this.settled) { for (const f of this.feet) { want(f, f.p, 0); f.p.y = p.floor(f.p.x, f.p.z, fy); f.yaw = p.yaw; f.t = 1; } this.settled = true; }
+    // in a lift the ground goes up and down under a foot that stands still: it goes along
+    const cab = ride.y(p.head.x, p.head.z); for (const f of this.feet) if (cab !== null) f.p.y = f.a.y = f.b.y = cab; else if (Math.abs(f.p.y - fy) > .9) { f.p.y = f.b.y = fy; f.t = 1; }
     if (!busy) { let worst = null, wd = sp > .3 ? .05 : .13 * s; for (const f of this.feet) { want(f, a5, 0); let dy = Math.abs(((p.yaw - f.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI); const d = Math.hypot(a5.x - f.p.x, a5.z - f.p.z) + Math.max(0, dy - .45) * .4 + (f === this.lastFoot ? -.04 : 0); if (d > wd) { wd = d; worst = f; } } if (worst) { const f = worst; this.lastFoot = f; f.a.copy(f.p); want(f, f.b, dur * 1.45); f.b.y = p.floor(f.b.x, f.b.z, fy); f.t = 0; f.d = dur; f.ya = f.yaw; f.yb = f.ya + ((p.yaw - f.ya + Math.PI * 3) % (Math.PI * 2)) - Math.PI; f.big = sp; } }
     this.feet.forEach((f, i) => {
       let lift = 0; if (f.t < 1) { f.t = Math.min(1, f.t + dt / f.d); const e = f.t * f.t * (3 - 2 * f.t); f.p.lerpVectors(f.a, f.b, e); f.yaw = lerp(f.ya, f.yb, e); lift = Math.sin(Math.PI * f.t); f.p.y += 0; if (f.t === 1 && this.onStep) this.onStep(f.p, f.big); }
