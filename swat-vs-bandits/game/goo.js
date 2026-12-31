@@ -18,7 +18,7 @@ export function bloodMaterial(amb) {
     fragmentShader: `precision highp float; uniform vec3 L, amb; uniform float expo, sun; in vec3 vN; in vec3 vW; out vec4 o; ${GRADE}
       void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW); if (dot(n, v) < 0.) n = -n; float d = max(dot(n, L), 0.), f = 1. - max(dot(n, v), 0.);
         vec3 c = vec3(.10, .003, .005)*(amb*mix(.45, .85, n.y*.5 + .5) + vec3(1., .88, .62)*d*.9*sun);
-        vec3 r = reflect(-v, n); float sky = smoothstep(.15, .95, r.y)*(.02 + .10*f*f);
+        vec3 r = reflect(-v, n); float sky = smoothstep(.15, .95, r.y)*(.015 + .05*f*f);
         float sp = pow(max(dot(reflect(-L, n), v), 0.), 70.)*1.6*sun + pow(max(dot(reflect(-L, n), v), 0.), 9.)*.08*sun + sky;
         o = vec4(grade((c + vec3(1., .93, .88)*sp)*expo), 1.); }` });
 }
