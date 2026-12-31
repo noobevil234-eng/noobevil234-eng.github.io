@@ -5,7 +5,7 @@ import { look, GRADE, rnd } from './look.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0), a1 = V(), a2 = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), s1 = V();
 const MAX = 360, LINK = .15, POOLS = 14;
 
-// wet and shiny: the sun and the sky in a hard little highlight, a thin bright rim, and very dark red underneath
+// wet and shiny, in little pixels like the rest of the game: very dark red squares, the sun in hard little highlights that catch on some of them, and a faint sky
 export function bloodMaterial(amb) {
   return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { L: look.L, expo: look.expo, sun: look.sun, amb: { value: amb } },
     vertexShader: `out vec3 vN; out vec3 vW; void main(){
@@ -16,11 +16,14 @@ export function bloodMaterial(amb) {
 #endif
       vec4 w = M*vec4(position, 1.); vN = normalize(mat3(M)*normal); vW = w.xyz; gl_Position = projectionMatrix*(viewMatrix*w); }`,
     fragmentShader: `precision highp float; uniform vec3 L, amb; uniform float expo, sun; in vec3 vN; in vec3 vW; out vec4 o; ${GRADE}
+      float px(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7)))*43758.5453); }
       void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW); if (dot(n, v) < 0.) n = -n; float d = max(dot(n, L), 0.), f = 1. - max(dot(n, v), 0.);
-        vec3 c = vec3(.10, .003, .005)*(amb*mix(.45, .85, n.y*.5 + .5) + vec3(1., .88, .62)*d*.9*sun);
-        vec3 r = reflect(-v, n); float sky = smoothstep(.15, .95, r.y)*(.015 + .05*f*f);
-        float sp = pow(max(dot(reflect(-L, n), v), 0.), 70.)*1.6*sun + pow(max(dot(reflect(-L, n), v), 0.), 9.)*.08*sun + sky;
-        o = vec4(grade((c + vec3(1., .93, .88)*sp)*expo), 1.); }` });
+        // little square pixels of darker and lighter red, like the game's pictures; they sit still on the floor as the pool spreads
+        vec2 cell = floor(vW.xz/.018 + vW.y*7.); float h = px(cell), b = px(floor(cell/3.) + 17.), k = .62 + .38*h - .22*b;
+        vec3 c = vec3(.062, .0022, .0032)*k*(amb*mix(.45, .85, n.y*.5 + .5) + vec3(1., .88, .62)*d*.9*sun);
+        vec3 r = reflect(-v, n); float sky = smoothstep(.25, .95, r.y)*(.004 + .025*f*f)*(.5 + h);
+        float sp = (pow(max(dot(reflect(-L, n), v), 0.), 70.)*.6*sun + pow(max(dot(reflect(-L, n), v), 0.), 9.)*.03*sun)*step(.35, h) + sky;
+        o = vec4(grade((c + vec3(1., .62, .56)*sp)*expo), 1.); }` });
 }
 // a flat, ragged puddle shape, a little higher in the middle
 // heights are in parts of the radius: a low dome with a rounded lip where the edge rolls down, which is what catches the light
