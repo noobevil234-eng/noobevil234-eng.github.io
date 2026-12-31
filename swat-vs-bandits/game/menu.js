@@ -110,7 +110,7 @@ export class Menu {
   update(dt) {
     const G = this.G, R = G.rig, Pl = G.player;
     // a press is the trigger or A / X; B or Y closes
-    const fresh = R.hands.map((h, i) => { const p = this.prev[i], t = h.trig > .5 || h.a, b = h.b, f = { t: t && !p.t, b: b && !p.b }; p.t = t; p.b = b; return f; });
+    const fresh = R.hands.map((h, i) => { const p = this.prev[i], t = h.trig > .5 || h.a, b = h.b, f = { t: t && !p.t, b: b && !p.b, m: h.menu && !p.m }; p.t = t; p.b = b; p.m = h.menu; return f; }), menu = fresh[0].m || fresh[1].m;
     if (this.open) {
       // a finger on the panel works it like a touch screen; otherwise each hand points a beam at it
       const touch = R.hands.map((h, i) => h.ok ? this.poke(h, i) : (this.touching[i] = false, null)), hits = R.hands.map((h, i) => h.ok && !touch[i] ? this.ray(h) : null), held = i => R.hands[i].trig > .3 || R.hands[i].a;
@@ -120,8 +120,10 @@ export class Menu {
       for (const i of [0, 1]) { const B = this.beams[i], hd = R.hands[i], x = hits[i]; B.visible = hd.ok && !touch[i]; B.position.copy(hd.lp).addScaledVector(a1.copy(Z).applyQuaternion(hd.la), .05); B.quaternion.copy(hd.la); B.scale.set(1, 1, x ? Math.max(.01, x.t - .05) : .25); this.dots[i].visible = !!(x || touch[i]); if (x || touch[i]) this.dots[i].position.copy((x || touch[i]).p); }
       // B or Y closes it, and so does walking away from it. Turn round and it comes back in front of you
       const to = a1.copy(this.panel.position).sub(R.lh), far = to.length(); to.y = 0; to.normalize(); const look = a2.copy(FWD).applyQuaternion(R.lq); look.y = 0; look.normalize(); this.away = to.dot(look) < .3 ? this.away + dt : 0; if (this.away > .7) { this.away = 0; this.place(); }
-      if (fresh[0].b || fresh[1].b || far > 1.5 || !Pl.playing) this.close();
-    } else { this.wrist(dt); this.button(dt); }
+      if (fresh[0].b || fresh[1].b || menu || far > 1.5 || !Pl.playing) this.close();
+    } else if (menu) this.show(); else { this.wrist(dt); this.button(dt); }
+    // the cross can close it halfway through the frame: no beams or dots are left behind
+    if (!this.open && this.beams) for (const m of [...this.beams, ...this.dots]) m.visible = false;
     this.block(); this.comfort(dt);
   }
   // where a fingertip is on the panel: pushed in = pressed, pulled back = let go
