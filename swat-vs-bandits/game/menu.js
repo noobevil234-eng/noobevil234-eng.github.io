@@ -4,10 +4,12 @@
 // and the menu opens in front of you. Holding B or Y for a moment on an empty hand opens it too.
 // Point at it with either hand and pull the trigger or press A or X, or just touch it with a finger. While it is open, triggers, A, B, X, Y and the sticks only
 // work the menu (your grip still holds what you hold). B or Y, the cross in the corner, or walking away from it closes it; turn round and it comes back in front of you.
+// Staff (staff.js) get a third page: everybody in the match, with Mute and Kick (match.js does it, the hub checks who asked).
 // On the website the gear button in the corner opens the same menu on the page. Everything is kept on this device (prefs.js).
 import * as THREE from 'three';
 import { SNAPS, GFX } from './prefs.js';
 import { LONG, fine } from './profile.js';
+import { may } from './staff.js';
 
 export const W = 640, H = 516, PW = .48, PH = .387; const FONT = 'system-ui, "Segoe UI", Roboto, Arial, sans-serif', CREAM = '#f3f0dc', DARK = '#101a17', DIM = '#2a3b34', MID = '#3f564c', RED = '#d8261c';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0, 0, 1), FWD = V(0, 0, -1), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V(), m1 = new THREE.Matrix4(), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -38,6 +40,7 @@ const D = {
   check(c, x, y, s) { c.beginPath(); c.moveTo(x - s * .7, y); c.lineTo(x - s * .2, y + s * .5); c.lineTo(x + s * .75, y - s * .55); c.stroke(); },
   back(c, x, y, s) { c.beginPath(); c.moveTo(x + s * .75, y); c.lineTo(x - s * .55, y); c.stroke(); D.head(c, x - s * .55, y, -1, 0, s * .6); },
   erase(c, x, y, s) { c.beginPath(); c.moveTo(x - s, y); c.lineTo(x - s * .45, y - s * .6); c.lineTo(x + s * .85, y - s * .6); c.lineTo(x + s * .85, y + s * .6); c.lineTo(x - s * .45, y + s * .6); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(x - s * .05, y - s * .25); c.lineTo(x + s * .45, y + s * .25); c.moveTo(x + s * .45, y - s * .25); c.lineTo(x - s * .05, y + s * .25); c.stroke(); },
+  shield(c, x, y, s) { c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * .8, y - s * .65); c.lineTo(x + s * .75, y + s * .1); c.quadraticCurveTo(x + s * .55, y + s * .75, x, y + s); c.quadraticCurveTo(x - s * .55, y + s * .75, x - s * .75, y + s * .1); c.lineTo(x - s * .8, y - s * .65); c.closePath(); c.fill(); },
   gear(c, x, y, s, hole = DARK) { const n = 8; c.beginPath(); for (let k = 0; k < n * 4; k++) { const a = (k / (n * 4)) * Math.PI * 2, r = (k % 4 < 2 ? 1 : .74) * s; k ? c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); c.fill(); c.save(); c.fillStyle = hole; c.beginPath(); c.arc(x, y, s * .34, 0, Math.PI * 2); c.fill(); c.restore(); }
 };
 const round = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
@@ -61,8 +64,9 @@ export class Menu {
     const P = this.P, l = [], row = (i, list) => { const n = list.length, g = 10, w = (X1 - X0 - g * (n - 1)) / n; list.forEach((b, j) => l.push({ kind: 'button', x: X0 + j * (w + g), y: top(i) + 8, w, h: 68, ...b })); };
     const slide = (i, key, a, b, mark, show) => l.push({ kind: 'slider', key, a, b, mark, show, x: X0 + 14, y: top(i) + 8, w: X1 - X0 - 120, h: 68 });
     l.push({ kind: 'button', x: W - 68, y: 14, w: 52, h: 52, draw: (c, x, y) => D.cross(c, x, y, 26), act: () => this.close(), quiet: true });
-    const me = this.tab !== 'set'; l.push({ kind: 'button', inline: true, x: 16, y: 12, w: 196, h: 54, say: 'Settings', draw: (c, x, y, bg) => D.gear(c, x, y, 16, bg), on: !me, act: () => this.go('set') }, { kind: 'button', inline: true, x: 222, y: 12, w: 196, h: 54, say: 'Profile', draw: (c, x, y) => D.person(c, x, y, 19), on: me, act: () => this.go('me') });
-    if (this.tab === 'me') return this.mine(l); if (this.tab === 'keys') return this.keyboard(l);
+    const S = this.G.staff, staff = S && S.role, tw = staff ? 172 : 196; if (this.tab === 'staff' && !staff) this.tab = 'set'; const tab = (i, t, say, draw) => l.push({ kind: 'button', inline: true, x: 16 + i * (tw + 10), y: 12, w: tw, h: 54, say, draw, on: this.tab === t || t === 'me' && this.tab === 'keys', act: () => this.go(t) });
+    tab(0, 'set', 'Settings', (c, x, y, bg) => D.gear(c, x, y, 16, bg)); tab(1, 'me', 'Profile', (c, x, y) => D.person(c, x, y, 19)); if (staff) tab(2, 'staff', 'Staff', (c, x, y) => D.shield(c, x, y, 17));
+    if (this.tab === 'me') return this.mine(l); if (this.tab === 'keys') return this.keyboard(l); if (this.tab === 'staff') return this.crew(l); if (this.tab === 'note') { l.push({ kind: 'button', key: true, x: 20, y: 436, w: W - 40, h: 66, say: 'OK', act: () => this.close() }); return l; }
     const pc = v => Math.round(v * 100) + '%';
     slide(0, 'vol', 0, 1, undefined, pc); slide(1, 'voice', 0, 2, 1, pc);
     row(2, [{ say: 'Snap', draw: (c, x, y) => D.snap(c, x, y, 19), on: !P.smooth, act: () => P.set('smooth', false) }, { say: 'Smooth', draw: (c, x, y) => D.smooth(c, x, y, 19), on: P.smooth, act: () => P.set('smooth', true) }]);
@@ -71,7 +75,18 @@ export class Menu {
     return l;
   }
   // ---------- your profile ----------
-  go(t) { this.tab = t; this.hot = -1; this.drag = null; if (t === 'keys') this.typed = ''; this.draw(); }
+  go(t) { this.tab = t; this.hot = -1; this.drag = null; this.sure = null; if (t === 'keys') this.typed = ''; this.draw(); }
+  // ---------- staff: everybody else in the match ----------
+  people() { const M = this.G.match, me = this.G.player.id; return [...M.names].filter(([id]) => id !== me).map(([id, name]) => ({ id, name, role: M.roles.get(id) || '', muted: M.muted.has(id) })).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0); }
+  crew(l) {
+    const M = this.G.match, mine = this.G.staff.role, list = this.people(), pages = Math.max(1, Math.ceil(list.length / 6)); this.pg = Math.min(this.pg || 0, pages - 1); if (this.sure && performance.now() - this.sureAt > 3000) this.sure = null;
+    if (pages > 1) l.push({ kind: 'button', x: 470, y: 82, w: 70, h: 46, draw: (c, x, y) => D.back(c, x, y, 13), act: () => { this.pg = (this.pg + pages - 1) % pages; } }, { kind: 'button', x: 550, y: 82, w: 70, h: 46, draw: (c, x, y) => { c.save(); c.translate(x, y); c.scale(-1, 1); D.back(c, 0, 0, 13); c.restore(); }, act: () => { this.pg = (this.pg + 1) % pages; } });
+    list.slice(this.pg * 6, this.pg * 6 + 6).forEach((p, i) => { const y = 138 + i * 62, ok = may(mine, p.role);
+      l.push({ kind: 'button', key: true, x: 330, y, w: 140, h: 52, say: p.muted ? 'Unmute' : 'Mute', quiet: !ok, act: () => { if (ok) M.staffDo(p.muted ? 'unmute' : 'mute', p.id); } },
+        { kind: 'button', key: true, x: 480, y, w: 140, h: 52, say: this.sure === p.id ? 'Sure?' : 'Kick', on: this.sure === p.id, quiet: !ok, act: () => { if (!ok) return; if (this.sure !== p.id) { this.sure = p.id; this.sureAt = performance.now(); return; } this.sure = null; M.staffDo('kick', p.id); } }); });
+    this.shown = list; return l; }
+  // something the game has to tell you: for now only that staff kicked you
+  notice(kind, ms) { this.tab = 'note'; this.noteKind = kind; this.noteMin = Math.max(1, Math.ceil(ms / 60000)); this.draw(); if (this.r.xr.isPresenting) { if (this.open) this.draw(); else this.show(); } else this.showPage(); }
   mine(l) { const pr = this.G.profile; l.push({ kind: 'button', x: 20, y: 172, w: 295, h: 68, say: 'New name', draw: (c, x, y) => D.dice(c, x, y, 15), act: () => pr && pr.roll() }, { kind: 'button', x: 325, y: 172, w: 295, h: 68, say: 'Type a name', draw: (c, x, y) => D.keys(c, x, y, 15), act: () => this.go('keys') }); return l; }
   keyboard(l) {
     const g = 6, kw = (W - 40 - g * 9) / 10, key = (x, y, w, ch, draw) => l.push({ kind: 'button', key: true, x, y, w, h: 62, say: draw ? '' : ch === ' ' ? 'Space' : ch, draw, act: () => this.type(ch) }), row = (s, i) => [...s].forEach((ch, k) => key(20 + k * (kw + g), 160 + i * 68, kw, ch));
@@ -83,11 +98,14 @@ export class Menu {
   // what the profile page shows besides its buttons
   card(c) {
     const pr = this.G.profile; if (!pr) return; c.textBaseline = 'middle'; c.fillStyle = c.strokeStyle = CREAM;
+    if (this.tab === 'note') { c.fillStyle = RED; D.shield(c, 50, 130, 26); c.fillStyle = CREAM; c.font = 'bold 40px ' + FONT; c.fillText('Removed by staff', 92, 130, W - 120); c.font = '26px ' + FONT; ['Staff sent you out of the online match.', 'You can play online again in ' + this.noteMin + (this.noteMin === 1 ? ' minute.' : ' minutes.'), 'Until then you play against the computer.'].forEach((s, i) => c.fillText(s, 26, 220 + i * 50, W - 52)); return; }
+    if (this.tab === 'staff') { const M = this.G.match, l = this.shown || [], pg = this.pg || 0; c.font = 'bold 26px ' + FONT; c.fillText(this.G.net ? 'Players in this match: ' + l.length : 'Not in an online match', 22, 105, 430); if (!l.length) { c.font = '24px ' + FONT; c.fillStyle = '#9fae9f'; c.fillText(this.G.net ? 'Nobody else is here yet.' : 'Kick and Mute work once you play online.', 22, 170, W - 44); return; }
+      l.slice(pg * 6, pg * 6 + 6).forEach((p, i) => { const y = 138 + i * 62; round(c, 20, y, 300, 52, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(p.name, 32, y + (p.role || p.muted ? 18 : 27), 280); if (p.role || p.muted) { c.font = 'bold 17px ' + FONT; c.fillStyle = p.role === 'owner' ? '#e2b13a' : p.role === 'mod' ? '#6fa2ef' : '#ff8a7a'; c.fillText([p.role === 'owner' ? 'Owner' : p.role === 'mod' ? 'Mod' : '', p.muted ? 'Muted' : ''].filter(Boolean).join(' \u00b7 '), 32, y + 39, 280); c.fillStyle = CREAM; } }); return; }
     if (this.tab === 'keys') { round(c, 20, 82, W - 40, 66, 12); c.fillStyle = DARK; c.fill(); c.lineWidth = 3; c.strokeStyle = MID; c.stroke(); c.fillStyle = CREAM; c.font = 'bold 40px ' + FONT; const s = this.typed, w = c.measureText(s).width; c.fillText(s, 40, 117); c.fillRect(44 + w, 98, 4, 38); c.font = 'bold 20px ' + FONT; c.textAlign = 'right'; c.fillText(s.length + ' / ' + LONG, W - 38, 117); c.textAlign = 'left'; return; }
     D.person(c, 50, 122, 26); c.font = 'bold 22px ' + FONT; c.fillText('Your name', 88, 98); c.font = 'bold 44px ' + FONT; c.fillText(pr.name, 88, 140, W - 110);
     const stats = [['Kills', pr.kills], ['Deaths', pr.deaths], ['Wins', pr.wins], ['Matches', pr.matches]], bw = (W - 40 - 30) / 4;
     stats.forEach(([say, n], i) => { const x = 20 + i * (bw + 10); round(c, x, 262, bw, 116, 14); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.textAlign = 'center'; c.font = 'bold 46px ' + FONT; c.fillText(String(n), x + bw / 2, 306, bw - 12); c.font = 'bold 21px ' + FONT; c.fillText(say, x + bw / 2, 352, bw - 12); c.textAlign = 'left'; });
-    c.font = 'bold 24px ' + FONT; c.fillText('Kills per death: ' + pr.ratio, 22, 412); c.fillStyle = '#9fae9f'; c.font = '20px ' + FONT; c.fillText('Kept on this headset only. No sign-in.', 22, 452); }
+    c.font = 'bold 24px ' + FONT; c.fillText('Kills per death: ' + pr.ratio, 22, 412); const hush = this.G.match && this.G.match.muted.has(this.G.player.id); c.fillStyle = hush ? '#ff8a7a' : '#9fae9f'; c.font = (hush ? 'bold ' : '') + '20px ' + FONT; c.fillText(hush ? 'Staff have muted your voice for now.' : 'Kept on this headset only. No sign-in.', 22, 452); }
   rows() { if (this.tab !== 'set') return []; const P = this.P; return [[D.speaker, 'Volume'], [D.voice, 'Voices'], [D.turn, 'Turning'], P.smooth ? [D.gauge, 'Speed'] : [(c, x, y, s) => D.wedge(c, x, y, s, 45), 'Angle'], [D.pad, 'Sticks']]; }
 
   draw() {
@@ -130,7 +148,7 @@ export class Menu {
   }
   // in front of you, a little below your eyes, within reach of a finger
   place() { const R = this.G.rig, a = R.facing(R.lq), F = a1.set(Math.sin(a), 0, Math.cos(a)); this.panel.position.copy(R.lh).addScaledVector(F, .45); this.panel.position.y = R.lh.y - .14; this.panel.rotation.set(-.25, Math.atan2(-F.x, -F.z), 0); this.panel.updateMatrix(); }
-  close() { if (!this.open) { if (this.page) this.leavePage(); return; } this.open = false; this.drag = null; this.panel.visible = false; for (const m of [...this.beams, ...this.dots]) m.visible = false; this.G.snd.play('latch', null, { v: .35, r: .8 }); for (const i of [0, 1]) { const m = this.mute[i]; m.t = m.b = m.s = true; } }
+  close() { if (this.tab === 'note') { this.tab = 'set'; this.draw(); } if (!this.open) { if (this.page) this.leavePage(); return; } this.open = false; this.drag = null; this.panel.visible = false; for (const m of [...this.beams, ...this.dots]) m.visible = false; this.G.snd.play('latch', null, { v: .35, r: .8 }); for (const i of [0, 1]) { const m = this.mute[i]; m.t = m.b = m.s = true; } }
   ray(h) {
     const inv = m1.copy(this.panel.matrix).invert(), o = a2.copy(h.lp).applyMatrix4(inv), d = a3.copy(Z).applyQuaternion(h.la).transformDirection(inv); if (d.z > -1e-3 || o.z <= 0) return null; const t = -o.z / d.z, x = o.x + d.x * t, y = o.y + d.y * t;
     return Math.abs(x) < PW / 2 + .03 && Math.abs(y) < PH / 2 + .03 && t < 3 ? { t, x: (x / PW + .5) * W, y: (.5 - y / PH) * H, p: V(x, y, .004).applyMatrix4(this.panel.matrix) } : null;
@@ -153,6 +171,7 @@ export class Menu {
     } else if (menu) this.show(); else { this.wrist(dt); this.button(dt); }
     // the cross can close it halfway through the frame: no beams or dots are left behind
     if (!this.open && this.beams) for (const m of [...this.beams, ...this.dots]) m.visible = false;
+    if ((this.open || this.page) && this.tab === 'staff' && (this.redraw = (this.redraw || 0) - dt) <= 0) { this.redraw = .5; this.draw(); }
     this.block(); this.comfort(dt);
   }
   // where a fingertip is on the panel: pushed in = pressed, pulled back = let go

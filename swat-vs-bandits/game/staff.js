@@ -12,6 +12,13 @@ const URL_ = 'https://tvgebeumarjnwjvuffva.supabase.co/rest/v1/rpc/', KEY = 'sb_
 export const ROLES = ['owner', 'mod'];
 // codes are letters and numbers only, 4 to 12 of them
 export const CODE = 12, tidy = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE), okCode = s => tidy(s).length >= 4;
+// what staff may do to whom: the owner to anybody, a mod to players who are not staff. Nobody to himself
+export const KICK = 10 * 60e3, MUTE = 15 * 60e3;
+export const may = (by, target) => !!by && (target !== 'owner' || by === 'owner') && (target !== 'mod' || by === 'owner');
+// this headset, so that a kicked or muted player is still known when he comes back with a new number. (A cheater can get a new one; a real ban would need accounts.)
+export function deviceId(store = typeof localStorage !== 'undefined' ? localStorage : null) {
+  let d = ''; try { d = store && store.getItem('swat-device') || ''; } catch (_) { } if (/^[a-z0-9]{12,24}$/.test(d)) return d;
+  d = Array.from({ length: 16 }, () => Math.floor(Math.random() * 36).toString(36)).join(''); try { store && store.setItem('swat-device', d); } catch (_) { } return d; }
 // a fresh question for one player
 export function question() { const b = new Uint8Array(16); crypto.getRandomValues(b); return Array.from(b, x => x.toString(16).padStart(2, '0')).join(''); }
 

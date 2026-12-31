@@ -178,7 +178,9 @@ export async function connect(cb, opts = {}) {
     // a guest tells the hub; the hub tells everybody else
     send(ev) { if (hub) post(hub.ev, JSON.stringify(ev)); }, cast(ev, except) { if (!guests.size) return; const s = JSON.stringify(ev); for (const [id, g] of guests) if (id !== except) post(g.ev, s); },
     // the hub tells one player only; and can a guest reach the hub already?
-    one(id, ev) { const g = guests.get(id); if (g) post(g.ev, JSON.stringify(ev)); }, get ready() { return !isHub && !!hub && hub.ev.readyState === 'open'; },
+    one(id, ev) { const g = guests.get(id); if (g) post(g.ev, JSON.stringify(ev)); },
+    // the hub sends somebody away (a kick: match.js)
+    drop(id) { const g = guests.get(id); if (!g) return; forget(id); try { g.c.close(); } catch (_) { } }, get ready() { return !isHub && !!hub && hub.ev.readyState === 'open'; },
     // between two matches: if everybody here fits into a bigger server, they all go there together
     get going() { return going; }, merge() { if (!isHub || going) return false; const b = biggest(people(), roomNo), c = b ? table().find(q => q[0] === b)[1] : 0; if (!(c > people() || c === people() && b < roomNo)) return false; for (const g of guests.values()) try { g.c.send({ t: 'go', n: b, all: 1 }); } catch (_) { } going = true; setTimeout(() => { going = false; if (dead || !isHub) return; for (const id of states.keys()) if (id !== myId) cb.leave(id); move(b, true); }, 350); return true; },
     // your mic: swapped into every call that's already open, and sent in every new one
