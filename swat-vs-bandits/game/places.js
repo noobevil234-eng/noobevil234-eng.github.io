@@ -5,6 +5,7 @@
 //   wind                         how loud and how fast the wind blows
 //   expo(x, z, y)                how wide your eyes open there
 //   below                        the air under the ground: eyes at height [none of it, all of it], haze, far, wind
+//   bars                         glass walls, railings and fences: people don't walk through them, bullets do [x, z, x, z, from this height, to that one]. Can stand in the level file as well
 //   shift, board                 where each team's tables, bombs and laptop stand, counted from where they stand in the city; where its score board hangs
 //   deep, lanes                  how far into the other half the computer players push; ways through the map [x, x] they spread over (each life takes one).
 //                                A third number says whether it leads through the tunnels: -1 under the ground, 1 over it
@@ -17,7 +18,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export const PLACES = {
   city: {
-    files: ['city_4.glb', 'level_4.json'], sky: true, sun: 1, haze: HAZE, far: 115, clear: 0x999770, wind: [.26, 1],
+    files: ['city_5.glb', 'level_5.json'], sky: true, sun: 1, haze: HAZE, far: 115, clear: 0x999770, wind: [.26, 1],
     // the tunnels; the bases, the shop and the room with the cellar stairs; the church and the machine hall; the market and the garage; the streets
     expo(x, z, y) { const a = Math.abs(x), b = Math.abs(z); return y < -.6 ? 2.1 : a < 6 && b > 34 || x > 8.5 && x < 18.5 && z > -9 && z < 3 || x < -8.5 && x > -18.5 && z < -7 && z > -14.5 ? 2.25 : a > 50.4 && b < 5.3 ? 2.0 : a > 24.5 && a < 35.5 && b < 10.5 ? 1.75 : 1.38; },
     below: { at: [.7, -1.5], haze: V(.040, .036, .025), far: 62, wind: [.06, .5] },
@@ -32,7 +33,8 @@ export const PLACES = {
   office: {
     files: ['office.glb', 'office_3.json'], sky: true, sun: 0, haze: V(.150, .162, .130), far: 118, clear: 0x7d7c60, wind: [.10, .6],
     expo: x => x < -12.9 ? 1.5 : 2.0,
-    shift: [[0, 0, -22.6], [0, 10.8, 22.6]], board: [[0, 3.32, 22.47], [0, 14.12, -22.47]], deep: .8, lanes: [[-13, -4.5], [-4.6, 4.6], [4.5, 13]] }
+    shift: [[0, 0, -22.6], [0, 10.8, 22.6]], board: [[0, 3.32, 22.47], [0, 14.12, -22.47]], deep: .8, lanes: [[-13, -4.5], [-4.6, 4.6], [4.5, 13]],
+    bars: [[-12.6, -3.9, -12.6, -2.7, 0, 2.6], [-12.6, .9, -12.6, 3.2, 0, 2.6], [-4.5, -8.56, 2.8, -8.56, 3.6, 4.7], [2.8, -7.03, 4.5, -7.03, 3.6, 4.7], [2.6, -1.78, 4.5, -1.78, 3.6, 4.7], [-4.5, 7.03, -2.8, 7.03, 3.6, 4.7], [-2.8, 8.56, 4.5, 8.56, 3.6, 4.7], [-4.56, -8.5, -4.56, 7, 3.6, 4.7], [2.62, -1.8, 2.62, -.2, 3.6, 4.7], [4.56, -7, 4.56, -1.8, 3.6, 4.7], [4.56, -.2, 4.56, 8.5, 3.6, 4.7], [-2.8, -8.56, 4.5, -8.56, 7.2, 8.3], [2.8, 7.03, 4.5, 7.03, 7.2, 8.3], [-4.5, 8.56, 2.8, 8.56, 7.2, 8.3], [-4.56, -5.4, -4.56, 8.5, 7.2, 8.3], [-2.63, -7, -2.63, -5.4, 7.2, 8.3], [4.56, -8.5, 4.56, 7, 7.2, 8.3], [3.7, -14, 7.5, -14, 7.2, 9.8], [8.8, -14, 10.03, -14, 7.2, 9.8], [-4.5, -8.56, 4.5, -8.56, 10.8, 11.9], [-4.5, 1.77, -2.6, 1.77, 10.8, 11.9], [-4.5, 8.56, 4.5, 8.56, 10.8, 11.9], [-8.3, -7.5, -8.3, -5.6, 10.8, 11.9], [-4.56, -8.5, -4.56, .2, 10.8, 11.9], [-4.56, 1.8, -4.56, 8.5, 10.8, 11.9], [-2.63, .2, -2.63, 1.8, 10.8, 11.9], [4.56, -8.5, 4.56, 8.5, 10.8, 11.9], [8.3, 5.6, 8.3, 7.5, 10.8, 11.9], [-12.5, 14, -7.2, 14, 10.8, 13.4], [-5.9, 14, -4.6, 14, 10.8, 13.4], [-2.75, 14, -1.1, 14, 10.8, 13.4], [1.1, 14, 4.4, 14, 10.8, 13.4], [4.6, 14, 5.9, 14, 10.8, 13.4], [8.53, 14, 9.85, 14, 10.8, 13.4], [11.18, 14, 12.5, 14, 10.8, 13.4]] }
 };
 // the station between two rounds has its own air
 export const STATION = { sky: false, sun: 0, haze: V(.036, .044, .040), far: 62, clear: 0x030504, wind: [.10, .55] };

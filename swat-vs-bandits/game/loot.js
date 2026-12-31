@@ -10,9 +10,9 @@ import { atShin } from './knife.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), ONE = V(1, 1, 1), a1 = V(), a2 = V(), a3 = V(), q1 = Q(), m1 = new THREE.Matrix4(), r2 = v => Math.round(v * 100), r3 = v => Math.round(v * 1000);
 // which of a body's sixteen numbers is what: 0 and 1 the hands, then holsters, pouch, radio and the knife on the shin
 export const HIP = 2, BACK = 3, POUCH = 4, RADIO = 12, BLADE = 13, ATTIC = 14;                       // ATTIC: at most this many bodies at a time
-const FALLS = 'muskdflghpbwaenj';                                                            // these can lie on the ground
+const FALLS = 'muskdflghpbwaenjyv';                                                            // these can lie on the ground
 // what somebody with this gun carries in the pouch
-const POCKET = { m: c => ['w', ...Array(2).fill('g' + (c[4] === '9' ? 0 : c[4]))], k: () => ['w', 'b9'], u: () => ['g3', 'g3', 'f0'], s: () => ['h', 'h', 'h', 'f0'], d: () => ['l0', 'f0'], a: () => ['g4', 'g4', 'e1'], j: () => ['g5', 'g5'] };
+const POCKET = { m: c => ['w', ...Array(2).fill('g' + (c[4] === '9' ? 0 : c[4]))], k: () => ['w', 'b9'], u: () => ['g3', 'g3', 'y3', 'f0'], s: () => ['h', 'h', 'h', 'y3', 'f0'], d: () => ['y3', 'l0', 'f0'], a: () => ['g4', 'g4', 'e1'], j: () => ['g5', 'g5'] };
 
 export class Loot {
   constructor(G) { this.G = G; this.list = []; this.taken = new Map(); }
@@ -27,7 +27,7 @@ export class Loot {
   // what the body c still has on it
   dress(c, codes, load) {
     c.has = new Map(); if (c.team > 1 || c.av.m.kind === 'hostage') return; for (const [k, where] of [[HIP, 'hip'], [BACK, 'back']]) { const code = codes[k]; if (!code || !FALLS.includes(code[0])) continue; const o = remoteItem(this.G.bin, code, c.av.skins); o.root.matrixAutoUpdate = false; c.av.group.add(o.root); c.has.set(k, { code, load, o, where }); }
-    const gun = codes.find(x => x && POCKET[x[0]]); (gun ? POCKET[gun[0]](gun) : c.team ? ['g3', 'f0'] : ['w', 'g0']).forEach((code, i) => c.has.set(POUCH + i, { code, load: 1 })); c.has.set(RADIO, { code: 'r', load: 1 }); if (c.av.shin && !codes.some(x => x && x[0] === 'n')) c.has.set(BLADE, { code: 'n' + (c.team ? 1 : 0), load: 1 }); this.wear(c, 0); }
+    const gun = codes.find(x => x && POCKET[x[0]]); (gun ? POCKET[gun[0]](gun) : c.team ? ['g3', 'y3', 'f0'] : ['w', 'g0']).forEach((code, i) => c.has.set(POUCH + i, { code, load: 1 })); c.has.set(RADIO, { code: 'r', load: 1 }); if (c.av.shin && !codes.some(x => x && x[0] === 'n')) c.has.set(BLADE, { code: 'n' + (c.team ? 1 : 0), load: 1 }); this.wear(c, 0); }
   // the guns in a body's holsters move along with it
   wear(c, dt) { if (!c.has) return; for (const k of [HIP, BACK]) { const t = c.has.get(k); if (!t) continue; if (!(c.av.still && t.set)) { hang(t.o, c.av, t.where); t.o.root.matrixWorldNeedsUpdate = true; t.set = c.av.still; t.t = 0; } if (t.o.swing && (t.t = (t.t || 0) + dt) < 2) t.o.swing(dt, this.G.world); } }
   body(n) { return this.G.match.corpses.find(c => c.n === n); }

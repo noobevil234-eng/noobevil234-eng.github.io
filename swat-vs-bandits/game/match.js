@@ -10,6 +10,7 @@ import { ATTIC } from './loot.js';
 import { TIED, shackle } from './grips.js';
 import { REACH, CHANCE, BEHIND } from './orders.js';
 import { end } from './knife.js';
+import { DOSE } from './needle.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a1 = V(), a2 = V(), a3 = V(), r3 = v => Math.round(v * 1000), r2 = v => Math.round(v * 100);
 export const GOAL = 50, SIDE = 10;                                                      // kills to win; players per side once the computer has filled up the gaps
 export const CHEER = 8, TALK = 120, REVEAL = 4;                                         // seconds: the winners' moment, then talking and voting in the station, then showing what comes next
@@ -55,10 +56,10 @@ export class Match {
   number() { return this.serial = this.serial % 50000 + 1; }
   // the blast of a bomb: the hub's own judgement
   blast(s, v, dmg, p, dir) { const j = v.av.m.id.Chest, l = v.av.toSkin(j, p, V()), n = dir.clone().negate(); this.show(s, v, 'body', j, p, n, dir, 'bomb'); this.judge(['h', s.id, v.id, dmg, 'body', j, r3(l.x), r3(l.y), r3(l.z), r2(n.x), r2(n.y), r2(n.z), r2(dir.x), r2(dir.y), r2(dir.z), WEAPONS.indexOf('bomb')], s.id); }
-  // ---------- bandages: winding one on gives a good part of your health back ----------
+  // ---------- bandages: winding one on gives a good part of your health back. side: which arm or leg, or 2: a shot from the health needle ----------
   patch(s, v, side) { if (this.hub) this.mend(s, v, side); else if (this.net) this.net.send(['p', s.id, v.id, side]); }
-  mend(s, v, side) { const t = this.time; if (!s || !v || s.dead || v.dead || s !== v && !this.G.modes.pal(s, v) || !(v.hp > 0) || t - (s.mendT ?? -9) < .7 || !s.av || !v.av || s.av.hips.distanceTo(v.av.hips) > 2.6) return; s.mendT = t; v.hp = Math.min(100, v.hp + 60); this.tell(['p', s.id, v.id, side]); this.bound(s, v, side); }
-  bound(s, v, side) { const G = this.G; if (v === G.player) G.player.bound(side); else if (v.brain) v.wraps |= 1 << side; if (s !== G.player && v.av) G.snd.play('tear', v.av.palm[side ? 1 : 0], { v: .9 }); }
+  mend(s, v, side) { const t = this.time, shot = side === 2; if (!s || !v || s.dead || v.dead || s !== v && !this.G.modes.pal(s, v) || !(v.hp > 0) || t - ((shot ? v.shotT : s.mendT) ?? -9) < .7 || !s.av || !v.av || s.av.hips.distanceTo(v.av.hips) > 2.6) return; if (shot) v.shotT = t; else s.mendT = t; v.hp = Math.min(100, v.hp + (shot ? DOSE : 60)); this.tell(['p', s.id, v.id, side]); this.bound(s, v, side); }
+  bound(s, v, side) { const G = this.G; if (side === 2) { if (v === G.player) G.player.soothed(); if (s !== G.player && v.av) G.snd.play('inject', v.av.hips, { v: 1, ref: .9 }); return; } if (v === G.player) G.player.bound(side); else if (v.brain) v.wraps |= 1 << side; if (s !== G.player && v.av) G.snd.play('tear', v.av.palm[side ? 1 : 0], { v: .9 }); }
   finish(team) { this.tell(['e', 1, team]); this.won(team); }
   won(team) { this.phase = 1; this.clock = CHEER; this.winner = team; this.G.finale(team); }
 
@@ -149,7 +150,7 @@ export class Match {
     else if (k === 'r') { const v = this.body(e[1]); if (v && v !== G.player) this.revive(v); }
     else if (k === 't') { const s = this.body(e[1]); if (s !== G.player) this.bottle(s, V(e[2] / 1000, e[3] / 1000, e[4] / 1000), V(e[5] / 1000, e[6] / 1000, e[7] / 1000), !!e[8], false); }
     else if (k === 'f') { const s = this.body(e[1]); const b = this.bottles.find(x => !x.real && x.s === s); if (b) { b.it.root.removeFromParent(); this.bottles = this.bottles.filter(x => x !== b); } this.smash({ lit: !!e[5], s }, V(e[2] / 1000, e[3] / 1000, e[4] / 1000)); }
-    else if (k === 'p') { const s = this.body(e[1]), v = this.body(e[2]), i = e[3] ? 1 : 0; if (this.hub) { if (e[1] === from) this.mend(s, v, i); } else if (s && v) this.bound(s, v, i); }
+    else if (k === 'p') { const s = this.body(e[1]), v = this.body(e[2]), i = e[3] === 2 ? 2 : e[3] ? 1 : 0; if (this.hub) { if (e[1] === from) this.mend(s, v, i); } else if (s && v) { v.hp = Math.min(100, v.hp + (i === 2 ? DOSE : 60)); this.bound(s, v, i); } }
     else if (k === 'g') G.modes.event(e, from);
     else if (k === 'n') { if (this.hub) G.modes.relieve(from); else G.modes.placed(e); }
     else if (k === 'j') { if (this.hub) G.lifts.event(e, from); }

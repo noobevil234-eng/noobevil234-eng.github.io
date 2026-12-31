@@ -10,7 +10,7 @@
 //
 // Voice chat goes from everybody to everybody: setMic(stream) sends your mic, onVoice(add, gone) hands each player's voice to the game, and aim(who) says who
 // is near enough to hear you at all: nobody else gets it, because twenty voices for twenty people would be too much.
-const HUB1 = 'swatvsbandits-v15-hub', MAX = 20, ROOMS = 30, STALE = 6000, LIST = 2500;
+const HUB1 = 'swatvsbandits-v16-hub', MAX = 20, ROOMS = 30, STALE = 6000, LIST = 2500;
 const SRC = ['../peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'];
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }] };
 
@@ -19,11 +19,11 @@ function loadPeerJS() {
   return SRC.reduce((p, src) => p.catch(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => window.Peer ? res(window.Peer) : rej(new Error('no Peer')); s.onerror = () => { s.remove(); rej(new Error('load failed')); }; document.head.appendChild(s); })), Promise.reject(new Error('start')));
 }
 
-// ---------- a pose on its way: twenty-four numbers as fifty-one letters, then what somebody holds and wears. A third of what it would be otherwise ----------
+// ---------- a pose on its way: twenty-four numbers as fifty-one letters, then what somebody holds and wears, and how far he bends over, if he does. A third of what it would be otherwise ----------
 const CH = Array.from({ length: 91 }, (_, i) => String.fromCharCode(i < 57 ? i + 35 : i + 36)), NUM = new Uint8Array(128); CH.forEach((c, i) => { NUM[c.charCodeAt(0)] = i; });          // no quotation mark and no backslash among them
 const HAND = [[2, 4100], [2, 4100], [2, 4100], [2, 1000], [2, 1000], [2, 1000]], FIELD = [[2, 0], [3, 350000], [3, 350000], [3, 350000], [2, 1000], [2, 1000], [2, 1000], [2, 3200], [2, 0], ...HAND, ...HAND, [2, 0], [2, 4100], [2, 4100]], TEXT = FIELD.reduce((s, f) => s + f[0], 0);   // letters for each number, and what is added so that it is never negative
-export function squeeze(a) { let s = ''; for (let i = 0; i < 24; i++) { const [n, o] = FIELD[i]; let v = Math.min(n === 2 ? 8280 : 753570, Math.max(0, (a[i < 22 ? i : i + 4] | 0) + o)); if (n === 3) { s += CH[Math.floor(v / 8281)]; v %= 8281; } s += CH[Math.floor(v / 91)] + CH[v % 91]; } return s + a[22] + ',' + a[23] + ',' + a[24] + ',' + a[25]; }
-export function unsqueeze(s) { if (typeof s !== 'string' || s.length < TEXT + 3) return null; const a = new Array(28); let k = 0; for (let i = 0; i < 24; i++) { const [n, o] = FIELD[i]; let v = 0; for (let j = 0; j < n; j++) v = v * 91 + NUM[s.charCodeAt(k++) & 127]; a[i < 22 ? i : i + 4] = v - o; } const c = s.slice(k).split(','); for (let i = 0; i < 4; i++) a[22 + i] = c[i] || ''; return a; }
+export function squeeze(a) { let s = ''; for (let i = 0; i < 24; i++) { const [n, o] = FIELD[i]; let v = Math.min(n === 2 ? 8280 : 753570, Math.max(0, (a[i < 22 ? i : i + 4] | 0) + o)); if (n === 3) { s += CH[Math.floor(v / 8281)]; v %= 8281; } s += CH[Math.floor(v / 91)] + CH[v % 91]; } return s + a[22] + ',' + a[23] + ',' + a[24] + ',' + a[25] + (a.length > 28 ? ',' + a[28] + ',' + a[29] : ''); }
+export function unsqueeze(s) { if (typeof s !== 'string' || s.length < TEXT + 3) return null; const a = new Array(28); let k = 0; for (let i = 0; i < 24; i++) { const [n, o] = FIELD[i]; let v = 0; for (let j = 0; j < n; j++) v = v * 91 + NUM[s.charCodeAt(k++) & 127]; a[i < 22 ? i : i + 4] = v - o; } const c = s.slice(k).split(','); for (let i = 0; i < 4; i++) a[22 + i] = c[i] || ''; if (c.length > 5) a.push(c[4] | 0, c[5] | 0); return a; }
 
 // small voices, and nothing at all while somebody is silent
 const lean = sdp => { const m = /a=rtpmap:(\d+) opus/i.exec(sdp); if (!m) return sdp; const r = new RegExp('a=fmtp:' + m[1] + ' ([^\\r\\n]*)'); return r.test(sdp) ? sdp.replace(r, (_, q) => 'a=fmtp:' + m[1] + ' ' + [...q.split(';').filter(x => !/usedtx|maxaveragebitrate|stereo/.test(x)), 'usedtx=1', 'maxaveragebitrate=24000'].join(';')) : sdp; };

@@ -57,11 +57,14 @@ export class Avatar {
 
   // p: {head, hq, yaw, L:{p,q,g}, R:{p,q,g}, vx, vz, s, floor(x,z)}
   live(p, dt) {
-    const s = this.scale = p.s || 1, r = this.m.rest, id = this.m.id, F = a4.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)).clone(), S = V(F.z, 0, -F.x), rg = this.rung = rungs.at(p.head.x, p.head.y, p.head.z), fy = rg ? rg.y : p.floor(p.head.x, p.head.z, p.head.y - .5), k = this.fk || (this.fk = { q: Q() });
+    const s = this.scale = p.s || 1, r = this.m.rest, id = this.m.id, F = a4.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)).clone(), S = V(F.z, 0, -F.x), rg = this.rung = rungs.at(p.head.x, p.head.y, p.head.z), fy = rg ? rg.y : p.floor(p.head.x - (p.lx || 0), p.head.z - (p.lz || 0), p.head.y - .5), k = this.fk || (this.fk = { q: Q() });
     this.headQ.copy(p.hq).multiply(HEAD_FLIP); this.headJ.copy(p.head).add(a5.set(0, -.105, -.105).multiplyScalar(s).applyQuaternion(this.headQ)); k.q.setFromAxisAngle(Y, p.yaw); q2.copy(k.q).slerp(this.headQ, .45); this.neck.copy(this.headJ).add(a5.set(0, -.08, -.015).multiplyScalar(s).applyQuaternion(q2));
     if (this.jolt.lengthSq() + this.joltV.lengthSq() > 1e-6) { for (const [x, v, k, c] of [[this.jolt, this.joltV, 190, 15], [this.nod, this.nodV, 260, 17]]) { v.addScaledVector(x, -k * dt).multiplyScalar(Math.max(0, 1 - c * dt)); x.addScaledVector(v, dt); } this.neck.add(this.jolt); this.headJ.add(this.jolt); a5.crossVectors(Y, this.nod); const l = a5.length(); if (l > 1e-4) this.headQ.premultiply(q1.setFromAxisAngle(a5.divideScalar(l), Math.min(.7, l * 5))); }
     // the body folds: most of a crouch goes into the knees, the rest leans the back
-    const spine = r[id.Neck].y - r[id.Hips].y, drop = Math.max(0, fy + r[id.Neck].y * s - this.neck.y); let hy = fy + r[id.Hips].y * s - drop * .86; hy = Math.max(hy, fy + .30 * s, this.neck.y - spine * s * 1.0); const gap = clamp(this.neck.y - hy, .06, spine * s), back = Math.sqrt(Math.max(0, (spine * s) ** 2 - gap * gap)); this.hips.set(this.neck.x - F.x * (back * .95 - .01), hy, this.neck.z - F.z * (back * .95 - .01)); const K = this.kneel = clamp((this.kneel || 0) + (p.kneel ? 1 : -1) * dt * 2.6, 0, 1); if (K > 0) this.hips.lerp(a5.set(this.neck.x - F.x * .02, this.neck.y - spine * s * .985, this.neck.z - F.z * .02), K * K * (3 - 2 * K));
+    const spine = r[id.Neck].y - r[id.Hips].y, drop = Math.max(0, fy + r[id.Neck].y * s - this.neck.y); let hy = fy + r[id.Hips].y * s - drop * .86; hy = Math.max(hy, fy + .30 * s, this.neck.y - spine * s * 1.0); const gap = clamp(this.neck.y - hy, .06, spine * s), back = Math.sqrt(Math.max(0, (spine * s) ** 2 - gap * gap)); this.hips.set(this.neck.x - F.x * (back * .95 - .01), hy, this.neck.z - F.z * (back * .95 - .01));
+    // bent over a table: the hips stay behind with the feet
+    if (p.lx || p.lz) { let hx = this.hips.x - this.neck.x - p.lx, hz = this.hips.z - this.neck.z - p.lz; const l = Math.hypot(hx, hz), m = spine * s * .88; if (l > m) { hx *= m / l; hz *= m / l; } this.hips.set(this.neck.x + hx, clamp(this.neck.y - Math.sqrt((spine * s) ** 2 - hx * hx - hz * hz), fy + .30 * s, fy + r[id.Hips].y * s * 1.02), this.neck.z + hz); }
+    const K = this.kneel = clamp((this.kneel || 0) + (p.kneel ? 1 : -1) * dt * 2.6, 0, 1); if (K > 0) this.hips.lerp(a5.set(this.neck.x - F.x * .02, this.neck.y - spine * s * .985, this.neck.z - F.z * .02), K * K * (3 - 2 * K));
     a5.copy(this.neck).sub(this.hips); frame(a5, F, q3); this.torso.copy(q3).multiply(SPINE_INV);
     this.arms(p, S, F); this.steps(p, dt, F, S, fy); this.bones(); }
 
@@ -141,7 +144,8 @@ export class Avatar {
   }
   hit(o, d, max) { let best = null, bt = max; if (raySeg(o, d, this.neck, this.ankle[0], this.ankle[1]) > 1.3) return null; for (const h of this.shapes()) { if (h[6] && this.cut[h[5]] >= h[6]) continue; const t = rayCapsule(o, d, h[2], h[3], h[4] * this.scale); if (t >= 0 && t < bt) { bt = t; best = h; } } return best && { t: bt, part: best[0], joint: best[1] }; }
   // the shape nearest a point, and how deep the point is inside it
-  touch(p, reach = 0) { let best = null, bd = reach; for (const h of this.shapes()) { if (h[6] && this.cut[h[5]] >= h[6]) continue; const d = pointSeg(p, h[2], h[3]) - h[4] * this.scale; if (d < bd) { bd = d; best = h; } } return best && { d: bd, part: best[0], joint: best[1], a: best[2], b: best[3], r: best[4] * this.scale }; }
+  // but: leave this arm out (0 left, 1 right)
+  touch(p, reach = 0, but = -1) { let best = null, bd = reach; for (const h of this.shapes()) { if (h[6] && (this.cut[h[5]] >= h[6] || h[5] === but)) continue; const d = pointSeg(p, h[2], h[3]) - h[4] * this.scale; if (d < bd) { bd = d; best = h; } } return best && { d: bd, part: best[0], joint: best[1], a: best[2], b: best[3], r: best[4] * this.scale }; }
 
   // a bullet's push on somebody who is still standing
   flinch(dir, part, k = 1) { if (this.dead) return; this.joltV.addScaledVector(dir, (part === 'head' ? .5 : 1.1) * k); if (part === 'head') this.nodV.addScaledVector(dir, 1.5 * k); }
