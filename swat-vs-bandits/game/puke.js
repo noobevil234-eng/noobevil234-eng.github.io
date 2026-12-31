@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { material, rnd, mulberry } from './look.js';
 import { Goo } from './goo.js';
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V();
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V(), bx = V(), by = V(), bz = V(), m4 = new THREE.Matrix4(), qh = new THREE.Quaternion();
 // heart, gut, liver, lung, kidney, stomach: dark, wet colours, painted in little pixels like the rest of the game
 const PAL = [[86, 9, 14], [132, 58, 56], [52, 8, 11], [128, 58, 62], [72, 14, 16], [116, 46, 44]], PX = 16;
 let TEX = null; const palette = () => {
@@ -39,10 +39,10 @@ export class Puke {
   // c: the body (a corpse from match.lay)
   // his face lines up with his body, whichever way he was looking when he was kicked, so it points straight up at the sky as he lies there
   start(c) { if (c.av.headRel) c.av.headRel.copy(FACE); const s = { c, av: c.av, t: 0, next: 1.2, n: 0, pulls: null, bits: [], along: V(0, 0, 1), goo: new Goo(this.G), drip: 0 }; this.shows.push(s); return s; }
-  mouth(av, out, dir) { const s = av.scale || 1; out.copy(av.headJ).add(a3.set(0, .055, -.11).multiplyScalar(s).applyQuaternion(av.headQ)); dir.set(0, 0, -1).applyQuaternion(av.headQ); return out; }        // the face looks down the head's -z
+  mouth(av, out, dir) { const s = av.scale || 1; out.copy(av.headJ).add(a3.set(0, .055, .11).multiplyScalar(s).applyQuaternion(av.headQ)); dir.set(0, 0, 1).applyQuaternion(av.headQ); return out; }        // the face looks down the head's +z
   // one thing up and out of his mouth
   spit(s) {
-    const G = this.G, av = s.av, p = this.mouth(av, V(), V()), d = a2.set(0, 0, -1).applyQuaternion(av.headQ).add(a1.set(rnd(-.25, .25), .5, rnd(-.25, .25))).addScaledVector(s.along, .2).normalize(), k = ORDER[s.n % ORDER.length], [parts, r] = ORGANS[k](), g = new THREE.Group(), mat = this.mat || (this.mat = material(palette()));
+    const G = this.G, av = s.av, p = this.mouth(av, V(), V()), d = a2.set(0, 0, 1).applyQuaternion(av.headQ).add(a1.set(rnd(-.25, .25), .5, rnd(-.25, .25))).addScaledVector(s.along, -.2).normalize(), k = ORDER[s.n % ORDER.length], [parts, r] = ORGANS[k](), g = new THREE.Group(), mat = this.mat || (this.mat = material(palette()));
     for (const geo of parts) { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; g.add(m); } g.scale.setScalar(1.6); g.position.copy(p); g.rotation.set(rnd(6.3), rnd(6.3), rnd(6.3)); G.scene.add(g);
     const b = { g, v: d.clone().multiplyScalar(rnd(2.6, 3.8)).add(a1.set(rnd(-.5, .5), 0, rnd(-.5, .5))), w: V(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), r: r * 1.6, t: 0, rest: false, wet: false, show: s }; this.bits.push(b); s.bits.push(b);
     s.goo.gush(() => this.mouth(av, V(), V()), d, rnd(.4, .6), rnd(2.6, 3.4)); s.goo.spray(p, d, 14); s.drip = .45; if (G.snd) G.snd.play(s.n % 2 ? 'flesh' : 'wet', p, { v: .9, ref: 2.5 }); s.n++; }
@@ -58,6 +58,8 @@ export class Puke {
       if (s.t > s.next && s.n < ORDER.length) { av.shove(R.neck.p, UP, 2.6); av.shove(R.hips.p, UP, 1.3); av.calm = 0; const k = 1 + (Math.random() < .6) + (Math.random() < .25); for (let i = 0; i < k && s.n < ORDER.length; i++) this.spit(s); s.next += rnd(.16, .3); }
       // and between heaves it hangs from his lips in strings
       if (s.n && (s.drip -= dt) <= 0) { s.drip = rnd(.5, .9); s.goo.drool(() => this.mouth(av, V(), V())); }
+      // his head tips back so his face (the head's +z) looks straight up at the sky: the top of his head points along his body, away from his feet
+      if (s.t > .6) { const S = av.scale || 1, k = Math.min(1, (s.t - .6) / .5); by.copy(R.neck.p).sub(R.hips.p); by.y = 0; if (by.lengthSq() > 1e-6) { by.normalize().addScaledVector(UP, -.12).normalize(); bz.copy(UP).addScaledVector(by, .12).normalize(); bx.crossVectors(by, bz).normalize(); bz.crossVectors(bx, by); qh.setFromRotationMatrix(m4.makeBasis(bx, by, bz)); av.headQ.slerp(qh, k); av.headJ.copy(R.head.p).add(a1.set(0, -.12, -.02).multiplyScalar(S).applyQuaternion(av.headQ)); av.bones(); } }
       s.goo.update(dt); if (s.t > 30) this.drop(s);
     }
     for (const b of [...this.bits]) {
