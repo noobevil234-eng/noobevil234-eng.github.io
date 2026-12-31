@@ -9,7 +9,7 @@ Two modes for the SWAT (attackers, the strike team) against the bandits (defende
 - **Ten a side.** `SIDE` in `game/match.js`. Computer players take every place that nobody real has. In TTT and Run Hide Fight they fill up to ten people altogether, and up to twenty real people can play.
 - **Somebody new** goes to the team with fewer real people. When both have the same number he gets the one he pointed at. A computer player of that team leaves.
 - **In the middle of a round** he takes over from a computer player who is still alive: he stands where that one stood, with his gun and his part in the round (`relieve` and `placed` in `game/gamemode.js`). If there is none left he looks on until the next round. Whoever has died does not get a second life this way.
-- **Servers.** Up to twenty people play in one server. Everybody is sent to the biggest server that still has room; when all are full a new one opens. Somebody who is alone in his server goes to where the others are, and after a match a whole server moves into a bigger one if everybody fits in (`choose`, `lonely` and `merge` in `game/net.js`).
+- **Servers.** Up to twenty people play in one server. Everybody is sent to the biggest server that still has room; when all are full a new one opens. Somebody who is alone in his server goes to where the others are, and after a match a whole server moves into a bigger one if everybody fits in (`choose`, `lonely` and `merge` in `game/net.js`). If the hub leaves, crashes or loses his connection, the player who has been in the server longest takes over within about six seconds and everybody else goes over to him (`succeed` in `game/net.js`).
 
 ## Try them
 
