@@ -1,19 +1,30 @@
 // THE KICK SHOW: when staff kick somebody (match.js kickShow), everybody in the match sees him drop flat on his back with his arms out,
 // heave a few times and throw up his insides: a heart, lungs, a stomach, a liver, kidneys and a long loop of gut fly out of his mouth,
-// bounce and lie about in thick, shiny blood (goo.js) until the body goes. The organs are a few plain shapes in cartoon colours, made here.
+// bounce and lie about in thick, shiny blood (goo.js) until the body goes. The organs are a few low shapes with small dark pixel pictures, made here.
 import * as THREE from 'three';
-import { material, rnd } from './look.js';
+import { material, rnd, mulberry } from './look.js';
 import { Goo } from './goo.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V();
-// heart, gut, liver, lung, kidney, stomach
-const PAL = [[150, 16, 24], [214, 104, 118], [104, 14, 26], [222, 132, 142], [118, 22, 30], [190, 74, 84]];
-let TEX = null; const palette = () => { if (TEX) return TEX; const d = new Uint8Array(8 * 4); PAL.forEach((c, i) => { d.set([...c, 255], i * 4); }); TEX = new THREE.DataTexture(d, 8, 1); TEX.magFilter = TEX.minFilter = THREE.NearestFilter; TEX.colorSpace = THREE.NoColorSpace; TEX.needsUpdate = true; return TEX; };
-const paint = (g, i) => { const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, (i + .5) / 8, .5); return g; };
+// heart, gut, liver, lung, kidney, stomach: dark, wet colours, painted in little pixels like the rest of the game
+const PAL = [[86, 9, 14], [132, 58, 56], [52, 8, 11], [128, 58, 62], [72, 14, 16], [116, 46, 44]], PX = 16;
+let TEX = null; const palette = () => {
+  if (TEX) return TEX; const W = PX * 8, d = new Uint8Array(W * PX * 4), r = mulberry(7), hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+  PAL.forEach((c, i) => { for (let y = 0; y < PX; y++) for (let x = 0; x < PX; x++) {
+    let k = .78 + r() * .26 - .14 * hash(Math.floor(x / 3) + i * 9, Math.floor(y / 3));                           // speckle and darker blotches
+    if (i === 1 && y % 4 === 0) k *= .62;                                                                    // the gut in rings
+    if ((i === 3) && r() < .16) k *= .7;                                                                      // the lungs spongy
+    if ((i === 0 || i === 2 || i === 4) && (x + y * 3) % 11 === 0) k *= 1.35;                                 // wet shine on the dark ones
+    if (i === 0 && Math.abs(x - y * .7 - 3) < .6) k *= .55;                                                    // a vessel across the heart
+    if (i === 5 && Math.abs(Math.sin(x * .5) * 3 + 8 - y) < .7) k *= .6;                                        // folds on the stomach
+    d.set([...c.map(v => Math.min(255, Math.round(v * k))), 255], ((y * W) + i * PX + x) * 4); } });
+  TEX = new THREE.DataTexture(d, W, PX); TEX.magFilter = TEX.minFilter = THREE.NearestFilter; TEX.wrapS = TEX.wrapT = THREE.ClampToEdgeWrapping; TEX.colorSpace = THREE.NoColorSpace; TEX.needsUpdate = true; return TEX; };
+// each shape keeps its own picture coordinates, squeezed into its organ's strip (kept off the edges, so strips never bleed into each other)
+const paint = (g, i, ru = 1, rv = 1) => { const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) { const u = (uv.getX(k) * ru) % 1, v = (uv.getY(k) * rv) % 1; uv.setXY(k, (i + .03 + u * .94) / 8, .03 + v * .94); } return g; };
 const blob = (i, sx, sy, sz, x = 0, y = 0, z = 0) => { const g = paint(new THREE.IcosahedronGeometry(1, 1), i); g.scale(sx, sy, sz); g.translate(x, y, z); return g; };
 // every organ: the shapes it is made of, and how big it is round (for bouncing)
 const ORGANS = [
   () => { const c = paint(new THREE.ConeGeometry(.042, .075, 7), 0); c.rotateX(Math.PI); c.translate(0, -.035, 0); return [[blob(0, .032, .032, .03, -.019, 0, 0), blob(0, .032, .032, .03, .019, 0, 0), c], .05]; },                          // heart
-  () => { const p = []; let x = 0, z = 0; for (let i = 0; i < 9; i++) { p.push(V(x, Math.sin(i * 1.7) * .02, z)); x += rnd(-.05, .05); z += rnd(.025, .05); } const g = paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 40, .016, 6, false), 1); g.center(); return [[g], .06]; },  // gut
+  () => { const p = []; let x = 0, z = 0; for (let i = 0; i < 9; i++) { p.push(V(x, Math.sin(i * 1.7) * .02, z)); x += rnd(-.05, .05); z += rnd(.025, .05); } const g = paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 40, .016, 6, false), 1, 1, 1); g.center(); return [[g], .06]; },  // gut
   () => [[blob(2, .085, .03, .055), blob(2, .05, .026, .04, .05, -.004, .02)], .07],                                                                    // liver
   () => [[blob(3, .04, .075, .03)], .06],                                                                                                               // lung
   () => [[blob(4, .026, .042, .02)], .04],                                                                                                              // kidney
