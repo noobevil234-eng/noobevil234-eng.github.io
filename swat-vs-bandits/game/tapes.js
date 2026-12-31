@@ -1,5 +1,6 @@
 // NAME TAPES: every real player has his name on the right side of his chest, in the same pixel letters as the signs. Computer players have none.
 // The SWAT wear a black tape with light letters, the bandits a strip of grey duct tape written on with a marker, stuck on a little crooked.
+// Staff stand out on either side: the owner's tape is gold with black letters, a mod's is blue with white letters (staff.js).
 // The tape lies on the vest: from in front, feel for the surface at every corner, so that it bends with the chest and moves with it.
 import * as THREE from 'three';
 import { material } from './look.js';
@@ -22,9 +23,10 @@ function shape(m) {
 
 // the tape with the name on it, one picture for each name and side
 const pics = new Map();
-export function picture(name, side) {
-  const key = side + name; if (pics.has(key)) return pics.get(key);
-  const D = new Uint8Array(TW * TH * 4), duct = side === 1, cloth = duct ? [150, 150, 142] : [22, 24, 26], ink = duct ? [18, 18, 22] : [222, 218, 196];
+const STAFF = { owner: [[214, 160, 34], [20, 16, 8]], mod: [[36, 92, 196], [236, 240, 250]] };
+export function picture(name, side, role) {
+  const key = side + (role || '') + name; if (pics.has(key)) return pics.get(key);
+  const D = new Uint8Array(TW * TH * 4), duct = side === 1, own = STAFF[role], cloth = own ? own[0] : duct ? [150, 150, 142] : [22, 24, 26], ink = own ? own[1] : duct ? [18, 18, 22] : [222, 218, 196];
   let s = 0; for (const ch of name) s = s * 31 + ch.charCodeAt(0) | 0; const R = () => { s = s * 1103515245 + 12345 | 0; return (s >>> 16 & 32767) / 32767; };
   for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
     let k = .88 + R() * .16; const edge = y === 0 || y === TH - 1 || x === 0 || x === TW - 1; if (edge) k *= duct ? .8 : 1.35; if (duct && (x + y * 3) % 11 === 0) k *= 1.08;
@@ -37,12 +39,12 @@ export function picture(name, side) {
   pics.set(key, t); return t; }
 
 // put a name on a body, or take it off again (null)
-export function tape(av, name) {
-  if (!av) return; name = name || null; const side = av.m.team === 1 ? 1 : 0, key = name && side + name;
+export function tape(av, name, role) {
+  if (!av) return; name = name || null; role = STAFF[role] ? role : ''; const side = av.m.team === 1 ? 1 : 0, key = name && side + role + name;
   if ((av.tapeKey ?? null) === key) return; av.tapeKey = key;
   if (!name || av.m.team > 1) { if (av.tape) av.tape.visible = false; return; }
   if (!av.tape) {
     const src = shape(av.m), g = new THREE.BufferGeometry(); for (const n in src.attributes) g.setAttribute(n, src.attributes[n]); g.setIndex(src.index); g.boundingSphere = av.sphere;
-    const o = av.tape = new THREE.Mesh(g, material(picture(name, side), { joints: av.m.J })); o.material.uniforms.amb.value = av.amb; o.material.uniforms.B.value = av.B; o.matrixAutoUpdate = false; o.frustumCulled = !av.self; o.name = 'Tape';
+    const o = av.tape = new THREE.Mesh(g, material(picture(name, side, role), { joints: av.m.J })); o.material.uniforms.amb.value = av.amb; o.material.uniforms.B.value = av.B; o.matrixAutoUpdate = false; o.frustumCulled = !av.self; o.name = 'Tape';
     av.group.add(o); }
-  av.tape.material.uniforms.map.value = picture(name, side); av.tape.visible = true; }
+  av.tape.material.uniforms.map.value = picture(name, side, role); av.tape.visible = true; }
