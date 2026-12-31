@@ -2,9 +2,11 @@
 import { clamp, rnd, lerp } from './look.js';
 
 export class Sound {
-  constructor() { this.buf = {}; this.sets = {}; this.loops = {}; this.last = {}; this.live = 0; this.ear = { x: 0, y: 1.6, z: 0 }; }
+  constructor() { this.buf = {}; this.sets = {}; this.loops = {}; this.last = {}; this.live = 0; this.ear = { x: 0, y: 1.6, z: 0 }; this.vol = 1; }
+  // how loud everything is, from the settings menu (0 to 1)
+  level(v) { this.vol = v; if (this.out) this.out.gain.setTargetAtTime(.8 * v, this.ctx.currentTime, .03); }
   start() {
-    if (this.ctx) return this.ctx; const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; const c = this.ctx = new C({ latencyHint: 'interactive' }); this.comp = c.createDynamicsCompressor(); this.comp.threshold.value = -12; this.comp.ratio.value = 5; this.comp.attack.value = .002; this.comp.release.value = .16; this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.out = c.createGain(); this.out.gain.value = .8; const soft = c.createWaveShaper(), k = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = (i / 512 - 1) * 2, a = Math.abs(x); k[i] = Math.sign(x) * (a < .7 ? a : .7 + .28 * Math.tanh((a - .7) / .28)); } soft.curve = k; const half = c.createGain(); half.gain.value = .5; this.out.connect(this.lp).connect(this.comp).connect(half).connect(soft).connect(c.destination); this.end = soft; this.decode(); return c; }
+    if (this.ctx) return this.ctx; const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; const c = this.ctx = new C({ latencyHint: 'interactive' }); this.comp = c.createDynamicsCompressor(); this.comp.threshold.value = -12; this.comp.ratio.value = 5; this.comp.attack.value = .002; this.comp.release.value = .16; this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.out = c.createGain(); this.out.gain.value = .8 * this.vol; const soft = c.createWaveShaper(), k = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = (i / 512 - 1) * 2, a = Math.abs(x); k[i] = Math.sign(x) * (a < .7 ? a : .7 + .28 * Math.tanh((a - .7) / .28)); } soft.curve = k; const half = c.createGain(); half.gain.value = .5; this.out.connect(this.lp).connect(this.comp).connect(half).connect(soft).connect(c.destination); this.end = soft; this.decode(); return c; }
   // one file holds them all: the length of the list, the list, then the recordings
   async load(url) { const r = await (await fetch(url)).arrayBuffer(); (this.raw ||= []).push(r); if (this.ctx) await this.decode(); }
   async decode() {
@@ -40,7 +42,7 @@ export class Sound {
 
 // ================================================================== voices, the way the Teapot Map does them: each one comes from that player's head, full volume within 2 m and silent past 25 m
 export class Voices {
-  constructor(snd) { this.s = snd; this.v = new Map(); this.span = [2, 25]; }
+  constructor(snd) { this.s = snd; this.v = new Map(); this.span = [2, 25]; this.vol = 1; }
   // full volume within a metres, silent past b: in the station everybody can hear everybody
   reach(a, b) { this.span = [a, b]; for (const e of this.v.values()) { e.near.refDistance = a; e.near.maxDistance = b; } }
   add(id, stream) {
@@ -54,7 +56,7 @@ export class Voices {
   // is this player talking right now?
   loud(e, dt) { e.an.getFloatTimeDomainData(e.buf); let s = 0; for (let i = 0; i < e.buf.length; i++) s += e.buf[i] * e.buf[i]; if (Math.sqrt(s / e.buf.length) > .02) e.hold = .35; else e.hold -= dt; return e.hold > 0; }
   // head(id) -> {p, radio} or null; ear = where your own radio is
-  update(dt, head, ear) { let talk = false; const t = this.s.ctx ? this.s.ctx.currentTime : 0; for (const [id, e] of this.v) { const h = head(id); e.g.gain.setTargetAtTime(h ? 1 : 0, t, .05); if (h) this.s.move(e.near, h.p); const on = !!(h && h.radio); if (on !== e.on) { e.on = on; this.s.play(on ? 'radioOn' : 'radioOff', ear, { v: .55, ref: .6, roll: .8 }); } e.rg.gain.setTargetAtTime(on ? .85 : 0, t, .02); this.s.move(e.rp, ear); if (this.loud(e, dt) && on) talk = true; if (on) talk = talk || 'open'; } this.bed(!!talk, ear); return talk; }
+  update(dt, head, ear) { let talk = false; const t = this.s.ctx ? this.s.ctx.currentTime : 0; for (const [id, e] of this.v) { const h = head(id); const lv = this.vol * this.s.vol; e.g.gain.setTargetAtTime(h ? lv : 0, t, .05); if (h) this.s.move(e.near, h.p); const on = !!(h && h.radio); if (on !== e.on) { e.on = on; this.s.play(on ? 'radioOn' : 'radioOff', ear, { v: .55, ref: .6, roll: .8 }); } e.rg.gain.setTargetAtTime(on ? .85 * lv : 0, t, .02); this.s.move(e.rp, ear); if (this.loud(e, dt) && on) talk = true; if (on) talk = talk || 'open'; } this.bed(!!talk, ear); return talk; }
   // the quiet rush of an open channel while a teammate holds the button
   bed(on, ear) { const s = this.s; if (on && !this.rush && s.buf.static) { this.pan = s.panner(ear, .6, .8); this.pan.connect(s.out); this.rush = s.loop('static', this.pan); this.rush.set(.10); } if (this.rush) s.move(this.pan, ear); if (!on && this.rush) { this.rush.stop(); this.rush = null; } }
 }

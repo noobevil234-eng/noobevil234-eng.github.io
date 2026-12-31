@@ -20,7 +20,7 @@ export class Player {
   // your number changes when you go online: the VIP's or the leader's name changes with it
   get id() { return this.id_; } set id(v) { const old = this.id_; this.id_ = v; if (old !== v && this.G.modes) this.G.modes.rename(old, v); }
   constructor(G) {
-    this.G = G; this.rig = G.rig; this.id = 'me'; this.team = 0; this.hp = 100; this.dead = false; this.playing = false; this.safe = 0; this.yaw = 0; this.hip = null; this.back = null; this.loose = []; this.pose = blank((x, z, y) => G.world.floor(x, z, y)); this.vx = this.vz = 0; this.run = false; this.smooth = false; this.snap = 0; this.deadT = 0; this.flags = 0; this.hurtT = 0; this.gore = 0; this.bumps = 0; this.away = false; this.wraps = 0;
+    this.G = G; this.rig = G.rig; this.id = 'me'; this.team = 0; this.hp = 100; this.dead = false; this.playing = false; this.safe = 0; this.yaw = 0; this.hip = null; this.back = null; this.loose = []; this.pose = blank((x, z, y) => G.world.floor(x, z, y)); this.vx = this.vz = 0; this.run = false; this.snap = 0; this.deadT = 0; this.flags = 0; this.hurtT = 0; this.gore = 0; this.bumps = 0; this.away = false; this.wraps = 0;
     this.st = [0, 1].map(i => ({ i, item: null, role: null, vp: V(), vq: Q(), curl: .2, wiped: 0 })); this.radio = new Radio(G.bin); this.radio.root.matrixAutoUpdate = false; this.radioIn = null; this.group = new THREE.Group(); G.scene.add(this.group); this.group.add(this.radio.root); this.group.visible = false; this.back0 = V(); this.anchors = { hip: V(), back: V(), pouch: V(), radio: V(), cuffs: V(), shin: V(), papers: V() }; this.tied = 0; this.blade = true; this.cut = [0, 0];                                     // blade: your knife is in its sheath. cut: what has been cut off your left and right arm (knife.js)
     this.grip = null; this.heldBy = null; this.fly = null; this.slip = new Map(); this.vip = false; this.suit = null; this.smokes = 0; this.kept = null; this.ghost = false;
   }
@@ -64,7 +64,7 @@ export class Player {
 
   // ================================================================== moving
   move(dt) {
-    const r = this.rig, W = this.G.world, [L, R] = r.hands, h = r.head; if (this.px === undefined) { this.px = h.x; this.pz = h.z; }
+    const r = this.rig, W = this.G.world, [L, R] = this.G.prefs.sticks(r.hands), h = r.head; if (this.px === undefined) { this.px = h.x; this.pz = h.z; }
     // Real steps count too, but your head can't go through a wall. Over a table it can: you bend over it, and your feet stay where they are.
     // px, pz: where you stand; lx, lz: how much further on your head is
     const o = { x: this.px, z: this.pz }, n = [0, 0], top = () => h.y + .08; if (Math.hypot(h.x - o.x, h.z - o.z) > 1e-5) W.glide(o, h.x - o.x, h.z - o.z, r.pos.y, top()); n[0] = h.x - o.x; n[1] = h.z - o.z; W.crane(o.x, o.z, n, h.y); this.lx = n[0]; this.lz = n[1]; r.pos.x += o.x + n[0] - h.x; r.pos.z += o.z + n[1] - h.z;
@@ -74,9 +74,9 @@ export class Player {
     const g = this.grip && this.G.grips.on.get(this.id); if (g) { const t = this.grip.at(g, pull), dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz), st = Math.min(l, 3.6 * dt); if (l > .04) W.glide(p, dx / l * st, dz / l * st, r.pos.y, top()); } if (this.fly) { W.glide(p, this.fly[0] * dt, this.fly[1] * dt, r.pos.y, top()); const k = Math.exp(-5.5 * dt); this.fly[0] *= k; this.fly[1] *= k; if (Math.hypot(...this.fly) < .15) this.fly = null; }
     r.pos.x += p.x - o.x; r.pos.z += p.z - o.z; this.px = p.x; this.pz = p.z; const lift = W.lift(p.x, p.z); if (lift) r.pos.y += lift.dy; r.pos.y += (W.sole(p.x, p.z, r.pos.y) - r.pos.y) * Math.min(1, dt * 12); r.place(0);
     this.turnAbout(dt); }
-  // turning: clicks of 45 degrees, or press the right stick for a smooth turn
+  // turning: clicks (45 degrees unless the settings menu says otherwise), or press the turning stick for a smooth turn
   turnAbout(dt) {
-    const r = this.rig, R = r.hands[1]; if (R.sc && !R.was.sc) this.smooth = !this.smooth; if (this.smooth) { if (Math.abs(R.sx) > .2) r.spin(-R.sx * 2.5 * dt); } else if (Math.abs(R.sx) > .65) { if (!this.snap) { this.snap = 1; r.spin(-Math.sign(R.sx) * Math.PI / 4); } } else if (Math.abs(R.sx) < .35) this.snap = 0; if (this.stun > 0) this.stun -= dt;
+    const r = this.rig, S = this.G.prefs, R = S.sticks(r.hands)[1]; if (R.sc && !R.was.sc) S.set('smooth', !S.smooth); if (S.smooth) { if (Math.abs(R.sx) > .2) r.spin(-R.sx * S.speed * dt); } else if (Math.abs(R.sx) > .65) { if (!this.snap) { this.snap = 1; r.spin(-Math.sign(R.sx) * S.snap * Math.PI / 180); } } else if (Math.abs(R.sx) < .35) this.snap = 0; if (this.stun > 0) this.stun -= dt;
     r.place(0); this.px = r.head.x - this.lx; this.pz = r.head.z - this.lz; const want = r.facing(), d = turnBy(this.yaw, want); this.yaw += clamp(Math.abs(d) - .38, 0, 4) * Math.sign(d) * Math.min(1, dt * 12) + d * Math.min(1, dt * 1.6);
   }
 
