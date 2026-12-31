@@ -1,0 +1,57 @@
+// THE KICK SHOW: when staff kick somebody (match.js kickShow), everybody in the match sees him drop flat on his back with his arms out,
+// heave a few times and throw up his insides: a heart, lungs, a stomach, a liver, kidneys and a long loop of gut fly out of his mouth,
+// bounce and lie about in the blood until the body goes. The organs are a few plain shapes in cartoon colours, made here.
+import * as THREE from 'three';
+import { material, rnd } from './look.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V();
+// heart, gut, liver, lung, kidney, stomach
+const PAL = [[150, 16, 24], [214, 104, 118], [104, 14, 26], [222, 132, 142], [118, 22, 30], [190, 74, 84]];
+let TEX = null; const palette = () => { if (TEX) return TEX; const d = new Uint8Array(8 * 4); PAL.forEach((c, i) => { d.set([...c, 255], i * 4); }); TEX = new THREE.DataTexture(d, 8, 1); TEX.magFilter = TEX.minFilter = THREE.NearestFilter; TEX.colorSpace = THREE.NoColorSpace; TEX.needsUpdate = true; return TEX; };
+const paint = (g, i) => { const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, (i + .5) / 8, .5); return g; };
+const blob = (i, sx, sy, sz, x = 0, y = 0, z = 0) => { const g = paint(new THREE.IcosahedronGeometry(1, 1), i); g.scale(sx, sy, sz); g.translate(x, y, z); return g; };
+// every organ: the shapes it is made of, and how big it is round (for bouncing)
+const ORGANS = [
+  () => { const c = paint(new THREE.ConeGeometry(.042, .075, 7), 0); c.rotateX(Math.PI); c.translate(0, -.035, 0); return [[blob(0, .032, .032, .03, -.019, 0, 0), blob(0, .032, .032, .03, .019, 0, 0), c], .05]; },                          // heart
+  () => { const p = []; let x = 0, z = 0; for (let i = 0; i < 9; i++) { p.push(V(x, Math.sin(i * 1.7) * .02, z)); x += rnd(-.05, .05); z += rnd(.025, .05); } const g = paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 40, .016, 6, false), 1); g.center(); return [[g], .06]; },  // gut
+  () => [[blob(2, .085, .03, .055), blob(2, .05, .026, .04, .05, -.004, .02)], .07],                                                                    // liver
+  () => [[blob(3, .04, .075, .03)], .06],                                                                                                               // lung
+  () => [[blob(4, .026, .042, .02)], .04],                                                                                                              // kidney
+  () => [[blob(5, .065, .048, .042), blob(5, .02, .02, .05, -.05, .025, 0)], .055],                                                                     // stomach
+];
+const ORDER = [5, 1, 0, 3, 2, 3, 4, 1, 4];                    // the order they come up in
+export const SHOW = 4.2;                                      // seconds before the hub sends the kicked player away
+
+export class Puke {
+  constructor(G) { this.G = G; this.shows = []; this.bits = []; }
+  // c: the body (a corpse from match.lay)
+  start(c) { const s = { c, av: c.av, t: 0, next: 1.35, n: 0, pulls: null, bits: [], along: V(0, 0, 1) }; this.shows.push(s); return s; }
+  mouth(av, out, dir) { const s = av.scale || 1; out.copy(av.headJ).add(a3.set(0, -.01, -.1).multiplyScalar(s).applyQuaternion(av.headQ)); dir.set(0, 0, -1).applyQuaternion(av.headQ); return out; }        // the face looks down the head's -z
+  // one thing up and out of his mouth
+  spit(s) {
+    const G = this.G, av = s.av, p = this.mouth(av, V(), V()), d = a2.set(0, 0, -1).applyQuaternion(av.headQ).add(a1.set(0, .8, 0)).addScaledVector(s.along, .75).normalize(), k = ORDER[s.n % ORDER.length], [parts, r] = ORGANS[k](), g = new THREE.Group(), mat = this.mat || (this.mat = material(palette()));
+    for (const geo of parts) { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; g.add(m); } g.scale.setScalar(1.6); g.position.copy(p); g.rotation.set(rnd(6.3), rnd(6.3), rnd(6.3)); G.scene.add(g);
+    const b = { g, v: d.clone().multiplyScalar(rnd(2.2, 3.3)).add(a1.set(rnd(-.5, .5), 0, rnd(-.5, .5))), w: V(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), r: r * 1.6, t: 0, rest: false, wet: false, show: s }; this.bits.push(b); s.bits.push(b);
+    if (G.fx) { G.fx.blood(p, d, 16, 2.8, .35, 1.3); G.fx.blood(p, d, 6, 1.2, .8, .9); } if (G.snd) G.snd.play(s.n % 2 ? 'flesh' : 'wet', p, { v: .9, ref: 2.5 }); s.n++; }
+  update(dt) {
+    const G = this.G;
+    for (const s of [...this.shows]) {
+      const av = s.av, R = av.rag; if (!R || s.c.gone) { this.drop(s); continue; } s.t += dt;
+      // he has landed on his back: arms out to the sides and legs straight, flat on the ground, and they stay there
+      if (s.t > .9 && !s.pulls) { const side = a1.copy(R.sh0.p).sub(R.sh1.p); side.y = 0; side.normalize(); const along = s.along = R.neck.p.clone().sub(R.hips.p); along.y = 0; along.normalize(); const S = av.scale || 1;
+        s.pulls = [[R.wr0, R.sh0.p, side, .55], [R.wr1, R.sh1.p, side, -.55], [R.el0, R.sh0.p, side, .27], [R.el1, R.sh1.p, side, -.27], [R.an0, R.hp0.p, along, -.86, side, .1], [R.an1, R.hp1.p, along, -.86, side, -.1], [R.kn0, R.hp0.p, along, -.44, side, .05], [R.kn1, R.hp1.p, along, -.44, side, -.05]].map(([q, from, dir, k, d2, k2]) => { const to = from.clone().addScaledVector(dir, k * S); if (d2) to.addScaledVector(d2, k2 * S); to.y = q.r; const h = { q, at: q.p.clone(), off: V(), from: q.p.clone(), to, av }; av.pull.push(h); return h; }); av.calm = 0; }
+      if (s.pulls) { const k = Math.min(1, (s.t - .9) / .6), e = k * k * (3 - 2 * k); for (const h of s.pulls) h.at.lerpVectors(h.from, h.to, e); if (s.t > 2.6 && !s.let) { s.let = true; for (const h of s.pulls) av.letGo(h); } }
+      // heaves: the chest jerks up and something comes out
+      if (s.t > s.next && s.n < ORDER.length) { av.shove(R.neck.p, UP, 1.6); av.shove(R.hips.p, UP, .8); av.calm = 0; this.spit(s); if (Math.random() < .45 && s.n < ORDER.length) this.spit(s); s.next += rnd(.3, .5); }
+      if (s.t > 30) this.drop(s);
+    }
+    for (const b of [...this.bits]) {
+      b.t += dt; if (b.t > 40) { this.lose(b); continue; } if (b.rest) continue; const g = b.g, p = g.position; b.v.y -= 9.8 * dt; p.addScaledVector(b.v, dt); g.rotation.x += b.w.x * dt; g.rotation.y += b.w.y * dt; g.rotation.z += b.w.z * dt;
+      const fl = G.world.floor(p.x, p.z, p.y + .3) + b.r * .45; if (p.y < fl) { p.y = fl; if (!b.wet && G.fx) { b.wet = true; G.fx.blood(p, UP, 8, 1.4, .9, 1); if (G.snd) G.snd.play('wet', p, { v: .35, ref: 1.5 }); } b.v.y = Math.abs(b.v.y) * .3; b.v.x *= .55; b.v.z *= .55; b.w.multiplyScalar(.5); if (b.v.lengthSq() < .05) { b.rest = true; if (G.fx && b.show.n <= 2) G.fx.pool(V(p.x, fl - b.r * .45, p.z)); } }
+      if (G.world.light) G.world.light(p.x, p.z, this.mat.uniforms.amb.value, p.y);
+    }
+  }
+  lose(b) { b.g.removeFromParent(); for (const m of b.g.children) m.geometry.dispose(); this.bits.splice(this.bits.indexOf(b), 1); }
+  // the body is gone: so are the arms' pulls and what came out of him
+  drop(s) { const i = this.shows.indexOf(s); if (i >= 0) this.shows.splice(i, 1); if (s.pulls && !s.let) for (const h of s.pulls) s.av.letGo(h); for (const b of s.bits) if (this.bits.includes(b)) this.lose(b); }
+  wipe() { for (const s of [...this.shows]) this.drop(s); for (const b of [...this.bits]) this.lose(b); }
+}

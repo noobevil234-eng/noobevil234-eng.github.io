@@ -13,6 +13,7 @@ import { end } from './knife.js';
 import { DOSE } from './needle.js';
 import { clean } from './profile.js';
 import { ROLES, question, may, deviceId, KICK, MUTE } from './staff.js';
+import { SHOW } from './puke.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a1 = V(), a2 = V(), a3 = V(), r3 = v => Math.round(v * 1000), r2 = v => Math.round(v * 100);
 export const GOAL = 50, SIDE = 10;                                                      // kills to win; players per side once the computer has filled up the gaps
 export const CHEER = 8, TALK = 120, REVEAL = 4;                                         // seconds: the winners' moment, then talking and voting in the station, then showing what comes next
@@ -164,6 +165,7 @@ export class Match {
     else if (k === 'SA') { if (this.hub) this.answered(from, e[1]); }
     else if (k === 'K') { if (this.hub) this.act(from, 'kick', e[1]); }
     else if (k === 'MU') { if (this.hub) this.act(from, e[2] ? 'mute' : 'unmute', e[1]); }
+    else if (k === 'KA') { if (!this.hub && typeof e[1] === 'string') this.kickShow(e[1], e[2] | 0); }
     else if (k === 'KO') { if (!this.hub && G.kickedOut) G.kickedOut(Math.min(KICK, Math.max(1000, +e[1] || KICK))); }
     else if (k === 'v') { if (this.hub && G.actors.has(from)) this.ballot(from, e.slice(1)); }
     else if (k === 'e' && !this.hub) { this.odd = 0; if (e[1] === 1) this.won(e[2]); else if (e[1] === 2) this.arrive(); else if (e[1] === 3) this.chosen([e[2] | 0, e[3] | 0]); else this.begin([e[2] | 0, e[3] | 0]); }
@@ -207,11 +209,17 @@ export class Match {
   act(by, what, target) {
     const P = this.G.player, role = this.role(by); if (!role || typeof target !== 'string' || target === by || !this.names.has(target) || !may(role, this.roles.get(target))) return false;
     const dev = target === P.id ? this.dev : this.devs.get(target), t = performance.now();
-    if (what === 'kick') { if (dev) this.kicks.set(dev, t + KICK); this.muted.delete(target); this.boot(target, KICK); }
+    if (what === 'kick') { if (dev) this.kicks.set(dev, t + KICK); this.muted.delete(target); if (this.showing && this.showing.has(target)) return false; const n = this.number(); (this.showing ||= new Set()).add(target); this.kickShow(target, n); if (this.net) this.net.cast(['KA', target, n]); setTimeout(() => { this.showing.delete(target); this.boot(target, KICK); }, SHOW * 1000); }
     else if (what === 'mute') { if (dev) this.mutes.set(dev, t + MUTE); this.muted.add(target); }
     else if (what === 'unmute') { if (dev) this.mutes.delete(dev); this.muted.delete(target); }
     else return false; this.staffDue = true; return true; }
   boot(id, ms) { const G = this.G; if (id === G.player.id) { setTimeout(() => G.kickedOut && G.kickedOut(ms), 500); return; } this.names.delete(id); this.namesDue = true; if (!this.net) return; this.net.one(id, ['KO', Math.round(ms)]); setTimeout(() => { if (this.net && this.net.drop) this.net.drop(id); }, 400); }
+  // Everybody sees the kicked player drop on his back and throw up his insides (puke.js) before he is sent away. His own game only shows him the mess on his visor
+  kickShow(id, n) {
+    const G = this.G, v = this.body(id); if (!v || !v.av || v.dead) return;
+    if (v === G.player) { const Z = G.visor; if (Z) { Z.splash(-.3, -.2, 1.4); Z.splash(.35, .1, 1.2); Z.specks(0, 0, 18); Z.hurt = Math.max(Z.hurt || 0, .8); } for (const h of G.rig ? G.rig.hands : []) h.buzz(1, 600); return; }
+    v.dead = true; v.hp = 0; v.deadT = 0; for (let i = 0; i < 4; i++) v.show(i, ''); if (v.motor) { v.motor.stop(); v.motor = null; } const av = v.av, y = v.pose.yaw || 0; av.onStep = null;
+    const c = this.lay(av, V(-Math.sin(y) * 2.2, .5, -Math.cos(y) * 2.2), id, n, v.team); c.kick = 0; if (G.puke) G.puke.start(c); }
   // a player says which headset he is on: kicked ones go again at once, muted ones stay muted
   known(id, dev) { if (!this.hub || typeof dev !== 'string' || !/^[a-z0-9]{12,24}$/.test(dev)) return; this.devs.set(id, dev); const t = performance.now(), k = this.kicks.get(dev), m = this.mutes.get(dev); if (k > t) { this.boot(id, k - t); return; } if (m > t && !this.muted.has(id)) { this.muted.add(id); this.staffDue = true; } }
   // the staff menu (menu.js) asks for it
@@ -228,7 +236,7 @@ export class Match {
     this.score[0] = s0; this.score[1] = s1; this.map = map; this.mode = mode; if (ph && Math.abs(clock - this.clock) > .6) this.clock = clock; if (ph === 2) { if (c0 >= 0 && !this.choice) this.choice = [c0, c1]; this.votes = new Map((v || []).map(([i, ...b]) => [i, b])); } G.strike.sync([w, n, id]); }
 
   update(dt) {
-    const G = this.G; this.time += dt; for (const c of [...this.corpses]) { c.t += dt; if (c.t > .25 && !c.wet && c.av.calm > .1) { c.wet = true; G.fx.pool(V(c.av.neck.x, G.world.floor(c.av.neck.x, c.av.neck.z, c.av.neck.y), c.av.neck.z)); } if (c.tired > 0) c.tired -= dt; if (c.strain > 0 && c.av.pull.length === 0) c.strain -= dt * 1.4; if (!c.av.still) { G.world.light(c.av.hips.x, c.av.hips.z, c.av.amb, c.av.hips.y); if (c.tied) shackle(c.av, c.team === 1 ? 'c0' : 'c1'); } c.av.limp(dt); G.loot.wear(c, dt); if (this.body(c.id)) c.lost = 0; else if ((c.lost = (c.lost || 0) + dt) > 45) this.bury(c); }
+    const G = this.G; this.time += dt; for (const c of [...this.corpses]) { c.t += dt; if (c.t > .25 && !c.wet && c.av.calm > .1) { c.wet = true; G.fx.pool(V(c.av.neck.x, G.world.floor(c.av.neck.x, c.av.neck.z, c.av.neck.y), c.av.neck.z)); } if (c.tired > 0) c.tired -= dt; if (c.strain > 0 && c.av.pull.length === 0) c.strain -= dt * 1.4; if (!c.av.still) { G.world.light(c.av.hips.x, c.av.hips.z, c.av.amb, c.av.hips.y); if (c.tied) shackle(c.av, c.team === 1 ? 'c0' : 'c1'); } c.av.limp(dt); G.loot.wear(c, dt); if (c.kick !== undefined && (c.kick += dt) > 11) this.bury(c); else if (this.body(c.id)) c.lost = 0; else if ((c.lost = (c.lost || 0) + dt) > 45) this.bury(c); }
     if (!this.hub && this.net && !this.asked && this.net.ready) { this.asked = true; this.net.send(['z']); }                             // just come in: which bodies are lying about here?
     // thrown bottles: the thrower's game decides where one lands, everybody else waits for the news
     for (let i = this.bottles.length - 1; i >= 0; i--) {
