@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { look, GRADE, rnd } from './look.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Y = V(0, 1, 0), a1 = V(), a2 = V(), q1 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), s1 = V();
-const MAX = 360, LINK = .15, POOLS = 14;
+const MAX = 480, LINK = .15, POOLS = 14;
 
 // wet and shiny, in little pixels like the rest of the game: very dark red squares, the sun in hard little highlights that catch on some of them, and a faint sky
 export function bloodMaterial(amb) {
@@ -42,6 +42,8 @@ export class Goo {
   gush(at, dir, time = .35, speed = 2.4) { this.emits.push({ at, dir: dir.clone(), time, left: time, speed, s: this.stream(), acc: 0 }); }
   // spit hanging from the lips: the first drop stays at the mouth for a while (hold() says where), the rest sag down to the floor on a string
   drool(hold, n = 7) { const s = this.stream(), p = hold(); for (let i = 0; i < n; i++) this.drop(p.clone().add(a1.set(rnd(-.01, .01), -i * .02, rnd(-.01, .01))), a2.set(rnd(-.2, .2), -.2 - i * .05, rnd(-.2, .2)), rnd(.006, .012), s, i ? null : { at: hold, t: rnd(.8, 1.4) }); }
+  // a burst of it flung out every way around dir, as he heaves
+  spray(p, dir, n = 12) { for (let i = 0; i < n; i++) this.drop(p.clone(), a1.copy(dir).multiplyScalar(rnd(1.4, 3.6)).add(a2.set(rnd(-1.3, 1.3), rnd(-.3, 1.3), rnd(-1.3, 1.3))), rnd(.008, .018)); }
   // something heavy landed in it
   splash(p, k = 1) { for (let i = 0; i < 6 * k; i++) this.drop(p.clone().add(a1.set(0, .02, 0)), a2.set(rnd(-.8, .8), rnd(.6, 1.6), rnd(-.8, .8)), rnd(.006, .012)); this.pool(p, .006 * k); }
   // blood reaching the floor joins the nearest pool, or starts a new one. vol: how much it brings
@@ -67,7 +69,7 @@ export class Goo {
     }
     this.dots.count = n; this.cords.count = c; this.dots.instanceMatrix.needsUpdate = this.cords.instanceMatrix.needsUpdate = true;
     // pools spread out slowly, as thick things do
-    for (const o of this.pools) { const want = Math.min(.5, Math.sqrt(o.vol) * .9); o.r += (want - o.r) * Math.min(1, dt * 1.1); o.m.position.set(o.x, o.y, o.z); o.m.scale.set(o.r, o.r, o.r); }
+    for (const o of this.pools) { const want = Math.min(.8, Math.sqrt(o.vol) * .9); o.r += (want - o.r) * Math.min(1, dt * 1.1); o.m.position.set(o.x, o.y, o.z); o.m.scale.set(o.r, o.r, o.r); }
   }
   clear() { this.drops.length = 0; this.emits.length = 0; this.tail.clear(); this.dots.count = this.cords.count = 0; for (const o of this.pools) { o.m.removeFromParent(); o.m.geometry.dispose(); } this.pools.length = 0; }
 }

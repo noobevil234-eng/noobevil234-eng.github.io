@@ -1,5 +1,5 @@
 // THE KICK SHOW: when staff kick somebody (match.js kickShow), everybody in the match sees him drop flat on his back with his arms out,
-// heave a few times and throw up his insides: a heart, lungs, a stomach, a liver, kidneys and a long loop of gut fly out of his mouth,
+// heave hard, again and again, and throw his insides up out of his face: a heart, lungs, a stomach, a liver, kidneys and a long loop of gut fly out of his mouth,
 // bounce and lie about in thick, shiny blood (goo.js) until the body goes. The organs are a few low shapes with small dark pixel pictures, made here.
 import * as THREE from 'three';
 import { material, rnd, mulberry } from './look.js';
@@ -30,20 +30,20 @@ const ORGANS = [
   () => [[blob(4, .026, .042, .02)], .04],                                                                                                              // kidney
   () => [[blob(5, .065, .048, .042), blob(5, .02, .02, .05, -.05, .025, 0)], .055],                                                                     // stomach
 ];
-const ORDER = [5, 1, 0, 3, 2, 3, 4, 1, 4];                    // the order they come up in
+const ORDER = [5, 1, 0, 1, 3, 2, 1, 3, 4, 1, 5, 4, 1, 2, 0, 1, 3, 1];   // the order they come up in: lots of gut
 export const SHOW = 4.2;                                      // seconds before the hub sends the kicked player away
 
 export class Puke {
   constructor(G) { this.G = G; this.shows = []; this.bits = []; }
   // c: the body (a corpse from match.lay)
-  start(c) { const s = { c, av: c.av, t: 0, next: 1.35, n: 0, pulls: null, bits: [], along: V(0, 0, 1), goo: new Goo(this.G), drip: 0 }; this.shows.push(s); return s; }
-  mouth(av, out, dir) { const s = av.scale || 1; out.copy(av.headJ).add(a3.set(0, -.01, -.1).multiplyScalar(s).applyQuaternion(av.headQ)); dir.set(0, 0, -1).applyQuaternion(av.headQ); return out; }        // the face looks down the head's -z
+  start(c) { const s = { c, av: c.av, t: 0, next: 1.2, n: 0, pulls: null, bits: [], along: V(0, 0, 1), goo: new Goo(this.G), drip: 0 }; this.shows.push(s); return s; }
+  mouth(av, out, dir) { const s = av.scale || 1; out.copy(av.headJ).add(a3.set(0, .055, -.11).multiplyScalar(s).applyQuaternion(av.headQ)); dir.set(0, 0, -1).applyQuaternion(av.headQ); return out; }        // the face looks down the head's -z
   // one thing up and out of his mouth
   spit(s) {
-    const G = this.G, av = s.av, p = this.mouth(av, V(), V()), d = a2.set(0, 0, -1).applyQuaternion(av.headQ).multiplyScalar(.7).add(a1.set(0, .25, 0)).addScaledVector(s.along, 1).normalize(), k = ORDER[s.n % ORDER.length], [parts, r] = ORGANS[k](), g = new THREE.Group(), mat = this.mat || (this.mat = material(palette()));
+    const G = this.G, av = s.av, p = this.mouth(av, V(), V()), d = a2.set(0, 0, -1).applyQuaternion(av.headQ).add(a1.set(rnd(-.25, .25), .5, rnd(-.25, .25))).addScaledVector(s.along, .2).normalize(), k = ORDER[s.n % ORDER.length], [parts, r] = ORGANS[k](), g = new THREE.Group(), mat = this.mat || (this.mat = material(palette()));
     for (const geo of parts) { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; g.add(m); } g.scale.setScalar(1.6); g.position.copy(p); g.rotation.set(rnd(6.3), rnd(6.3), rnd(6.3)); G.scene.add(g);
-    const b = { g, v: d.clone().multiplyScalar(rnd(2.2, 3.3)).add(a1.set(rnd(-.5, .5), 0, rnd(-.5, .5))), w: V(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), r: r * 1.6, t: 0, rest: false, wet: false, show: s }; this.bits.push(b); s.bits.push(b);
-    s.goo.gush(() => this.mouth(av, V(), V()), d, rnd(.28, .42), rnd(2.0, 2.7)); s.drip = .45; if (G.snd) G.snd.play(s.n % 2 ? 'flesh' : 'wet', p, { v: .9, ref: 2.5 }); s.n++; }
+    const b = { g, v: d.clone().multiplyScalar(rnd(2.6, 3.8)).add(a1.set(rnd(-.5, .5), 0, rnd(-.5, .5))), w: V(rnd(-9, 9), rnd(-9, 9), rnd(-9, 9)), r: r * 1.6, t: 0, rest: false, wet: false, show: s }; this.bits.push(b); s.bits.push(b);
+    s.goo.gush(() => this.mouth(av, V(), V()), d, rnd(.4, .6), rnd(2.6, 3.4)); s.goo.spray(p, d, 14); s.drip = .45; if (G.snd) G.snd.play(s.n % 2 ? 'flesh' : 'wet', p, { v: .9, ref: 2.5 }); s.n++; }
   update(dt) {
     const G = this.G;
     for (const s of [...this.shows]) {
@@ -53,7 +53,7 @@ export class Puke {
         s.pulls = [[R.wr0, R.sh0.p, side, .55], [R.wr1, R.sh1.p, side, -.55], [R.el0, R.sh0.p, side, .27], [R.el1, R.sh1.p, side, -.27], [R.an0, R.hp0.p, along, -.86, side, .1], [R.an1, R.hp1.p, along, -.86, side, -.1], [R.kn0, R.hp0.p, along, -.44, side, .05], [R.kn1, R.hp1.p, along, -.44, side, -.05]].map(([q, from, dir, k, d2, k2]) => { const to = from.clone().addScaledVector(dir, k * S); if (d2) to.addScaledVector(d2, k2 * S); to.y = q.r; const h = { q, at: q.p.clone(), off: V(), from: q.p.clone(), to, av }; av.pull.push(h); return h; }); av.calm = 0; }
       if (s.pulls) { const k = Math.min(1, (s.t - .9) / .6), e = k * k * (3 - 2 * k); for (const h of s.pulls) h.at.lerpVectors(h.from, h.to, e); if (s.t > 2.6 && !s.let) { s.let = true; for (const h of s.pulls) av.letGo(h); } }
       // heaves: the chest jerks up and something comes out
-      if (s.t > s.next && s.n < ORDER.length) { av.shove(R.neck.p, UP, 1.6); av.shove(R.hips.p, UP, .8); av.calm = 0; this.spit(s); if (Math.random() < .45 && s.n < ORDER.length) this.spit(s); s.next += rnd(.3, .5); }
+      if (s.t > s.next && s.n < ORDER.length) { av.shove(R.neck.p, UP, 2.6); av.shove(R.hips.p, UP, 1.3); av.calm = 0; const k = 1 + (Math.random() < .6) + (Math.random() < .25); for (let i = 0; i < k && s.n < ORDER.length; i++) this.spit(s); s.next += rnd(.16, .3); }
       // and between heaves it hangs from his lips in strings
       if (s.n && (s.drip -= dt) <= 0) { s.drip = rnd(.5, .9); s.goo.drool(() => this.mouth(av, V(), V())); }
       s.goo.update(dt); if (s.t > 30) this.drop(s);
