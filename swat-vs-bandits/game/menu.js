@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { SNAPS, GFX } from './prefs.js';
 
-export const W = 640, H = 680, PW = .48, PH = .51; const FONT = 'system-ui, "Segoe UI", Roboto, Arial, sans-serif', CREAM = '#f3f0dc', DARK = '#101a17', DIM = '#2a3b34', MID = '#3f564c', RED = '#d8261c';
+export const W = 640, H = 516, PW = .48, PH = .387; const FONT = 'system-ui, "Segoe UI", Roboto, Arial, sans-serif', CREAM = '#f3f0dc', DARK = '#101a17', DIM = '#2a3b34', MID = '#3f564c', RED = '#d8261c';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0, 0, 1), FWD = V(0, 0, -1), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V(), m1 = new THREE.Matrix4(), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const top = i => 80 + i * 84; const X0 = 220, X1 = 620;
 
@@ -57,12 +57,10 @@ export class Menu {
     slide(0, 'vol', 0, 1, undefined, pc); slide(1, 'voice', 0, 2, 1, pc);
     row(2, [{ say: 'Snap', draw: (c, x, y) => D.snap(c, x, y, 19), on: !P.smooth, act: () => P.set('smooth', false) }, { say: 'Smooth', draw: (c, x, y) => D.smooth(c, x, y, 19), on: P.smooth, act: () => P.set('smooth', true) }]);
     if (P.smooth) slide(3, 'speed', 1, 5, 2.5, v => pc(v / 2.5)); else row(3, SNAPS.map(d => ({ say: d + '\u00b0', draw: (c, x, y) => D.wedge(c, x, y, 17, d), on: P.snap === d, act: () => P.set('snap', d) })));
-    row(4, ['Off', 'Low', 'Medium', 'High'].map((say, k) => ({ say, draw: (c, x, y) => D.view(c, x, y, 18, k), on: P.vig === k, act: () => P.set('vig', k) })));
-    row(5, [[false, 'Walk left'], [true, 'Walk right']].map(([s, say]) => ({ say, draw: (c, x, y) => D.sticks(c, x, y, 26, s), on: P.swap === s, act: () => P.set('swap', s) })));
-    row(6, ['Fast', 'Normal', 'Sharp'].map((say, k) => ({ say, draw: (c, x, y) => D.bars(c, x, y, 17, k + 1), on: P.gfx === k, act: () => P.set('gfx', k) })));
+    row(4, [[false, 'Walk left'], [true, 'Walk right']].map(([s, say]) => ({ say, draw: (c, x, y) => D.sticks(c, x, y, 26, s), on: P.swap === s, act: () => P.set('swap', s) })));
     return l;
   }
-  rows() { const P = this.P; return [[D.speaker, 'Volume'], [D.voice, 'Voices'], [D.turn, 'Turning'], P.smooth ? [D.gauge, 'Speed'] : [(c, x, y, s) => D.wedge(c, x, y, s, 45), 'Angle'], [D.eye, 'Comfort'], [D.pad, 'Sticks'], [D.frame, 'Graphics']]; }
+  rows() { const P = this.P; return [[D.speaker, 'Volume'], [D.voice, 'Voices'], [D.turn, 'Turning'], P.smooth ? [D.gauge, 'Speed'] : [(c, x, y, s) => D.wedge(c, x, y, s, 45), 'Angle'], [D.pad, 'Sticks']]; }
 
   draw() {
     const c = this.c, P = this.P; this.list = this.widgets(); c.clearRect(0, 0, W, H); c.lineCap = c.lineJoin = 'round';

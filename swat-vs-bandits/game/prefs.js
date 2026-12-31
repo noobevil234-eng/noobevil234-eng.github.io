@@ -11,12 +11,14 @@ export const DEFAULTS = {
   gfx: 1           // 0 faster, 1 normal, 2 sharper
 };
 export const SNAPS = [30, 45, 60, 90];
+// not on the menu any more: always the normal picture and no dark edges, whatever was saved before
+const FIXED = ['vig', 'gfx'];
 // how sharp the picture is: pixels in the headset (from the next time you put it on), fixed foveation, pixels on a screen
 export const GFX = [{ scale: .8, fov: 1, ratio: 1 }, { scale: 1, fov: 1, ratio: 1.5 }, { scale: 1.25, fov: .6, ratio: 2 }];
 
 export class Prefs {
   constructor() { Object.assign(this, DEFAULTS); this.load(); this.listeners = []; }
-  load() { try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in DEFAULTS) if (typeof s[k] === typeof DEFAULTS[k]) this[k] = s[k]; } catch (_) { } this.fix(); }
+  load() { try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in DEFAULTS) if (!FIXED.includes(k) && typeof s[k] === typeof DEFAULTS[k]) this[k] = s[k]; } catch (_) { } this.fix(); }
   fix() { const c = (v, a, b) => Math.min(b, Math.max(a, v)); this.vol = c(this.vol, 0, 1); this.voice = c(this.voice, 0, 2); this.speed = c(this.speed, 1, 5); this.vig = Math.round(c(this.vig, 0, 3)); this.gfx = Math.round(c(this.gfx, 0, 2)); if (!SNAPS.includes(this.snap)) this.snap = 45; }
   save() { try { const o = {}; for (const k in DEFAULTS) o[k] = this[k]; localStorage.setItem(KEY, JSON.stringify(o)); } catch (_) { } }
   set(k, v) { if (this[k] === v) return; this[k] = v; this.fix(); this.save(); for (const f of this.listeners) f(k, this[k]); }
