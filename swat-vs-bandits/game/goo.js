@@ -19,7 +19,7 @@ export function bloodMaterial(amb) {
       float px(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7)))*43758.5453); }
       void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vW); if (dot(n, v) < 0.) n = -n; float d = max(dot(n, L), 0.), f = 1. - max(dot(n, v), 0.);
         // little square pixels of darker and lighter red, like the game's pictures; they sit still on the floor as the pool spreads
-        vec2 cell = floor(vW.xz/.018 + vW.y*7.); float h = px(cell), b = px(floor(cell/3.) + 17.), k = .62 + .38*h - .22*b;
+        vec2 cell = floor(vW.xz/.018); float h = px(cell), b = px(floor(cell/3.) + 17.), k = .62 + .38*h - .22*b;
         vec3 c = vec3(.062, .0022, .0032)*k*(amb*mix(.45, .85, n.y*.5 + .5) + vec3(1., .88, .62)*d*.9*sun);
         vec3 r = reflect(-v, n); float sky = smoothstep(.25, .95, r.y)*(.004 + .025*f*f)*(.5 + h);
         float sp = (pow(max(dot(reflect(-L, n), v), 0.), 70.)*.6*sun + pow(max(dot(reflect(-L, n), v), 0.), 9.)*.03*sun)*step(.35, h) + sky;
@@ -50,7 +50,7 @@ export class Goo {
   pool(p, vol) {
     const W = this.G.world, fy = W.floor(p.x, p.z, p.y + .3); let best = null, bd = .3; for (const o of this.pools) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < Math.max(bd, o.r * .9)) { bd = d; best = o; } }
     if (!best) { if (this.pools.length >= POOLS) best = this.pools[0]; else { const m = new THREE.Mesh(puddle(), this.mat); m.frustumCulled = false; m.rotation.y = rnd(6.3); this.G.scene.add(m); best = { m, x: p.x, z: p.z, y: fy + .002 + this.pools.length * .0004, r: .01, vol: 0 }; this.pools.push(best); } }
-    best.vol += vol; best.x += (p.x - best.x) * .08; best.z += (p.z - best.z) * .08; }
+    best.vol += vol; }                                                     // a pool stays where it started: it only grows
   update(dt) {
     const G = this.G, W = G.world, D = this.drops; if (D.length && W.light) W.light(D[0].p.x, D[0].p.z, this.amb, D[0].p.y);
     for (const e of [...this.emits]) { e.left -= dt; e.acc += dt * 60; const k = 1 - Math.max(0, e.left) / e.time; while (e.acc >= 1) { e.acc--; this.drop(e.at(), a1.copy(e.dir).multiplyScalar(e.speed * (1 - k * .55)).add(a2.set(rnd(-.1, .1), rnd(-.1, .1), rnd(-.1, .1))), rnd(.019, .028) * (1.1 - k * .5), e.s); } if (e.left <= 0) this.emits.splice(this.emits.indexOf(e), 1); }

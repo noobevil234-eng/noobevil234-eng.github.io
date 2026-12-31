@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { material, rnd, mulberry } from './look.js';
 import { Goo } from './goo.js';
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V(), bx = V(), by = V(), bz = V(), m4 = new THREE.Matrix4(), qh = new THREE.Quaternion();
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V();
 // heart, gut, liver, lung, kidney, stomach: dark, wet colours, painted in little pixels like the rest of the game
 const PAL = [[86, 9, 14], [132, 58, 56], [52, 8, 11], [128, 58, 62], [72, 14, 16], [116, 46, 44]], PX = 16;
 let TEX = null; const palette = () => {
@@ -31,7 +31,7 @@ const ORGANS = [
   () => [[blob(5, .065, .048, .042), blob(5, .02, .02, .05, -.05, .025, 0)], .055],                                                                     // stomach
 ];
 const ORDER = [5, 1, 0, 1, 3, 2, 1, 3, 4, 1, 5, 4, 1, 2, 0, 1, 3, 1];   // the order they come up in: lots of gut
-const FACE = new THREE.Quaternion(0, .999, -.045, 0).normalize();   // the head's turn against the chest when standing and looking straight ahead (avatar.js)
+const FACE = new THREE.Quaternion(.045, 0, 0, -.999).normalize();   // the head's turn against the chest when standing and looking straight ahead (avatar.js)
 export const SHOW = 4.2;                                      // seconds before the hub sends the kicked player away
 
 export class Puke {
@@ -58,8 +58,6 @@ export class Puke {
       if (s.t > s.next && s.n < ORDER.length) { av.shove(R.neck.p, UP, 2.6); av.shove(R.hips.p, UP, 1.3); av.calm = 0; const k = 1 + (Math.random() < .6) + (Math.random() < .25); for (let i = 0; i < k && s.n < ORDER.length; i++) this.spit(s); s.next += rnd(.16, .3); }
       // and between heaves it hangs from his lips in strings
       if (s.n && (s.drip -= dt) <= 0) { s.drip = rnd(.5, .9); s.goo.drool(() => this.mouth(av, V(), V())); }
-      // his head tips back so his face (the head's +z) looks straight up at the sky: the top of his head points along his body, away from his feet
-      if (s.t > .6) { const S = av.scale || 1, k = Math.min(1, (s.t - .6) / .5); by.copy(R.neck.p).sub(R.hips.p); by.y = 0; if (by.lengthSq() > 1e-6) { by.normalize().addScaledVector(UP, -.12).normalize(); bz.copy(UP).addScaledVector(by, .12).normalize(); bx.crossVectors(by, bz).normalize(); bz.crossVectors(bx, by); qh.setFromRotationMatrix(m4.makeBasis(bx, by, bz)); av.headQ.slerp(qh, k); av.headJ.copy(R.head.p).add(a1.set(0, -.12, -.02).multiplyScalar(S).applyQuaternion(av.headQ)); av.bones(); } }
       s.goo.update(dt); if (s.t > 30) this.drop(s);
     }
     for (const b of [...this.bits]) {
