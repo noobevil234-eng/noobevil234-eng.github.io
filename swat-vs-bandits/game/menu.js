@@ -110,7 +110,7 @@ export class Menu {
   update(dt) {
     const G = this.G, R = G.rig, Pl = G.player;
     // a press is the trigger or A / X; B or Y closes
-    const fresh = R.hands.map((h, i) => { const p = this.prev[i], t = h.trig > .5 || h.a, b = h.b, f = { t: t && !p.t, b: b && !p.b, m: h.menu && !p.m }; p.t = t; p.b = b; p.m = h.menu; return f; }), menu = fresh[0].m || fresh[1].m;
+    const fresh = R.hands.map((h, i) => { const p = this.prev[i], t = h.trig > .5 || h.a, b = h.b, f = { t: t && !p.t, b: b && !p.b, m: h.menu && !p.m }; p.t = t; p.b = b; p.m = h.menu; return f; }), other = (R.menu || this.keyed) && !this.wasOther, menu = fresh[0].m || fresh[1].m || other; this.wasOther = R.menu || this.keyed; this.keyed = false;
     if (this.open) {
       // a finger on the panel works it like a touch screen; otherwise each hand points a beam at it
       const touch = R.hands.map((h, i) => h.ok ? this.poke(h, i) : (this.touching[i] = false, null)), hits = R.hands.map((h, i) => h.ok && !touch[i] ? this.ray(h) : null), held = i => R.hands[i].trig > .3 || R.hands[i].a;
@@ -162,7 +162,7 @@ export class Menu {
     const xy = e => { const r = this.cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
     this.cv.addEventListener('pointerdown', e => { e.preventDefault(); this.cv.setPointerCapture(e.pointerId); const [x, y] = xy(e); this.hover(x, y); this.down(x, y); });
     this.cv.addEventListener('pointermove', e => { const [x, y] = xy(e); if (this.drag) this.move(x); this.hover(x, y); }); this.cv.addEventListener('pointerup', () => this.up()); this.cv.addEventListener('pointerleave', () => { if (!this.drag) this.hover(null); });
-    box.addEventListener('click', e => { if (e.target === box) this.leavePage(); }); addEventListener('keydown', e => { if (e.key === 'Escape' && this.page) this.leavePage(); });
+    box.addEventListener('click', e => { if (e.target === box) this.leavePage(); }); addEventListener('keydown', e => { if (this.r.xr.isPresenting && ['ContextMenu', 'Menu', 'GoBack', 'BrowserBack', 'Escape'].includes(e.key)) { this.keyed = true; e.preventDefault(); } }); addEventListener('keydown', e => { if (e.key === 'Escape' && this.page) this.leavePage(); });
     this.r.xr.addEventListener('sessionstart', () => { this.leavePage(); b.hidden = true; }); this.r.xr.addEventListener('sessionend', () => { this.close(); b.hidden = false; });
   }
   showPage() { if (!this.box) return; this.page = true; this.hot = -1; this.box.appendChild(this.cv); this.box.hidden = false; this.btn.setAttribute('aria-expanded', 'true'); this.draw(); }

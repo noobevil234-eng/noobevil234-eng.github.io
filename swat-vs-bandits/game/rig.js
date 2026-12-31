@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clamp } from './look.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Y = V(0, 1, 0), t = V(), q = Q(), M = new THREE.Matrix4();
+const USED = [0, 1, 3, 4, 5, 6];                    // trigger, grip, stick press, A/X, B/Y, thumb rest
 const FLIP = Q().setFromAxisAngle(Y, Math.PI), GRIP = Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, 0, -1), V(0, -1, 0)));   // controller spaces -> a hand frame: z forwards, y thumb side, x left
 
 class Hand {
@@ -13,7 +14,9 @@ export class Rig {
   read(frame) {
     if (this.sim) { const s = this.sim; this.lh.copy(s.head.p); this.lq.copy(s.head.q); this.hands.forEach((h, i) => { const o = s.hands[i]; h.lp.copy(o.p); h.la.copy(o.q); h.lf.copy(o.f || o.q); for (const k of ['grip', 'trig', 'a', 'b', 'sx', 'sy', 'sc', 'menu']) h[k] = o[k] || 0; h.ok = true; h.pad = o.pad || null; }); return true; }
     if (!frame) return false; const ref = this.r.xr.getReferenceSpace(); if (!ref) return false; const v = frame.getViewerPose(ref); if (!v) return false; const p = v.transform.position, o = v.transform.orientation; this.lh.set(p.x, p.y, p.z); this.lq.set(o.x, o.y, o.z, o.w); for (const h of this.hands) h.ok = false;
-    const now = performance.now(); for (const s of frame.session.inputSources) { if (!s.gripSpace || !s.gamepad || (s.handedness !== 'left' && s.handedness !== 'right')) continue; const h = this.hands[s.handedness === 'right' ? 1 : 0], g = frame.getPose(s.gripSpace, ref), r = frame.getPose(s.targetRaySpace, ref); h.pad = s.gamepad; const b = s.gamepad.buttons, x = s.gamepad.axes, val = i => b[i] ? Math.max(b[i].value, b[i].pressed ? 1 : 0) : 0; h.trig = val(0); h.grip = val(1); h.sc = !!(b[3] && b[3].pressed); h.a = !!(b[4] && b[4].pressed); h.b = !!(b[5] && b[5].pressed); h.menu = !!((b[2] && b[2].pressed) || b.slice(7).some(x => x && x.pressed)); h.sx = x[2] || x[0] || 0; h.sy = x[3] || x[1] || 0; if (!g || !r) continue; h.ok = true; h.lp.copy(g.transform.position); const a = g.transform.orientation, e = r.transform.orientation; h.lf.set(a.x, a.y, a.z, a.w).multiply(GRIP); h.la.set(e.x, e.y, e.z, e.w).multiply(FLIP); h.seen = now; }
+    // the three-lines button: any button the game does not use, on any controller or other input the headset reports, counts as the menu button
+    this.menu = false; for (const s of frame.session.inputSources) if (s.gamepad && s.handedness !== 'left' && s.handedness !== 'right' && s.gamepad.buttons.some(x => x && x.pressed)) this.menu = true;
+    const now = performance.now(); for (const s of frame.session.inputSources) { if (!s.gripSpace || !s.gamepad || (s.handedness !== 'left' && s.handedness !== 'right')) continue; const h = this.hands[s.handedness === 'right' ? 1 : 0], g = frame.getPose(s.gripSpace, ref), r = frame.getPose(s.targetRaySpace, ref); h.pad = s.gamepad; const b = s.gamepad.buttons, x = s.gamepad.axes, val = i => b[i] ? Math.max(b[i].value, b[i].pressed ? 1 : 0) : 0; h.trig = val(0); h.grip = val(1); h.sc = !!(b[3] && b[3].pressed); h.a = !!(b[4] && b[4].pressed); h.b = !!(b[5] && b[5].pressed); h.menu = b.some((x, i) => x && x.pressed && !USED.includes(i)); h.sx = x[2] || x[0] || 0; h.sy = x[3] || x[1] || 0; if (!g || !r) continue; h.ok = true; h.lp.copy(g.transform.position); const a = g.transform.orientation, e = r.transform.orientation; h.lf.set(a.x, a.y, a.z, a.w).multiply(GRIP); h.la.set(e.x, e.y, e.z, e.w).multiply(FLIP); h.seen = now; }
     for (const h of this.hands) if (!h.ok && now - (h.seen ?? -1e9) > 350) this.hang(h, now - (h.seen ?? -1e9) > 1500 && frame.session.visibilityState !== 'visible-blurred');
     return true;
   }
