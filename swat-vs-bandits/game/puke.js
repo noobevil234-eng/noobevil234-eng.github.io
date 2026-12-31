@@ -1,10 +1,11 @@
-// THE KICK SHOW: when staff kick somebody (match.js kickShow), everybody in the match sees him drop flat on his back with his arms out,
+// THE KICK SHOW: when staff kick somebody (match.js kickShow), everybody in the match sees him go stiff as a board and topple over backwards, land flat on his back with his arms out and twitch,
 // heave hard, again and again, and throw his insides up out of his face: a heart, lungs, a stomach, a liver, kidneys and a long loop of gut fly out of his mouth,
 // bounce and lie about in thick, shiny blood (goo.js) until the body goes. The organs are a few low shapes with small dark pixel pictures, made here.
 import * as THREE from 'three';
 import { material, rnd, mulberry } from './look.js';
 import { Goo } from './goo.js';
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V();
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V(), qt = new THREE.Quaternion();
+const TWITCH = ['head', 'neck', 'hips', 'sh0', 'sh1', 'hp0', 'hp1', 'el0', 'el1', 'wr0', 'wr1', 'kn0', 'kn1', 'an0', 'an1'];
 // heart, gut, liver, lung, kidney, stomach: dark, wet colours, painted in little pixels like the rest of the game
 const PAL = [[86, 9, 14], [132, 58, 56], [52, 8, 11], [128, 58, 62], [72, 14, 16], [116, 46, 44]], PX = 16;
 let TEX = null; const palette = () => {
@@ -38,7 +39,10 @@ export class Puke {
   constructor(G) { this.G = G; this.shows = []; this.bits = []; }
   // c: the body (a corpse from match.lay)
   // his face lines up with his body, whichever way he was looking when he was kicked, so it points straight up at the sky as he lies there
-  start(c) { if (c.av.headRel) c.av.headRel.copy(FACE); const s = { c, av: c.av, t: 0, next: 1.2, n: 0, pulls: null, bits: [], along: V(0, 0, 1), goo: new Goo(this.G), drip: 0 }; this.shows.push(s); return s; }
+  // first he goes stiff as a board and topples over backwards in one piece, turning about his feet (backwards from his chest, whichever way his head was turned)
+  start(c) { const av = c.av, R = av.rag; if (av.headRel) av.headRel.copy(FACE); const s = { c, av, t: 0, next: 1.35, n: 0, pulls: null, bits: [], along: V(0, 0, 1), goo: new Goo(this.G), drip: 0, tw: 1.1, stiff: null }; this.shows.push(s);
+    if (R && R.an0 && R.an1) { const piv = R.an0.p.clone().add(R.an1.p).multiplyScalar(.5), back = V(0, 0, -1).applyQuaternion(qt.copy(av.torso).multiply(FACE)); back.y = 0; if (back.lengthSq() < 1e-4) back.set(0, 0, 1); back.normalize(); s.stiff = { piv, axis: V().crossVectors(UP, back).normalize(), off: Object.keys(R).map(n => [R[n], R[n].p.clone().sub(piv)]) }; }
+    return s; }
   mouth(av, out, dir) { const s = av.scale || 1; out.copy(av.headJ).add(a3.set(0, .055, .11).multiplyScalar(s).applyQuaternion(av.headQ)); dir.set(0, 0, 1).applyQuaternion(av.headQ); return out; }        // the face looks down the head's +z
   // one thing up and out of his mouth
   spit(s) {
@@ -50,12 +54,16 @@ export class Puke {
     const G = this.G;
     for (const s of [...this.shows]) {
       const av = s.av, R = av.rag; if (!R || s.c.gone) { this.drop(s); continue; } s.t += dt;
+      if (s.stiff) { const th = Math.min(1.45, 2.8 * s.t * s.t); qt.setFromAxisAngle(s.stiff.axis, th); for (const [q, o] of s.stiff.off) { q.o.copy(q.p); q.p.copy(o).applyQuaternion(qt).add(s.stiff.piv); } av.calm = 0; if (th >= 1.45) s.stiff = null; }
       // he has landed on his back: arms out to the sides and legs straight, flat on the ground, and they stay there
-      if (s.t > .9 && !s.pulls) { const side = a1.copy(R.sh0.p).sub(R.sh1.p); side.y = 0; side.normalize(); const along = s.along = R.neck.p.clone().sub(R.hips.p); along.y = 0; along.normalize(); const S = av.scale || 1;
-        s.pulls = [[R.wr0, R.sh0.p, side, .55], [R.wr1, R.sh1.p, side, -.55], [R.el0, R.sh0.p, side, .27], [R.el1, R.sh1.p, side, -.27], [R.an0, R.hp0.p, along, -.86, side, .1], [R.an1, R.hp1.p, along, -.86, side, -.1], [R.kn0, R.hp0.p, along, -.44, side, .05], [R.kn1, R.hp1.p, along, -.44, side, -.05]].map(([q, from, dir, k, d2, k2]) => { const to = from.clone().addScaledVector(dir, k * S); if (d2) to.addScaledVector(d2, k2 * S); to.y = q.r; const h = { q, at: q.p.clone(), off: V(), from: q.p.clone(), to, av }; av.pull.push(h); return h; }); av.calm = 0; }
-      if (s.pulls) { const k = Math.min(1, (s.t - .9) / .6), e = k * k * (3 - 2 * k); for (const h of s.pulls) h.at.lerpVectors(h.from, h.to, e); if (s.t > 2.6 && !s.let) { s.let = true; for (const h of s.pulls) av.letGo(h); } }
+      if (s.t > 1.0 && !s.pulls) { const side = a1.copy(R.sh0.p).sub(R.sh1.p); side.y = 0; side.normalize(); const along = s.along = R.neck.p.clone().sub(R.hips.p); along.y = 0; along.normalize(); const S = av.scale || 1;
+        s.pulls = [[R.wr0, R.sh0.p, side, .55], [R.wr1, R.sh1.p, side, -.55], [R.el0, R.sh0.p, side, .27], [R.el1, R.sh1.p, side, -.27], [R.an0, R.hp0.p, along, -.86, side, .1], [R.an1, R.hp1.p, along, -.86, side, -.1], [R.kn0, R.hp0.p, along, -.44, side, .05], [R.kn1, R.hp1.p, along, -.44, side, -.05]].map(([q, from, dir, k, d2, k2]) => { const to = from.clone().addScaledVector(dir, k * S); if (d2) to.addScaledVector(d2, k2 * S); to.y = G.world.floor(to.x, to.z, from.y + .3) + q.r; const h = { q, at: q.p.clone(), off: V(), from: q.p.clone(), to, av, jit: V(), jl: 0 }; av.pull.push(h); return h; }); av.calm = 0; }
+      if (s.pulls) { const k = Math.min(1, (s.t - 1.0) / .6), e = k * k * (3 - 2 * k); for (const h of s.pulls) { h.at.lerpVectors(h.from, h.to, e); if (h.jl > 0) { h.at.addScaledVector(h.jit, h.jl / .09); h.jl -= dt; } } if (s.t > 2.6 && !s.let) { s.let = true; for (const h of s.pulls) av.letGo(h); } }
       // heaves: the chest jerks up and something comes out
       if (s.t > s.next && s.n < ORDER.length) { av.shove(R.neck.p, UP, 2.6); av.shove(R.hips.p, UP, 1.3); av.calm = 0; const k = 1 + (Math.random() < .6) + (Math.random() < .25); for (let i = 0; i < k && s.n < ORDER.length; i++) this.spit(s); s.next += rnd(.16, .3); }
+      // twitching on the ground: a hand, a foot, the head or the hips jerk, quick and small, fading out after he is gone from the match
+      if (!s.stiff && s.t > 1.1 && s.t < 7 && (s.tw -= dt) <= 0) { const f = s.t < 4.2 ? 1 : (7 - s.t) / 2.8; s.tw = rnd(.05, .16) / Math.max(.3, f); if (s.pulls && !s.let && Math.random() < .6) { const h = s.pulls[Math.floor(Math.random() * s.pulls.length)]; h.jit.set(rnd(-.09, .09), rnd(.02, .12), rnd(-.09, .09)).multiplyScalar(f); h.jl = .09; }
+        else { const q = R[TWITCH[Math.floor(Math.random() * TWITCH.length)]]; if (q) q.o.addScaledVector(a1.set(rnd(-1, 1), rnd(.3, 1.2), rnd(-1, 1)), -rnd(.8, 2.2) * f / 72); if (Math.random() < .15) av.shove(R.hips.p, UP, .9 * f); } av.calm = 0; }
       // and between heaves it hangs from his lips in strings
       if (s.n && (s.drip -= dt) <= 0) { s.drip = rnd(.5, .9); s.goo.drool(() => this.mouth(av, V(), V())); }
       s.goo.update(dt); if (s.t > 30) this.drop(s);
