@@ -31,12 +31,14 @@ const ORGANS = [
   () => [[blob(5, .065, .048, .042), blob(5, .02, .02, .05, -.05, .025, 0)], .055],                                                                     // stomach
 ];
 const ORDER = [5, 1, 0, 1, 3, 2, 1, 3, 4, 1, 5, 4, 1, 2, 0, 1, 3, 1];   // the order they come up in: lots of gut
+const FACE = new THREE.Quaternion(0, .999, -.045, 0).normalize();   // the head's turn against the chest when standing and looking straight ahead (avatar.js)
 export const SHOW = 4.2;                                      // seconds before the hub sends the kicked player away
 
 export class Puke {
   constructor(G) { this.G = G; this.shows = []; this.bits = []; }
   // c: the body (a corpse from match.lay)
-  start(c) { const s = { c, av: c.av, t: 0, next: 1.2, n: 0, pulls: null, bits: [], along: V(0, 0, 1), goo: new Goo(this.G), drip: 0 }; this.shows.push(s); return s; }
+  // his face lines up with his body, whichever way he was looking when he was kicked, so it points straight up at the sky as he lies there
+  start(c) { if (c.av.headRel) c.av.headRel.copy(FACE); const s = { c, av: c.av, t: 0, next: 1.2, n: 0, pulls: null, bits: [], along: V(0, 0, 1), goo: new Goo(this.G), drip: 0 }; this.shows.push(s); return s; }
   mouth(av, out, dir) { const s = av.scale || 1; out.copy(av.headJ).add(a3.set(0, .055, -.11).multiplyScalar(s).applyQuaternion(av.headQ)); dir.set(0, 0, -1).applyQuaternion(av.headQ); return out; }        // the face looks down the head's -z
   // one thing up and out of his mouth
   spit(s) {
