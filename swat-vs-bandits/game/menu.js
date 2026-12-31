@@ -1,7 +1,8 @@
 // The settings menu: every setting has a picture and a name, with a slider or a row of named buttons next to it. (The only words in the game.)
 // In the headset: look at the inside of a wrist while that hand is empty, and a small gear shows up above it. Touch the gear with your other hand
-// and the menu opens in front of you. Point at it with either hand and pull the trigger. While it is open, triggers, A, B, X, Y and the sticks only
-// work the menu (your grip still holds what you hold). B or Y, the cross in the corner, or walking or turning away from it closes it.
+// and the menu opens in front of you. Holding B or Y for a moment on an empty hand opens it too.
+// Point at it with either hand and pull the trigger or press A or X, or just touch it with a finger. While it is open, triggers, A, B, X, Y and the sticks only
+// work the menu (your grip still holds what you hold). B or Y, the cross in the corner, or walking away from it closes it; turn round and it comes back in front of you.
 // On the website the gear button in the corner opens the same menu on the page. Everything is kept on this device (prefs.js).
 import * as THREE from 'three';
 import { SNAPS, GFX } from './prefs.js';
@@ -37,7 +38,7 @@ const round = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo
 export class Menu {
   constructor(G, renderer) {
     Object.assign(this, { G, r: renderer, open: false, page: false, hot: -1, drag: null, lead: 1, k: 0, at: -1, away: 0, motion: 0, blink: 0, yaw0: null });
-    this.prev = [0, 1].map(() => ({ t: false, b: false })); this.mute = [0, 1].map(() => ({ t: false, b: false, s: false }));
+    this.prev = [0, 1].map(() => ({ t: false, b: false })); this.touching = [false, false]; this.hold = [0, 0]; this.how = 'ray'; this.mute = [0, 1].map(() => ({ t: false, b: false, s: false }));
     const cv = this.cv = document.createElement('canvas'); cv.width = W; cv.height = H; this.c = cv.getContext('2d'); this.P = G.prefs;
     this.P.on(k => this.apply(k)); this.apply('vol'); this.apply('voice'); this.draw();
   }
@@ -95,10 +96,11 @@ export class Menu {
   }
   // everything here is worked out in the space of the rig, where your head and hands are as the headset reports them
   show() {
-    const R = this.G.rig; this.build(); if (this.page) this.leavePage(); this.open = true; this.hot = -1; this.drag = null; this.away = 0; const a = R.facing(R.lq), F = a1.set(Math.sin(a), 0, Math.cos(a));
-    this.panel.position.copy(R.lh).addScaledVector(F, .55); this.panel.position.y = R.lh.y - .10; this.panel.rotation.set(-.17, Math.atan2(-F.x, -F.z), 0); this.panel.updateMatrix(); this.panel.visible = true; this.gear.visible = false; this.draw();
+    const R = this.G.rig; this.build(); if (this.page) this.leavePage(); this.open = true; this.hot = -1; this.drag = null; this.away = 0; this.touching = [false, false]; this.place(); this.panel.visible = true; this.gear.visible = false; this.draw();
     this.G.snd.play('latch', null, { v: .5 }); for (const h of R.hands) h.buzz(.6, 40);
   }
+  // in front of you, a little below your eyes, within reach of a finger
+  place() { const R = this.G.rig, a = R.facing(R.lq), F = a1.set(Math.sin(a), 0, Math.cos(a)); this.panel.position.copy(R.lh).addScaledVector(F, .45); this.panel.position.y = R.lh.y - .14; this.panel.rotation.set(-.25, Math.atan2(-F.x, -F.z), 0); this.panel.updateMatrix(); }
   close() { if (!this.open) { if (this.page) this.leavePage(); return; } this.open = false; this.drag = null; this.panel.visible = false; for (const m of [...this.beams, ...this.dots]) m.visible = false; this.G.snd.play('latch', null, { v: .35, r: .8 }); for (const i of [0, 1]) { const m = this.mute[i]; m.t = m.b = m.s = true; } }
   ray(h) {
     const inv = m1.copy(this.panel.matrix).invert(), o = a2.copy(h.lp).applyMatrix4(inv), d = a3.copy(Z).applyQuaternion(h.la).transformDirection(inv); if (d.z > -1e-3 || o.z <= 0) return null; const t = -o.z / d.z, x = o.x + d.x * t, y = o.y + d.y * t;
@@ -107,24 +109,38 @@ export class Menu {
   // called every frame while you play, after the headset has been read and before anything else uses the hands
   update(dt) {
     const G = this.G, R = G.rig, Pl = G.player;
-    const fresh = R.hands.map((h, i) => { const p = this.prev[i], t = h.trig > .5, b = h.a || h.b, f = { t: t && !p.t, b: b && !p.b }; p.t = t; p.b = b; return f; });
+    // a press is the trigger or A / X; B or Y closes
+    const fresh = R.hands.map((h, i) => { const p = this.prev[i], t = h.trig > .5 || h.a, b = h.b, f = { t: t && !p.t, b: b && !p.b }; p.t = t; p.b = b; return f; });
     if (this.open) {
-      const hits = R.hands.map(h => h.ok ? this.ray(h) : null); if (this.drag && !(R.hands[this.lead].trig > .3)) this.up(); for (const i of [0, 1]) if (fresh[i].t && hits[i]) { this.lead = i; this.down(hits[i].x, hits[i].y); }
-      if (!hits[this.lead] && hits[1 - this.lead] && !this.drag) this.lead = 1 - this.lead; const h = hits[this.lead]; if (h) { if (this.drag) this.move(h.x); this.hover(h.x, h.y); } else this.hover(null);
-      for (const i of [0, 1]) { const B = this.beams[i], hd = R.hands[i], x = hits[i]; B.visible = hd.ok; B.position.copy(hd.lp).addScaledVector(a1.copy(Z).applyQuaternion(hd.la), .05); B.quaternion.copy(hd.la); B.scale.set(1, 1, x ? Math.max(.01, x.t - .05) : .25); this.dots[i].visible = !!x; if (x) this.dots[i].position.copy(x.p); }
-      // B or Y closes it; so does walking off or turning away from it
-      const to = a1.copy(this.panel.position).sub(R.lh), far = to.length(); to.y = 0; to.normalize(); const look = a2.copy(FWD).applyQuaternion(R.lq); look.y = 0; look.normalize(); this.away = to.dot(look) < -.1 ? this.away + dt : 0;
-      if (fresh[0].b || fresh[1].b || far > 1.3 || this.away > .8 || !Pl.playing) this.close();
-    } else this.wrist(dt);
+      // a finger on the panel works it like a touch screen; otherwise each hand points a beam at it
+      const touch = R.hands.map((h, i) => h.ok ? this.poke(h, i) : (this.touching[i] = false, null)), hits = R.hands.map((h, i) => h.ok && !touch[i] ? this.ray(h) : null), held = i => R.hands[i].trig > .3 || R.hands[i].a;
+      if (this.drag && this.how === 'ray' && !held(this.lead)) this.up(); if (this.drag && this.how === 'touch' && !touch[this.lead]) this.up();
+      for (const i of [0, 1]) { const t = touch[i]; if (t && t.start) { this.lead = i; this.how = 'touch'; this.down(t.x, t.y); } else if (fresh[i].t && hits[i] && !this.drag) { this.lead = i; this.how = 'ray'; this.down(hits[i].x, hits[i].y); } }
+      const at = i => touch[i] || hits[i]; if (!at(this.lead) && at(1 - this.lead) && !this.drag) this.lead = 1 - this.lead; const h = at(this.lead); if (h) { if (this.drag) this.move(h.x); this.hover(h.x, h.y); } else this.hover(null);
+      for (const i of [0, 1]) { const B = this.beams[i], hd = R.hands[i], x = hits[i]; B.visible = hd.ok && !touch[i]; B.position.copy(hd.lp).addScaledVector(a1.copy(Z).applyQuaternion(hd.la), .05); B.quaternion.copy(hd.la); B.scale.set(1, 1, x ? Math.max(.01, x.t - .05) : .25); this.dots[i].visible = !!(x || touch[i]); if (x || touch[i]) this.dots[i].position.copy((x || touch[i]).p); }
+      // B or Y closes it, and so does walking away from it. Turn round and it comes back in front of you
+      const to = a1.copy(this.panel.position).sub(R.lh), far = to.length(); to.y = 0; to.normalize(); const look = a2.copy(FWD).applyQuaternion(R.lq); look.y = 0; look.normalize(); this.away = to.dot(look) < .3 ? this.away + dt : 0; if (this.away > .7) { this.away = 0; this.place(); }
+      if (fresh[0].b || fresh[1].b || far > 1.5 || !Pl.playing) this.close();
+    } else { this.wrist(dt); this.button(dt); }
     this.block(); this.comfort(dt);
+  }
+  // where a fingertip is on the panel: pushed in = pressed, pulled back = let go
+  poke(h, i) {
+    const inv = m1.copy(this.panel.matrix).invert(), o = a2.copy(h.lp).addScaledVector(a3.copy(Z).applyQuaternion(h.lf), .04).applyMatrix4(inv), inside = m => Math.abs(o.x) < PW / 2 + m && Math.abs(o.y) < PH / 2 + m, hit = start => ({ start, x: (o.x / PW + .5) * W, y: (.5 - o.y / PH) * H, p: V(o.x, o.y, .004).applyMatrix4(this.panel.matrix) });
+    if (this.touching[i]) { if (o.z > .035 || o.z < -.15 || !inside(.03)) { this.touching[i] = false; return null; } return hit(false); }
+    if (o.z < .012 && o.z > -.06 && inside(0)) { this.touching[i] = true; h.buzz(.4, 20); return hit(true); } return null;
+  }
+  // hold B or Y for a moment on a hand that holds nothing
+  button(dt) {
+    const R = this.G.rig, Pl = this.G.player; for (const i of [0, 1]) { const h = R.hands[i], s = Pl.st[i]; if (h.ok && h.b && !s.item && !s.role && !this.mute[i].b) { this.hold[i] += dt; h.buzz(.1 + .4 * this.hold[i], 12); if (this.hold[i] > .6) { this.hold[0] = this.hold[1] = 0; this.lead = i; this.show(); return; } } else this.hold[i] = 0; }
   }
   // the gear over whichever empty hand you look at; the other hand touches it
   wrist(dt) {
-    const G = this.G, R = G.rig, Pl = G.player; this.build(); let best = -1, bc = .91; const look = a3.copy(FWD).applyQuaternion(R.lq), spot = [V(), V()];
+    const G = this.G, R = G.rig, Pl = G.player; this.build(); let best = -1, bc = .80; const look = a3.copy(FWD).applyQuaternion(R.lq), spot = [V(), V()];
     for (const i of [0, 1]) { const h = R.hands[i], s = Pl.st[i]; if (!h.ok || s.item || s.role) continue; spot[i].copy(h.lp).addScaledVector(a1.copy(Z).applyQuaternion(h.lf), -.10); spot[i].y += .045; const to = a2.copy(spot[i]).sub(R.lh), d = to.length(); if (d > .70 || d < .12) continue; const k = to.divideScalar(d).dot(look) + (i === this.at ? .2 : 0); if (k > bc) { bc = k; best = i; } }
     const g = this.gear; if (best < 0) { g.visible = false; this.k = 0; this.at = -1; return; } if (best !== this.at) { this.at = best; this.k = 0; } const i = best;
     g.visible = true; g.position.copy(spot[i]); g.quaternion.setFromRotationMatrix(m1.lookAt(R.lh, spot[i], UP)); const o = R.hands[1 - i], it = Pl.st[1 - i].item, busy = it && ['roll', 'syringe', 'vial', 'cuffs', 'knife'].includes(it.kind), tip = a1.copy(o.lp).addScaledVector(a2.copy(Z).applyQuaternion(o.lf), .04);
-    if (o.ok && !busy && tip.distanceTo(spot[i]) < .065) { if (this.k === 0) o.buzz(.3, 20); this.k += dt / .3; o.buzz(.12, 12); } else this.k = Math.max(0, this.k - dt * 3); g.material.uniforms.k.value = Math.min(1, this.k); g.scale.setScalar(1 + .25 * Math.min(1, this.k));
+    if (o.ok && !busy && tip.distanceTo(spot[i]) < .09) { if (this.k === 0) o.buzz(.3, 20); this.k += dt / .2; o.buzz(.12, 12); } else this.k = Math.max(0, this.k - dt * 3); g.material.uniforms.k.value = Math.min(1, this.k); g.scale.setScalar(1 + .25 * Math.min(1, this.k));
     if (this.k >= 1) { this.k = 0; this.at = -1; g.visible = false; this.lead = 1 - i; this.show(); }
   }
   // while the menu is open the game does not see your triggers, buttons or sticks; after it closes, not until you have let go of them
