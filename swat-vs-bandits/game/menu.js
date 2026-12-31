@@ -82,8 +82,8 @@ export class Menu {
     const M = this.G.match, mine = this.G.staff.role, list = this.people(), pages = Math.max(1, Math.ceil(list.length / 6)); this.pg = Math.min(this.pg || 0, pages - 1); if (this.sure && performance.now() - this.sureAt > 3000) this.sure = null;
     if (pages > 1) l.push({ kind: 'button', x: 470, y: 82, w: 70, h: 46, draw: (c, x, y) => D.back(c, x, y, 13), act: () => { this.pg = (this.pg + pages - 1) % pages; } }, { kind: 'button', x: 550, y: 82, w: 70, h: 46, draw: (c, x, y) => { c.save(); c.translate(x, y); c.scale(-1, 1); D.back(c, 0, 0, 13); c.restore(); }, act: () => { this.pg = (this.pg + 1) % pages; } });
     list.slice(this.pg * 6, this.pg * 6 + 6).forEach((p, i) => { const y = 138 + i * 62, ok = may(mine, p.role);
-      l.push({ kind: 'button', key: true, x: 330, y, w: 140, h: 52, say: p.muted ? 'Unmute' : 'Mute', quiet: !ok, act: () => { if (ok) M.staffDo(p.muted ? 'unmute' : 'mute', p.id); } },
-        { kind: 'button', key: true, x: 480, y, w: 140, h: 52, say: this.sure === p.id ? 'Sure?' : 'Kick', on: this.sure === p.id, quiet: !ok, act: () => { if (!ok) return; if (this.sure !== p.id) { this.sure = p.id; this.sureAt = performance.now(); return; } this.sure = null; M.staffDo('kick', p.id); } }); });
+      l.push({ kind: 'button', key: true, x: 330, y, w: 140, h: 52, say: p.muted ? 'Unmute' : 'Mute', quiet: !ok, off: !ok, act: () => { if (ok) M.staffDo(p.muted ? 'unmute' : 'mute', p.id); } },
+        { kind: 'button', key: true, x: 480, y, w: 140, h: 52, say: this.sure === p.id ? 'Sure?' : 'Kick', on: this.sure === p.id, quiet: !ok, off: !ok, act: () => { if (!ok) return; if (this.sure !== p.id) { this.sure = p.id; this.sureAt = performance.now(); return; } this.sure = null; M.staffDo('kick', p.id); } }); });
     this.shown = list; return l; }
   // something the game has to tell you: for now only that staff kicked you
   notice(kind, ms) { this.tab = 'note'; this.noteKind = kind; this.noteMin = Math.max(1, Math.ceil(ms / 60000)); this.draw(); if (this.r.xr.isPresenting) { if (this.open) this.draw(); else this.show(); } else this.showPage(); }
@@ -116,6 +116,7 @@ export class Menu {
     this.list.forEach((w, i) => {
       const hot = i === this.hot || this.drag === w; c.lineWidth = 3.5;
       if (w.kind === 'button') { const bg = w.on ? RED : hot ? MID : w.quiet ? DARK : DIM; round(c, w.x, w.y, w.w, w.h, 12); c.fillStyle = bg; c.fill(); if (hot) { c.lineWidth = 3; c.strokeStyle = CREAM; c.stroke(); } c.fillStyle = c.strokeStyle = CREAM; c.lineWidth = 3.5; const cx = w.x + w.w / 2, cy = w.y + w.h / 2; if (!w.say) { w.draw(c, cx, cy, bg); return; }
+        if (w.off) { c.lineWidth = 2; c.strokeStyle = DIM; c.stroke(); c.fillStyle = '#5d6b64'; }
         if (w.key) { c.textAlign = 'center'; c.font = 'bold ' + (w.say.length > 1 ? 22 : 30) + 'px ' + FONT; c.fillText(w.say, cx, cy + 1, w.w - 8); c.textAlign = 'left'; return; }
         if (w.inline) { w.draw(c, w.x + 32, cy, bg); c.font = 'bold 26px ' + FONT; c.fillText(w.say, w.x + 60, cy + 1, w.w - 70); return; } w.draw(c, cx, w.y + 25); c.textAlign = 'center'; c.font = 'bold 19px ' + FONT; c.fillText(w.say, cx, w.y + 55, w.w - 10); c.textAlign = 'left'; return; }
       const v = P[w.key], k = (v - w.a) / (w.b - w.a), cy = w.y + w.h / 2, x = w.x + k * w.w; round(c, w.x - 6, cy - 6, w.w + 12, 12, 6); c.fillStyle = DIM; c.fill(); round(c, w.x - 6, cy - 6, Math.max(12, k * w.w + 12), 12, 6); c.fillStyle = CREAM; c.fill();

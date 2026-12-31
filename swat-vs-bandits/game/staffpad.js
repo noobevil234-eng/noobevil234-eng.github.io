@@ -63,12 +63,12 @@ export class StaffPad {
 
   // ---------- what is on it ----------
   buttons() {
-    const l = [], b = (x, y, w, h, say, act, o = {}) => l.push({ x, y, w, h, say, act, ...o }); b(W - 66, 12, 52, 52, '\u2715', () => this.go('shut'), { big: true });
+    const l = [], b = (x, y, w, h, say, act, o = {}) => l.push({ x, y, w, h, say, act, ...o }); b(W - 66, 12, 52, 52, '', () => this.go('shut'), { cross: true });
     if (this.page === 'in') {
-      if (this.staff.role === 'owner') { b(20, 170, 295, 64, 'New mod code', () => this.makeCode(), { quiet: this.busy }); (this.mods ? this.mods.mods : []).slice(0, 3).forEach((m, i) => b(W - 170, 350 + i * 50, 150, 44, 'Remove', () => this.drop(m.id), { quiet: this.busy, small: true })); }
+      if (this.staff.role === 'owner') { b(20, 182, 295, 58, 'New mod code', () => this.makeCode(), { quiet: this.busy }); (this.mods ? this.mods.mods : []).slice(0, 2).forEach((m, i) => b(W - 170, 362 + i * 50, 150, 42, 'Remove', () => this.drop(m.id), { quiet: this.busy, small: true })); }
       b(20, 476, 295, 64, 'Sign out', () => this.out()); b(325, 476, 295, 64, 'Done', () => this.go('shut')); return l; }
     const g = 6, kw = (W - 40 - g * 9) / 10, key = (x, y, w, ch, say) => b(x, y, w, 58, say || ch, () => this.type(ch), { key: true, quiet: this.busy }), row = (s, i) => [...s].forEach((ch, k) => key(20 + k * (kw + g), 196 + i * 64, kw, ch));
-    row('1234567890', 0); row('QWERTYUIOP', 1); row('ASDFGHJKL', 2); key(20 + 9 * (kw + g), 196 + 2 * 64, kw, '\b', '\u232B'); row('ZXCVBNM', 3);
+    row('1234567890', 0); row('QWERTYUIOP', 1); row('ASDFGHJKL', 2); key(20 + 9 * (kw + g), 196 + 2 * 64, kw, '\b', 'Del'); row('ZXCVBNM', 3);
     b(20, 476, 196, 64, this.show ? 'Hide' : 'Show', () => { this.show = !this.show; }); b(226, 476, 394, 64, this.busy ? 'Checking\u2026' : 'Enter', () => this.enter(), { on: okCode(this.typed) && !this.busy, quiet: this.busy }); return l; }
   draw() {
     this.list = this.buttons(); this.drawButton(); const c = this.c; if (!c) return; c.clearRect(0, 0, W, H); c.lineCap = c.lineJoin = 'round'; c.textBaseline = 'middle';
@@ -78,12 +78,12 @@ export class StaffPad {
     if (this.page === 'in') {
       c.fillStyle = CREAM; c.font = 'bold 36px ' + FONT; c.fillText('Signed in as ' + SAY[role], 22, 120, W - 44);
       if (role === 'owner') {
-        c.font = 'bold 22px ' + FONT; c.fillStyle = '#9fae9f'; c.fillText('A mod code works once, on one headset.', 330, 202, W - 350);
-        if (this.code) { round(c, 20, 248, W - 40, 76, 14); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText('Mod code', 40, 286); c.font = 'bold 50px monospace'; c.fillText(this.code, 190, 288); }
-        c.font = 'bold 24px ' + FONT; c.fillStyle = CREAM; const m = this.mods; c.fillText(m ? 'Mods: ' + m.mods.length + (m.codes ? '   Unused codes: ' + m.codes : '') : this.busy ? 'Working\u2026' : 'Mods', 22, 340 - 8);
-        if (m) m.mods.slice(0, 3).forEach((x, i) => { c.font = 'bold 26px ' + FONT; c.fillText(x.name || 'No name', 40, 372 + i * 50, W - 240); });
-      } else { c.font = '24px ' + FONT; c.fillStyle = '#9fae9f'; c.fillText('Your name tape is blue in a match.', 22, 180); }
-      if (role === 'owner') { c.font = '24px ' + FONT; c.fillStyle = '#9fae9f'; c.fillText('Your name tape is gold in a match.', 22, 446); }
+        c.font = '20px ' + FONT; c.fillStyle = '#9fae9f'; c.fillText('Works once,', 332, 200, W - 350); c.fillText('on one headset.', 332, 224, W - 350);
+        if (this.code) { round(c, 20, 252, W - 40, 62, 14); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText('Mod code', 40, 284); c.font = 'bold 44px monospace'; c.fillText(this.code, 190, 285); }
+        c.font = 'bold 24px ' + FONT; c.fillStyle = CREAM; const m = this.mods; c.fillText(m ? 'Mods: ' + m.mods.length + (m.mods.length > 2 ? ' (2 shown)' : '') + (m.codes ? '    Unused codes: ' + m.codes : '') : this.busy ? 'Working\u2026' : 'Mods', 22, 340);
+        if (m) m.mods.slice(0, 2).forEach((x, i) => { c.font = 'bold 26px ' + FONT; c.fillText(x.name || 'No name', 40, 383 + i * 50, W - 240); });
+      }
+      c.font = '21px ' + FONT; c.fillStyle = '#9fae9f'; c.fillText((role === 'owner' ? 'Gold' : 'Blue') + ' name tape. Kick and Mute: Staff tab in the settings menu.', 22, 158, W - 44);
     } else {
       // the code you have typed: dots, unless you want to see it
       round(c, 20, 112, W - 40, 70, 12); c.fillStyle = DARK; c.fill(); c.lineWidth = 3; c.strokeStyle = MID; c.stroke(); c.fillStyle = CREAM;
@@ -93,6 +93,7 @@ export class StaffPad {
     }
     this.list.forEach((b, i) => {
       const hot = this.hot.includes(i); c.lineWidth = 3.5; round(c, b.x, b.y, b.w, b.h, 12); c.fillStyle = b.on ? RED : hot && !b.quiet ? MID : b.quiet ? DARK : DIM; c.fill(); if (hot && !b.quiet) { c.lineWidth = 3; c.strokeStyle = CREAM; c.stroke(); }
+      if (b.cross) { c.strokeStyle = CREAM; c.lineWidth = 4; c.beginPath(); c.moveTo(b.x + 15, b.y + 15); c.lineTo(b.x + b.w - 15, b.y + b.h - 15); c.moveTo(b.x + b.w - 15, b.y + 15); c.lineTo(b.x + 15, b.y + b.h - 15); c.stroke(); return; }
       c.fillStyle = b.quiet ? '#6f7f78' : CREAM; c.textAlign = 'center'; c.font = 'bold ' + (b.big ? 30 : b.small ? 20 : b.key && b.say.length === 1 ? 30 : 24) + 'px ' + FONT; c.fillText(b.say, b.x + b.w / 2, b.y + b.h / 2 + 1, b.w - 8); c.textAlign = 'left'; });
     this.pad.material.uniforms.map.value.needsUpdate = true; }
   drawButton() {
