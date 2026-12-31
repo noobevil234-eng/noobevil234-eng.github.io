@@ -106,7 +106,7 @@ export async function connect(cb, opts = {}) {
   // ago, stays if there is room. At the desk nobody can stay
   // ('probe': an heir asking whether this hub is still alive)
   function knock(c, desk_) {
-    if (c.label === 'list') { keep(c); return; } if (c.label === 'probe') { c.on('open', () => setTimeout(() => { try { c.close(); } catch (_) { } }, 2000)); return; } const id = c.peer, g = { c, ev: null, st: null, n: -1 }, pc = c.peerConnection; if (!pc) return; const own = pc.ondatachannel;
+    if (c.label === 'list') { keep(c); return; } if (c.label === 'probe') { c.on('open', () => { const m = c.metadata || {}; if (isHub && !guests.size && !dead && typeof m.by === 'string' && m.n > 1) { try { c.send({ t: 'yield' }); } catch (_) { } setTimeout(() => { if (isHub && !guests.size && !dead) joinAt(m.by); }, 300); } setTimeout(() => { try { c.close(); } catch (_) { } }, 2000); }); return; } const id = c.peer, g = { c, ev: null, st: null, n: -1 }, pc = c.peerConnection; if (!pc) return; const own = pc.ondatachannel;
     // two more lines through the same connection: 'ev' for news that has to arrive, 'st' for where he is, where only the newest counts
     pc.ondatachannel = e => { const ch = e.channel; if (ch.label === 'ev') { g.ev = ch; ch.onmessage = m => { if (guests.get(id) === g) news(m, () => id); }; } else if (ch.label === 'st') { g.st = ch; ch.onmessage = m => pose(id, g, m.data); } else own.call(pc, e); };
     c.on('open', () => { const to = !desk_ && people() < most && (roomNo > 1 || c.metadata && c.metadata.stay) ? roomNo : choose(); if (desk_ || to !== roomNo) { try { c.send({ t: 'go', n: to }); } catch (_) { } const r = rooms.get(to); if (r) r.c++; setTimeout(() => { try { c.close(); } catch (_) { } }, 500); return; } guests.set(id, g); pace(); });
@@ -117,11 +117,11 @@ export async function connect(cb, opts = {}) {
 
   function becomeHub(p) {
     isHub = true; myId = name(roomNo); fails = 0; alone = now(); cb.role(true, true); p.on('call', onCall); p.on('connection', c => knock(c, false)); beat = 0; pace(); listT = setInterval(report, LIST); report(); }
-  function becomeGuest() {
+  function becomeGuest(to, after) {
     const p = mk(short()); peer = p; p.on('call', onCall);
     // somebody who goes over to this player because the hub is gone. Only the heir lets him in; he is the hub a moment later
     p.on('connection', c => { if (peer !== p) return; if (isHub || heir && heir === myId) knock(c, false); else try { c.close(); } catch (_) { } });
-    p.on('open', id => { if (peer !== p) return; myId = id; dial(p, name(roomNo), false); });
+    p.on('open', id => { if (peer !== p) return; myId = id; dial(p, to || name(roomNo), !!after); });
     p.on('error', e => { if (peer !== p) return; if (isHub) { hubError(e); return; } if (!hub) { retry(); return; } hub.err(e); });
     p.on('disconnected', () => { if (!dead) setTimeout(() => { try { if (peer === p && !p.destroyed) p.reconnect(); } catch (_) { } }, 3000); });
   }
@@ -144,6 +144,8 @@ export async function connect(cb, opts = {}) {
       for (const e of d.s) { seen.add(e[0]); states.set(e[0], { p: e[1], t }); } for (const k of [...states.keys()]) if (!seen.has(k)) { states.delete(k); cb.leave(k); } cb.all(d, myId); syncCalls(); };
     c.on('close', lost); c.on('error', lost);
   }
+  // a hub that is alone hands the server's name to a bigger group that has lost its hub, and goes over to them as a guest
+  function joinAt(id) { if (dead) return; cleanup(); for (const k of states.keys()) if (k !== myId) cb.leave(k); states.clear(); cb.role(true, false); stay = true; was = roomNo; becomeGuest(id, true); }
   // The heir takes over: the same player with the same number, now the hub. The others come over to him in a moment; he keeps knocking at the server's door
   function succeed() {
     if (isHub || dead || !peer) return; const old = hub; hub = null; if (old) { old.stop(); try { old.c.close(); } catch (_) { } } clearInterval(tick); tick = null;
@@ -158,9 +160,10 @@ export async function connect(cb, opts = {}) {
   // The name is still taken: by what is left of the old hub, or by a hub that is alive after all (he had only stopped for a moment). If somebody answers there,
   // everybody here goes over to him, so that there are never two matches in one server
   function look() {
-    if (probe || !peer || !isHub) return; let c; try { c = peer.connect(name(roomNo), { label: 'probe', serialization: 'json', reliable: true }); } catch (_) { return; } if (!c) return; probe = c;
+    if (probe || !peer || !isHub) return; let c; try { c = peer.connect(name(roomNo), { label: 'probe', serialization: 'json', reliable: true, metadata: { by: myId, n: people() } }); } catch (_) { return; } if (!c) return; probe = c;
     const done = () => { if (probe === c) probe = null; try { c.close(); } catch (_) { } };
-    c.on('open', () => { if (probe !== c) return; done(); if (!isHub || dead || door || going) return; for (const g of guests.values()) try { g.c.send({ t: 'go', n: roomNo, all: 1 }); } catch (_) { } going = true; setTimeout(() => { going = false; if (dead || !isHub) return; for (const id of states.keys()) if (id !== myId) cb.leave(id); move(roomNo, true); }, 350); });
+    let gave = false; c.on('data', d => { if (d && d.t === 'yield') gave = true; });
+    c.on('open', () => setTimeout(() => { if (probe !== c) return; done(); if (gave) { clearTimeout(doorT); doorT = setTimeout(claimDoor, 800); return; } if (!isHub || dead || door || going) return; for (const g of guests.values()) try { g.c.send({ t: 'go', n: roomNo, all: 1 }); } catch (_) { } going = true; setTimeout(() => { going = false; if (dead || !isHub) return; for (const id of states.keys()) if (id !== myId) cb.leave(id); move(roomNo, true); }, 350); }, 700));
     c.on('error', done); c.on('close', done); setTimeout(() => { if (probe === c) done(); }, 8000); }
   // something went wrong on a hub's own line to the introduction server
   function hubError(e) {
