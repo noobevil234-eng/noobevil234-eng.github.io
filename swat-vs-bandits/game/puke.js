@@ -46,7 +46,7 @@ export class Puke {
     }
     for (const b of [...this.bits]) {
       b.t += dt; if (b.t > 40) { this.lose(b); continue; } if (b.rest) continue; const g = b.g, p = g.position; b.v.y -= 9.8 * dt; p.addScaledVector(b.v, dt); g.rotation.x += b.w.x * dt; g.rotation.y += b.w.y * dt; g.rotation.z += b.w.z * dt;
-      const fl = G.world.floor(p.x, p.z, p.y + .3) + b.r * .45; if (p.y < fl) { p.y = fl; if (!b.wet && G.fx) { b.wet = true; G.fx.blood(p, UP, 8, 1.4, .9, 1); if (G.snd) G.snd.play('wet', p, { v: .35, ref: 1.5 }); } b.v.y = Math.abs(b.v.y) * .3; b.v.x *= .55; b.v.z *= .55; b.w.multiplyScalar(.5); if (b.v.lengthSq() < .05) { b.rest = true; if (G.fx && b.show.n <= 2) G.fx.pool(V(p.x, fl - b.r * .45, p.z)); } }
+      const fl = G.world.floor(p.x, p.z, p.y + .3) + b.r * .45; if (p.y < fl) { p.y = fl; if (!b.wet && G.fx) { b.wet = true; G.fx.blood(p, UP, 8, 1.4, .9, 1); if (G.snd) G.snd.play('wet', p, { v: .35, ref: 1.5 }); } b.v.y = Math.abs(b.v.y) * .3; b.v.x *= .55; b.v.z *= .55; b.w.multiplyScalar(.5); if (b.v.lengthSq() < .05) { b.rest = true; if (G.fx && !b.show.pooled) { b.show.pooled = true; G.fx.pool(V(p.x, fl - b.r * .45, p.z)); } } }
       if (G.world.light) G.world.light(p.x, p.z, this.mat.uniforms.amb.value, p.y);
     }
   }
