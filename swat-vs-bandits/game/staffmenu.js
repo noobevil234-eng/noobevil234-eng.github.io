@@ -4,7 +4,7 @@
 //   a mod cannot touch the owner or other mods. Bans are kept in the database (staff.js), so they hold in every match.
 //   Bots: the computer players, with Remove for one, Remove all and Bring back. match.js keeps the choice; the hub checks who asked.
 //   Mods (the owner only): make a one-time code for a new mod, see the mods and take one away.
-//   Look: what you wear (your team's clothes or any outfit in the game) and a gun of your own (any gun in the game); everybody sees them.
+//   Look: what you wear (your team's clothes or any outfit in the game) and a gun of your own (any gun in the game, straight into your hand); everybody sees them.
 //   Match: change the map and the mode now, for everybody (match.js move: the hub checks who asked and does the usual change of map).
 //   Powers: fly, and walk or fly faster (player.js); for the owner also ESP and the aimbot (esp.js). Off again each time the game is opened.
 //   You: your role, and Sign out.
@@ -93,11 +93,11 @@ export class StaffMenu extends Menu {
     [['clothes', 'Clothes'], ['gun', 'Gun']].forEach(([k, say], i) => l.push({ kind: 'button', key: true, x: 20 + i * 154, y: 86, w: 144, h: 48, say, on: part === k, act: () => { this.part = k; this.note = ''; this.draw(); } }));
     if (part === 'clothes') [['', 'Team clothes'], ...LOOK_NAMES.map((n, i) => [n, LOOK_SAY[i]])].forEach(([k, say], i) => l.push({ kind: 'button', key: true, ...cell(i, 150), say, on: look === k, act: () => this.wear(k) }));
     else { [['', 'No gun'], ...GUNS.map((n, i) => [n, GUN_SAY[i]])].forEach(([k, say], i) => l.push({ kind: 'button', key: true, ...cell(i, 150), say, on: gun === k, act: () => this.carry(k) }));
-      if (gun) l.push({ kind: 'button', key: true, x: 20, y: 328, w: W - 40, h: 56, say: gun === 'pistol' ? 'Put it on my hip now' : 'Put it on my back now', act: () => this.giveNow() }); }
+      if (gun) l.push({ kind: 'button', key: true, x: 20, y: 328, w: W - 40, h: 56, say: 'Give me another one', act: () => this.giveNow() }); }
     return l; }
   wear(k) { this.G.staff.dress(k); if (this.G.match) this.G.match.myLook(); this.draw(); }
-  carry(k) { this.G.staff.dress(undefined, k); this.note = ''; this.draw(); }
-  giveNow() { const P = this.G.player, r = P && P.staffKit ? P.staffKit() : 'no', hip = this.G.staff.gun === 'pistol'; this.note = { ok: hip ? 'It is on your hip.' : 'It is on your back.', have: 'You already have it.', full: hip ? 'Your hip is full. Free it first.' : 'Your back is full. Free it first.', mode: 'Not in TTT or Run Hide Fight.', no: 'Only while you are playing.' }[r] || ''; this.draw(); }
+  carry(k) { this.G.staff.dress(undefined, k); this.note = ''; if (k) this.giveNow(); else this.draw(); }
+  giveNow() { const P = this.G.player, r = P && P.staffKit ? P.staffKit() : 'no', boss = this.role_ === 'owner'; this.note = { hand: 'It is in your hand.', front: 'Both hands are full: it is on the ground in front of you.', mode: 'Not in TTT or Run Hide Fight.', no: boss ? 'Only while you are playing.' : 'Only while you are playing, and not as the VIP, a hostage or the killer.' }[r] || ''; this.draw(); }
   rows() { return []; }
   card(c) {
     const role = this.role_; c.textBaseline = 'middle'; c.fillStyle = c.strokeStyle = CREAM; const grey = '#9fae9f';
@@ -128,8 +128,8 @@ export class StaffMenu extends Menu {
       const m = this.mods; c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(m ? 'Mods: ' + m.mods.length + (m.mods.length > 4 ? ' (4 shown)' : '') + (m.codes ? '    Unused codes: ' + m.codes : '') : this.busy ? 'Working\u2026' : 'Mods', 22, 252, W - 44);
       if (m) { if (!m.mods.length) { c.font = '22px ' + FONT; c.fillStyle = grey; c.fillText('No mods yet.', 40, 298); } m.mods.slice(0, 4).forEach((x, i) => { const y = 272 + i * 56; round(c, 20, y, W - 200, 46, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(x.name || 'No name', 34, y + 24, W - 230); }); } return; }
     if (this.tab === 'dress') { const part = this.part || 'clothes', gun = this.G.staff.gun; c.font = '19px ' + FONT; c.fillStyle = grey;
-      if (part === 'clothes') ['Everybody in the match sees it, and your name tape still shows your side.', 'A mode\u2019s costume goes over it. TTT and Run Hide Fight: team clothes.'].forEach((t, i) => c.fillText(t, 22, 410 + i * 30, W - 44));
-      else { if (this.note) { c.fillStyle = CREAM; c.font = 'bold 21px ' + FONT; c.fillText(this.note, 22, 412, W - 44); c.font = '19px ' + FONT; c.fillStyle = grey; } ['Each time you start, you get it if the ' + (gun === 'pistol' ? 'hip' : 'back') + ' is free.', 'Not in TTT or Run Hide Fight, where guns are part of the game.'].forEach((t, i) => c.fillText(t, 22, 446 + i * 30, W - 44)); } return; }
+      if (part === 'clothes') ['Everybody in the match sees it, and your name tape still shows your side.', this.role_ === 'owner' ? 'A mode\u2019s costume goes over it. It is only clothes, never a secret part.' : 'A mode\u2019s costume goes over it. TTT and Run Hide Fight: team clothes.'].forEach((t, i) => c.fillText(t, 22, 410 + i * 30, W - 44));
+      else { if (this.note) { c.fillStyle = CREAM; c.font = 'bold 21px ' + FONT; c.fillText(this.note, 22, 412, W - 44); c.font = '19px ' + FONT; c.fillStyle = grey; } ['Tap a gun and it is in your hand, or on the ground if both hands are full.', this.role_ === 'owner' ? 'As the owner you get it in every mode, as often as you like.' : 'Not in TTT or Run Hide Fight, where guns are part of the game.'].forEach((t, i) => c.fillText(t, 22, 446 + i * 30, W - 44)); } return; }
     c.fillStyle = role === 'owner' ? GOLD : BLUE; D.shield(c, 56, 130, 28); c.fillStyle = CREAM; c.font = 'bold 40px ' + FONT; c.fillText('Signed in as ' + (SAY[role] || ''), 100, 130, W - 120);
     c.font = '24px ' + FONT; c.fillStyle = grey; [(role === 'owner' ? 'Gold' : 'Blue') + ' name tape for everybody in the match.', role === 'owner' ? 'You can kick, mute or ban anybody, remove bots and make mods.' : 'You can kick, mute or ban players who are not staff, and remove bots.', 'Sign out on this headset when you are done.'].forEach((t, i) => c.fillText(t, 26, 222 + i * 46, W - 52)); }
 

@@ -90,7 +90,7 @@ export class Hunt {
   enter(stage) {
     const G = this.G, M = this.modes, S = M.STAGE_, P = G.player;
     if (stage === S.PREP) {
-      this.here = false; this.ping = null; G.doors.arm(false); G.doors.arm(true); const k = this.mine; for (const a of G.actors.values()) if (M.hub && a.brain) this.equip(a); P.empty(CLOTHES[k]); if (k === KILLER && P.playing) { P.back = new Carbine(G.bin); } this.dress(); const L = G.place.level; this.things.scatter(this.seed || 1, { tops: L.tops || [], floor: L.nooks || this.area.map(p => [p[0], p[2] || 0, p[1]]), rooms: this.rooms.map(r => p => this.near(r, { x: p[0], y: p[1], z: p[2] })) }, this.set.things || RULE.things); }
+      this.here = false; this.ping = null; G.doors.arm(false); G.doors.arm(true); const k = this.mine; for (const a of G.actors.values()) if (M.hub && a.brain) this.equip(a); P.empty(CLOTHES[k]); if (k === KILLER && P.playing) { P.arm(new Carbine(G.bin)); } this.dress(); const L = G.place.level; this.things.scatter(this.seed || 1, { tops: L.tops || [], floor: L.nooks || this.area.map(p => [p[0], p[2] || 0, p[1]]), rooms: this.rooms.map(r => p => this.near(r, { x: p[0], y: p[1], z: p[2] })) }, this.set.things || RULE.things); }
     if (stage >= S.LIVE && !G.doors.armed) { G.doors.arm(true); if (this.news) G.doors.follow(this.news); }                                                                                                                   // you have come in late
     if (stage === S.LIVE) { if (P.playing && !P.dead) for (const h of G.rig.hands) h.buzz(1, this.mine === KILLER ? 420 : 160); this.shown = 5; }
     if (stage === S.SUMMARY) this.hush(2); }
@@ -110,7 +110,7 @@ export class Hunt {
   spare(b) { const e = this.entry(b.id); return !!e && !e.dead && e.kind !== KILLER; }
   role(b) { return this.kind(b); }
   relieve(o, a) { this.list = this.list.filter(e => e.id !== a.id); if (!this.home.has(a.id)) this.home.set(a.id, a.team); const e = this.entry(o.id); this.tones.delete(o.id); this.home.delete(o.id); this.tones.set(a.id, e.tone); e.id = a.id; if (a.team !== 0) { a.setTeam(0); a.sitOut(); } }
-  placed(k) { const P = this.G.player; this.asked = this.modes.round; if (k === COP) this.badge(); else { P.empty(CLOTHES[k]); if (k === KILLER) P.back = new Carbine(this.G.bin); } this.shown = 5; }
+  placed(k) { const P = this.G.player; this.asked = this.modes.round; if (k === COP) this.badge(); else { P.empty(CLOTHES[k]); if (k === KILLER) P.arm(new Carbine(this.G.bin)); } this.shown = 5; }
   rename(old, now) { const e = this.entry(old); if (e) e.id = now; for (const m of [this.tones, this.had, this.home]) if (m.has(old)) { m.set(now, m.get(old)); m.delete(old); } }
   judge() {
     // the killer is dead, or gone, or the police have put handcuffs on him
@@ -127,7 +127,7 @@ export class Hunt {
     const G = this.G, b = G.match.body(e.id); e.kind = COP; e.dead = false; e.back = 0; if (!b) return; if (b === G.player) { this.badge(); return; } if (!b.brain) { b.fresh = false; b.dressAs(null); return; }                                    // somebody else's game does it for himself when it hears the news
     b.dressAs(null); G.match.revive(b); b.safe = 1.5; b.brain.arm(); b.brain.spawn(); this.equip(b); G.match.tell(['r', b.id, 0]); }
   // that is you: SWAT gear, and a loaded carbine on your hip
-  badge() { const G = this.G, P = G.player; if (!P.playing) return; P.empty(null); const x = new M4(G.bin); x.chamber = true; P.hip = x; for (const h of G.rig.hands) h.buzz(1, 300); G.snd.play('radioOn', null, { v: .7 }); this.shown = 5; }
+  badge() { const G = this.G, P = G.player; if (!P.playing) return; P.empty(null); const x = new M4(G.bin); x.chamber = true; P.arm(x); for (const h of G.rig.hands) h.buzz(1, 300); G.snd.play('radioOn', null, { v: .7 }); this.shown = 5; }
 
   // ---------- sounds that go on ----------
   hush(t = .3) { if (this.siren) { this.siren.stop(t); this.siren = null; } }
