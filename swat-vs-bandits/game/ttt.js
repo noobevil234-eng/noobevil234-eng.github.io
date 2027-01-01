@@ -70,7 +70,7 @@ export class Traitors {
   // the hub, before a round: who takes part, and in which colour
   choose() { this.list = []; this.enrol(); this.list.sort(() => Math.random() - .5); this.seed = 2 * Math.floor(1 + rnd(5e5)) + (this.list.length > 12 ? 0 : 1); }                  // an even seed: there are many of us
   // computer players take the empty places, whatever side they are on
-  fill() { const M = this.G.match, all = [...this.G.actors.values()].filter(a => a.team < 2), bots = all.filter(a => a.brain), want = Math.max(0, RULE.crew - M.people.length), n = t => all.filter(a => a.team === t).length; if (bots.length < want) M.enlist(n(1) < n(0) ? 1 : 0); else if (bots.length > want) M.dismiss(bots.find(a => a.dead) || bots[0]); }
+  fill() { const M = this.G.match, all = [...this.G.actors.values()].filter(a => a.team < 2), bots = all.filter(a => a.brain), want = M.crewRoom(Math.max(0, RULE.crew - M.people.length)), n = t => all.filter(a => a.team === t).length; if (bots.length < want) M.enlist(n(1) < n(0) ? 1 : 0); else if (bots.length > want) M.dismiss(bots.find(a => M.out.has(a.id)) || bots.find(a => a.dead) || bots[0]); }
   enrol() {
     const G = this.G, all = [...G.actors.values()].filter(a => a.team < 2); if (G.player.playing) all.push(G.player);
     this.list = this.list.filter(e => all.some(b => b.id === e.id));

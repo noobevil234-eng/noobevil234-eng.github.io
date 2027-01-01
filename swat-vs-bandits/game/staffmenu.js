@@ -1,6 +1,7 @@
 // THE STAFF PANEL: a menu of its own for the owner and the mods (staff.js), apart from the settings menu (menu.js), which it is built on:
 // it is pointed at, touched, moved and closed the same way. Only a headset that is signed in as staff sees it or can open it.
 //   Players: everybody else in the match, with Mute and Kick. match.js does it and the hub checks who asked; a mod cannot touch the owner or other mods.
+//   Bots: the computer players, with Remove for one, Remove all and Bring back. match.js keeps the choice; the hub checks who asked.
 //   Mods (the owner only): make a one-time code for a new mod, see the mods and take one away.
 //   Look: what you wear (your team's clothes or the killer from Run Hide Fight) and the toy carbine; everybody sees the look.
 //   You: your role, and Sign out.
@@ -11,7 +12,9 @@ import * as THREE from 'three';
 import { Menu, D, round, W, H, FONT, CREAM, DARK, DIM, RED } from './menu.js';
 import { may } from './staff.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0, 0, 1), FWD = V(0, 0, -1), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V(), m1 = new THREE.Matrix4();
-const GOLD = '#e2b13a', BLUE = '#6fa2ef', SAY = { owner: 'Owner', mod: 'Mod' }, PER = 6;
+const GOLD = '#e2b13a', BLUE = '#6fa2ef', SAY = { owner: 'Owner', mod: 'Mod' }, PER = 6, BPER = 5, SIDES = ['SWAT', 'Bandits'];
+// a robot's head, for the Bots tab
+const robot = (c, x, y, s) => { round(c, x - s * .75, y - s * .5, s * 1.5, s * 1.15, s * .25); c.stroke(); c.beginPath(); c.arc(x - s * .32, y + .05 * s, s * .16, 0, Math.PI * 2); c.arc(x + s * .32, y + .05 * s, s * .16, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(x, y - s * .5); c.lineTo(x, y - s * .85); c.stroke(); c.beginPath(); c.arc(x, y - s * .92, s * .12, 0, Math.PI * 2); c.fill(); };
 
 // a shirt, for the Look tab
 const shirt = (c, x, y, s) => { c.beginPath(); c.moveTo(x - s * .35, y - s * .8); c.lineTo(x - s, y - s * .45); c.lineTo(x - s * .72, y - s * .02); c.lineTo(x - s * .5, y - s * .16); c.lineTo(x - s * .5, y + s * .85); c.lineTo(x + s * .5, y + s * .85); c.lineTo(x + s * .5, y - s * .16); c.lineTo(x + s * .72, y - s * .02); c.lineTo(x + s, y - s * .45); c.lineTo(x + s * .35, y - s * .8); c.quadraticCurveTo(x, y - s * .45, x - s * .35, y - s * .8); c.closePath(); c.fill(); };
@@ -27,12 +30,13 @@ export class StaffMenu extends Menu {
 
   // ---------- what is on it ----------
   widgets() {
-    const l = [], role = this.role_; const tabs = [['players', 'Players', (c, x, y) => { D.person(c, x - 8, y + 2, 15); D.person(c, x + 8, y - 2, 15); }], ...(role === 'owner' ? [['mods', 'Mods', (c, x, y) => D.shield(c, x, y, 17)]] : []), ['dress', 'Look', (c, x, y) => shirt(c, x, y, 18)], ['you', 'You', (c, x, y) => D.person(c, x, y, 19)]]; const tw = Math.floor((W - 100 - 10 * (tabs.length - 1)) / tabs.length);
+    const l = [], role = this.role_; const tabs = [['players', 'Players', (c, x, y) => { D.person(c, x - 8, y + 2, 15); D.person(c, x + 8, y - 2, 15); }], ['bots', 'Bots', (c, x, y) => robot(c, x, y, 17)], ...(role === 'owner' ? [['mods', 'Mods', (c, x, y) => D.shield(c, x, y, 17)]] : []), ['dress', 'Look', (c, x, y) => shirt(c, x, y, 18)], ['you', 'You', (c, x, y) => D.person(c, x, y, 19)]]; const tw = Math.floor((W - 100 - 10 * (tabs.length - 1)) / tabs.length);
     l.push({ kind: 'button', x: W - 68, y: 14, w: 52, h: 52, draw: (c, x, y) => D.cross(c, x, y, 26), act: () => this.close(), quiet: true });
     if (!tabs.some(([t]) => t === this.tab)) this.tab = 'players';
-    tabs.forEach(([t, say, draw], i) => l.push({ kind: 'button', inline: true, x: 16 + i * (tw + 10), y: 12, w: tw, h: 54, say, draw, on: this.tab === t, act: () => this.go(t) }));
+    const many = tabs.length > 4; tabs.forEach(([t, say, draw], i) => l.push({ kind: 'button', inline: !many, x: 16 + i * (tw + 10), y: many ? 4 : 12, w: tw, h: many ? 64 : 54, say, draw, on: this.tab === t, act: () => this.go(t) }));   // five tabs or more: the picture over the word
     if (this.tab === 'players') return this.crew(l);
     if (this.tab === 'dress') return this.dress(l);
+    if (this.tab === 'bots') return this.botList(l);
     if (this.tab === 'mods') { l.push({ kind: 'button', key: true, x: 20, y: 96, w: 300, h: 62, say: this.busy ? 'Working\u2026' : 'New mod code', quiet: this.busy, act: () => this.makeCode() }); (this.mods ? this.mods.mods : []).slice(0, 4).forEach((m, i) => l.push({ kind: 'button', key: true, x: W - 170, y: 272 + i * 56, w: 150, h: 46, say: 'Remove', quiet: this.busy, act: () => this.drop(m.id) })); return l; }
     l.push({ kind: 'button', key: true, x: 20, y: 436, w: W - 40, h: 66, say: 'Sign out', act: () => this.out() }); return l;
   }
@@ -45,6 +49,15 @@ export class StaffMenu extends Menu {
       l.push({ kind: 'button', key: true, x: 330, y, w: 140, h: 52, say: p.muted ? 'Unmute' : 'Mute', quiet: !ok, off: !ok, act: () => { if (ok) M.staffDo(p.muted ? 'unmute' : 'mute', p.id); } },
         { kind: 'button', key: true, x: 480, y, w: 140, h: 52, say: this.sure === p.id ? 'Sure?' : 'Kick', on: this.sure === p.id, quiet: !ok, off: !ok, act: () => { if (!ok) return; if (this.sure !== p.id) { this.sure = p.id; this.sureAt = performance.now(); return; } this.sure = null; M.staffDo('kick', p.id); } }); });
     this.shown = list; return l; }
+  // the computer players
+  robots() { const G = this.G; return [...G.actors.values()].filter(a => /^bot\d+$/.test(a.id) && a.team < 2).map(a => ({ id: a.id, n: +a.id.slice(3), team: a.team, dead: !!a.dead })).sort((a, b) => a.n - b.n); }
+  botList(l) {
+    const M = this.G.match, list = this.robots(), pages = Math.max(1, Math.ceil(list.length / BPER)); this.bpg = Math.min(this.bpg || 0, pages - 1); if (this.sure && performance.now() - this.sureAt > 3000) this.sure = null;
+    l.push({ kind: 'button', key: true, x: 330, y: 86, w: 140, h: 50, say: this.sure === '*' ? 'Sure?' : 'Remove all', on: this.sure === '*', quiet: !list.length, off: !list.length, act: () => { if (!list.length) return; if (this.sure !== '*') { this.sure = '*'; this.sureAt = performance.now(); return; } this.sure = null; M.staffDo('bots'); this.draw(); } },
+      { kind: 'button', key: true, x: 480, y: 86, w: 140, h: 50, say: 'Bring back', quiet: !M.cap, off: !M.cap, act: () => { if (M.cap) { M.staffDo('back'); this.draw(); } } });
+    list.slice(this.bpg * BPER, this.bpg * BPER + BPER).forEach((b, i) => l.push({ kind: 'button', key: true, x: 480, y: 152 + i * 58, w: 140, h: 50, say: 'Remove', act: () => { M.staffDo('bot', b.id); this.draw(); } }));
+    if (pages > 1) l.push({ kind: 'button', x: 20, y: 448, w: 70, h: 50, draw: (c, x, y) => D.back(c, x, y, 13), act: () => { this.bpg = (this.bpg + pages - 1) % pages; } }, { kind: 'button', x: 100, y: 448, w: 70, h: 50, draw: (c, x, y) => { c.save(); c.translate(x, y); c.scale(-1, 1); D.back(c, 0, 0, 13); c.restore(); }, act: () => { this.bpg = (this.bpg + 1) % pages; } });
+    this.bots_ = list; return l; }
   // what you wear and carry
   dress(l) {
     const S = this.G.staff, look = S.look || '', gun = S.gun || '';
@@ -60,6 +73,12 @@ export class StaffMenu extends Menu {
     const role = this.role_; c.textBaseline = 'middle'; c.fillStyle = c.strokeStyle = CREAM; const grey = '#9fae9f';
     if (this.tab === 'players') { const l = this.shown || [], pg = this.pg || 0; c.font = 'bold 26px ' + FONT; c.fillText(this.G.net ? 'Players in this match: ' + l.length : 'Not in an online match', 22, 105, 430); if (!l.length) { c.font = '24px ' + FONT; c.fillStyle = grey; c.fillText(this.G.net ? 'Nobody else is here yet.' : 'Kick and Mute work once you play online.', 22, 170, W - 44); return; }
       l.slice(pg * PER, pg * PER + PER).forEach((p, i) => { const y = 138 + i * 62; round(c, 20, y, 300, 52, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(p.name, 32, y + (p.role || p.muted ? 18 : 27), 280); if (p.role || p.muted) { c.font = 'bold 17px ' + FONT; c.fillStyle = p.role === 'owner' ? GOLD : p.role === 'mod' ? BLUE : '#ff8a7a'; c.fillText([SAY[p.role] || '', p.muted ? 'Muted' : ''].filter(Boolean).join(' \u00b7 '), 32, y + 39, 280); c.fillStyle = CREAM; } }); return; }
+    if (this.tab === 'bots') { const M = this.G.match, l = this.bots_ || [], pg = this.bpg || 0, open = !this.G.modes || this.G.modes.open, pages = Math.max(1, Math.ceil(l.length / BPER)); c.font = 'bold 26px ' + FONT; c.fillText('Bots: ' + l.length, 22, 102, 290); c.font = '18px ' + FONT; c.fillStyle = grey;
+      c.fillText(!M.cap ? 'The game fills empty places.' : open ? 'Removed bots stay out.' : 'They leave when this round ends.', 22, 128, 300);
+      if (!l.length) { c.font = '24px ' + FONT; c.fillText(M.cap ? 'No bots. Bring back lets the game fill up again.' : 'No bots right now.', 22, 190, W - 44); }
+      l.slice(pg * BPER, pg * BPER + BPER).forEach((b, i) => { const y = 152 + i * 58; round(c, 20, y, 450, 50, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText('Bot ' + b.n, 34, y + 26, 160); c.font = 'bold 18px ' + FONT; c.fillStyle = b.team ? '#d9a27a' : BLUE; c.fillText(SIDES[b.team] + (b.dead ? ' \u00b7 down' : ''), 200, y + 26, 260); });
+      if (pages > 1) { c.fillStyle = grey; c.font = '20px ' + FONT; c.fillText('Page ' + (pg + 1) + ' of ' + pages, 190, 473); }
+      if (pages === 1) { c.fillStyle = grey; c.font = '18px ' + FONT; c.fillText('TTT and Run Hide Fight keep four players; a side with nobody keeps one bot.', 22, 470, W - 44); } return; }
     if (this.tab === 'mods') { c.font = '20px ' + FONT; c.fillStyle = grey; c.fillText('Works once, on one headset.', 336, 116, W - 356); c.fillText('Type it behind you at the side picker.', 336, 140, W - 356);
       if (this.code) { round(c, 20, 170, W - 40, 62, 14); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText('Mod code', 40, 202); c.font = 'bold 44px monospace'; c.fillText(this.code, 190, 203); }
       else if (this.note) { c.font = 'bold 22px ' + FONT; c.fillStyle = '#ff8a7a'; c.fillText(this.note, 22, 202, W - 44); }
@@ -68,7 +87,7 @@ export class StaffMenu extends Menu {
     if (this.tab === 'dress') { c.font = 'bold 26px ' + FONT; c.fillText('Your look', 22, 104); c.font = '21px ' + FONT; c.fillStyle = grey; c.fillText('Everybody in the match sees it. A mode\u2019s costume still goes over it.', 22, 226, W - 44);
       c.fillStyle = CREAM; c.font = 'bold 26px ' + FONT; c.fillText('Staff gun', 22, 300); c.font = '21px ' + FONT; c.fillStyle = grey; if (!this.G.staff.gun) c.fillText('The toy carbine goes on your back each time you start.', 22, 420, W - 44); else if (this.note) { c.fillStyle = CREAM; c.fillText(this.note, 22, 488, W - 44); } else c.fillText('Each time you start, it is on your back if the back is free.', 22, 488, W - 44); return; }
     c.fillStyle = role === 'owner' ? GOLD : BLUE; D.shield(c, 56, 130, 28); c.fillStyle = CREAM; c.font = 'bold 40px ' + FONT; c.fillText('Signed in as ' + (SAY[role] || ''), 100, 130, W - 120);
-    c.font = '24px ' + FONT; c.fillStyle = grey; [(role === 'owner' ? 'Gold' : 'Blue') + ' name tape for everybody in the match.', role === 'owner' ? 'You can kick or mute anybody, and make mods.' : 'You can kick or mute players who are not staff.', 'Sign out on this headset when you are done.'].forEach((t, i) => c.fillText(t, 26, 222 + i * 46, W - 52)); }
+    c.font = '24px ' + FONT; c.fillStyle = grey; [(role === 'owner' ? 'Gold' : 'Blue') + ' name tape for everybody in the match.', role === 'owner' ? 'You can kick or mute anybody, remove bots and make mods.' : 'You can kick or mute players who are not staff, and remove bots.', 'Sign out on this headset when you are done.'].forEach((t, i) => c.fillText(t, 26, 222 + i * 46, W - 52)); }
 
   // ---------- what the buttons do ----------
   async refresh() { if (this.role_ !== 'owner') { this.mods = null; return; } const g = ++this.gen, j = await this.G.staff.mods(); if (g === this.gen) { this.mods = j; this.draw(); } }
@@ -95,7 +114,7 @@ export class StaffMenu extends Menu {
   update(dt) {
     if (!this.role_) { if (this.open) this.close(); if (this.gear) this.gear.visible = false; return; }
     super.update(dt); if (this.open && this.gear) this.gear.visible = false;
-    if ((this.open || this.page) && this.tab === 'players' && (this.redraw = (this.redraw || 0) - dt) <= 0) { this.redraw = .5; this.draw(); }
+    if ((this.open || this.page) && (this.tab === 'players' || this.tab === 'bots') && (this.redraw = (this.redraw || 0) - dt) <= 0) { this.redraw = .5; this.draw(); }
   }
   comfort() { }
   // ---------- on the website: a shield button next to the gear button ----------

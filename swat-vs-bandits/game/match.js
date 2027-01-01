@@ -15,13 +15,13 @@ import { clean } from './profile.js';
 import { ROLES, question, may, deviceId, KICK, MUTE, LOOK_NAMES, LOOK_AT } from './staff.js';
 import { SHOW } from './puke.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), a1 = V(), a2 = V(), a3 = V(), r3 = v => Math.round(v * 1000), r2 = v => Math.round(v * 100);
-export const GOAL = 50, SIDE = 10;                                                      // kills to win; players per side once the computer has filled up the gaps
+export const GOAL = 50, SIDE = 10, LEAST = 4;                                                      // kills to win; players per side once the computer has filled up the gaps
 export const CHEER = 8, TALK = 120, REVEAL = 4;                                         // seconds: the winners' moment, then talking and voting in the station, then showing what comes next
 const ORDER = ['down', 'drop', 'hands'], KINDS = ['m4', 'smg', 'shotgun', 'lmg', 'pistol', 'carbine'], WEAPONS = ['m4', 'smg', 'shotgun', 'drill', 'fire', 'bottle', 'lmg', 'bomb', 'pistol', 'knife', 'carbine', 'thing'];
 const HURT = { m4: { head: 88, body: 27, arm: 18, leg: 19 }, smg: { head: 66, body: 23, arm: 15, leg: 16 }, shotgun: { head: 26, body: 16, arm: 9, leg: 10 }, lmg: { head: 92, body: 36, arm: 24, leg: 25 }, pistol: { head: 105, body: 44, arm: 26, leg: 28 }, carbine: { head: 125, body: 48, arm: 28, leg: 30 } };
 
 export class Match {
-  constructor(G) { this.G = G; this.score = [0, 0]; this.phase = 0; this.clock = 0; this.hub = true; this.net = null; this.corpses = []; this.nextBot = 1; this.fillT = 0; this.winner = -1; this.bottles = []; this.time = 0; this.map = this.mode = 0; this.votes = new Map(); this.choice = null; this.odd = 0; this.sure = false; this.serial = 0; this.asked = false; this.names = new Map(); this.nameT = 0; this.roles = new Map(); this.asking = new Map(); this.later = new Map(); this.devs = new Map(); this.wants = new Map(); this.looks = new Map(); this.kicks = new Map(); this.mutes = new Map(); this.muted = new Set(); this.dev = deviceId(); }
+  constructor(G) { this.G = G; this.score = [0, 0]; this.phase = 0; this.clock = 0; this.hub = true; this.net = null; this.corpses = []; this.nextBot = 1; this.cap = null; this.out = new Set(); this.fillT = 0; this.winner = -1; this.bottles = []; this.time = 0; this.map = this.mode = 0; this.votes = new Map(); this.choice = null; this.odd = 0; this.sure = false; this.serial = 0; this.asked = false; this.names = new Map(); this.nameT = 0; this.roles = new Map(); this.asking = new Map(); this.later = new Map(); this.devs = new Map(); this.wants = new Map(); this.looks = new Map(); this.kicks = new Map(); this.mutes = new Map(); this.muted = new Set(); this.dev = deviceId(); }
   // ---------- talking to everybody ----------
   tell(ev, except) { if (!this.net) return; if (this.hub) this.net.cast(ev, except); else this.net.send(ev); }
   body(id) { const p = this.G.player; return p && p.id === id ? p : this.G.actors.get(id); }
@@ -87,7 +87,7 @@ export class Match {
   // how black it is in front of your eyes just before you are taken somewhere else
   get fade() { return this.phase === 1 ? clamp(1 - this.clock / .5, 0, 1) : this.phase === 2 && this.choice ? clamp(1 - (this.clock + REVEAL) / .5, 0, 1) : 0; }
   // the computer players' own match makes way for yours
-  fresh() { this.phase = 0; this.choice = null; this.score = [0, 0]; this.winner = -1; for (const a of [...this.G.actors.values()]) if (a.brain) { this.G.actors.delete(a.id); a.gone(); } for (const c of [...this.corpses]) this.bury(c); this.G.loot.clear(); this.G.strike.reset(); this.fillT = 0; this.G.modes.stop(); this.G.modes.start(MODES[this.mode].id); }
+  fresh() { this.cap = null; this.out.clear(); this.phase = 0; this.choice = null; this.score = [0, 0]; this.winner = -1; for (const a of [...this.G.actors.values()]) if (a.brain) { this.G.actors.delete(a.id); a.gone(); } for (const c of [...this.corpses]) this.bury(c); this.G.loot.clear(); this.G.strike.reset(); this.fillT = 0; this.G.modes.stop(); this.G.modes.start(MODES[this.mode].id); }
   restart() { const c = this.choice || [this.map, this.mode]; this.tell(['e', 0, ...c]); this.begin(c); }
   // a new round, for everybody
   begin([map, mode]) { const G = this.G; if (!MAPS[map]) map = 0; if (!MODES[mode]) mode = 0; this.phase = 0; this.clock = 0; this.choice = null; this.map = map; this.mode = mode; this.score = [0, 0]; this.winner = -1; this.sweep(); G.modes.stop(); G.setPlace(map); G.visor.dark = G.player.playing ? 1 : 0; if (!this.hub) { G.player.newRound(G.player.team); G.modes.start(MODES[mode].id); return; } for (const a of G.actors.values()) { if (a.dead) { this.revive(a); if (a.brain) this.tell(['r', a.id, 0]); } a.hp = 100; a.safe = 2; if (a.brain) { a.brain.idle = null; a.brain.arm(); a.brain.spawn(); a.show(3, ''); a.show(1, a.brain.code); } } G.player.newRound(G.player.team); this.fillT = 0; G.modes.start(MODES[mode].id); }
@@ -165,6 +165,7 @@ export class Match {
     else if (k === 'SA') { if (this.hub) this.answered(from, e[1]); }
     else if (k === 'K') { if (this.hub) this.act(from, 'kick', e[1]); }
     else if (k === 'MU') { if (this.hub) this.act(from, e[2] ? 'mute' : 'unmute', e[1]); }
+    else if (k === 'RB') { if (this.hub) this.botAct(from, e[1]); }
     else if (k === 'KA') { if (!this.hub && typeof e[1] === 'string') this.kickShow(e[1], e[2] | 0); }
     else if (k === 'KO') { if (!this.hub && G.kickedOut) G.kickedOut(Math.min(KICK, Math.max(1000, +e[1] || KICK))); }
     else if (k === 'v') { if (this.hub && G.actors.has(from)) this.ballot(from, e.slice(1)); }
@@ -179,8 +180,22 @@ export class Match {
   side(wish, back) { const a = this.count(0, true), b = this.count(1, true); if (back && (wish ? b : a) < SIDE) return wish; return a < b ? 0 : b < a ? 1 : wish === 0 || wish === 1 ? wish : Math.random() < .5 ? 0 : 1; }
   // computer players take the empty places, and make room for people. In a round that is being played nobody comes or goes
   enlist(t) { const id = 'bot' + this.nextBot++, a = new Actor(this.G, id, t); this.G.actors.set(id, a); a.brain = new Brain(this.G, a); a.show(1, a.brain.code); a.safe = 1; return a; }
-  dismiss(o) { this.G.actors.delete(o.id); o.gone(); }
-  fill(now) { if (!now && !this.G.modes.open) return; const X = this.G.modes.own; if (X && X.fill) { X.fill(); return; } for (const t of [0, 1]) { const want = Math.max(0, SIDE - this.count(t, true)), have = this.count(t, false); if (have < want) for (let i = have; i < Math.min(want, have + 2); i++) this.enlist(t); else if (have > want) { const l = [...this.G.actors.values()].filter(a => a.brain && a.team === t), vip = this.G.modes.vip.id, o = l.find(a => a.dead && a.id !== vip) || l.find(a => a.id !== vip) || l[0]; this.dismiss(o); } } }
+  dismiss(o) { this.G.actors.delete(o.id); this.out.delete(o.id); o.gone(); }
+  fill(now) { if (!now && !this.G.modes.open) return; const X = this.G.modes.own; if (X && X.fill) { X.fill(); return; } for (const t of [0, 1]) { const want = this.room(t, Math.max(0, SIDE - this.count(t, true))), have = this.count(t, false); if (have < want) for (let i = have; i < Math.min(want, have + 2); i++) this.enlist(t); else if (have > want) { const l = [...this.G.actors.values()].filter(a => a.brain && a.team === t), vip = this.G.modes.vip.id, o = l.find(a => this.out.has(a.id)) || l.find(a => a.dead && a.id !== vip) || l.find(a => a.id !== vip) || l[0]; this.dismiss(o); } } }
+  // ---------- staff take computer players out (staffmenu.js). cap: how many each side may have; null while nobody has asked ----------
+  // Where bots may come and go (first to 50 all the time, the other modes between rounds) the chosen one leaves at once; in a round being played it leaves when the
+  // round ends, so no round is won or lost by it. Nobody is left alone: a side with no real people keeps one bot, TTT and Run Hide Fight keep four players in all.
+  // The choice holds through new maps and modes, people coming and going and a new hub (it goes out with the hub's news) until staff bring the bots back,
+  // or the game goes back to playing alone
+  room(t, want) { return this.cap ? Math.max(Math.min(want, this.cap[t]), this.count(t, true) ? 0 : 1) : want; }
+  crewRoom(want) { return this.cap ? Math.max(Math.min(want, this.cap[0] + this.cap[1]), LEAST - this.people.length, 0) : want; }
+  botAct(by, x) {
+    const G = this.G; if (!this.hub || !this.role(by)) return false;
+    if (x === '+') { if (!this.cap) return false; this.cap = null; this.out.clear(); this.fillT = 0; }
+    else if (x === '*') { this.cap = [0, 0]; for (const a of G.actors.values()) if (a.brain) this.out.add(a.id); }
+    else { const a = typeof x === 'string' && /^bot\d+$/.test(x) ? G.actors.get(x) : null; if (!a || !a.brain || a.team > 1 || this.out.has(x)) return false; let left = 0; for (const b of G.actors.values()) if (b.brain && b.team === a.team && !this.out.has(b.id)) left++; const c = this.cap || [SIDE, SIDE]; c[a.team] = Math.max(0, Math.min(c[a.team], left - 1)); this.cap = c; this.out.add(x); }
+    this.staffDue = true; if (G.modes.open) for (let i = 0; i < 25; i++) this.fill(true); return true; }
+  hearCap(v) { this.cap = Array.isArray(v) && v.length === 2 && v.every(n => Number.isInteger(n) && n >= 0 && n <= SIDE) ? [v[0], v[1]] : null; }
   state(players) { const G = this.G, team = id => { const b = this.body(id); return b ? [b.team, b.dead ? 0 : Math.max(1, Math.round(b.hp))] : [0, 100]; }; return { s: players.map(([id, p]) => [id, p, ...team(id)]), b: [...G.actors.values()].filter(a => a.brain).map(a => [a.id, a.list || (a.list = pack(a.pose, (a.dead ? 1 : 0) | a.wraps << 2 | (a.pose.kneel ? 16 : 0) | (a.tied ? 32 : 0) | (a.meek ? 64 : 0) | a.cut[0] << 8 | a.cut[1] << 10 | (a.drawn ? 4096 : 0), a.codes)), a.team, a.dead ? 0 : Math.max(1, Math.round(a.hp))]), m: [this.score[0], this.score[1], this.phase, ...G.strike.news, Math.round(this.clock * 10) / 10, this.map, this.mode, ...(this.choice || [-1, -1])], ...(this.phase === 2 ? { v: this.ballots().map(([id, , b]) => [id, ...b]) } : {}), ...(G.modes.on ? { g: G.modes.pack() } : {}), ...(G.lifts.on && this.phase !== 2 ? { j: G.lifts.pack() } : {}), ...this.roll(players) }; }
   // ---------- names: everybody tells the hub his own, the hub tells everybody all of them (profile.js, tapes.js) ----------
   roll(players) {
@@ -191,7 +206,8 @@ export class Match {
     for (const id of [...this.muted]) { const d = id === P.id ? this.dev : this.devs.get(id); if (!here.has(id) || d && !this.mutes.has(d)) this.muted.delete(id); }
     for (const id of [...this.wants.keys()]) if (!here.has(id)) this.wants.delete(id);
     const sl = []; for (const id of this.roles.keys()) { const l = this.wants.get(id); if (l) sl.push([id, l]); } this.hearLooks(sl);          // only people the database said are staff get their look
-    return { nm: [...this.names], sr: [...this.roles], mu: [...this.muted], kd, md, sl }; }
+    for (const id of [...this.out]) if (!this.G.actors.has(id)) this.out.delete(id);
+    return { nm: [...this.names], sr: [...this.roles], mu: [...this.muted], kd, md, sl, bc: this.cap ? [...this.cap] : 0 }; }
   hearNames(l) { if (!Array.isArray(l)) return; const m = new Map(); for (const e of l) if (Array.isArray(e) && typeof e[0] === 'string') { const n = clean(e[1]); if (n.length >= 2) m.set(e[0], n); } this.names = m; }
   // ---------- staff: the hub asks each one who says he is staff a fresh question, and believes only the database's answer (staff.js) ----------
   claims(id, yes) {
@@ -231,7 +247,7 @@ export class Match {
   // a player says which headset he is on: kicked ones go again at once, muted ones stay muted
   known(id, dev) { if (!this.hub || typeof dev !== 'string' || !/^[a-z0-9]{12,24}$/.test(dev)) return; this.devs.set(id, dev); const t = performance.now(), k = this.kicks.get(dev), m = this.mutes.get(dev); if (k > t) { this.boot(id, k - t); return; } if (m > t && !this.muted.has(id)) { this.muted.add(id); this.staffDue = true; } }
   // the staff menu (menu.js) asks for it
-  staffDo(what, id) { if (this.hub) return this.act(this.G.player.id, what, id); if (!this.net) return false; this.net.send(what === 'kick' ? ['K', id] : ['MU', id, what === 'mute' ? 1 : 0]); return true; }
+  staffDo(what, id) { if (what === 'bot' || what === 'bots' || what === 'back') { const x = what === 'bots' ? '*' : what === 'back' ? '+' : id; if (this.hub) return this.botAct(this.G.player.id, x); if (!this.net) return false; this.net.send(['RB', x]); return true; } if (this.hub) return this.act(this.G.player.id, what, id); if (!this.net) return false; this.net.send(what === 'kick' ? ['K', id] : ['MU', id, what === 'mute' ? 1 : 0]); return true; }
   hearStaff(d) {
     const t = performance.now(), list = l => new Map((Array.isArray(l) ? l : []).slice(0, 300).filter(e => Array.isArray(e) && typeof e[0] === 'string' && Number.isFinite(e[1])).map(e => [e[0], t + Math.min(Math.max(e[1], 0), 30 * 60e3)]));
     if (Array.isArray(d.mu)) this.muted = new Set(d.mu.filter(x => typeof x === 'string').slice(0, 40)); if (d.kd) this.kicks = list(d.kd); if (d.md) this.mutes = list(d.md); }

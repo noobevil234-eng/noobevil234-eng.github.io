@@ -74,7 +74,7 @@ export class Hunt {
     if (M.hub && P.playing) { const t = this.home.get(P.id); if (t !== undefined && t !== P.team) { P.team = t; P.suit = -1; } } this.list = []; this.wins = []; this.home.clear(); this.clear(); }
   over() { if (this.modes.round < this.rounds) return -1; const s = this.G.match.score; return s[1] > s[0] ? 1 : 0; }
   // computer players take the empty places, whatever side they are on
-  fill() { const G = this.G, M = G.match, bots = [...G.actors.values()].filter(a => a.brain && a.team < 2), want = Math.max(0, RULE.crew - M.people.length); if (bots.length < want) M.enlist(0); else if (bots.length > want) { const o = bots.find(a => this.kind(a) !== KILLER) || bots[0]; this.list = this.list.filter(e => e.id !== o.id); M.dismiss(o); } }
+  fill() { const G = this.G, M = G.match, bots = [...G.actors.values()].filter(a => a.brain && a.team < 2), want = M.crewRoom(Math.max(0, RULE.crew - M.people.length)); if (bots.length < want) M.enlist(0); else if (bots.length > want) { const o = bots.find(a => M.out.has(a.id) && this.kind(a) !== KILLER) || bots.find(a => this.kind(a) !== KILLER) || bots[0]; this.list = this.list.filter(e => e.id !== o.id); M.dismiss(o); } }
   enrol() {
     const G = this.G, all = [...G.actors.values()].filter(a => a.team < 2); if (G.player.playing) all.push(G.player); this.list = this.list.filter(e => all.some(b => b.id === e.id));
     for (const b of all) { if (this.entry(b.id)) continue; if (!this.home.has(b.id)) this.home.set(b.id, b.team); let k = this.tones.get(b.id); if (k === undefined || this.list.some(e => e.tone === k)) { k = colour(i => this.list.some(e => e.tone === i)); this.tones.set(b.id, k); }
