@@ -235,7 +235,7 @@ export class Match {
   act(by, what, target) {
     const P = this.G.player, role = this.role(by); if (!role || typeof target !== 'string' || target === by || !this.names.has(target) || !may(role, this.roles.get(target))) return false;
     const dev = target === P.id ? this.dev : this.devs.get(target), t = performance.now();
-    if (what === 'kick') { if (dev) this.kicks.set(dev, t + KICK); this.muted.delete(target); if (this.showing && this.showing.has(target)) return false; const n = this.number(); (this.showing ||= new Set()).add(target); this.kickShow(target, n); if (this.net) this.net.cast(['KA', target, n]); setTimeout(() => { this.showing.delete(target); this.boot(target, KICK); }, SHOW * 1000); }
+    if (what === 'kick') { this.muted.delete(target); if (this.showing && this.showing.has(target)) return false; const n = this.number(); (this.showing ||= new Set()).add(target); this.kickShow(target, n); if (this.net) this.net.cast(['KA', target, n]); setTimeout(() => { this.showing.delete(target); this.boot(target, KICK); }, SHOW * 1000); }
     else if (what === 'mute') { if (dev) this.mutes.set(dev, t + MUTE); this.muted.add(target); }
     else if (what === 'unmute') { if (dev) this.mutes.delete(dev); this.muted.delete(target); }
     else return false; this.staffDue = true; return true; }
@@ -246,13 +246,13 @@ export class Match {
     if (v === G.player) { const Z = G.visor; if (Z) { Z.splash(-.3, -.2, 1.4); Z.splash(.35, .1, 1.2); Z.specks(0, 0, 18); Z.hurt = Math.max(Z.hurt || 0, .8); } for (const h of G.rig ? G.rig.hands : []) h.buzz(1, 600); return; }
     v.dead = true; v.hp = 0; v.deadT = 0; for (let i = 0; i < 4; i++) v.show(i, ''); if (v.motor) { v.motor.stop(); v.motor = null; } const av = v.av, y = v.pose.yaw || 0; av.onStep = null;
     const c = this.lay(av, V(-Math.sin(y) * 2.2, .5, -Math.cos(y) * 2.2), id, n, v.team); c.kick = 0; if (G.puke) G.puke.start(c); }
-  // a player says which headset he is on: kicked ones go again at once, muted ones stay muted
-  known(id, dev) { if (!this.hub || typeof dev !== 'string' || !/^[a-z0-9]{12,24}$/.test(dev)) return; this.devs.set(id, dev); const t = performance.now(), k = this.kicks.get(dev), m = this.mutes.get(dev); if (k > t) { this.boot(id, k - t); return; } if (m > t && !this.muted.has(id)) { this.muted.add(id); this.staffDue = true; } }
+  // a player says which headset he is on: muted ones stay muted. A kicked one who opened the game again may play again (so the hub keeps no kicks)
+  known(id, dev) { if (!this.hub || typeof dev !== 'string' || !/^[a-z0-9]{12,24}$/.test(dev)) return; this.devs.set(id, dev); const t = performance.now(), m = this.mutes.get(dev); if (m > t && !this.muted.has(id)) { this.muted.add(id); this.staffDue = true; } }
   // the staff menu (menu.js) asks for it
   staffDo(what, id) { if (what === 'bot' || what === 'bots' || what === 'back') { const x = what === 'bots' ? '*' : what === 'back' ? '+' : id; if (this.hub) return this.botAct(this.G.player.id, x); if (!this.net) return false; this.net.send(['RB', x]); return true; } if (this.hub) return this.act(this.G.player.id, what, id); if (!this.net) return false; this.net.send(what === 'kick' ? ['K', id] : ['MU', id, what === 'mute' ? 1 : 0]); return true; }
   hearStaff(d) {
     const t = performance.now(), list = l => new Map((Array.isArray(l) ? l : []).slice(0, 300).filter(e => Array.isArray(e) && typeof e[0] === 'string' && Number.isFinite(e[1])).map(e => [e[0], t + Math.min(Math.max(e[1], 0), 30 * 60e3)]));
-    if (Array.isArray(d.mu)) this.muted = new Set(d.mu.filter(x => typeof x === 'string').slice(0, 40)); if (d.kd) this.kicks = list(d.kd); if (d.md) this.mutes = list(d.md); }
+    if (Array.isArray(d.mu)) this.muted = new Set(d.mu.filter(x => typeof x === 'string').slice(0, 40));  if (d.md) this.mutes = list(d.md); }
   myName() { const pr = this.G.profile; if (pr && this.net && !this.hub) this.net.send(['N', pr.name, this.G.staff && this.G.staff.key ? 1 : 0, this.dev, this.G.staff && this.G.staff.key ? this.G.staff.look : '']); if (pr && this.hub) { this.names.set(this.G.player.id, pr.name); this.namesDue = true; } }
   // your own kills and deaths, for your profile. computer players count as well, the hostage and yourself do not
   credit(v, s) { const P = this.G.player, pr = this.G.profile; if (!pr || !P || !P.playing || v.dead || this.phase) return; if (v === P) pr.count('deaths'); else if (s === P && v.team < 2) pr.count('kills'); }

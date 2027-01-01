@@ -138,9 +138,11 @@ let wantNet = false, dialing = false, beat = performance.now();
 function offline() { const M = G.match, guest = !M.hub; M.cap = null; M.out.clear(); if (net) { net.leave(); net = M.net = G.net = null; } wait.length = 0; for (const a of [...G.actors.values()]) if (!a.brain) { a.gone(); G.actors.delete(a.id); } M.hub = true; M.fillT = 0; G.player.id = 'me'; if (guest) G.modes.takeOver(); }
 // headset off, or the app in the background: nothing moves here any more, so step out and come back in when it does
 setInterval(() => { if (net && performance.now() - beat > 5000) offline(); }, 1000);
-// kicked by staff: no online games on this headset for a while (match.js)
-const kickedLeft = () => { try { return (+localStorage.getItem('swat-kicked') || 0) - Date.now(); } catch (_) { return 0; } };
-G.kickedOut = ms => { try { localStorage.setItem('swat-kicked', String(Date.now() + ms)); } catch (_) { } offline(); if (G.menu) G.menu.notice('kicked', ms); };
+// kicked by staff: no online games until the game is opened again (closed and reopened, or the page reloaded). Nothing is kept on the headset for it;
+// the old ten-minute block that older versions saved is thrown away here
+let kicked = false; try { localStorage.removeItem('swat-kicked'); } catch (_) { }
+const kickedLeft = () => kicked ? 1 : 0;
+G.kickedOut = ms => { kicked = true; offline(); if (G.menu) G.menu.notice('kicked', ms); };
 G.kickedLeft = kickedLeft;
 function online() {
   if (net || dialing || kickedLeft() > 0) return; dialing = true; const M = G.match, P = G.player; connect({
