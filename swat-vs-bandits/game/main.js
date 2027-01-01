@@ -171,6 +171,6 @@ async function door() {
   let ok = false; try { ok = !!(xr && await xr.isSessionSupported('immersive-vr')); } catch (_) { } go.hidden = !ok; if (!ok) return;
   // in the Quest app there is no button to press: ask for the microphone, then go straight in
   const quest = /OculusBrowser|Quest|Horizon/i.test(navigator.userAgent), app = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || document.referrer.startsWith('android-app://'); if (quest && app) { await Promise.race([askMic(), new Promise(r => setTimeout(r, 12000))]); for (let i = 0; i < 6 && !G.player.playing; i++) { await enter(); await new Promise(r => setTimeout(r, 2500)); } } }
-if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => { });
+if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { });
 Object.assign(G, { air: y => below(G, y), begin, leave, tick, online, askMic, step(dt, n = 1) { for (let i = 0; i < n; i++) { last += dt; tick(dt, null, last); } }, draw() { paint(); }, get net_() { return net; }, mkActor(id, t) { const a = new Actor(G, id, t); G.actors.set(id, a); return a; } });
 boot().catch(e => { console.error(e); $('load').classList.add('bad'); });
