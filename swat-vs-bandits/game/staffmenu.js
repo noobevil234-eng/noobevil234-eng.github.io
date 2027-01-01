@@ -1,0 +1,86 @@
+// THE STAFF PANEL: a menu of its own for the owner and the mods (staff.js), apart from the settings menu (menu.js), which it is built on:
+// it is pointed at, touched, moved and closed the same way. Only a headset that is signed in as staff sees it or can open it.
+//   Players: everybody else in the match, with Mute and Kick. match.js does it and the hub checks who asked; a mod cannot touch the owner or other mods.
+//   Mods (the owner only): make a one-time code for a new mod, see the mods and take one away.
+//   You: your role, and Sign out.
+// In the headset: look at the inside of an empty wrist, as for the settings gear. Staff see a small shield further up the arm as well;
+// touch it with the other hand and the staff panel opens. On the website a shield button sits next to the gear button.
+// Signing in stays behind you while you pick your side (staffpad.js).
+import * as THREE from 'three';
+import { Menu, D, round, W, H, FONT, CREAM, DARK, DIM, RED } from './menu.js';
+import { may } from './staff.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0, 0, 1), FWD = V(0, 0, -1), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V(), m1 = new THREE.Matrix4();
+const GOLD = '#e2b13a', BLUE = '#6fa2ef', SAY = { owner: 'Owner', mod: 'Mod' }, PER = 6;
+
+export class StaffMenu extends Menu {
+  constructor(G, renderer) { super(G, renderer); this.tab = 'players'; this.code = ''; this.mods = null; this.busy = false; this.note = ''; this.gen = 0; if (G.staff && G.staff.on) G.staff.on(() => this.role()); }
+  get role_() { return this.G.staff && this.G.staff.role || ''; }
+  // signed out, or no longer staff: it shuts and its button goes
+  role() { if (!this.role_) { this.close(); if (this.page) this.leavePage(); this.code = ''; this.mods = null; this.tab = 'players'; } else if (this.tab === 'mods' && this.role_ !== 'owner') this.tab = 'players'; if (this.btn) this.btn.hidden = !this.role_ || this.r.xr.isPresenting; this.draw(); }
+  go(t) { super.go(t); if (t === 'mods') this.refresh(); }
+  show() { if (!this.role_) return; if (this.G.menu && this.G.menu !== this && this.G.menu.open) this.G.menu.close(); super.show(); if (this.tab === 'mods') this.refresh(); }
+  showPage() { if (!this.role_) return; if (this.G.menu && this.G.menu !== this && this.G.menu.page) this.G.menu.leavePage(); super.showPage(); if (this.tab === 'mods') this.refresh(); }
+
+  // ---------- what is on it ----------
+  widgets() {
+    const l = [], role = this.role_, tabs = [['players', 'Players', (c, x, y) => { D.person(c, x - 8, y + 2, 15); D.person(c, x + 8, y - 2, 15); }], ...(role === 'owner' ? [['mods', 'Mods', (c, x, y) => D.shield(c, x, y, 17)]] : []), ['you', 'You', (c, x, y) => D.person(c, x, y, 19)]], tw = role === 'owner' ? 172 : 196;
+    l.push({ kind: 'button', x: W - 68, y: 14, w: 52, h: 52, draw: (c, x, y) => D.cross(c, x, y, 26), act: () => this.close(), quiet: true });
+    if (!tabs.some(([t]) => t === this.tab)) this.tab = 'players';
+    tabs.forEach(([t, say, draw], i) => l.push({ kind: 'button', inline: true, x: 16 + i * (tw + 10), y: 12, w: tw, h: 54, say, draw, on: this.tab === t, act: () => this.go(t) }));
+    if (this.tab === 'players') return this.crew(l);
+    if (this.tab === 'mods') { l.push({ kind: 'button', key: true, x: 20, y: 96, w: 300, h: 62, say: this.busy ? 'Working\u2026' : 'New mod code', quiet: this.busy, act: () => this.makeCode() }); (this.mods ? this.mods.mods : []).slice(0, 4).forEach((m, i) => l.push({ kind: 'button', key: true, x: W - 170, y: 272 + i * 56, w: 150, h: 46, say: 'Remove', quiet: this.busy, act: () => this.drop(m.id) })); return l; }
+    l.push({ kind: 'button', key: true, x: 20, y: 436, w: W - 40, h: 66, say: 'Sign out', act: () => this.out() }); return l;
+  }
+  // everybody else in the match
+  people() { const M = this.G.match; if (!M || !M.names || !this.G.player) return []; const me = this.G.player.id; return [...M.names].filter(([id]) => id !== me).map(([id, name]) => ({ id, name, role: M.roles.get(id) || '', muted: M.muted.has(id) })).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0); }
+  crew(l) {
+    const M = this.G.match, mine = this.role_, list = this.people(), pages = Math.max(1, Math.ceil(list.length / PER)); this.pg = Math.min(this.pg || 0, pages - 1); if (this.sure && performance.now() - this.sureAt > 3000) this.sure = null;
+    if (pages > 1) l.push({ kind: 'button', x: 470, y: 82, w: 70, h: 46, draw: (c, x, y) => D.back(c, x, y, 13), act: () => { this.pg = (this.pg + pages - 1) % pages; } }, { kind: 'button', x: 550, y: 82, w: 70, h: 46, draw: (c, x, y) => { c.save(); c.translate(x, y); c.scale(-1, 1); D.back(c, 0, 0, 13); c.restore(); }, act: () => { this.pg = (this.pg + 1) % pages; } });
+    list.slice(this.pg * PER, this.pg * PER + PER).forEach((p, i) => { const y = 138 + i * 62, ok = may(mine, p.role);
+      l.push({ kind: 'button', key: true, x: 330, y, w: 140, h: 52, say: p.muted ? 'Unmute' : 'Mute', quiet: !ok, off: !ok, act: () => { if (ok) M.staffDo(p.muted ? 'unmute' : 'mute', p.id); } },
+        { kind: 'button', key: true, x: 480, y, w: 140, h: 52, say: this.sure === p.id ? 'Sure?' : 'Kick', on: this.sure === p.id, quiet: !ok, off: !ok, act: () => { if (!ok) return; if (this.sure !== p.id) { this.sure = p.id; this.sureAt = performance.now(); return; } this.sure = null; M.staffDo('kick', p.id); } }); });
+    this.shown = list; return l; }
+  rows() { return []; }
+  card(c) {
+    const role = this.role_; c.textBaseline = 'middle'; c.fillStyle = c.strokeStyle = CREAM; const grey = '#9fae9f';
+    if (this.tab === 'players') { const l = this.shown || [], pg = this.pg || 0; c.font = 'bold 26px ' + FONT; c.fillText(this.G.net ? 'Players in this match: ' + l.length : 'Not in an online match', 22, 105, 430); if (!l.length) { c.font = '24px ' + FONT; c.fillStyle = grey; c.fillText(this.G.net ? 'Nobody else is here yet.' : 'Kick and Mute work once you play online.', 22, 170, W - 44); return; }
+      l.slice(pg * PER, pg * PER + PER).forEach((p, i) => { const y = 138 + i * 62; round(c, 20, y, 300, 52, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(p.name, 32, y + (p.role || p.muted ? 18 : 27), 280); if (p.role || p.muted) { c.font = 'bold 17px ' + FONT; c.fillStyle = p.role === 'owner' ? GOLD : p.role === 'mod' ? BLUE : '#ff8a7a'; c.fillText([SAY[p.role] || '', p.muted ? 'Muted' : ''].filter(Boolean).join(' \u00b7 '), 32, y + 39, 280); c.fillStyle = CREAM; } }); return; }
+    if (this.tab === 'mods') { c.font = '20px ' + FONT; c.fillStyle = grey; c.fillText('Works once, on one headset.', 336, 116, W - 356); c.fillText('Type it behind you at the side picker.', 336, 140, W - 356);
+      if (this.code) { round(c, 20, 170, W - 40, 62, 14); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText('Mod code', 40, 202); c.font = 'bold 44px monospace'; c.fillText(this.code, 190, 203); }
+      else if (this.note) { c.font = 'bold 22px ' + FONT; c.fillStyle = '#ff8a7a'; c.fillText(this.note, 22, 202, W - 44); }
+      const m = this.mods; c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(m ? 'Mods: ' + m.mods.length + (m.mods.length > 4 ? ' (4 shown)' : '') + (m.codes ? '    Unused codes: ' + m.codes : '') : this.busy ? 'Working\u2026' : 'Mods', 22, 252, W - 44);
+      if (m) { if (!m.mods.length) { c.font = '22px ' + FONT; c.fillStyle = grey; c.fillText('No mods yet.', 40, 298); } m.mods.slice(0, 4).forEach((x, i) => { const y = 272 + i * 56; round(c, 20, y, W - 200, 46, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(x.name || 'No name', 34, y + 24, W - 230); }); } return; }
+    c.fillStyle = role === 'owner' ? GOLD : BLUE; D.shield(c, 56, 130, 28); c.fillStyle = CREAM; c.font = 'bold 40px ' + FONT; c.fillText('Signed in as ' + (SAY[role] || ''), 100, 130, W - 120);
+    c.font = '24px ' + FONT; c.fillStyle = grey; [(role === 'owner' ? 'Gold' : 'Blue') + ' name tape for everybody in the match.', role === 'owner' ? 'You can kick or mute anybody, and make mods.' : 'You can kick or mute players who are not staff.', 'Sign out on this headset when you are done.'].forEach((t, i) => c.fillText(t, 26, 222 + i * 46, W - 52)); }
+
+  // ---------- what the buttons do ----------
+  async refresh() { if (this.role_ !== 'owner') { this.mods = null; return; } const g = ++this.gen, j = await this.G.staff.mods(); if (g === this.gen) { this.mods = j; this.draw(); } }
+  async makeCode() { if (this.busy) return; this.busy = true; this.note = ''; this.draw(); const c = await this.G.staff.newModCode(); this.busy = false; this.code = c || ''; if (!c) this.note = 'No connection. Try again'; else this.refresh(); this.draw(); }
+  async drop(id) { if (this.busy) return; this.busy = true; this.draw(); await this.G.staff.remove(id); this.busy = false; await this.refresh(); this.draw(); }
+  async out() { await this.G.staff.signOut(); this.role(); }
+
+  // ---------- in the headset ----------
+  build() {
+    if (this.panel) return; super.build();
+    const sc = document.createElement('canvas'); sc.width = sc.height = 128; const g = sc.getContext('2d'); g.fillStyle = DARK; g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill(); g.lineWidth = 5; g.strokeStyle = CREAM; g.stroke(); g.fillStyle = this.role_ === 'owner' ? GOLD : BLUE; D.shield(g, 64, 66, 34);
+    const t = new THREE.CanvasTexture(sc); t.colorSpace = THREE.NoColorSpace; this.gear.material.uniforms.map.value = t; this.shieldCv = sc;
+  }
+  // the shield: further up the arm than the settings gear, on the wrist that gear is over, for staff only
+  opening(dt) {
+    const G = this.G, R = G.rig, Pl = G.player, s = this.G.menu; this.build(); const g = this.gear, i = s && !s.open && s.at >= 0 ? s.at : -1;
+    if (!this.role_ || i < 0) { g.visible = false; this.k = 0; return; }
+    const h = R.hands[i]; if (this.shieldCv && this.shieldFor !== this.role_) { this.shieldFor = this.role_; const x = this.shieldCv.getContext('2d'); x.fillStyle = this.role_ === 'owner' ? GOLD : BLUE; D.shield(x, 64, 66, 34); g.material.uniforms.map.value.needsUpdate = true; }
+    const spot = a3.copy(h.lp).addScaledVector(a1.copy(Z).applyQuaternion(h.lf), -.22); spot.y += .045; g.visible = true; g.position.copy(spot); g.quaternion.setFromRotationMatrix(m1.lookAt(R.lh, spot, UP));
+    const o = R.hands[1 - i], it = Pl.st[1 - i].item, busy = it && ['roll', 'syringe', 'vial', 'cuffs', 'knife'].includes(it.kind), tip = a1.copy(o.lp).addScaledVector(a2.copy(Z).applyQuaternion(o.lf), .04);
+    if (o.ok && !busy && tip.distanceTo(spot) < .07) { if (this.k === 0) o.buzz(.3, 20); this.k += dt / .2; o.buzz(.12, 12); } else this.k = Math.max(0, this.k - dt * 3); g.material.uniforms.k.value = Math.min(1, this.k); g.scale.setScalar(1 + .25 * Math.min(1, this.k));
+    if (this.k >= 1) { this.k = 0; g.visible = false; this.lead = 1 - i; this.show(); }
+  }
+  update(dt) {
+    if (!this.role_) { if (this.open) this.close(); if (this.gear) this.gear.visible = false; return; }
+    super.update(dt); if (this.open && this.gear) this.gear.visible = false;
+    if ((this.open || this.page) && this.tab === 'players' && (this.redraw = (this.redraw || 0) - dt) <= 0) { this.redraw = .5; this.draw(); }
+  }
+  comfort() { }
+  // ---------- on the website: a shield button next to the gear button ----------
+  web() { super.web('staff', 'staffbox'); if (this.btn) this.btn.hidden = !this.role_; if (this.r.xr.addEventListener) this.r.xr.addEventListener('sessionend', () => { if (this.btn) this.btn.hidden = !this.role_; }); }
+}

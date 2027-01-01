@@ -4,19 +4,18 @@
 // and the menu opens in front of you. Holding B or Y for a moment on an empty hand opens it too.
 // Point at it with either hand and pull the trigger or press A or X, or just touch it with a finger. While it is open, triggers, A, B, X, Y and the sticks only
 // work the menu (your grip still holds what you hold). B or Y, the cross in the corner, or walking away from it closes it; turn round and it comes back in front of you.
-// Staff (staff.js) get a third page: everybody in the match, with Mute and Kick (match.js does it, the hub checks who asked).
+// Staff (staff.js) have a panel of their own for kicking, muting and the mods: staffmenu.js, which is built on this one.
 // On the website the gear button in the corner opens the same menu on the page. Everything is kept on this device (prefs.js).
 import * as THREE from 'three';
 import { SNAPS, GFX } from './prefs.js';
 import { LONG, fine } from './profile.js';
-import { may } from './staff.js';
 
-export const W = 640, H = 516, PW = .48, PH = .387; const FONT = 'system-ui, "Segoe UI", Roboto, Arial, sans-serif', CREAM = '#f3f0dc', DARK = '#101a17', DIM = '#2a3b34', MID = '#3f564c', RED = '#d8261c';
+export const W = 640, H = 516, PW = .48, PH = .387; export const FONT = 'system-ui, "Segoe UI", Roboto, Arial, sans-serif', CREAM = '#f3f0dc', DARK = '#101a17', DIM = '#2a3b34', MID = '#3f564c', RED = '#d8261c';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0, 0, 1), FWD = V(0, 0, -1), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V(), m1 = new THREE.Matrix4(), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const top = i => 80 + i * 84; const X0 = 220, X1 = 620;
 
 // ---------- the pictures ----------
-const D = {
+export const D = {
   speaker(c, x, y, s) { c.beginPath(); c.moveTo(x - s * .95, y - s * .32); c.lineTo(x - s * .5, y - s * .32); c.lineTo(x - s * .05, y - s * .78); c.lineTo(x - s * .05, y + s * .78); c.lineTo(x - s * .5, y + s * .32); c.lineTo(x - s * .95, y + s * .32); c.closePath(); c.fill(); for (const r of [.42, .78]) { c.beginPath(); c.arc(x + s * .05, y, s * r, -.85, .85); c.stroke(); } },
   voice(c, x, y, s) { c.beginPath(); c.arc(x - s * .4, y - s * .32, s * .34, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(x - s * .4, y + s * .85, s * .62, Math.PI, Math.PI * 2); c.fill(); for (const r of [.55, .9]) { c.beginPath(); c.arc(x - s * .2, y - s * .3, s * r, -.7, .7); c.stroke(); } },
   head(c, px, py, dx, dy, h) { const l = Math.hypot(dx, dy); dx /= l; dy /= l; const nx = -dy, ny = dx; c.beginPath(); c.moveTo(px + dx * h * .7, py + dy * h * .7); c.lineTo(px - dx * h * .4 + nx * h * .62, py - dy * h * .4 + ny * h * .62); c.lineTo(px - dx * h * .4 - nx * h * .62, py - dy * h * .4 - ny * h * .62); c.closePath(); c.fill(); },
@@ -43,7 +42,7 @@ const D = {
   shield(c, x, y, s) { c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * .8, y - s * .65); c.lineTo(x + s * .75, y + s * .1); c.quadraticCurveTo(x + s * .55, y + s * .75, x, y + s); c.quadraticCurveTo(x - s * .55, y + s * .75, x - s * .75, y + s * .1); c.lineTo(x - s * .8, y - s * .65); c.closePath(); c.fill(); },
   gear(c, x, y, s, hole = DARK) { const n = 8; c.beginPath(); for (let k = 0; k < n * 4; k++) { const a = (k / (n * 4)) * Math.PI * 2, r = (k % 4 < 2 ? 1 : .74) * s; k ? c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.closePath(); c.fill(); c.save(); c.fillStyle = hole; c.beginPath(); c.arc(x, y, s * .34, 0, Math.PI * 2); c.fill(); c.restore(); }
 };
-const round = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+export const round = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
 
 export class Menu {
   constructor(G, renderer) {
@@ -64,9 +63,9 @@ export class Menu {
     const P = this.P, l = [], row = (i, list) => { const n = list.length, g = 10, w = (X1 - X0 - g * (n - 1)) / n; list.forEach((b, j) => l.push({ kind: 'button', x: X0 + j * (w + g), y: top(i) + 8, w, h: 68, ...b })); };
     const slide = (i, key, a, b, mark, show) => l.push({ kind: 'slider', key, a, b, mark, show, x: X0 + 14, y: top(i) + 8, w: X1 - X0 - 120, h: 68 });
     l.push({ kind: 'button', x: W - 68, y: 14, w: 52, h: 52, draw: (c, x, y) => D.cross(c, x, y, 26), act: () => this.close(), quiet: true });
-    const S = this.G.staff, staff = S && S.role, tw = staff ? 172 : 196; if (this.tab === 'staff' && !staff) this.tab = 'set'; const tab = (i, t, say, draw) => l.push({ kind: 'button', inline: true, x: 16 + i * (tw + 10), y: 12, w: tw, h: 54, say, draw, on: this.tab === t || t === 'me' && this.tab === 'keys', act: () => this.go(t) });
-    tab(0, 'set', 'Settings', (c, x, y, bg) => D.gear(c, x, y, 16, bg)); tab(1, 'me', 'Profile', (c, x, y) => D.person(c, x, y, 19)); if (staff) tab(2, 'staff', 'Staff', (c, x, y) => D.shield(c, x, y, 17));
-    if (this.tab === 'me') return this.mine(l); if (this.tab === 'keys') return this.keyboard(l); if (this.tab === 'staff') return this.crew(l); if (this.tab === 'note') { l.push({ kind: 'button', key: true, x: 20, y: 436, w: W - 40, h: 66, say: 'OK', act: () => this.close() }); return l; }
+    const tw = 196, tab = (i, t, say, draw) => l.push({ kind: 'button', inline: true, x: 16 + i * (tw + 10), y: 12, w: tw, h: 54, say, draw, on: this.tab === t || t === 'me' && this.tab === 'keys', act: () => this.go(t) });
+    tab(0, 'set', 'Settings', (c, x, y, bg) => D.gear(c, x, y, 16, bg)); tab(1, 'me', 'Profile', (c, x, y) => D.person(c, x, y, 19));
+    if (this.tab === 'me') return this.mine(l); if (this.tab === 'keys') return this.keyboard(l); if (this.tab === 'note') { l.push({ kind: 'button', key: true, x: 20, y: 436, w: W - 40, h: 66, say: 'OK', act: () => this.close() }); return l; }
     const pc = v => Math.round(v * 100) + '%';
     slide(0, 'vol', 0, 1, undefined, pc); slide(1, 'voice', 0, 2, 1, pc);
     row(2, [{ say: 'Snap', draw: (c, x, y) => D.snap(c, x, y, 19), on: !P.smooth, act: () => P.set('smooth', false) }, { say: 'Smooth', draw: (c, x, y) => D.smooth(c, x, y, 19), on: P.smooth, act: () => P.set('smooth', true) }]);
@@ -76,15 +75,6 @@ export class Menu {
   }
   // ---------- your profile ----------
   go(t) { this.tab = t; this.hot = -1; this.drag = null; this.sure = null; if (t === 'keys') this.typed = ''; this.draw(); }
-  // ---------- staff: everybody else in the match ----------
-  people() { const M = this.G.match, me = this.G.player.id; return [...M.names].filter(([id]) => id !== me).map(([id, name]) => ({ id, name, role: M.roles.get(id) || '', muted: M.muted.has(id) })).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0); }
-  crew(l) {
-    const M = this.G.match, mine = this.G.staff.role, list = this.people(), pages = Math.max(1, Math.ceil(list.length / 6)); this.pg = Math.min(this.pg || 0, pages - 1); if (this.sure && performance.now() - this.sureAt > 3000) this.sure = null;
-    if (pages > 1) l.push({ kind: 'button', x: 470, y: 82, w: 70, h: 46, draw: (c, x, y) => D.back(c, x, y, 13), act: () => { this.pg = (this.pg + pages - 1) % pages; } }, { kind: 'button', x: 550, y: 82, w: 70, h: 46, draw: (c, x, y) => { c.save(); c.translate(x, y); c.scale(-1, 1); D.back(c, 0, 0, 13); c.restore(); }, act: () => { this.pg = (this.pg + 1) % pages; } });
-    list.slice(this.pg * 6, this.pg * 6 + 6).forEach((p, i) => { const y = 138 + i * 62, ok = may(mine, p.role);
-      l.push({ kind: 'button', key: true, x: 330, y, w: 140, h: 52, say: p.muted ? 'Unmute' : 'Mute', quiet: !ok, off: !ok, act: () => { if (ok) M.staffDo(p.muted ? 'unmute' : 'mute', p.id); } },
-        { kind: 'button', key: true, x: 480, y, w: 140, h: 52, say: this.sure === p.id ? 'Sure?' : 'Kick', on: this.sure === p.id, quiet: !ok, off: !ok, act: () => { if (!ok) return; if (this.sure !== p.id) { this.sure = p.id; this.sureAt = performance.now(); return; } this.sure = null; M.staffDo('kick', p.id); } }); });
-    this.shown = list; return l; }
   // something the game has to tell you: for now only that staff kicked you
   notice(kind, ms) { this.tab = 'note'; this.noteKind = kind; this.noteMin = Math.max(1, Math.ceil(ms / 60000)); this.draw(); if (this.r.xr.isPresenting) { if (this.open) this.draw(); else this.show(); } else this.showPage(); }
   mine(l) { const pr = this.G.profile; l.push({ kind: 'button', x: 20, y: 172, w: 295, h: 68, say: 'New name', draw: (c, x, y) => D.dice(c, x, y, 15), act: () => pr && pr.roll() }, { kind: 'button', x: 325, y: 172, w: 295, h: 68, say: 'Type a name', draw: (c, x, y) => D.keys(c, x, y, 15), act: () => this.go('keys') }); return l; }
@@ -99,8 +89,6 @@ export class Menu {
   card(c) {
     const pr = this.G.profile; if (!pr) return; c.textBaseline = 'middle'; c.fillStyle = c.strokeStyle = CREAM;
     if (this.tab === 'note') { c.fillStyle = RED; D.shield(c, 50, 130, 26); c.fillStyle = CREAM; c.font = 'bold 40px ' + FONT; c.fillText('Removed by staff', 92, 130, W - 120); c.font = '26px ' + FONT; ['Staff sent you out of the online match.', 'You can play online again in ' + this.noteMin + (this.noteMin === 1 ? ' minute.' : ' minutes.'), 'Until then you play against the computer.'].forEach((s, i) => c.fillText(s, 26, 220 + i * 50, W - 52)); return; }
-    if (this.tab === 'staff') { const M = this.G.match, l = this.shown || [], pg = this.pg || 0; c.font = 'bold 26px ' + FONT; c.fillText(this.G.net ? 'Players in this match: ' + l.length : 'Not in an online match', 22, 105, 430); if (!l.length) { c.font = '24px ' + FONT; c.fillStyle = '#9fae9f'; c.fillText(this.G.net ? 'Nobody else is here yet.' : 'Kick and Mute work once you play online.', 22, 170, W - 44); return; }
-      l.slice(pg * 6, pg * 6 + 6).forEach((p, i) => { const y = 138 + i * 62; round(c, 20, y, 300, 52, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(p.name, 32, y + (p.role || p.muted ? 18 : 27), 280); if (p.role || p.muted) { c.font = 'bold 17px ' + FONT; c.fillStyle = p.role === 'owner' ? '#e2b13a' : p.role === 'mod' ? '#6fa2ef' : '#ff8a7a'; c.fillText([p.role === 'owner' ? 'Owner' : p.role === 'mod' ? 'Mod' : '', p.muted ? 'Muted' : ''].filter(Boolean).join(' \u00b7 '), 32, y + 39, 280); c.fillStyle = CREAM; } }); return; }
     if (this.tab === 'keys') { round(c, 20, 82, W - 40, 66, 12); c.fillStyle = DARK; c.fill(); c.lineWidth = 3; c.strokeStyle = MID; c.stroke(); c.fillStyle = CREAM; c.font = 'bold 40px ' + FONT; const s = this.typed, w = c.measureText(s).width; c.fillText(s, 40, 117); c.fillRect(44 + w, 98, 4, 38); c.font = 'bold 20px ' + FONT; c.textAlign = 'right'; c.fillText(s.length + ' / ' + LONG, W - 38, 117); c.textAlign = 'left'; return; }
     D.person(c, 50, 122, 26); c.font = 'bold 22px ' + FONT; c.fillText('Your name', 88, 98); c.font = 'bold 44px ' + FONT; c.fillText(pr.name, 88, 140, W - 110);
     const stats = [['Kills', pr.kills], ['Deaths', pr.deaths], ['Wins', pr.wins], ['Matches', pr.matches]], bw = (W - 40 - 30) / 4;
@@ -169,12 +157,13 @@ export class Menu {
       // B or Y closes it, and so does walking away from it. Turn round and it comes back in front of you
       const to = a1.copy(this.panel.position).sub(R.lh), far = to.length(); to.y = 0; to.normalize(); const look = a2.copy(FWD).applyQuaternion(R.lq); look.y = 0; look.normalize(); this.away = to.dot(look) < .3 ? this.away + dt : 0; if (this.away > .7) { this.away = 0; this.place(); }
       if (fresh[0].b || fresh[1].b || menu || far > 1.5 || !Pl.playing) this.close();
-    } else if (menu) this.show(); else { this.wrist(dt); this.button(dt); }
+    } else this.opening(dt, menu);
     // the cross can close it halfway through the frame: no beams or dots are left behind
     if (!this.open && this.beams) for (const m of [...this.beams, ...this.dots]) m.visible = false;
-    if ((this.open || this.page) && this.tab === 'staff' && (this.redraw = (this.redraw || 0) - dt) <= 0) { this.redraw = .5; this.draw(); }
     this.block(); this.comfort(dt);
   }
+  // how it opens when it is shut: the three-lines button, the gear over a wrist, or holding B or Y
+  opening(dt, menu) { if (menu) this.show(); else { this.wrist(dt); this.button(dt); } }
   // where a fingertip is on the panel: pushed in = pressed, pulled back = let go
   poke(h, i) {
     const inv = m1.copy(this.panel.matrix).invert(), o = a2.copy(h.lp).addScaledVector(a3.copy(Z).applyQuaternion(h.lf), .04).applyMatrix4(inv), inside = m => Math.abs(o.x) < PW / 2 + m && Math.abs(o.y) < PH / 2 + m, hit = start => ({ start, x: (o.x / PW + .5) * W, y: (.5 - o.y / PH) * H, p: V(o.x, o.y, .004).applyMatrix4(this.panel.matrix) });
@@ -206,8 +195,8 @@ export class Menu {
   }
 
   // ---------- on the website ----------
-  web() {
-    const b = document.getElementById('set'), box = document.getElementById('prefs'); if (!b || !box) return; this.btn = b; this.box = box; b.hidden = false;
+  web(btn = 'set', boxId = 'prefs') {
+    const b = document.getElementById(btn), box = document.getElementById(boxId); if (!b || !box) return; this.btn = b; this.box = box; b.hidden = false;
     // typing a name with a real keyboard works too, on the page or in the headset
     addEventListener('keydown', e => { if (this.tab !== 'keys' || !(this.page || this.open) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key, u = k.length === 1 ? k.toUpperCase() : ''; let ch = null; if (/^[A-Z0-9 ]$/.test(u)) ch = u; else if (k === 'Backspace') ch = '\b'; else if (k === 'Enter') ch = '\n'; else if (k === 'Escape') { this.go('me'); e.preventDefault(); e.stopImmediatePropagation(); return; } if (ch === null) return; this.type(ch); e.preventDefault(); e.stopImmediatePropagation(); }); b.addEventListener('click', () => this.page ? this.leavePage() : this.showPage());
     const xy = e => { const r = this.cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
