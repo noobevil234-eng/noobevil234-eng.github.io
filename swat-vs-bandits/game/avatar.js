@@ -11,6 +11,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THR
 const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), q1 = Q(), q2 = Q(), q3 = Q();
 // rotation whose x axis is `dir` and whose y axis leans towards `pole`
 const frame = (dir, pole, out) => { a1.copy(dir).normalize(); a2.copy(pole).addScaledVector(a1, -pole.dot(a1)); if (a2.lengthSq() < 1e-8) a2.set(a1.y, a1.z, a1.x).addScaledVector(a1, -(a1.x * a1.y + a1.y * a1.z + a1.z * a1.x)); a2.normalize(); a3.crossVectors(a1, a2); return out.setFromRotationMatrix(m1.makeBasis(a1, a2, a3)); };
+// the matrix that moves a point from the pose the model was made in (joint at o) to joint p turned by q, k times as big
+function writeMat(B, i, q, p, o, k) { const x = q.x, y = q.y, z = q.z, w = q.w, e0 = (1 - 2 * (y * y + z * z)) * k, e1 = 2 * (x * y + w * z) * k, e2 = 2 * (x * z - w * y) * k, e4 = 2 * (x * y - w * z) * k, e5 = (1 - 2 * (x * x + z * z)) * k, e6 = 2 * (y * z + w * x) * k, e8 = 2 * (x * z + w * y) * k, e9 = 2 * (y * z - w * x) * k, e10 = (1 - 2 * (x * x + y * y)) * k;
+  B[i] = e0; B[i + 1] = e1; B[i + 2] = e2; B[i + 3] = 0; B[i + 4] = e4; B[i + 5] = e5; B[i + 6] = e6; B[i + 7] = 0; B[i + 8] = e8; B[i + 9] = e9; B[i + 10] = e10; B[i + 11] = 0; B[i + 12] = p.x - (e0 * o.x + e4 * o.y + e8 * o.z); B[i + 13] = p.y - (e1 * o.x + e5 * o.y + e9 * o.z); B[i + 14] = p.z - (e2 * o.x + e6 * o.y + e10 * o.z); B[i + 15] = 1; }
 export const HEAD_FLIP = Q().setFromAxisAngle(Y, Math.PI);                                        // a camera looks down -z, a character down +z
 
 export class Model {
@@ -21,7 +24,7 @@ export class Model {
     // how each bone points in the pose the model was made in
     this.bone = {}; const b = (n, to, pole) => { this.bone[n] = { inv: frame(a4.copy(r(to)).sub(r(n)), pole, Q()).invert(), len: r(to).distanceTo(r(n)) }; };
     for (const s of ['Left', 'Right']) { b(s + 'UpperArm', s + 'LowerArm', V(0, 0, -1)); b(s + 'LowerArm', s + 'Hand', V(0, 0, -1)); b(s + 'UpperLeg', s + 'LowerLeg', Z); b(s + 'LowerLeg', s + 'Foot', Z); const f = a4.copy(r(s + 'Fingers')).sub(r(s + 'Hand')).normalize(); this[s + 'HandInv'] = frame(f, Z, Q()).invert(); this[s + 'F'] = f.clone(); }
-    splitIndex(this);
+    this.hand = fingers(this);
     this.head = this.names.map((n, i) => i).filter(i => /^(Head|Hood)/.test(this.names[i])); this.hose = this.names.map((n, i) => i).filter(i => /^Hose/.test(this.names[i]));
   }
   // the whole body in one drawing, for everybody who is not you: helmets, masks and hoses hang on the same bones. Twenty people are a lot of drawings otherwise
@@ -38,16 +41,53 @@ export function narrow(model, geo, k) {
   if (geo.slim) return geo.slim; const P = geo.attributes.position, J = geo.attributes.joint, W = geo.attributes.weight, out = new Float32Array(P.array.length), id = model.id, r = model.rest, seg = (p, a, b) => { a2.copy(b).sub(a); return clamp(a3.copy(p).sub(a).dot(a2) / a2.lengthSq(), -.2, 1); };
   for (let i = 0; i < P.count; i++) { a1.fromBufferAttribute(P, i); for (const s of ['Left', 'Right']) { const U = id[s + 'UpperArm'], L = id[s + 'LowerArm'], H = id[s + 'Hand']; let u = 0, l = 0; for (let c = 0; c < 4; c++) { const j = J.array[i * 4 + c], w = W.array[i * 4 + c]; if (j === U) u += w; else if (j === L) l += w; } const w = u + l; if (w < .05) continue; const [a, b] = l > u ? [r[L], r[H]] : [r[U], r[L]], t = seg(a1, a, b); a4.copy(a).lerp(b, t); a1.sub(a4).multiplyScalar(1 - (1 - k) * clamp(w * 1.15, 0, 1)).add(a4); } a1.toArray(out, i * 3); }
   geo.slim = P.clone(); geo.slim.array = out; geo.slim.needsUpdate = true; return geo.slim; }
-// the pointing finger as a bone of its own (the models have one bone for all four fingers), so that it can move apart from the rest:
-// the strip of the fingers on the thumb's side, about a quarter of their width, goes to a new bone that sits where the fingers' bone does
-function splitIndex(m) {
-  for (const s of ['Left', 'Right']) {
-    const F = m.id[s + 'Fingers'], H = m.id[s + 'Hand'], T = m.id[s + 'Thumb']; if (F === undefined || H === undefined || T === undefined || m.id[s + 'Index'] !== undefined) continue;
-    const f = m.rest[F].clone().sub(m.rest[H]).normalize(), t = m.rest[T].clone().sub(m.rest[H]); t.addScaledVector(f, -t.dot(f)); if (t.lengthSq() < 1e-8) continue; t.normalize();
-    const list = [], d = []; for (const me of m.meshes) { if (me.rigid) continue; const a = me.geo.attributes, J = a.joint, W = a.weight; if (!J || !W) continue; for (let k = 0; k < J.count; k++) { let b = -1, bw = -1; for (let c = 0; c < 4; c++) { const w = W.getComponent(k, c); if (w > bw) { bw = w; b = J.getComponent(k, c); } } if (b !== F) continue; a1.fromBufferAttribute(a.position, k).sub(m.rest[F]); list.push([J, k]); d.push(a1.dot(t)); } }
-    if (list.length < 6) continue; const lo = Math.min(...d), hi = Math.max(...d); if (hi - lo < .012) continue; const cut = hi - (hi - lo) * .3, I = m.names.length;
-    m.names.push(s + 'Index'); m.id[s + 'Index'] = I; m.rest.push(m.rest[F].clone()); if (m.up) m.up.push(m.up[F]); m.J = m.names.length;
-    list.forEach(([J, k], n) => { if (d[n] < cut) return; for (let c = 0; c < 4; c++) if (J.getComponent(k, c) === F) J.setComponent(k, c, I); J.needsUpdate = true; });
+// REAL FINGERS. The models have one block for four fingers and one for the thumb. Those two blocks are folded away (write() scales them to
+// nothing) and every hand gets a thumb and four fingers of its own instead, three joints each, in a small drawing of its own that hangs on the hand:
+// 30 more joints would be too many for the body's shader on a Quest, and this way every body that players can wear gets the same hands.
+// They are made in the pose the model was made in, sized from the old blocks and painted their colour (a glove's fingers stay glove).
+//   curl (grip): middle, ring and little finger   point (trigger): the pointing finger   thumbC (a thumb on a button or the stick): the thumb
+const SEGS = [.46, .3, .24], WIDE = [.96, 1, .94, .8];                              // how a finger's length is shared by its three joints; how long each finger is
+function fingers(m) {
+  const id = m.id, r = m.rest, me = m.meshes.filter(x => !x.rigid); if (!me.length) return null; const out = { sides: [], P: [], N: [], U: [], J: [], W: [], I: [], rest: [], hide: [] };
+  const img = m.tex && m.tex.image; let cv = null, px = null; try { if (img && typeof document !== 'undefined') { cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const x = cv.getContext('2d'); x.drawImage(img, 0, 0); px = x.getImageData(0, 0, img.width, img.height).data; } } catch (_) { px = null; }
+  const colour = [], dom = (J, W, k) => { let b = -1, bw = -1; for (let c = 0; c < 4; c++) { const w = W.getComponent(k, c); if (w > bw) { bw = w; b = J.getComponent(k, c); } } return b; };
+  for (const [side, s] of ['Left', 'Right'].entries()) {
+    const H = id[s + 'Hand'], F = id[s + 'Fingers'], T = id[s + 'Thumb']; if (H === undefined || F === undefined || T === undefined) return null; out.hide.push(F, T);
+    const sg = side ? 1 : -1, f = r[F].clone().sub(r[H]).normalize(), z = V(0, 0, 1).addScaledVector(f, -f.z).normalize(), pn = V().crossVectors(z, f).multiplyScalar(sg);   // along the fingers, towards the thumb, towards the palm
+    // the old blocks: how long, wide and thick, and what colour
+    const box = { f: [9, -9], z: [9, -9], n: [9, -9] }, th = V(), rgb = [0, 0, 0, 0]; let nt = 0;
+    for (const x of me) { const a = x.geo.attributes, J = a.joint, W = a.weight; if (!J || !W) continue; for (let k = 0; k < J.count; k++) { const b = dom(J, W, k); if (b !== F && b !== T) continue; a1.fromBufferAttribute(a.position, k);
+      if (b === T) { th.add(a1); nt++; continue; } a2.copy(a1).sub(r[F]); const df = a2.dot(f), dz = a2.dot(z), dn = a2.dot(pn); box.f[0] = Math.min(box.f[0], df); box.f[1] = Math.max(box.f[1], df); box.z[0] = Math.min(box.z[0], dz); box.z[1] = Math.max(box.z[1], dz); box.n[0] = Math.min(box.n[0], dn); box.n[1] = Math.max(box.n[1], dn);
+      if (px && a.uv) { const u = Math.min(img.width - 1, Math.max(0, Math.floor(a.uv.getX(k) * img.width))), v = Math.min(img.height - 1, Math.max(0, Math.floor(a.uv.getY(k) * img.height))), o = (v * img.width + u) * 4; rgb[0] += px[o]; rgb[1] += px[o + 1]; rgb[2] += px[o + 2]; rgb[3]++; } } }
+    if (box.f[0] > box.f[1]) return null; let palm = -9; for (const x of me) { const a = x.geo.attributes, J = a.joint, W = a.weight; if (!J || !W) continue; for (let k = 0; k < J.count; k++) if (dom(J, W, k) === H) palm = Math.max(palm, a1.fromBufferAttribute(a.position, k).sub(r[F]).dot(f)); }
+    if (palm > -9) box.f[0] = Math.min(box.f[0], palm - .008);            // the fingers start where the palm ends
+    colour.push(rgb[3] ? rgb.slice(0, 3).map(c => Math.max(34, c / rgb[3])) : [214, 168, 130]);
+    const len = Math.max(.05, (box.f[1] - box.f[0]) * 1.35), wide = Math.max(.05, Math.min(.1, box.z[1] - box.z[0])), thick = Math.max(.014, Math.min(.024, (box.n[1] - box.n[0]) * .45)), fw = wide / 4 * .86, nMid = (box.n[0] + box.n[1]) / 2;
+    const S = { f, z, pn, sg, H, fingers: [], thumb: null };
+    const chain = (o0, dir, L, w, t, bend) => { const js = []; let o = o0.clone(); for (const k of [0, 1, 2]) { const j = out.rest.length; out.rest.push(o.clone()); js.push(j); const e = o.clone().addScaledVector(dir, L * SEGS[k]); seg(o, e, w * (1 - k * .08), t * (1 - k * .1), j, dir, bend, side); o = e; } return js; };
+    // four fingers side by side along the knuckles, the pointing finger next to the thumb
+    for (let q = 0; q < 4; q++) { const dz = box.z[1] - (q + .5) * wide / 4, o0 = r[F].clone().addScaledVector(f, box.f[0] + .004).addScaledVector(z, dz).addScaledVector(pn, Math.max(nMid, box.n[1] - thick * .7)); S.fingers.push(chain(o0, f, len * WIDE[q], fw, thick, z)); }
+    // the thumb, from its own joint towards where the old thumb block reached
+    const tc = nt ? th.multiplyScalar(1 / nt) : r[T].clone().addScaledVector(z, .03), td = tc.clone().sub(r[T]); if (td.lengthSq() < 1e-6) td.copy(z); const tl = Math.max(.04, Math.min(.065, td.length() * 1.7)); td.normalize().addScaledVector(f, .7).normalize(); const tb = V().crossVectors(td, pn).normalize();
+    S.thumb = chain(r[T].clone(), td, tl, fw * 1.15, thick * 1.1, tb); S.tb = tb; out.sides.push(S);
+  }
+  // the old blocks go from the body: their triangles out, and what the palm's edge had on them goes on the hand
+  for (const x of me) { const a = x.geo.attributes, J = a.joint, W = a.weight; if (!J || !W || !x.geo.index) continue; const old = new Set(out.hide), hand = {}; for (const S of out.sides) { hand[m.id[(S.sg > 0 ? 'Right' : 'Left') + 'Fingers']] = S.H; hand[m.id[(S.sg > 0 ? 'Right' : 'Left') + 'Thumb']] = S.H; }
+    const I = x.geo.index.array, keep = []; for (let t = 0; t < I.length; t += 3) if (!(old.has(dom(J, W, I[t])) && old.has(dom(J, W, I[t + 1])) && old.has(dom(J, W, I[t + 2])))) keep.push(I[t], I[t + 1], I[t + 2]); x.geo.setIndex(keep);
+    for (let k = 0; k < J.count; k++) for (let c = 0; c < 4; c++) { const j = J.getComponent(k, c); if (old.has(j)) J.setComponent(k, c, hand[j]); } J.needsUpdate = true; }
+  out.gone = out.hide; out.hide = [];
+  // one colour for each hand: the old fingers' colour, a little lighter at the nails
+  const px4 = new Uint8Array(4 * 2 * 4); colour.forEach((k, i) => { for (const [x, y, lit] of [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 1]]) { const o = (y * 4 + i * 2 + x) * 4; for (let c = 0; c < 3; c++) px4[o + c] = Math.min(255, lit ? k[c] * 1.12 + 10 : k[c]) | 0; px4[o + 3] = 255; } });
+  const tex = new THREE.DataTexture(px4, 4, 2); tex.colorSpace = THREE.NoColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  const g = new THREE.BufferGeometry(), J = new THREE.BufferAttribute(new Uint8Array(out.J), 4); J.gpuType = THREE.IntType; g.setAttribute('position', new THREE.Float32BufferAttribute(out.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(out.N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(out.U, 2)); g.setAttribute('joint', J); g.setAttribute('weight', new THREE.Float32BufferAttribute(out.W, 4)); g.setIndex(out.I);
+  return { geo: g, tex, rest: out.rest, sides: out.sides, hide: out.hide, gone: out.gone, n: out.rest.length };
+  // one joint of a finger: a box from a to b, a little rounded at the top, on joint j
+  function seg(a, b, w, t, j, dir, across, side) {
+    const up = V().crossVectors(dir, across).normalize(), len = a.distanceTo(b), c = a.clone().add(b).multiplyScalar(.5).addScaledVector(dir, len * .06), hl = len * .56, hw = w / 2, ht = t / 2, u0 = side * .5 + .12, u1 = side * .5 + .38;
+    const corner = (i, k, l) => c.clone().addScaledVector(dir, i * hl).addScaledVector(across, k * hw * (i > 0 ? .9 : 1)).addScaledVector(up, l * ht * (i > 0 ? .88 : 1));
+    const faces = [[dir, [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]]], [dir.clone().negate(), [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]]], [across, [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]]], [across.clone().negate(), [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]]], [up, [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]], [up.clone().negate(), [[-1, -1, -1], [-1, 1, -1], [1, 1, -1], [1, -1, -1]]]];
+    for (const [n, q] of faces) { const k0 = out.P.length / 3, nail = n === dir; for (const [i, k, l] of q) { const p = corner(i, k, l); out.P.push(p.x, p.y, p.z); out.N.push(n.x, n.y, n.z); out.U.push(nail ? u1 : u0, nail ? .75 : .25); out.J.push(j, 0, 0, 0); out.W.push(1, 0, 0, 0); }
+      const A = V().fromArray(out.P, k0 * 3), Bv = V().fromArray(out.P, k0 * 3 + 3), Cv = V().fromArray(out.P, k0 * 3 + 6), fl = Bv.sub(A).cross(Cv.sub(A)).dot(n) < 0; out.I.push(...(fl ? [k0, k0 + 2, k0 + 1, k0, k0 + 3, k0 + 2] : [k0, k0 + 1, k0 + 2, k0, k0 + 2, k0 + 3])); }
   }
 }
 export async function loadModel(glb) { return new Model(glb, pixelTexture(await glb.image(0), false)); }
@@ -63,6 +103,7 @@ export class Avatar {
       const mat = material(model.tex, { joints: n, gore: true }); mat.uniforms.amb.value = this.amb; mat.uniforms.B.value = this.B; const o = new THREE.Mesh(geo, mat); o.matrixAutoUpdate = false; o.frustumCulled = !self; o.name = m.name; this.group.add(o); if (m.name === 'Body') this.skin = mat;
     }
     if (!self && model.sheet) { const geo = new THREE.BufferGeometry(), mat = pane(model.tex, n); for (const k in model.sheet.attributes) geo.setAttribute(k, model.sheet.attributes[k]); geo.setIndex(model.sheet.index); geo.boundingSphere = this.sphere; mat.uniforms.amb.value = this.amb; mat.uniforms.B.value = this.B; const o = new THREE.Mesh(geo, mat); o.matrixAutoUpdate = false; o.name = 'Visor'; this.group.add(o); }
+    if (model.hand) { const h = model.hand, geo = new THREE.BufferGeometry(); for (const k in h.geo.attributes) geo.setAttribute(k, h.geo.attributes[k]); geo.setIndex(h.geo.index); geo.boundingSphere = this.sphere; const mat = material(h.tex, { joints: h.n }); this.HB = new Float32Array(16 * h.n); mat.uniforms.amb.value = this.amb; mat.uniforms.B.value = this.HB; const o = new THREE.Mesh(geo, mat); o.matrixAutoUpdate = false; o.frustumCulled = !self; o.name = 'Fingers'; this.group.add(o); this.hands = o; }
     this.gear = []; this.feet = [0, 1].map(i => ({ p: V(), a: V(), b: V(), t: 1, d: .3, yaw: 0, ya: 0, yb: 0, side: i ? -1 : 1 })); this.settled = false; this.hips = V(); this.neck = V(); this.headJ = V(); this.torso = Q(); this.headQ = Q(); this.elbow = [V(), V()]; this.wrist = [V(), V()]; this.knee = [V(), V()]; this.ankle = [V(), V()]; this.shoulder = [V(), V()]; this.handQ = [Q(), Q()]; this.curl = [0, 0]; this.point = [0, 0]; this.thumbC = [0, 0]; this.palm = [V(), V()]; this.stretch = [1, 1]; this.onStep = null; this.scale = 1; this.jolt = V(); this.joltV = V(); this.nod = V(); this.nodV = V(); this.cut = [0, 0]; this.spurt = null;                 // cut: how much of the left and the right arm is gone: 0 nothing, 1 the hand, 2 up to the elbow, 3 most of the arm (knife.js)
   }
   // hang something on a joint; `local` is its place on the body in the pose the model was made in
@@ -132,16 +173,25 @@ export class Avatar {
     for (const i of [0, 1]) { const l = this.cut[i]; if (!l) continue; const n = i ? 'Right' : 'Left', at = l === 1 ? this.wrist[i] : l === 2 ? this.elbow[i] : a4.copy(this.shoulder[i]).lerp(this.elbow[i], SHORT); for (const p of lost(l)) { const j = id[n + p]; if (j === undefined) continue; P[j].copy(at); K[j] = .0001; } }
     this.write(); if (this.binMesh) stumps(this);
   }
+  // the fingers' own joints, from the hand's: each joint turns a little further than the one before it (see fingers() at the top)
+  fingers() {
+    const m = this.m, H = m.hand, r = m.rest, R = this.Q, P = this.P, o = H.rest, HB = this.HB;
+    H.sides.forEach((S, i) => { const q0 = R[S.H], p0 = P[S.H], k = this.cut[i] ? 0 : this.S[S.H], ax = a5.copy(S.z).multiplyScalar(S.sg);
+      const run = (js, axis, angles) => { let p = a1.copy(o[js[0]]).sub(r[S.H]).multiplyScalar(k).applyQuaternion(q0).add(p0), sum = 0; for (let n = 0; n < 3; n++) { sum += angles[n]; q2.setFromAxisAngle(axis, sum); q3.copy(q0).multiply(q2); writeMat(HB, js[n] * 16, q3, p, o[js[n]], k); if (n < 2) p = a2.copy(o[js[n + 1]]).sub(o[js[n]]).multiplyScalar(k).applyQuaternion(q3).add(p); p = a1.copy(p); } };
+      S.fingers.forEach((js, f) => { const c = f === 0 ? this.point[i] : this.curl[i]; run(js, ax, [c * 1.15, c * 1.3, c * .9]); });
+      const b = this.thumbC[i]; run(S.thumb, S.tb, [.15 + b * .75, b * .7, b * .6]); });
+  }
   write() {
     const { P, Q: R, S: K, B, m } = this, r = m.rest;
     for (let j = 0; j < m.J; j++) {
-      const q = R[j], x = q.x, y = q.y, z = q.z, w = q.w, k = this.self && m.head.includes(j) ? .0001 : K[j], p = P[j], o = r[j], i = j * 16, xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
+      const q = R[j], x = q.x, y = q.y, z = q.z, w = q.w, k = this.self && m.head.includes(j) ? .0001 : m.hand && m.hand.hide.includes(j) ? 0 : K[j], p = P[j], o = r[j], i = j * 16, xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
       const e0 = (1 - 2 * (yy + zz)) * k, e1 = 2 * (xy + wz) * k, e2 = 2 * (xz - wy) * k, e4 = 2 * (xy - wz) * k, e5 = (1 - 2 * (xx + zz)) * k, e6 = 2 * (yz + wx) * k, e8 = 2 * (xz + wy) * k, e9 = 2 * (yz - wx) * k, e10 = (1 - 2 * (xx + yy)) * k;
       B[i] = e0; B[i + 1] = e1; B[i + 2] = e2; B[i + 3] = 0; B[i + 4] = e4; B[i + 5] = e5; B[i + 6] = e6; B[i + 7] = 0; B[i + 8] = e8; B[i + 9] = e9; B[i + 10] = e10; B[i + 11] = 0; B[i + 12] = p.x - (e0 * o.x + e4 * o.y + e8 * o.z); B[i + 13] = p.y - (e1 * o.x + e5 * o.y + e9 * o.z); B[i + 14] = p.z - (e2 * o.x + e6 * o.y + e10 * o.z); B[i + 15] = 1;
     }
     // a bone that gets longer or shorter keeps its thickness: the upper arm that is left when a whole arm is off, and both parts of an arm that has to reach further than it can
     const long = (n, to, k) => { const j = m.id[n], o = r[j], a = a4.copy(r[m.id[to]]).sub(o).normalize(), d = k * a.dot(o); m1.set(1 + k * a.x * a.x, k * a.x * a.y, k * a.x * a.z, -d * a.x, k * a.x * a.y, 1 + k * a.y * a.y, k * a.y * a.z, -d * a.y, k * a.x * a.z, k * a.y * a.z, 1 + k * a.z * a.z, -d * a.z, 0, 0, 0, 1); m2.fromArray(B, j * 16).multiply(m1).toArray(B, j * 16); };
     for (const i of [0, 1]) { const n = i ? 'Right' : 'Left', k = this.stretch[i] - 1; if (this.cut[i] === 3) long(n + 'UpperArm', n + 'LowerArm', SHORT - 1); else if (k > .002) { long(n + 'UpperArm', n + 'LowerArm', k); if (this.cut[i] < 2) long(n + 'LowerArm', n + 'Hand', k); } }
+    if (this.HB) this.fingers();
     for (const g of this.gear) { g.obj.matrix.fromArray(B, g.j * 16).multiply(g.local); g.obj.matrixWorldNeedsUpdate = true; }
     this.sphere.center.copy(this.hips); this.sphere.radius = 1.35 * this.scale;
   }
