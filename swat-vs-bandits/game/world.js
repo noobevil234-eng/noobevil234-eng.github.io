@@ -128,6 +128,15 @@ export class World {
       let x = p.x + dx, z = p.z + dz; const L = this.walls(x, z, h + STEP + .02, clamp(top, h + .7, h + 1.62), BODY + .12); for (let k = 0; k < 8 && L.length && press(L, x, z, BODY); k++) { x += OUT[0]; z += OUT[1]; }
       const f = L.length && press(L, x, z, BODY - .02) ? NaN : this.room(x, z, h, this.hatch ? this.barred(p.x, p.z, h) : null); if (f === f) { p.x = x; p.z = z; h = f; } else if (this.slide(p, dx, dz, h)) h = this.sole(p.x, p.z, h); else break; }
     return h; }
+  // Staff flying (player.js): move at any height. Walls in the way push you back; you stay inside the map and on your side of the station's line. false: the way is shut
+  fly(p, dx, dz, y0, y1) {
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / .07)), w = this.w, far = p.x > EDGE; dx /= n; dz /= n;
+    for (let i = 0; i < n; i++) {
+      let x = p.x + dx, z = p.z + dz; if ((x > EDGE) !== far) return false;
+      if (!far && (x < w.x0 + .5 || z < w.z0 + .5 || x > w.x0 + w.nx * w.cs - .5 || z > w.z0 + w.nz * w.cs - .5)) return false;
+      const L = this.walls(x, z, y0, y1, BODY + .12); for (let k = 0; k < 8 && L.length && press(L, x, z, BODY); k++) { x += OUT[0]; z += OUT[1]; }
+      if (L.length && press(L, x, z, BODY - .02)) return false; p.x = x; p.z = z; }
+    return true; }
   // Your head can be further on than your feet: over a table, over a wall that is low enough. n: [x, z] from your feet to your head, cut down to what is possible; y: how high your head is
   crane(x, z, n, y) {
     let l = Math.hypot(n[0], n[1]); if (l < .004) return; const ux = n[0] / l, uz = n[1] / l; l = Math.min(l, LEAN); l = Math.min(l, Math.max(0, this.ray({ x, y: y - .04, z }, { x: ux, y: 0, z: uz }, l + HEAD, true) - HEAD)); let a = x + ux * l, b = z + uz * l;

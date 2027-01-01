@@ -74,12 +74,33 @@ export class Player {
     // Real steps count too, but your head can't go through a wall. Over a table it can: you bend over it, and your feet stay where they are.
     // px, pz: where you stand; lx, lz: how much further on your head is
     const o = { x: this.px, z: this.pz }, n = [0, 0], top = () => h.y + .08; if (Math.hypot(h.x - o.x, h.z - o.z) > 1e-5) W.glide(o, h.x - o.x, h.z - o.z, r.pos.y, top()); n[0] = h.x - o.x; n[1] = h.z - o.z; W.crane(o.x, o.z, n, h.y); this.lx = n[0]; this.lz = n[1]; r.pos.x += o.x + n[0] - h.x; r.pos.z += o.z + n[1] - h.z;
-    if (L.sc && !L.was.sc) this.run = !this.run; const m = Math.hypot(L.sx, L.sy); let vx = 0, vz = 0; if (m > .15 && (!this.dead || this.ghost)) { const f = r.facing(), k = Math.min(1, (m - .15) / .75) / m, sp = (this.run ? 4.9 : 3.1) * (1 - .45 * r.low) * (this.st.some(s => s.item && s.item.heavy) ? .82 : 1) * (this.stun > 0 ? .3 : 1) * this.burden * this.G.modes.pace(this) * this.G.modes.vip.boost(this) * this.G.modes.escort.slow(this), x = L.sx * k, y = -L.sy * k; vx = (Math.sin(f) * y - Math.cos(f) * x) * sp; vz = (Math.cos(f) * y + Math.sin(f) * x) * sp; } else this.run = false;
+    if (this.powers(dt, o, L, R, top)) return;
+    if (L.sc && !L.was.sc) this.run = !this.run; const m = Math.hypot(L.sx, L.sy); let vx = 0, vz = 0; if (m > .15 && (!this.dead || this.ghost)) { const f = r.facing(), k = Math.min(1, (m - .15) / .75) / m, sp = (this.run ? 4.9 : 3.1) * this.boost * (1 - .45 * r.low) * (this.st.some(s => s.item && s.item.heavy) ? .82 : 1) * (this.stun > 0 ? .3 : 1) * this.burden * this.G.modes.pace(this) * this.G.modes.vip.boost(this) * this.G.modes.escort.slow(this), x = L.sx * k, y = -L.sy * k; vx = (Math.sin(f) * y - Math.cos(f) * x) * sp; vz = (Math.cos(f) * y + Math.sin(f) * x) * sp; } else this.run = false;
     this.vx = lerp(this.vx, vx, Math.min(1, dt * 12)); this.vz = lerp(this.vz, vz, Math.min(1, dt * 12)); this.want = [vx, vz]; if (this.G.ladders.on && this.G.ladders.you(this, vx, vz, dt)) { this.turnAbout(dt); return; } const p = { x: o.x, z: o.z }; if (this.G.doors.armed && !this.dead) this.G.doors.nudge(p.x, p.z, r.pos.y, this.vx, this.vz, dt, this); if (Math.hypot(this.vx, this.vz) > .02) W.glide(p, this.vx * dt, this.vz * dt, r.pos.y, top());
     // somebody pulls you along, or has pushed you
     const g = this.grip && this.G.grips.on.get(this.id); if (g) { const t = this.grip.at(g, pull), dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz), st = Math.min(l, 3.6 * dt); if (l > .04) W.glide(p, dx / l * st, dz / l * st, r.pos.y, top()); } if (this.fly) { W.glide(p, this.fly[0] * dt, this.fly[1] * dt, r.pos.y, top()); const k = Math.exp(-5.5 * dt); this.fly[0] *= k; this.fly[1] *= k; if (Math.hypot(...this.fly) < .15) this.fly = null; }
     r.pos.x += p.x - o.x; r.pos.z += p.z - o.z; this.px = p.x; this.pz = p.z; const lift = W.lift(p.x, p.z); if (lift) r.pos.y += lift.dy; r.pos.y += (W.sole(p.x, p.z, r.pos.y) - r.pos.y) * Math.min(1, dt * 12); r.place(0);
     this.turnAbout(dt); }
+  // ---------- staff powers (staffmenu.js Powers): faster on foot, and flying. Off again each time the game is opened ----------
+  // boost: how much faster you walk and fly. Flying: the moving stick moves you as on foot, the turning stick up and down takes you up and down (sideways it still turns).
+  // You can't fly into walls, under the floor, through a ceiling, higher than 10 m over the ground or out of the map. When flying ends you come down where you are
+  // if there is ground to stand on there, otherwise back where you last stood
+  get boost() { const S = this.G.staff; return S && S.role && this.G.player === this ? S.speed || 1 : 1; }
+  powers(dt, o, L, R, top) {
+    const S = this.G.staff, on = !!(S && S.role && S.fly && this.playing && !this.dead && !this.heldBy && !(this.tied > 0)), r = this.rig, W = this.G.world;
+    if (!on) { if (this.aloft) this.land(); else if (!this.dead) this.stood(o); return false; }
+    if (!this.aloft) { this.aloft = true; this.stood(o); }
+    const m = Math.hypot(L.sx, L.sy); let vx = 0, vz = 0, vy = 0; if (m > .15) { const f = r.facing(), k = Math.min(1, (m - .15) / .75) / m * 5 * this.boost, x = L.sx * k, y = -L.sy * k; vx = Math.sin(f) * y - Math.cos(f) * x; vz = Math.cos(f) * y + Math.sin(f) * x; }
+    if (Math.abs(R.sy) > .3) vy = -Math.sign(R.sy) * (Math.abs(R.sy) - .3) / .7 * 3.5 * this.boost;
+    this.vx = lerp(this.vx, vx, Math.min(1, dt * 8)); this.vz = lerp(this.vz, vz, Math.min(1, dt * 8)); this.vy = lerp(this.vy || 0, vy, Math.min(1, dt * 8)); this.want = [vx, vz];
+    const p = { x: o.x, z: o.z }, y = r.pos.y; W.fly(p, this.vx * dt, this.vz * dt, y + .25, top());
+    const ground = W.floor(p.x, p.z, y + .3), dy = this.vy * dt; let ny = clamp(y + dy, ground, ground + 10);
+    if (dy > 0) { const h = r.head, room = W.ray({ x: h.x, y: h.y, z: h.z }, { x: 0, y: 1, z: 0 }, dy + .25); if (room < dy + .25) ny = Math.max(y, y + room - .25); }
+    r.pos.x += p.x - o.x; r.pos.z += p.z - o.z; r.pos.y = ny; this.px = p.x; this.pz = p.z; r.place(0); this.turnAbout(dt); return true; }
+  stood(o) { const W = this.G.world, y = this.rig.pos.y, f = W.room(o.x, o.z, y); if (f === f && Math.abs(f - y) < .3) this.ground = [o.x, o.z, f]; }
+  land() {
+    this.aloft = false; this.vy = 0; const W = this.G.world, r = this.rig, x = this.px, z = this.pz, f = W.floor(x, z, r.pos.y + .3), ok = W.room(x, z, f);
+    if (ok === ok) { r.pos.y = f; return; } const g = this.ground; if (!g) return; r.pos.x += g[0] - x; r.pos.z += g[1] - z; r.pos.y = g[2]; this.px = g[0]; this.pz = g[1]; r.place(0); }
   // turning: clicks (45 degrees unless the settings menu says otherwise), or press the turning stick for a smooth turn
   turnAbout(dt) {
     const r = this.rig, S = this.G.prefs, R = S.sticks(r.hands)[1]; if (R.sc && !R.was.sc) S.set('smooth', !S.smooth); if (S.smooth) { if (Math.abs(R.sx) > .2) r.spin(-R.sx * S.speed * dt); } else if (Math.abs(R.sx) > .65) { if (!this.snap) { this.snap = 1; r.spin(-Math.sign(R.sx) * S.snap * Math.PI / 180); } } else if (Math.abs(R.sx) < .35) this.snap = 0; if (this.stun > 0) this.stun -= dt;
