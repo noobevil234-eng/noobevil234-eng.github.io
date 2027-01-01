@@ -10,7 +10,7 @@
 // The owner can then make one-time mod codes, see the mods and take one away.
 const URL_ = 'https://tvgebeumarjnwjvuffva.supabase.co/rest/v1/rpc/', KEY = 'sb_publishable_iRu43g7bCeuxvzPI2ac6eQ_ftaGT4PS', STORE = 'swat-staff';
 // what staff wear and carry: a look from LOOK_NAMES (or '' for the team's own clothes) and a gun ('' or 'toy'); kept on the headset
-export const LOOK_NAMES = ['girl', 'killer'], GUNS = ['toy'], DRESS = 'swat-staff-dress', LOOK_AT = { girl: 10, killer: 11 };     // LOOK_AT: where main.js puts each look in G.models
+export const LOOK_NAMES = ['killer'], GUNS = ['toy'], DRESS = 'swat-staff-dress', LOOK_AT = { killer: 10 };     // LOOK_AT: where main.js puts each look in G.models. A look saved or sent that is not listed (like the old girl) means the team's own clothes
 export const ROLES = ['owner', 'mod'];
 // codes are letters and numbers only, 4 to 12 of them
 export const CODE = 12, tidy = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE), okCode = s => tidy(s).length >= 4;

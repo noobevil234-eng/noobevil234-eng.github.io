@@ -2,7 +2,7 @@
 // it is pointed at, touched, moved and closed the same way. Only a headset that is signed in as staff sees it or can open it.
 //   Players: everybody else in the match, with Mute and Kick. match.js does it and the hub checks who asked; a mod cannot touch the owner or other mods.
 //   Mods (the owner only): make a one-time code for a new mod, see the mods and take one away.
-//   Look: what you wear (your team's clothes, the girl or the killer from Run Hide Fight) and the toy carbine; everybody sees the look.
+//   Look: what you wear (your team's clothes or the killer from Run Hide Fight) and the toy carbine; everybody sees the look.
 //   You: your role, and Sign out.
 // In the headset: look at the inside of an empty wrist, as for the settings gear. Staff see a small shield further up the arm as well;
 // touch it with the other hand and the staff panel opens. On the website a shield button sits next to the gear button.
@@ -48,7 +48,7 @@ export class StaffMenu extends Menu {
   // what you wear and carry
   dress(l) {
     const S = this.G.staff, look = S.look || '', gun = S.gun || '';
-    [['', 'Team clothes'], ['girl', 'Girl'], ['killer', 'Killer']].forEach(([k, say], i) => l.push({ kind: 'button', key: true, x: 20 + i * 204, y: 128, w: 192, h: 70, say, on: look === k, act: () => this.wear(k) }));
+    [['', 'Team clothes'], ['killer', 'Killer']].forEach(([k, say], i) => l.push({ kind: 'button', key: true, x: 20 + i * 306, y: 128, w: 294, h: 70, say, on: look === k, act: () => this.wear(k) }));
     [['', 'No gun'], ['toy', 'Toy carbine']].forEach(([k, say], i) => l.push({ kind: 'button', key: true, x: 20 + i * 306, y: 322, w: 294, h: 62, say, on: gun === k, act: () => this.carry(k) }));
     if (gun) l.push({ kind: 'button', key: true, x: 20, y: 400, w: W - 40, h: 62, say: 'Put it on my back now', act: () => this.giveNow() });
     return l; }
