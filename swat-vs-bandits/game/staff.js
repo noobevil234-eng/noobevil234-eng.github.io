@@ -18,7 +18,7 @@ export const ROLES = ['owner', 'mod'];
 // codes are letters and numbers only, 4 to 12 of them
 export const CODE = 12, tidy = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE), okCode = s => tidy(s).length >= 4;
 // what staff may do to whom: the owner to anybody, a mod to players who are not staff. Nobody to himself
-export const KICK = 10 * 60e3, MUTE = 15 * 60e3;
+export const KICK = 10 * 60e3, MUTE = 15 * 60e3;          // KICK: only how long a kick message may say; a kick keeps nobody out once the game is opened again
 export const may = (by, target) => !!by && (target !== 'owner' || by === 'owner') && (target !== 'mod' || by === 'owner');
 // this headset, so that a kicked or muted player is still known when he comes back with a new number. (A cheater can get a new one; a real ban would need accounts.)
 export function deviceId(store = typeof localStorage !== 'undefined' ? localStorage : null) {
@@ -53,4 +53,9 @@ export class Staff {
   async newModCode() { try { const c = await this.rpc('swat_staff_new_mod_code', { k: this.key }); return typeof c === 'string' ? c : null; } catch (_) { return null; } }
   async mods() { try { const j = await this.rpc('swat_staff_list', { k: this.key }); return j && Array.isArray(j.mods) ? j : null; } catch (_) { return null; } }
   async remove(id) { try { return !!await this.rpc('swat_staff_remove', { k: this.key, who: id }); } catch (_) { return false; } }
+  // bans: staff ban a headset (its game id, with the made-up name), see the list and lift one; anybody may ask whether a headset is banned
+  async ban(dev, nm) { if (!this.key) return false; try { return !!await this.rpc('swat_staff_ban', { k: this.key, d: dev, nm: nm || '' }); } catch (_) { return false; } }
+  async unban(dev) { if (!this.key) return false; try { return !!await this.rpc('swat_staff_unban', { k: this.key, d: dev }); } catch (_) { return false; } }
+  async bans() { if (!this.key) return null; try { const j = await this.rpc('swat_staff_bans', { k: this.key }); return Array.isArray(j) ? j : null; } catch (_) { return null; } }
+  async banned(dev) { try { return (await this.rpc('swat_staff_banned', { d: dev })) === true; } catch (_) { return null; } }    // null: could not ask
 }

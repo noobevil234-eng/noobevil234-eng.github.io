@@ -21,7 +21,7 @@ const ORDER = ['down', 'drop', 'hands'], KINDS = ['m4', 'smg', 'shotgun', 'lmg',
 const HURT = { m4: { head: 88, body: 27, arm: 18, leg: 19 }, smg: { head: 66, body: 23, arm: 15, leg: 16 }, shotgun: { head: 26, body: 16, arm: 9, leg: 10 }, lmg: { head: 92, body: 36, arm: 24, leg: 25 }, pistol: { head: 105, body: 44, arm: 26, leg: 28 }, carbine: { head: 125, body: 48, arm: 28, leg: 30 } };
 
 export class Match {
-  constructor(G) { this.G = G; this.score = [0, 0]; this.phase = 0; this.clock = 0; this.hub = true; this.net = null; this.corpses = []; this.nextBot = 1; this.cap = null; this.out = new Set(); this.fillT = 0; this.winner = -1; this.bottles = []; this.time = 0; this.map = this.mode = 0; this.votes = new Map(); this.choice = null; this.odd = 0; this.sure = false; this.serial = 0; this.asked = false; this.names = new Map(); this.nameT = 0; this.roles = new Map(); this.asking = new Map(); this.later = new Map(); this.devs = new Map(); this.wants = new Map(); this.looks = new Map(); this.kicks = new Map(); this.mutes = new Map(); this.muted = new Set(); this.dev = deviceId(); }
+  constructor(G) { this.G = G; this.score = [0, 0]; this.phase = 0; this.clock = 0; this.hub = true; this.net = null; this.corpses = []; this.nextBot = 1; this.cap = null; this.out = new Set(); this.fillT = 0; this.winner = -1; this.bottles = []; this.time = 0; this.map = this.mode = 0; this.votes = new Map(); this.choice = null; this.odd = 0; this.sure = false; this.serial = 0; this.asked = false; this.names = new Map(); this.nameT = 0; this.roles = new Map(); this.asking = new Map(); this.later = new Map(); this.devs = new Map(); this.wants = new Map(); this.looks = new Map(); this.kicks = new Map(); this.mutes = new Map(); this.muted = new Set(); this.dev = deviceId(); this.bans = new Map(); this.askedBan = new Map(); }      // bans: headsets this hub sent away as banned lately; askedBan: when it last asked the database about one
   // ---------- talking to everybody ----------
   tell(ev, except) { if (!this.net) return; if (this.hub) this.net.cast(ev, except); else this.net.send(ev); }
   body(id) { const p = this.G.player; return p && p.id === id ? p : this.G.actors.get(id); }
@@ -167,7 +167,9 @@ export class Match {
     else if (k === 'MU') { if (this.hub) this.act(from, e[2] ? 'mute' : 'unmute', e[1]); }
     else if (k === 'RB') { if (this.hub) this.botAct(from, e[1]); }
     else if (k === 'KA') { if (!this.hub && typeof e[1] === 'string') this.kickShow(e[1], e[2] | 0); }
-    else if (k === 'KO') { if (!this.hub && G.kickedOut) G.kickedOut(Math.min(KICK, Math.max(1000, +e[1] || KICK))); }
+    else if (k === 'KO') { if (!this.hub && G.kickedOut) G.kickedOut(Math.min(KICK, Math.max(1000, +e[1] || KICK)), !!e[2]); }
+    else if (k === 'BN') { if (this.hub) this.act(from, 'ban', e[1]); }
+    else if (k === 'BD') { if (!this.hub && G.staff && G.staff.role && typeof e[1] === 'string') G.staff.ban(e[1], typeof e[2] === 'string' ? e[2] : ''); }
     else if (k === 'v') { if (this.hub && G.actors.has(from)) this.ballot(from, e.slice(1)); }
     else if (k === 'e' && !this.hub) { this.odd = 0; if (e[1] === 1) this.won(e[2]); else if (e[1] === 2) this.arrive(); else if (e[1] === 3) this.chosen([e[2] | 0, e[3] | 0]); else this.begin([e[2] | 0, e[3] | 0]); }
   }
@@ -235,21 +237,24 @@ export class Match {
   act(by, what, target) {
     const P = this.G.player, role = this.role(by); if (!role || typeof target !== 'string' || target === by || !this.names.has(target) || !may(role, this.roles.get(target))) return false;
     const dev = target === P.id ? this.dev : this.devs.get(target), t = performance.now();
-    if (what === 'kick') { this.muted.delete(target); if (this.showing && this.showing.has(target)) return false; const n = this.number(); (this.showing ||= new Set()).add(target); this.kickShow(target, n); if (this.net) this.net.cast(['KA', target, n]); setTimeout(() => { this.showing.delete(target); this.boot(target, KICK); }, SHOW * 1000); }
+    if (what === 'kick' || what === 'ban') { const ban = what === 'ban'; this.muted.delete(target); if (ban) this.banNote(by, target, dev); if (this.showing && this.showing.has(target)) return ban; const n = this.number(); (this.showing ||= new Set()).add(target); this.kickShow(target, n); if (this.net) this.net.cast(['KA', target, n]); setTimeout(() => { this.showing.delete(target); this.boot(target, KICK, ban); }, SHOW * 1000); }
     else if (what === 'mute') { if (dev) this.mutes.set(dev, t + MUTE); this.muted.add(target); }
     else if (what === 'unmute') { if (dev) this.mutes.delete(dev); this.muted.delete(target); }
     else return false; this.staffDue = true; return true; }
-  boot(id, ms) { const G = this.G; if (id === G.player.id) { setTimeout(() => G.kickedOut && G.kickedOut(ms), 500); return; } this.names.delete(id); this.namesDue = true; if (!this.net) return; this.net.one(id, ['KO', Math.round(ms)]); setTimeout(() => { if (this.net && this.net.drop) this.net.drop(id); }, 400); }
+  // a ban: the hub keeps that headset out of this match at once, and the database keeps it out of every match (staff.js). The staff member who asked writes it
+  // there with his own key: the hub itself, or it sends him the headset's id. Without an id (an old version) it is a kick
+  banNote(by, target, dev) { if (!dev) return; this.bans.set(dev, performance.now()); const nm = this.names.get(target) || ''; if (by === this.G.player.id) { if (this.G.staff) this.G.staff.ban(dev, nm); } else if (this.net) this.net.one(by, ['BD', dev, nm]); }
+  boot(id, ms, ban) { const G = this.G; if (id === G.player.id) { setTimeout(() => G.kickedOut && G.kickedOut(ms, ban), 500); return; } this.names.delete(id); this.namesDue = true; if (!this.net) return; this.net.one(id, ['KO', Math.round(ms), ban ? 1 : 0]); setTimeout(() => { if (this.net && this.net.drop) this.net.drop(id); }, 400); }
   // Everybody sees the kicked player drop on his back and throw up his insides (puke.js) before he is sent away. His own game only shows him the mess on his visor
   kickShow(id, n) {
     const G = this.G, v = this.body(id); if (!v || !v.av || v.dead) return;
     if (v === G.player) { const Z = G.visor; if (Z) { Z.splash(-.3, -.2, 1.4); Z.splash(.35, .1, 1.2); Z.specks(0, 0, 18); Z.hurt = Math.max(Z.hurt || 0, .8); } for (const h of G.rig ? G.rig.hands : []) h.buzz(1, 600); return; }
     v.dead = true; v.hp = 0; v.deadT = 0; for (let i = 0; i < 4; i++) v.show(i, ''); if (v.motor) { v.motor.stop(); v.motor = null; } const av = v.av, y = v.pose.yaw || 0; av.onStep = null;
     const c = this.lay(av, V(-Math.sin(y) * 2.2, .5, -Math.cos(y) * 2.2), id, n, v.team); c.kick = 0; if (G.puke) G.puke.start(c); }
-  // a player says which headset he is on: muted ones stay muted. A kicked one who opened the game again may play again (so the hub keeps no kicks)
-  known(id, dev) { if (!this.hub || typeof dev !== 'string' || !/^[a-z0-9]{12,24}$/.test(dev)) return; this.devs.set(id, dev); const t = performance.now(), m = this.mutes.get(dev); if (m > t && !this.muted.has(id)) { this.muted.add(id); this.staffDue = true; } }
+  // a player says which headset he is on: banned ones go again at once (this hub's own list, then the database), muted ones stay muted. A kicked one who opened the game again may play again (so the hub keeps no kicks)
+  known(id, dev) { if (!this.hub || typeof dev !== 'string' || !/^[a-z0-9]{12,24}$/.test(dev)) return; this.devs.set(id, dev); const now = performance.now(); if (now - (this.bans.get(dev) ?? -1e9) < 60e3) { this.boot(id, KICK, true); return; } if (this.G.staff && this.G.staff.banned && now - (this.askedBan.get(dev) ?? -1e9) > 60e3) { this.askedBan.set(dev, now); this.G.staff.banned(dev).then(b => { if (b && this.hub && this.devs.get(id) === dev) { this.bans.set(dev, performance.now()); this.boot(id, KICK, true); } }); } const t = performance.now(), m = this.mutes.get(dev); if (m > t && !this.muted.has(id)) { this.muted.add(id); this.staffDue = true; } }
   // the staff menu (menu.js) asks for it
-  staffDo(what, id) { if (what === 'bot' || what === 'bots' || what === 'back') { const x = what === 'bots' ? '*' : what === 'back' ? '+' : id; if (this.hub) return this.botAct(this.G.player.id, x); if (!this.net) return false; this.net.send(['RB', x]); return true; } if (this.hub) return this.act(this.G.player.id, what, id); if (!this.net) return false; this.net.send(what === 'kick' ? ['K', id] : ['MU', id, what === 'mute' ? 1 : 0]); return true; }
+  staffDo(what, id) { if (what === 'ban') { if (this.hub) return this.act(this.G.player.id, 'ban', id); if (!this.net) return false; this.net.send(['BN', id]); return true; } if (what === 'bot' || what === 'bots' || what === 'back') { const x = what === 'bots' ? '*' : what === 'back' ? '+' : id; if (this.hub) return this.botAct(this.G.player.id, x); if (!this.net) return false; this.net.send(['RB', x]); return true; } if (this.hub) return this.act(this.G.player.id, what, id); if (!this.net) return false; this.net.send(what === 'kick' ? ['K', id] : ['MU', id, what === 'mute' ? 1 : 0]); return true; }
   hearStaff(d) {
     const t = performance.now(), list = l => new Map((Array.isArray(l) ? l : []).slice(0, 300).filter(e => Array.isArray(e) && typeof e[0] === 'string' && Number.isFinite(e[1])).map(e => [e[0], t + Math.min(Math.max(e[1], 0), 30 * 60e3)]));
     if (Array.isArray(d.mu)) this.muted = new Set(d.mu.filter(x => typeof x === 'string').slice(0, 40));  if (d.md) this.mutes = list(d.md); }

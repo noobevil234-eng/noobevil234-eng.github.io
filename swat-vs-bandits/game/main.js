@@ -36,7 +36,7 @@ import { Menu } from './menu.js';
 import { StaffMenu } from './staffmenu.js';
 import { Profile } from './profile.js';
 import { tape } from './tapes.js';
-import { Staff } from './staff.js';
+import { Staff, deviceId } from './staff.js';
 import { Puke } from './puke.js';
 import { staffLooks } from './looks.js';
 import { toyKit } from './carbine.js';
@@ -141,11 +141,15 @@ setInterval(() => { if (net && performance.now() - beat > 5000) offline(); }, 10
 // kicked by staff: no online games until the game is opened again (closed and reopened, or the page reloaded). Nothing is kept on the headset for it;
 // the old ten-minute block that older versions saved is thrown away here
 let kicked = false; try { localStorage.removeItem('swat-kicked'); } catch (_) { }
-const kickedLeft = () => kicked ? 1 : 0;
-G.kickedOut = ms => { kicked = true; offline(); if (G.menu) G.menu.notice('kicked', ms); };
+// banned by staff: no online games until staff lift it. The database says so (staff.js); a mark on the headset covers the time with no internet
+let banned = false, toldBan = false; try { banned = localStorage.getItem('swat-banned') === '1'; } catch (_) { }
+const markBan = b => { banned = b; try { if (b) localStorage.setItem('swat-banned', '1'); else localStorage.removeItem('swat-banned'); } catch (_) { } };
+G.staff.banned(G.match ? G.match.dev : deviceId()).then(b => { if (b !== null) markBan(b); });
+const kickedLeft = () => kicked || banned ? 1 : 0;
+G.kickedOut = (ms, ban) => { kicked = true; if (ban) markBan(true); offline(); if (G.menu) G.menu.notice(ban ? 'banned' : 'kicked', ms); };
 G.kickedLeft = kickedLeft;
 function online() {
-  if (net || dialing || kickedLeft() > 0) return; dialing = true; const M = G.match, P = G.player; connect({
+  if (banned && !toldBan && G.menu && G.player.playing) { toldBan = true; G.menu.notice('banned', 0); } if (net || dialing || kickedLeft() > 0) return; dialing = true; const M = G.match, P = G.player; connect({
     // whoever becomes the hub numbers his computer players after the ones he has seen, so that a new one is never taken for an old one (or for an old body)
     hello: () => P.team, role(hub, on) { named = 0; M.staffReset(); setTimeout(() => M.applyLooks()); if (hub) for (const a of [...G.actors.values(), ...M.corpses]) { const m = /^bot(\d+)$/.exec(a.id); if (m) M.nextBot = Math.max(M.nextBot, +m[1] + 1); } if (!on) { M.hub = true; P.id = 'me'; for (const a of [...G.actors.values()]) if (!a.brain) { G.actors.delete(a.id); a.gone(); } M.fillT = 0; G.modes.takeOver(); return; } const was = M.hub; M.hub = hub; for (const a of [...G.actors.values()]) if (!a.brain || !hub) { G.actors.delete(a.id); a.gone(); } if (net) P.id = net.id; else later(() => { P.id = net.id; }); if (hub && !was) M.fillT = 0; if (hub && !was) { M.serial += 40; G.modes.takeOver(); } if (!hub) { M.sure = M.asked = false; M.odd = 0; G.modes.yield(); } },
     join(id, wish, back) { if (!G.actors.has(id)) { const a = new Actor(G, id, M.side(wish, back)); a.safe = 2; if (!G.modes.open) { a.sitOut(); a.fresh = true; } G.actors.set(id, a); } }, pose(id, p) { const a = G.actors.get(id); if (a && (a.dead || !(p[0] & 1))) { a.hear(p, performance.now()); if (a.dead) (a.ghost ||= V()).set(p[1] / 500, p[2] / 500, p[3] / 500); } }, leave(id) { M.votes.delete(id); const a = G.actors.get(id); if (a) { G.actors.delete(id); a.gone(); if (M.hub) G.modes.gone(id); } },

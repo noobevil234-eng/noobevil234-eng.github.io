@@ -1,6 +1,7 @@
 // THE STAFF PANEL: a menu of its own for the owner and the mods (staff.js), apart from the settings menu (menu.js), which it is built on:
 // it is pointed at, touched, moved and closed the same way. Only a headset that is signed in as staff sees it or can open it.
-//   Players: everybody else in the match, with Mute and Kick. match.js does it and the hub checks who asked; a mod cannot touch the owner or other mods.
+//   Players: everybody else in the match, with Mute, Kick and Ban, and the list of banned players with Unban. match.js does it and the hub checks who asked;
+//   a mod cannot touch the owner or other mods. Bans are kept in the database (staff.js), so they hold in every match.
 //   Bots: the computer players, with Remove for one, Remove all and Bring back. match.js keeps the choice; the hub checks who asked.
 //   Mods (the owner only): make a one-time code for a new mod, see the mods and take one away.
 //   Look: what you wear (your team's clothes or any outfit in the game) and a gun of your own (any gun in the game); everybody sees them.
@@ -20,7 +21,7 @@ const robot = (c, x, y, s) => { round(c, x - s * .75, y - s * .5, s * 1.5, s * 1
 const shirt = (c, x, y, s) => { c.beginPath(); c.moveTo(x - s * .35, y - s * .8); c.lineTo(x - s, y - s * .45); c.lineTo(x - s * .72, y - s * .02); c.lineTo(x - s * .5, y - s * .16); c.lineTo(x - s * .5, y + s * .85); c.lineTo(x + s * .5, y + s * .85); c.lineTo(x + s * .5, y - s * .16); c.lineTo(x + s * .72, y - s * .02); c.lineTo(x + s, y - s * .45); c.lineTo(x + s * .35, y - s * .8); c.quadraticCurveTo(x, y - s * .45, x - s * .35, y - s * .8); c.closePath(); c.fill(); };
 
 export class StaffMenu extends Menu {
-  constructor(G, renderer) { super(G, renderer); this.tab = 'players'; this.code = ''; this.mods = null; this.busy = false; this.note = ''; this.gen = 0; if (G.staff && G.staff.on) G.staff.on(() => this.role()); }
+  constructor(G, renderer) { super(G, renderer); this.tab = 'players'; this.banGen = 0; this.code = ''; this.mods = null; this.busy = false; this.note = ''; this.gen = 0; if (G.staff && G.staff.on) G.staff.on(() => this.role()); }
   get role_() { return this.G.staff && this.G.staff.role || ''; }
   // signed out, or no longer staff: it shuts and its button goes
   role() { if (!this.role_) { this.close(); if (this.page) this.leavePage(); this.code = ''; this.mods = null; this.tab = 'players'; } else if (this.tab === 'mods' && this.role_ !== 'owner') this.tab = 'players'; if (this.btn) this.btn.hidden = !this.role_ || this.r.xr.isPresenting; this.draw(); }
@@ -43,12 +44,18 @@ export class StaffMenu extends Menu {
   // everybody else in the match
   people() { const M = this.G.match; if (!M || !M.names || !this.G.player) return []; const me = this.G.player.id; return [...M.names].filter(([id]) => id !== me).map(([id, name]) => ({ id, name, role: M.roles.get(id) || '', muted: M.muted.has(id) })).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0); }
   crew(l) {
-    const M = this.G.match, mine = this.role_, list = this.people(), pages = Math.max(1, Math.ceil(list.length / PER)); this.pg = Math.min(this.pg || 0, pages - 1); if (this.sure && performance.now() - this.sureAt > 3000) this.sure = null;
-    if (pages > 1) l.push({ kind: 'button', x: 470, y: 82, w: 70, h: 46, draw: (c, x, y) => D.back(c, x, y, 13), act: () => { this.pg = (this.pg + pages - 1) % pages; } }, { kind: 'button', x: 550, y: 82, w: 70, h: 46, draw: (c, x, y) => { c.save(); c.translate(x, y); c.scale(-1, 1); D.back(c, 0, 0, 13); c.restore(); }, act: () => { this.pg = (this.pg + 1) % pages; } });
-    list.slice(this.pg * PER, this.pg * PER + PER).forEach((p, i) => { const y = 138 + i * 62, ok = may(mine, p.role);
-      l.push({ kind: 'button', key: true, x: 330, y, w: 140, h: 52, say: p.muted ? 'Unmute' : 'Mute', quiet: !ok, off: !ok, act: () => { if (ok) M.staffDo(p.muted ? 'unmute' : 'mute', p.id); } },
-        { kind: 'button', key: true, x: 480, y, w: 140, h: 52, say: this.sure === p.id ? 'Sure?' : 'Kick', on: this.sure === p.id, quiet: !ok, off: !ok, act: () => { if (!ok) return; if (this.sure !== p.id) { this.sure = p.id; this.sureAt = performance.now(); return; } this.sure = null; M.staffDo('kick', p.id); } }); });
+    const M = this.G.match, mine = this.role_, banned = this.view === 'banned', list = banned ? (this.banList || []) : this.people(), per = banned ? 6 : PER, pages = Math.max(1, Math.ceil(list.length / per)); this.pg = Math.min(this.pg || 0, pages - 1); if (this.sure && performance.now() - this.sureAt > 3000) this.sure = null;
+    const sure = (key, f) => () => { if (this.sure !== key) { this.sure = key; this.sureAt = performance.now(); return; } this.sure = null; f(); };
+    [['here', 'In this match'], ['banned', 'Banned']].forEach(([k, say], i) => l.push({ kind: 'button', key: true, x: 20 + i * 190, y: 84, w: 180, h: 46, say, on: (this.view || 'here') === k, act: () => { this.view = k; this.pg = 0; this.sure = null; if (k === 'banned') this.loadBans(); this.draw(); } }));
+    if (pages > 1) l.push({ kind: 'button', x: 470, y: 84, w: 70, h: 46, draw: (c, x, y) => D.back(c, x, y, 13), act: () => { this.pg = (this.pg + pages - 1) % pages; } }, { kind: 'button', x: 550, y: 84, w: 70, h: 46, draw: (c, x, y) => { c.save(); c.translate(x, y); c.scale(-1, 1); D.back(c, 0, 0, 13); c.restore(); }, act: () => { this.pg = (this.pg + 1) % pages; } });
+    if (banned) list.slice(this.pg * per, this.pg * per + per).forEach((b, i) => l.push({ kind: 'button', key: true, x: 480, y: 146 + i * 58, w: 140, h: 50, say: this.busy ? 'Working\u2026' : 'Unban', quiet: this.busy, act: () => this.unban(b.dev) }));
+    else list.slice(this.pg * per, this.pg * per + per).forEach((p, i) => { const y = 146 + i * 58, ok = may(mine, p.role);
+      l.push({ kind: 'button', key: true, x: 262, y, w: 116, h: 50, say: p.muted ? 'Unmute' : 'Mute', quiet: !ok, off: !ok, act: () => { if (ok) M.staffDo(p.muted ? 'unmute' : 'mute', p.id); } },
+        { kind: 'button', key: true, x: 384, y, w: 116, h: 50, say: this.sure === 'k' + p.id ? 'Sure?' : 'Kick', on: this.sure === 'k' + p.id, quiet: !ok, off: !ok, act: ok ? sure('k' + p.id, () => M.staffDo('kick', p.id)) : () => { } },
+        { kind: 'button', key: true, x: 506, y, w: 114, h: 50, say: this.sure === 'b' + p.id ? 'Sure?' : 'Ban', on: this.sure === 'b' + p.id, quiet: !ok, off: !ok, act: ok ? sure('b' + p.id, () => { M.staffDo('ban', p.id); setTimeout(() => this.loadBans(), 6000); }) : () => { } }); });
     this.shown = list; return l; }
+  async loadBans() { const g = ++this.banGen, j = await this.G.staff.bans(); if (g !== this.banGen) return; this.banList = j || []; this.banErr = !j; this.draw(); }
+  async unban(dev) { if (this.busy) return; this.busy = true; this.draw(); await this.G.staff.unban(dev); this.busy = false; await this.loadBans(); }
   // the computer players
   robots() { const G = this.G; return [...G.actors.values()].filter(a => /^bot\d+$/.test(a.id) && a.team < 2).map(a => ({ id: a.id, n: +a.id.slice(3), team: a.team, dead: !!a.dead })).sort((a, b) => a.n - b.n); }
   botList(l) {
@@ -72,8 +79,13 @@ export class StaffMenu extends Menu {
   rows() { return []; }
   card(c) {
     const role = this.role_; c.textBaseline = 'middle'; c.fillStyle = c.strokeStyle = CREAM; const grey = '#9fae9f';
-    if (this.tab === 'players') { const l = this.shown || [], pg = this.pg || 0; c.font = 'bold 26px ' + FONT; c.fillText(this.G.net ? 'Players in this match: ' + l.length : 'Not in an online match', 22, 105, 430); if (!l.length) { c.font = '24px ' + FONT; c.fillStyle = grey; c.fillText(this.G.net ? 'Nobody else is here yet.' : 'Kick and Mute work once you play online.', 22, 170, W - 44); return; }
-      l.slice(pg * PER, pg * PER + PER).forEach((p, i) => { const y = 138 + i * 62; round(c, 20, y, 300, 52, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(p.name, 32, y + (p.role || p.muted ? 18 : 27), 280); if (p.role || p.muted) { c.font = 'bold 17px ' + FONT; c.fillStyle = p.role === 'owner' ? GOLD : p.role === 'mod' ? BLUE : '#ff8a7a'; c.fillText([SAY[p.role] || '', p.muted ? 'Muted' : ''].filter(Boolean).join(' \u00b7 '), 32, y + 39, 280); c.fillStyle = CREAM; } }); return; }
+    if (this.tab === 'players') { const l = this.shown || [], pg = this.pg || 0;
+      if (this.view === 'banned') { if (!l.length) { c.font = '24px ' + FONT; c.fillStyle = grey; c.fillText(this.banErr ? 'No connection. Try again.' : this.banList ? 'Nobody is banned.' : 'Working\u2026', 22, 180, W - 44); }
+        l.slice(pg * 6, pg * 6 + 6).forEach((b, i) => { const y = 146 + i * 58; round(c, 20, y, 450, 50, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(b.name || 'No name', 32, y + 17, 430); c.font = '17px ' + FONT; c.fillStyle = grey; const d = new Date(b.at); c.fillText('Banned by ' + (b.by || 'staff') + (isNaN(d) ? '' : ', ' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })), 32, y + 38, 430); c.fillStyle = CREAM; });
+        if (!l.length || l.length < 6) { c.font = '18px ' + FONT; c.fillStyle = grey; c.fillText('A banned headset stays out of every online match until you lift it.', 22, 496, W - 44); } return; }
+      c.font = 'bold 20px ' + FONT; c.fillStyle = grey; c.fillText(this.G.net ? l.length + ' here' : 'Not online', 398, 108, 66);
+      if (!l.length) { c.font = '24px ' + FONT; c.fillText(this.G.net ? 'Nobody else is here yet.' : 'Kick, Mute and Ban work once you play online.', 22, 180, W - 44); return; }
+      l.slice(pg * PER, pg * PER + PER).forEach((p, i) => { const y = 146 + i * 58; round(c, 20, y, 236, 50, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 22px ' + FONT; c.fillText(p.name, 30, y + (p.role || p.muted ? 17 : 26), 218); if (p.role || p.muted) { c.font = 'bold 16px ' + FONT; c.fillStyle = p.role === 'owner' ? GOLD : p.role === 'mod' ? BLUE : '#ff8a7a'; c.fillText([SAY[p.role] || '', p.muted ? 'Muted' : ''].filter(Boolean).join(' \u00b7 '), 30, y + 37, 218); c.fillStyle = CREAM; } }); return; }
     if (this.tab === 'bots') { const M = this.G.match, l = this.bots_ || [], pg = this.bpg || 0, open = !this.G.modes || this.G.modes.open, pages = Math.max(1, Math.ceil(l.length / BPER)); c.font = 'bold 26px ' + FONT; c.fillText('Bots: ' + l.length, 22, 102, 290); c.font = '18px ' + FONT; c.fillStyle = grey;
       c.fillText(!M.cap ? 'The game fills empty places.' : open ? 'Removed bots stay out.' : 'They leave when this round ends.', 22, 128, 300);
       if (!l.length) { c.font = '24px ' + FONT; c.fillText(M.cap ? 'No bots. Bring back lets the game fill up again.' : 'No bots right now.', 22, 190, W - 44); }
@@ -89,7 +101,7 @@ export class StaffMenu extends Menu {
       if (part === 'clothes') ['Everybody in the match sees it, and your name tape still shows your side.', 'A mode\u2019s costume goes over it. TTT and Run Hide Fight: team clothes.'].forEach((t, i) => c.fillText(t, 22, 410 + i * 30, W - 44));
       else { if (this.note) { c.fillStyle = CREAM; c.font = 'bold 21px ' + FONT; c.fillText(this.note, 22, 412, W - 44); c.font = '19px ' + FONT; c.fillStyle = grey; } ['Each time you start, you get it if the ' + (gun === 'pistol' ? 'hip' : 'back') + ' is free.', 'Not in TTT or Run Hide Fight, where guns are part of the game.'].forEach((t, i) => c.fillText(t, 22, 446 + i * 30, W - 44)); } return; }
     c.fillStyle = role === 'owner' ? GOLD : BLUE; D.shield(c, 56, 130, 28); c.fillStyle = CREAM; c.font = 'bold 40px ' + FONT; c.fillText('Signed in as ' + (SAY[role] || ''), 100, 130, W - 120);
-    c.font = '24px ' + FONT; c.fillStyle = grey; [(role === 'owner' ? 'Gold' : 'Blue') + ' name tape for everybody in the match.', role === 'owner' ? 'You can kick or mute anybody, remove bots and make mods.' : 'You can kick or mute players who are not staff, and remove bots.', 'Sign out on this headset when you are done.'].forEach((t, i) => c.fillText(t, 26, 222 + i * 46, W - 52)); }
+    c.font = '24px ' + FONT; c.fillStyle = grey; [(role === 'owner' ? 'Gold' : 'Blue') + ' name tape for everybody in the match.', role === 'owner' ? 'You can kick, mute or ban anybody, remove bots and make mods.' : 'You can kick, mute or ban players who are not staff, and remove bots.', 'Sign out on this headset when you are done.'].forEach((t, i) => c.fillText(t, 26, 222 + i * 46, W - 52)); }
 
   // ---------- what the buttons do ----------
   async refresh() { if (this.role_ !== 'owner') { this.mods = null; return; } const g = ++this.gen, j = await this.G.staff.mods(); if (g === this.gen) { this.mods = j; this.draw(); } }
