@@ -5,10 +5,10 @@ import { Avatar } from './avatar.js';
 import { M4, SMG, Shotgun, Drill, Bottle, Lighter, Mag, Shell, Part, Radio, ROUNDS, SLOTS, slotOf } from './items.js';
 import { WORN, HANG, dress, hang, hold, pack, blank, outfit } from './actors.js';
 import { UNDER } from './bots.js';
-import { Belt, Roll, bind } from './swat.js';
+import { Belt, Roll, bind, LMG } from './swat.js';
 import { Cuffs, Hang, shackle, STRAIN } from './grips.js';
 import { Pistol, SmokeCan, PISTOL_MAG, pistolMag } from './kit.js';
-import { CARBINE_MAG, carbineMag, ToyCarbine } from './carbine.js';
+import { CARBINE_MAG, carbineMag, ToyCarbine, Carbine } from './carbine.js';
 import { ID as HOSTAGE } from './hostage.js';
 import { Knife, atShin } from './knife.js';
 import { Syringe, Vial } from './needle.js';
@@ -49,7 +49,10 @@ export class Player {
   empty(look = null) { if (!this.playing) return; const v = this.vip || this.suit !== look || !this.av; this.vip = false; this.suit = look; if (v) this.setTeam(this.team); this.reset(); this.spawn(false); }
   // other clothes in the middle of a round
   // staff who picked the toy carbine (staffmenu.js) start every life with it on their back, if the back is free
-  staffKit() { const S = this.G.staff, G = this.G; if (!S || !S.role || this.vip || !this.playing || this.dead || this.team > 1 || this.look === 6 || (G.hall && G.hall.on)) return 'no'; if (this.back) return this.back.toy ? 'have' : 'full'; this.back = new ToyCarbine(G.bin); return 'ok'; }
+  staffKit() {   // the staff gun (staff.js GUNS): on the back, the pistol on the hip. Not in TTT or Run Hide Fight, where guns are part of the game
+    const S = this.G.staff, G = this.G, B = G.bin, k = S && S.gun; if (!S || !S.role || !k || this.vip || !this.playing || this.dead || this.team > 1 || this.look === 6 || (G.hall && G.hall.on)) return 'no'; if (G.match && G.match.secret && G.match.secret()) return 'mode';
+    const MADE = { toy: () => new ToyCarbine(B), m4: () => { const x = new M4(B); x.chamber = true; return x; }, carbine: () => new Carbine(B), smg: () => { const x = new SMG(B); x.cocked = true; return x; }, shotgun: () => new Shotgun(B), lmg: () => { const x = new LMG(B); x.cocked = true; return x; }, pistol: () => new Pistol(B), drill: () => new Drill(B) };
+    if (!MADE[k]) return 'no'; const hip = k === 'pistol', slot = hip ? this.hip : this.back; if (slot) return slot.staffGun === k ? 'have' : 'full'; const x = MADE[k](); x.staffGun = k; if (hip) this.hip = x; else this.back = x; return 'ok'; }
   setStaffLook(k) { k = k ?? null; if (this.staffLook === k) return; this.staffLook = k; if (this.playing && this.av && !this.vip && this.suit === null && this.team < 2) this.setTeam(this.team); }
   wear(look) { if (this.suit === look) return; this.suit = look; this.setTeam(this.team); }
   // you have come in while a round is being played: look on until the next one starts
@@ -58,7 +61,7 @@ export class Player {
   may(code) { return !this.vip || !code || !'musk'.includes(code[0]); }
   // at: exactly there, when you take over from a computer player
   spawn(fresh, start, at) { this.rung = null;
-    const G = this.G, s = at || G.freeSpawn(this.team, this, start); this.dead = this.ghost = false; this.hp = 100; this.calm = 0; this.safe = 3; fresh ? this.rig.measure(0, true) : this.rig.again(); this.rig.put(s[0], G.world.floor(s[0], s[1], s[3]), s[1], s[2]); this.px = this.rig.head.x; this.pz = this.rig.head.z; this.lx = this.lz = 0; this.yaw = s[2]; this.vx = this.vz = 0; this.av.stand(); G.visor.clear(); G.visor.hurt = 0; this.gore = 0; this.wraps = 0; this.tied = 0; this.cut[0] = this.cut[1] = 0; this.blade = !this.bare; this.grip = this.fly = null; if (this.G.staff && this.G.staff.gun === 'toy') this.staffKit(); for (const it of [this.hip, this.back, ...this.st.map(h => h.item)]) if (it && GUN[it.kind]) { if (it.refill) it.refill(); if (it.mag) it.mag.n = ROUNDS[it.mag.type]; if (it.kind === 'm4' && it.mag) { it.chamber = true; it.locked = false; } if (it.kind === 'pistol') { if (!it.mag) { it.mag = { type: PISTOL_MAG, n: ROUNDS[PISTOL_MAG] }; it.showMag(); } it.chamber = true; it.locked = false; } if (it.kind === 'carbine') { if (!it.mag) { it.mag = { type: CARBINE_MAG, n: ROUNDS[CARBINE_MAG] }; it.showMag(); } it.chamber = true; } if (it.kind === 'smg' && it.mag) it.cocked = true; if (it.kind === 'shotgun') { it.shell = 'live'; it.open = 0; it.latch = true; } } G.match.tell(['r', this.id, 0]); }
+    const G = this.G, s = at || G.freeSpawn(this.team, this, start); this.dead = this.ghost = false; this.hp = 100; this.calm = 0; this.safe = 3; fresh ? this.rig.measure(0, true) : this.rig.again(); this.rig.put(s[0], G.world.floor(s[0], s[1], s[3]), s[1], s[2]); this.px = this.rig.head.x; this.pz = this.rig.head.z; this.lx = this.lz = 0; this.yaw = s[2]; this.vx = this.vz = 0; this.av.stand(); G.visor.clear(); G.visor.hurt = 0; this.gore = 0; this.wraps = 0; this.tied = 0; this.cut[0] = this.cut[1] = 0; this.blade = !this.bare; this.grip = this.fly = null; if (this.G.staff && this.G.staff.gun) this.staffKit(); for (const it of [this.hip, this.back, ...this.st.map(h => h.item)]) if (it && GUN[it.kind]) { if (it.refill) it.refill(); if (it.mag) it.mag.n = ROUNDS[it.mag.type]; if (it.kind === 'm4' && it.mag) { it.chamber = true; it.locked = false; } if (it.kind === 'pistol') { if (!it.mag) { it.mag = { type: PISTOL_MAG, n: ROUNDS[PISTOL_MAG] }; it.showMag(); } it.chamber = true; it.locked = false; } if (it.kind === 'carbine') { if (!it.mag) { it.mag = { type: CARBINE_MAG, n: ROUNDS[CARBINE_MAG] }; it.showMag(); } it.chamber = true; } if (it.kind === 'smg' && it.mag) it.cocked = true; if (it.kind === 'shotgun') { it.shell = 'live'; it.open = 0; it.latch = true; } } G.match.tell(['r', this.id, 0]); }
   bodies() { return this.G.bodies().filter(b => b !== this); }
   // bare: dressed like the hostage, with nothing on him at all. alone: no radio and no handcuffs either (that goes for the killer too, see rhf.js)
   get bare() { return this.look === 5; } get alone() { return this.look === 5 || this.look === 6; }

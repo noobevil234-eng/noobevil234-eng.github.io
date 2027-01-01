@@ -221,7 +221,9 @@ export class Match {
   hearLooks(l) { if (!Array.isArray(l)) return; const m = new Map(); for (const e of l) if (Array.isArray(e) && typeof e[0] === 'string' && LOOK_NAMES.includes(e[1])) m.set(e[0], e[1]); this.looks = m; this.applyLooks(); }
   // your own look, as soon as you pick it: alone or as the hub you are your own judge (your role is checked with the database); as a guest you wait for the hub's word
   myLook() { const S = this.G.staff, P = this.G.player; if (this.net && !this.hub) { this.myName(); return; } if (!P) return; const l = S && S.role ? S.look : ''; this.want(P.id, l); if (l) this.looks.set(P.id, l); else this.looks.delete(P.id); this.applyLooks(); }
-  applyLooks() { const G = this.G, P = G.player, k = id => LOOK_AT[this.looks.get(id)] ?? null; for (const a of G.actors.values()) if (a !== P && !a.brain && a.setStaffLook) a.setStaffLook(k(a.id)); const S = G.staff, mine = !this.net || this.hub ? (S && S.role ? LOOK_AT[S.look] ?? null : null) : k(P && P.id); if (P && P.setStaffLook) P.setStaffLook(mine); }
+  // in TTT and Run Hide Fight the parts are secret, or shown by clothes: nobody wears a staff look (or gets a staff gun) there
+  secret() { const k = this.G.modes && this.G.modes.kind; return k === 'ttt' || k === 'rhf'; }
+  applyLooks() { const G = this.G, P = G.player, hide = this.secret(), k = id => hide ? null : LOOK_AT[this.looks.get(id)] ?? null; for (const a of G.actors.values()) if (a !== P && !a.brain && a.setStaffLook) a.setStaffLook(k(a.id)); const S = G.staff, mine = hide ? null : !this.net || this.hub ? (S && S.role ? LOOK_AT[S.look] ?? null : null) : k(P && P.id); if (P && P.setStaffLook) P.setStaffLook(mine); }
   hearRoles(l) { if (!Array.isArray(l)) return; const m = new Map(); for (const e of l) if (Array.isArray(e) && typeof e[0] === 'string' && ROLES.includes(e[1])) m.set(e[0], e[1]); this.roles = m; }
   // a new hub knows nobody yet, and nobody's word from before counts
   staffReset() { this.roles.clear(); this.asking.clear(); this.later.clear(); this.devs.clear(); this.rolesDue = true; }

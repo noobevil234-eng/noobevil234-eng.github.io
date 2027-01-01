@@ -3,14 +3,14 @@
 //   Players: everybody else in the match, with Mute and Kick. match.js does it and the hub checks who asked; a mod cannot touch the owner or other mods.
 //   Bots: the computer players, with Remove for one, Remove all and Bring back. match.js keeps the choice; the hub checks who asked.
 //   Mods (the owner only): make a one-time code for a new mod, see the mods and take one away.
-//   Look: what you wear (your team's clothes or the killer from Run Hide Fight) and the toy carbine; everybody sees the look.
+//   Look: what you wear (your team's clothes or any outfit in the game) and a gun of your own (any gun in the game); everybody sees them.
 //   You: your role, and Sign out.
 // In the headset: look at the inside of an empty wrist, as for the settings gear. Staff see a small shield further up the arm as well;
 // touch it with the other hand and the staff panel opens. On the website a shield button sits next to the gear button.
 // Signing in stays behind you while you pick your side (staffpad.js).
 import * as THREE from 'three';
 import { Menu, D, round, W, H, FONT, CREAM, DARK, DIM, RED } from './menu.js';
-import { may } from './staff.js';
+import { may, LOOK_NAMES, LOOK_SAY, GUNS, GUN_SAY } from './staff.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0, 0, 1), FWD = V(0, 0, -1), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V(), m1 = new THREE.Matrix4();
 const GOLD = '#e2b13a', BLUE = '#6fa2ef', SAY = { owner: 'Owner', mod: 'Mod' }, PER = 6, BPER = 5, SIDES = ['SWAT', 'Bandits'];
 // a robot's head, for the Bots tab
@@ -60,14 +60,15 @@ export class StaffMenu extends Menu {
     this.bots_ = list; return l; }
   // what you wear and carry
   dress(l) {
-    const S = this.G.staff, look = S.look || '', gun = S.gun || '';
-    [['', 'Team clothes'], ['killer', 'Killer']].forEach(([k, say], i) => l.push({ kind: 'button', key: true, x: 20 + i * 306, y: 128, w: 294, h: 70, say, on: look === k, act: () => this.wear(k) }));
-    [['', 'No gun'], ['toy', 'Toy carbine']].forEach(([k, say], i) => l.push({ kind: 'button', key: true, x: 20 + i * 306, y: 322, w: 294, h: 62, say, on: gun === k, act: () => this.carry(k) }));
-    if (gun) l.push({ kind: 'button', key: true, x: 20, y: 400, w: W - 40, h: 62, say: 'Put it on my back now', act: () => this.giveNow() });
+    const S = this.G.staff, look = S.look || '', gun = S.gun || '', part = this.part || 'clothes', cell = (i, y0) => ({ x: 20 + i % 3 * 204, y: y0 + Math.floor(i / 3) * 58, w: 192, h: 50 });
+    [['clothes', 'Clothes'], ['gun', 'Gun']].forEach(([k, say], i) => l.push({ kind: 'button', key: true, x: 20 + i * 154, y: 86, w: 144, h: 48, say, on: part === k, act: () => { this.part = k; this.note = ''; this.draw(); } }));
+    if (part === 'clothes') [['', 'Team clothes'], ...LOOK_NAMES.map((n, i) => [n, LOOK_SAY[i]])].forEach(([k, say], i) => l.push({ kind: 'button', key: true, ...cell(i, 150), say, on: look === k, act: () => this.wear(k) }));
+    else { [['', 'No gun'], ...GUNS.map((n, i) => [n, GUN_SAY[i]])].forEach(([k, say], i) => l.push({ kind: 'button', key: true, ...cell(i, 150), say, on: gun === k, act: () => this.carry(k) }));
+      if (gun) l.push({ kind: 'button', key: true, x: 20, y: 328, w: W - 40, h: 56, say: gun === 'pistol' ? 'Put it on my hip now' : 'Put it on my back now', act: () => this.giveNow() }); }
     return l; }
   wear(k) { this.G.staff.dress(k); if (this.G.match) this.G.match.myLook(); this.draw(); }
   carry(k) { this.G.staff.dress(undefined, k); this.note = ''; this.draw(); }
-  giveNow() { const P = this.G.player, r = P && P.staffKit ? P.staffKit() : 'no'; this.note = { ok: 'It is on your back.', have: 'You already have it.', full: 'Your back is full. Free it first.', no: 'Only while you are playing.' }[r] || ''; this.draw(); }
+  giveNow() { const P = this.G.player, r = P && P.staffKit ? P.staffKit() : 'no', hip = this.G.staff.gun === 'pistol'; this.note = { ok: hip ? 'It is on your hip.' : 'It is on your back.', have: 'You already have it.', full: hip ? 'Your hip is full. Free it first.' : 'Your back is full. Free it first.', mode: 'Not in TTT or Run Hide Fight.', no: 'Only while you are playing.' }[r] || ''; this.draw(); }
   rows() { return []; }
   card(c) {
     const role = this.role_; c.textBaseline = 'middle'; c.fillStyle = c.strokeStyle = CREAM; const grey = '#9fae9f';
@@ -84,8 +85,9 @@ export class StaffMenu extends Menu {
       else if (this.note) { c.font = 'bold 22px ' + FONT; c.fillStyle = '#ff8a7a'; c.fillText(this.note, 22, 202, W - 44); }
       const m = this.mods; c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(m ? 'Mods: ' + m.mods.length + (m.mods.length > 4 ? ' (4 shown)' : '') + (m.codes ? '    Unused codes: ' + m.codes : '') : this.busy ? 'Working\u2026' : 'Mods', 22, 252, W - 44);
       if (m) { if (!m.mods.length) { c.font = '22px ' + FONT; c.fillStyle = grey; c.fillText('No mods yet.', 40, 298); } m.mods.slice(0, 4).forEach((x, i) => { const y = 272 + i * 56; round(c, 20, y, W - 200, 46, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(x.name || 'No name', 34, y + 24, W - 230); }); } return; }
-    if (this.tab === 'dress') { c.font = 'bold 26px ' + FONT; c.fillText('Your look', 22, 104); c.font = '21px ' + FONT; c.fillStyle = grey; c.fillText('Everybody in the match sees it. A mode\u2019s costume still goes over it.', 22, 226, W - 44);
-      c.fillStyle = CREAM; c.font = 'bold 26px ' + FONT; c.fillText('Staff gun', 22, 300); c.font = '21px ' + FONT; c.fillStyle = grey; if (!this.G.staff.gun) c.fillText('The toy carbine goes on your back each time you start.', 22, 420, W - 44); else if (this.note) { c.fillStyle = CREAM; c.fillText(this.note, 22, 488, W - 44); } else c.fillText('Each time you start, it is on your back if the back is free.', 22, 488, W - 44); return; }
+    if (this.tab === 'dress') { const part = this.part || 'clothes', gun = this.G.staff.gun; c.font = '19px ' + FONT; c.fillStyle = grey;
+      if (part === 'clothes') ['Everybody in the match sees it, and your name tape still shows your side.', 'A mode\u2019s costume goes over it. TTT and Run Hide Fight: team clothes.'].forEach((t, i) => c.fillText(t, 22, 410 + i * 30, W - 44));
+      else { if (this.note) { c.fillStyle = CREAM; c.font = 'bold 21px ' + FONT; c.fillText(this.note, 22, 412, W - 44); c.font = '19px ' + FONT; c.fillStyle = grey; } ['Each time you start, you get it if the ' + (gun === 'pistol' ? 'hip' : 'back') + ' is free.', 'Not in TTT or Run Hide Fight, where guns are part of the game.'].forEach((t, i) => c.fillText(t, 22, 446 + i * 30, W - 44)); } return; }
     c.fillStyle = role === 'owner' ? GOLD : BLUE; D.shield(c, 56, 130, 28); c.fillStyle = CREAM; c.font = 'bold 40px ' + FONT; c.fillText('Signed in as ' + (SAY[role] || ''), 100, 130, W - 120);
     c.font = '24px ' + FONT; c.fillStyle = grey; [(role === 'owner' ? 'Gold' : 'Blue') + ' name tape for everybody in the match.', role === 'owner' ? 'You can kick or mute anybody, remove bots and make mods.' : 'You can kick or mute players who are not staff, and remove bots.', 'Sign out on this headset when you are done.'].forEach((t, i) => c.fillText(t, 26, 222 + i * 46, W - 52)); }
 

@@ -99,7 +99,7 @@ export class GameModeManager {
   // a new match has begun on some map; everybody calls this, the hub then starts the warm-up
   start(kind) {
     this.stop();
-    this.kind = kind;
+    this.kind = kind; if (this.G.match && this.G.match.applyLooks) this.G.match.applyLooks();    // staff looks come off in TTT and Run Hide Fight, and go back on after
     if (kind === 'fifty') return;
     this.round = 0;
     if (this.script) this.script.start();

@@ -9,8 +9,11 @@
 // The very first time, there is no owner code yet: a one-time setup code (not in this page) lets the owner choose it on the keypad.
 // The owner can then make one-time mod codes, see the mods and take one away.
 const URL_ = 'https://tvgebeumarjnwjvuffva.supabase.co/rest/v1/rpc/', KEY = 'sb_publishable_iRu43g7bCeuxvzPI2ac6eQ_ftaGT4PS', STORE = 'swat-staff';
-// what staff wear and carry: a look from LOOK_NAMES (or '' for the team's own clothes) and a gun ('' or 'toy'); kept on the headset
-export const LOOK_NAMES = ['killer'], GUNS = ['toy'], DRESS = 'swat-staff-dress', LOOK_AT = { killer: 10 };     // LOOK_AT: where main.js puts each look in G.models. A look saved or sent that is not listed (like the old girl) means the team's own clothes
+// what staff wear and carry: a look from LOOK_NAMES (or '' for the team's own clothes) and a gun from GUNS (or none); kept on the headset.
+// Every outfit in the game (looks.js makes a plain copy of each in G.models, from place 10 on) and every gun; not the girl, who was taken out
+export const LOOK_NAMES = ['urban', 'woodland', 'visor', 'bandit', 'duct', 'fur', 'parka', 'vip', 'hostage', 'killer'], LOOK_SAY = ['SWAT city', 'SWAT woods', 'SWAT visor', 'Bandit', 'Bandit tape', 'Fur coat', 'Parka', 'VIP suit', 'Hostage', 'Killer'];
+export const GUNS = ['toy', 'm4', 'carbine', 'smg', 'shotgun', 'lmg', 'pistol', 'drill'], GUN_SAY = ['Toy carbine', 'M4', 'Carbine', 'SMG', 'Shotgun', 'Machine gun', 'Pistol', 'Drill'], DRESS = 'swat-staff-dress';
+export const LOOK_AT = Object.fromEntries(LOOK_NAMES.map((n, i) => [n, 10 + i]));     // LOOK_AT: where main.js puts each look in G.models. A look saved or sent that is not listed (like the old girl) means the team's own clothes     // LOOK_AT: where main.js puts each look in G.models. A look saved or sent that is not listed (like the old girl) means the team's own clothes
 export const ROLES = ['owner', 'mod'];
 // codes are letters and numbers only, 4 to 12 of them
 export const CODE = 12, tidy = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE), okCode = s => tidy(s).length >= 4;
