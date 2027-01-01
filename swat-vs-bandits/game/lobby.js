@@ -34,8 +34,8 @@ export class Lobby {
 
   update(dt) {
     const G = this.G, R = G.rig, U = this.pose; this.t += dt; if (G.snd.breeze && !this.quiet) { this.quiet = true; G.snd.breeze.set(0, 1, .1); } R.measure(dt); R.place(dt);
-    // while the headset is still being put on, and whenever you have turned right round, they come and stand in front of you again
-    const f = R.facing(), off = Math.abs(turnBy(Math.PI, f)); if (!this.set) { const v = Math.abs(turnBy(this.pf ?? f, f)) / dt; this.still = v < .5 ? this.still + dt : 0; if (this.still > .45 && this.t > .6 || this.t > 4) { this.set = true; if (off > .12) this.face(); } else if (off > .9) this.face(); } else { this.away = off > 1.75 && off < 2.6 ? (this.away || 0) + dt : 0; if (this.away > 1.2) { this.away = 0; this.face(); } } this.pf = R.facing(); R.place(0);
+    // once, while the headset is still being put on, they come and stand in front of you; after that you turn yourself
+    const f = R.facing(), off = Math.abs(turnBy(Math.PI, f)); if (!this.set) { const v = Math.abs(turnBy(this.pf ?? f, f)) / dt; this.still = v < .5 ? this.still + dt : 0; if (this.still > .45 && this.t > .6 || this.t > 2) { this.set = true; if (off > .12 && this.t < 2.5) this.face(); } }  this.pf = R.facing(); R.place(0);
     const want = R.facing(), d = turnBy(this.yaw, want); this.yaw += clamp(Math.abs(d) - .38, 0, 4) * Math.sign(d) * Math.min(1, dt * 12) + d * Math.min(1, dt * 1.6); U.head.copy(R.head); U.hq.copy(R.hq); U.yaw = this.yaw; for (const [k, i] of [['L', 0], ['R', 1]]) { const h = R.hands[i]; U[k].p.copy(h.p); U[k].q.copy(h.fr); U[k].g = lerp(U[k].g, clamp(.12 + h.grip * .75, 0, .9), Math.min(1, dt * 20)); }
     // where the hands point
     for (const i of [0, 1]) {

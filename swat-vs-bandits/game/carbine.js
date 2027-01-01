@@ -61,3 +61,25 @@ REMOTE.j = (o, code, bin, skins, mesh, one) => {
   Object.assign(o, { p: GRIP.clone(), tilt: TILT, aim: true, muzzle: bin.at('Socket_Muzzle_Carbine') }); };
 MAKE.j = (bin, code, load) => { const x = new Carbine(bin), n = ROUNDS[CARBINE_MAG]; if (code[1] === '0') { x.mag = null; x.chamber = false; x.showMag(); } else x.mag.n = clamp(Math.round(n * load), 2, n); return x; };
 export const carbineMag = bin => new Mag(bin, CARBINE_MAG, ROUNDS[CARBINE_MAG]);
+
+// THE TOY CARBINE, for staff (staffmenu.js): the same gun in bright toy plastic, blue with orange parts, no maker's name on it.
+// It works like the carbine; only its picture is new. toyKit paints that picture from the carbine's own once the parts are loaded (main.js).
+const TOY = ['Carbine', 'Carbine_Handle', 'Carbine_Trigger', CARBINE_MAG];
+export function toyKit(bin, pixelTexture) {
+  const src = bin.tex[bin.geo('Carbine').kit].image, w = src.width, h = src.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.drawImage(src, 0, 0); const im = x.getImageData(0, 0, w, h), d = im.data;
+  // wood becomes blue, metal orange, the sling a dark strap; which is which is read from a blurred copy, so that rust spots do not show through
+  const bl = document.createElement('canvas'); bl.width = w; bl.height = h; const bx = bl.getContext('2d'); bx.filter = 'blur(6px)'; bx.drawImage(src, 0, 0); const B = bx.getImageData(0, 0, w, h).data, blurred = B.some((v, i) => v !== d[i]);
+  const src2 = blurred ? B : d; for (let i = 0; i < d.length; i += 4) { const r = src2[i], g = src2[i + 1], b = src2[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255, warm = r > b + 30 && mx - mn > 45 && r >= g, green = g > r + 4 && g > b + 8, k = .72 + l * .55, c = green ? [52, 54, 60] : warm ? [38, 112, 214] : [244, 122, 28]; for (let j = 0; j < 3; j++) d[i + j] = Math.min(255, Math.round(c[j] * k)); }
+  x.putImageData(im, 0, 0); bin.tex.Toy_Kit = pixelTexture(cv, false); for (const n of TOY) bin.g['Toy_' + n] = { geo: bin.geo(n).geo, kit: 'Toy_Kit' };
+}
+export class ToyCarbine extends Carbine {
+  constructor(bin) { super(bin); this.toy = true; this.paint(); }
+  paint() { if (this.skins.Toy_Kit) this.root.traverse(m => { if (m.isMesh) m.material = this.skins.Toy_Kit; }); }
+  showMag() { super.showMag(); if (this.toy) this.paint(); }
+  code() { return 'o' + (this.mag ? 1 : 0); }
+}
+REMOTE.o = (o, code, bin, skins, mesh, one) => {
+  mesh(bin.weld('o', [['Toy_Carbine', V()], ['Toy_Carbine_Handle', V()], ['Toy_Carbine_Trigger', bin.at('Carbine_Trigger')]]));
+  if (code[1] !== '0') one('Toy_' + CARBINE_MAG, bin.at(CARBINE_MAG));
+  Object.assign(o, { p: GRIP.clone(), tilt: TILT, aim: true, muzzle: bin.at('Socket_Muzzle_Carbine'), kind: 'j' }); };
+MAKE.o = (bin, code, load) => { const x = new ToyCarbine(bin), n = ROUNDS[CARBINE_MAG]; if (code[1] === '0') { x.mag = null; x.chamber = false; x.showMag(); } else x.mag.n = clamp(Math.round(n * load), 2, n); return x; };

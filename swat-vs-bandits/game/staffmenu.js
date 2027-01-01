@@ -2,6 +2,7 @@
 // it is pointed at, touched, moved and closed the same way. Only a headset that is signed in as staff sees it or can open it.
 //   Players: everybody else in the match, with Mute and Kick. match.js does it and the hub checks who asked; a mod cannot touch the owner or other mods.
 //   Mods (the owner only): make a one-time code for a new mod, see the mods and take one away.
+//   Look: what you wear (your team's clothes, the girl or the killer from Run Hide Fight) and the toy carbine; everybody sees the look.
 //   You: your role, and Sign out.
 // In the headset: look at the inside of an empty wrist, as for the settings gear. Staff see a small shield further up the arm as well;
 // touch it with the other hand and the staff panel opens. On the website a shield button sits next to the gear button.
@@ -12,22 +13,26 @@ import { may } from './staff.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0, 0, 1), FWD = V(0, 0, -1), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V(), m1 = new THREE.Matrix4();
 const GOLD = '#e2b13a', BLUE = '#6fa2ef', SAY = { owner: 'Owner', mod: 'Mod' }, PER = 6;
 
+// a shirt, for the Look tab
+const shirt = (c, x, y, s) => { c.beginPath(); c.moveTo(x - s * .35, y - s * .8); c.lineTo(x - s, y - s * .45); c.lineTo(x - s * .72, y - s * .02); c.lineTo(x - s * .5, y - s * .16); c.lineTo(x - s * .5, y + s * .85); c.lineTo(x + s * .5, y + s * .85); c.lineTo(x + s * .5, y - s * .16); c.lineTo(x + s * .72, y - s * .02); c.lineTo(x + s, y - s * .45); c.lineTo(x + s * .35, y - s * .8); c.quadraticCurveTo(x, y - s * .45, x - s * .35, y - s * .8); c.closePath(); c.fill(); };
+
 export class StaffMenu extends Menu {
   constructor(G, renderer) { super(G, renderer); this.tab = 'players'; this.code = ''; this.mods = null; this.busy = false; this.note = ''; this.gen = 0; if (G.staff && G.staff.on) G.staff.on(() => this.role()); }
   get role_() { return this.G.staff && this.G.staff.role || ''; }
   // signed out, or no longer staff: it shuts and its button goes
   role() { if (!this.role_) { this.close(); if (this.page) this.leavePage(); this.code = ''; this.mods = null; this.tab = 'players'; } else if (this.tab === 'mods' && this.role_ !== 'owner') this.tab = 'players'; if (this.btn) this.btn.hidden = !this.role_ || this.r.xr.isPresenting; this.draw(); }
-  go(t) { super.go(t); if (t === 'mods') this.refresh(); }
+  go(t) { this.note = ''; super.go(t); if (t === 'mods') this.refresh(); }
   show() { if (!this.role_) return; if (this.G.menu && this.G.menu !== this && this.G.menu.open) this.G.menu.close(); super.show(); if (this.tab === 'mods') this.refresh(); }
   showPage() { if (!this.role_) return; if (this.G.menu && this.G.menu !== this && this.G.menu.page) this.G.menu.leavePage(); super.showPage(); if (this.tab === 'mods') this.refresh(); }
 
   // ---------- what is on it ----------
   widgets() {
-    const l = [], role = this.role_, tabs = [['players', 'Players', (c, x, y) => { D.person(c, x - 8, y + 2, 15); D.person(c, x + 8, y - 2, 15); }], ...(role === 'owner' ? [['mods', 'Mods', (c, x, y) => D.shield(c, x, y, 17)]] : []), ['you', 'You', (c, x, y) => D.person(c, x, y, 19)]], tw = role === 'owner' ? 172 : 196;
+    const l = [], role = this.role_; const tabs = [['players', 'Players', (c, x, y) => { D.person(c, x - 8, y + 2, 15); D.person(c, x + 8, y - 2, 15); }], ...(role === 'owner' ? [['mods', 'Mods', (c, x, y) => D.shield(c, x, y, 17)]] : []), ['dress', 'Look', (c, x, y) => shirt(c, x, y, 18)], ['you', 'You', (c, x, y) => D.person(c, x, y, 19)]]; const tw = Math.floor((W - 100 - 10 * (tabs.length - 1)) / tabs.length);
     l.push({ kind: 'button', x: W - 68, y: 14, w: 52, h: 52, draw: (c, x, y) => D.cross(c, x, y, 26), act: () => this.close(), quiet: true });
     if (!tabs.some(([t]) => t === this.tab)) this.tab = 'players';
     tabs.forEach(([t, say, draw], i) => l.push({ kind: 'button', inline: true, x: 16 + i * (tw + 10), y: 12, w: tw, h: 54, say, draw, on: this.tab === t, act: () => this.go(t) }));
     if (this.tab === 'players') return this.crew(l);
+    if (this.tab === 'dress') return this.dress(l);
     if (this.tab === 'mods') { l.push({ kind: 'button', key: true, x: 20, y: 96, w: 300, h: 62, say: this.busy ? 'Working\u2026' : 'New mod code', quiet: this.busy, act: () => this.makeCode() }); (this.mods ? this.mods.mods : []).slice(0, 4).forEach((m, i) => l.push({ kind: 'button', key: true, x: W - 170, y: 272 + i * 56, w: 150, h: 46, say: 'Remove', quiet: this.busy, act: () => this.drop(m.id) })); return l; }
     l.push({ kind: 'button', key: true, x: 20, y: 436, w: W - 40, h: 66, say: 'Sign out', act: () => this.out() }); return l;
   }
@@ -40,6 +45,16 @@ export class StaffMenu extends Menu {
       l.push({ kind: 'button', key: true, x: 330, y, w: 140, h: 52, say: p.muted ? 'Unmute' : 'Mute', quiet: !ok, off: !ok, act: () => { if (ok) M.staffDo(p.muted ? 'unmute' : 'mute', p.id); } },
         { kind: 'button', key: true, x: 480, y, w: 140, h: 52, say: this.sure === p.id ? 'Sure?' : 'Kick', on: this.sure === p.id, quiet: !ok, off: !ok, act: () => { if (!ok) return; if (this.sure !== p.id) { this.sure = p.id; this.sureAt = performance.now(); return; } this.sure = null; M.staffDo('kick', p.id); } }); });
     this.shown = list; return l; }
+  // what you wear and carry
+  dress(l) {
+    const S = this.G.staff, look = S.look || '', gun = S.gun || '';
+    [['', 'Team clothes'], ['girl', 'Girl'], ['killer', 'Killer']].forEach(([k, say], i) => l.push({ kind: 'button', key: true, x: 20 + i * 204, y: 128, w: 192, h: 70, say, on: look === k, act: () => this.wear(k) }));
+    [['', 'No gun'], ['toy', 'Toy carbine']].forEach(([k, say], i) => l.push({ kind: 'button', key: true, x: 20 + i * 306, y: 322, w: 294, h: 62, say, on: gun === k, act: () => this.carry(k) }));
+    if (gun) l.push({ kind: 'button', key: true, x: 20, y: 400, w: W - 40, h: 62, say: 'Put it on my back now', act: () => this.giveNow() });
+    return l; }
+  wear(k) { this.G.staff.dress(k); if (this.G.match) this.G.match.myLook(); this.draw(); }
+  carry(k) { this.G.staff.dress(undefined, k); this.note = ''; this.draw(); }
+  giveNow() { const P = this.G.player, r = P && P.staffKit ? P.staffKit() : 'no'; this.note = { ok: 'It is on your back.', have: 'You already have it.', full: 'Your back is full. Free it first.', no: 'Only while you are playing.' }[r] || ''; this.draw(); }
   rows() { return []; }
   card(c) {
     const role = this.role_; c.textBaseline = 'middle'; c.fillStyle = c.strokeStyle = CREAM; const grey = '#9fae9f';
@@ -50,6 +65,8 @@ export class StaffMenu extends Menu {
       else if (this.note) { c.font = 'bold 22px ' + FONT; c.fillStyle = '#ff8a7a'; c.fillText(this.note, 22, 202, W - 44); }
       const m = this.mods; c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(m ? 'Mods: ' + m.mods.length + (m.mods.length > 4 ? ' (4 shown)' : '') + (m.codes ? '    Unused codes: ' + m.codes : '') : this.busy ? 'Working\u2026' : 'Mods', 22, 252, W - 44);
       if (m) { if (!m.mods.length) { c.font = '22px ' + FONT; c.fillStyle = grey; c.fillText('No mods yet.', 40, 298); } m.mods.slice(0, 4).forEach((x, i) => { const y = 272 + i * 56; round(c, 20, y, W - 200, 46, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 24px ' + FONT; c.fillText(x.name || 'No name', 34, y + 24, W - 230); }); } return; }
+    if (this.tab === 'dress') { c.font = 'bold 26px ' + FONT; c.fillText('Your look', 22, 104); c.font = '21px ' + FONT; c.fillStyle = grey; c.fillText('Everybody in the match sees it. A mode\u2019s costume still goes over it.', 22, 226, W - 44);
+      c.fillStyle = CREAM; c.font = 'bold 26px ' + FONT; c.fillText('Staff gun', 22, 300); c.font = '21px ' + FONT; c.fillStyle = grey; if (!this.G.staff.gun) c.fillText('The toy carbine goes on your back each time you start.', 22, 420, W - 44); else if (this.note) { c.fillStyle = CREAM; c.fillText(this.note, 22, 488, W - 44); } else c.fillText('Each time you start, it is on your back if the back is free.', 22, 488, W - 44); return; }
     c.fillStyle = role === 'owner' ? GOLD : BLUE; D.shield(c, 56, 130, 28); c.fillStyle = CREAM; c.font = 'bold 40px ' + FONT; c.fillText('Signed in as ' + (SAY[role] || ''), 100, 130, W - 120);
     c.font = '24px ' + FONT; c.fillStyle = grey; [(role === 'owner' ? 'Gold' : 'Blue') + ' name tape for everybody in the match.', role === 'owner' ? 'You can kick or mute anybody, and make mods.' : 'You can kick or mute players who are not staff.', 'Sign out on this headset when you are done.'].forEach((t, i) => c.fillText(t, 26, 222 + i * 46, W - 52)); }
 

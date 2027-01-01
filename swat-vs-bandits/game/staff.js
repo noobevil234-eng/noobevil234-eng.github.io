@@ -9,6 +9,8 @@
 // The very first time, there is no owner code yet: a one-time setup code (not in this page) lets the owner choose it on the keypad.
 // The owner can then make one-time mod codes, see the mods and take one away.
 const URL_ = 'https://tvgebeumarjnwjvuffva.supabase.co/rest/v1/rpc/', KEY = 'sb_publishable_iRu43g7bCeuxvzPI2ac6eQ_ftaGT4PS', STORE = 'swat-staff';
+// what staff wear and carry: a look from LOOK_NAMES (or '' for the team's own clothes) and a gun ('' or 'toy'); kept on the headset
+export const LOOK_NAMES = ['girl', 'killer'], GUNS = ['toy'], DRESS = 'swat-staff-dress', LOOK_AT = { girl: 10, killer: 11 };     // LOOK_AT: where main.js puts each look in G.models
 export const ROLES = ['owner', 'mod'];
 // codes are letters and numbers only, 4 to 12 of them
 export const CODE = 12, tidy = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE), okCode = s => tidy(s).length >= 4;
@@ -26,8 +28,10 @@ export class Staff {
   constructor(opts = {}) {
     this.f = opts.fetch || ((...a) => fetch(...a)); this.s = opts.store || (typeof localStorage !== 'undefined' ? localStorage : null); this.key = ''; this.role = ''; this.cbs = [];
     try { const j = JSON.parse(this.s && this.s.getItem(STORE) || 'null'); if (j && typeof j.key === 'string' && ROLES.includes(j.role)) { this.key = j.key; this.role = j.role; } } catch (_) { }
+    this.look = ''; this.gun = ''; try { const d = JSON.parse(this.s && this.s.getItem(DRESS) || 'null'); if (d && LOOK_NAMES.includes(d.look)) this.look = d.look; if (d && GUNS.includes(d.gun)) this.gun = d.gun; } catch (_) { }
     if (this.key && !opts.quiet) this.check();
   }
+  dress(look, gun) { if (look !== undefined) this.look = LOOK_NAMES.includes(look) ? look : ''; if (gun !== undefined) this.gun = GUNS.includes(gun) ? gun : ''; try { this.s && this.s.setItem(DRESS, JSON.stringify({ look: this.look, gun: this.gun })); } catch (_) { } }
   on(f) { this.cbs.push(f); }
   tell() { for (const f of this.cbs) try { f(this.role); } catch (e) { setTimeout(() => { throw e; }); } }
   save() { try { if (!this.s) return; if (this.key) this.s.setItem(STORE, JSON.stringify({ key: this.key, role: this.role })); else this.s.removeItem(STORE); } catch (_) { } }

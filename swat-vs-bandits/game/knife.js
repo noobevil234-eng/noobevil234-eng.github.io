@@ -32,7 +32,7 @@ export function sheath(av, bin, team) {
 export const atShin = (av, out) => out.setFromMatrixPosition(m1.fromArray(av.B, av.m.id[LEG] * 16).multiply(SHIN));
 
 // ---------- a piece of an arm by itself, cut out of that body's own model. Its cut end is the origin, z runs towards the fingers ----------
-const PARTS = [[], ['Hand', 'Fingers', 'Thumb'], ['LowerArm', 'Hand', 'Fingers', 'Thumb'], ['UpperArm', 'LowerArm', 'Hand', 'Fingers', 'Thumb']], AT = ['', 'Hand', 'LowerArm', 'UpperArm'], ROUND = [0, .031, .044, .052], bits = new Map();
+const PARTS = [[], ['Hand', 'Fingers', 'Index', 'Thumb'], ['LowerArm', 'Hand', 'Fingers', 'Index', 'Thumb'], ['UpperArm', 'LowerArm', 'Hand', 'Fingers', 'Index', 'Thumb']], AT = ['', 'Hand', 'LowerArm', 'UpperArm'], ROUND = [0, .031, .044, .052], bits = new Map();
 export const lost = level => PARTS[Math.min(2, level)];                                // these joints are gone; of the upper arm a short piece always stays
 function piece(model, side, level) {
   const key = model.meshes, l = bits.get(key) || {}; bits.set(key, l); const k = side * 4 + level; if (l[k]) return l[k];
