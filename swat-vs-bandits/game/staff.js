@@ -31,7 +31,7 @@ export class Staff {
   constructor(opts = {}) {
     this.f = opts.fetch || ((...a) => fetch(...a)); this.s = opts.store || (typeof localStorage !== 'undefined' ? localStorage : null); this.key = ''; this.role = ''; this.cbs = [];
     try { const j = JSON.parse(this.s && this.s.getItem(STORE) || 'null'); if (j && typeof j.key === 'string' && ROLES.includes(j.role)) { this.key = j.key; this.role = j.role; } } catch (_) { }
-    this.fly = false; this.speed = 1;
+    this.fly = false; this.speed = 1; this.esp = false; this.aim = false;
     this.look = ''; this.gun = ''; try { const d = JSON.parse(this.s && this.s.getItem(DRESS) || 'null'); if (d && LOOK_NAMES.includes(d.look)) this.look = d.look; if (d && GUNS.includes(d.gun)) this.gun = d.gun; } catch (_) { }
     if (this.key && !opts.quiet) this.check();
   }

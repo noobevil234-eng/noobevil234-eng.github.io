@@ -10,6 +10,7 @@ import { Cuffs, Hang, shackle, STRAIN } from './grips.js';
 import { Pistol, SmokeCan, PISTOL_MAG, pistolMag } from './kit.js';
 import { CARBINE_MAG, carbineMag, ToyCarbine, Carbine } from './carbine.js';
 import { ID as HOSTAGE } from './hostage.js';
+import { aim } from './esp.js';
 import { Knife, atShin } from './knife.js';
 import { Syringe, Vial } from './needle.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1), a1 = V(), a2 = V(), a3 = V(), q1 = Q(), q2 = Q(), m1 = new THREE.Matrix4(), cm = (x, y, z) => V(x / 100, y / 100, z / 100);
@@ -207,7 +208,8 @@ export class Player {
   }
   bang(i, it) {
     const G = this.G, h = this.rig.hands[i], ot = this.st[1 - i], held = ot.role && ot.role.it === it, s = it.stats; let p = V().copy(it.muzzleAt).applyMatrix4(it.root.matrixWorld); const d = V(0, 0, 1).applyQuaternion(it.root.quaternion); if (!G.world.sees(this.rig.head, p)) { a1.copy(p).sub(this.rig.head); const l = a1.length(); a1.divideScalar(l); const t = G.world.ray(this.rig.head, a1, l); p = this.rig.head.clone().addScaledVector(a1, Math.max(.05, t - .06)); }
-    G.match.fire(this, it.kind, p, d, s.quiet, 1, s.spread * (held ? 1 : 1.6)); it.shoot(); it.wait = it.kind === 'shotgun' ? .25 : 60 / s.rpm; const k = s.kick * (held ? 1 : 1.75) * (1 - .15 * this.rig.low), K = it.kick; K.vr += 1.15 * k; K.vy += rnd(-.42, .42) * k; K.vz += .60 * Math.min(k, 2.6); h.buzz(clamp(.55 + s.kick * .16, 0, 1), it.kind === 'shotgun' ? 110 : 38); if (held) this.rig.hands[1 - i].buzz(clamp(.3 + s.kick * .12, 0, 1), it.kind === 'shotgun' ? 90 : 28);
+    const to = aim(G, this, p, d), help = to !== d;
+    G.match.fire(this, it.kind, p, to, s.quiet, 1, s.spread * (held ? 1 : 1.6) * (help ? .3 : 1)); it.shoot(); it.wait = it.kind === 'shotgun' ? .25 : 60 / s.rpm; const k = s.kick * (held ? 1 : 1.75) * (1 - .15 * this.rig.low), K = it.kick; K.vr += 1.15 * k; K.vy += rnd(-.42, .42) * k; K.vz += .60 * Math.min(k, 2.6); h.buzz(clamp(.55 + s.kick * .16, 0, 1), it.kind === 'shotgun' ? 110 : 38); if (held) this.rig.hands[1 - i].buzz(clamp(.3 + s.kick * .12, 0, 1), it.kind === 'shotgun' ? 90 : 28);
     if (it.kind !== 'shotgun') { const port = it.kind === 'm4' ? cm(-2.6, 3.8, -1.0) : it.kind === 'lmg' ? cm(-3, 7, 20) : it.kind === 'pistol' ? cm(-1.6, 2.6, 3) : it.kind === 'carbine' ? cm(-1.2, 3.4, -1) : cm(-2.2, 8.8, 24), v = (it.kind === 'lmg' ? V(-rnd(1.5, 2.4), rnd(-.3, .7), -rnd(.1, .8)) : V(-rnd(1.9, 2.7), rnd(1.0, 1.8), -rnd(.1, .8))).applyQuaternion(it.root.quaternion); G.fx.casing(port.applyMatrix4(it.root.matrixWorld), v.add(V(this.vx, 0, this.vz)), it.kind === 'm4' ? 1 : it.kind === 'lmg' ? 1.3 : .72); } }
 
   // ---------- the drill: hold the bit against somebody and it goes in ----------

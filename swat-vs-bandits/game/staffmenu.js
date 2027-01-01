@@ -6,7 +6,7 @@
 //   Mods (the owner only): make a one-time code for a new mod, see the mods and take one away.
 //   Look: what you wear (your team's clothes or any outfit in the game) and a gun of your own (any gun in the game); everybody sees them.
 //   Match: change the map and the mode now, for everybody (match.js move: the hub checks who asked and does the usual change of map).
-//   Powers: fly, and walk or fly faster (player.js). Off again each time the game is opened.
+//   Powers: fly, and walk or fly faster (player.js); for the owner also ESP and the aimbot (esp.js). Off again each time the game is opened.
 //   You: your role, and Sign out.
 // In the headset: look at the inside of an empty wrist, as for the settings gear. Staff see a small shield further up the arm as well;
 // touch it with the other hand and the staff panel opens. On the website a shield button sits next to the gear button.
@@ -76,6 +76,7 @@ export class StaffMenu extends Menu {
     const S = this.G.staff;
     [[false, 'Off'], [true, 'On']].forEach(([k, say], i) => l.push({ kind: 'button', key: true, x: 190 + i * 150, y: 96, w: 140, h: 56, say, on: !!S.fly === k, act: () => { S.fly = k; this.draw(); } }));
     [1, 1.5, 2, 3].forEach((k, i) => l.push({ kind: 'button', key: true, x: 190 + i * 110, y: 252, w: 100, h: 56, say: k + 'x', on: (S.speed || 1) === k, act: () => { S.speed = k; this.draw(); } }));
+    if (this.role_ === 'owner') [['esp', 118], ['aim', 448]].forEach(([k, x]) => [[false, 'Off'], [true, 'On']].forEach(([v, say], i) => l.push({ kind: 'button', key: true, x: x + i * 88, y: 392, w: 82, h: 52, say, on: !!S[k] === v, act: () => { S[k] = v; this.draw(); } })));
     return l; }
   // the computer players
   robots() { const G = this.G; return [...G.actors.values()].filter(a => /^bot\d+$/.test(a.id) && a.team < 2).map(a => ({ id: a.id, n: +a.id.slice(3), team: a.team, dead: !!a.dead })).sort((a, b) => a.n - b.n); }
@@ -112,7 +113,9 @@ export class StaffMenu extends Menu {
       c.fillText(this.note || 'The match starts over there for everybody, scores back to zero.', 22, 456, W - 44); c.fillText('Once every ten seconds at most.', 22, 484, W - 44); return; }
     if (this.tab === 'powers') { c.font = 'bold 30px ' + FONT; c.fillText('Fly', 24, 124); c.fillText('Speed', 24, 280); c.font = '19px ' + FONT; c.fillStyle = grey;
       ['Moving stick: move as on foot. Turning stick up or down: go up or down.', 'Walls, ceilings and the edge of the map still stop you; up to 10 m high.'].forEach((t, i) => c.fillText(t, 24, 184 + i * 28, W - 48));
-      ['How fast you walk, and fly.', 'Everybody sees you fly. Both switch off when the game is opened again.'].forEach((t, i) => c.fillText(t, 24, 340 + i * 28, W - 48)); return; }
+      c.fillText('How fast you walk and fly. Everybody sees you fly.', 24, 336, W - 48);
+      if (this.role_ === 'owner') { c.fillStyle = CREAM; c.font = 'bold 26px ' + FONT; c.fillText('ESP', 24, 418); c.fillText('Aimbot', 314, 418, 126); c.font = '18px ' + FONT; c.fillStyle = grey; c.fillText('Owner only. Markers through walls (only you see them); shots go to the nearest enemy near your aim.', 24, 470, W - 48); c.fillText('All of these switch off when the game is opened again.', 24, 496, W - 48); }
+      else { c.fillStyle = grey; c.font = '19px ' + FONT; c.fillText('Both switch off when the game is opened again.', 24, 364, W - 48); } return; }
     if (this.tab === 'bots') { const M = this.G.match, l = this.bots_ || [], pg = this.bpg || 0, open = !this.G.modes || this.G.modes.open, pages = Math.max(1, Math.ceil(l.length / BPER)); c.font = 'bold 26px ' + FONT; c.fillText('Bots: ' + l.length, 22, 102, 290); c.font = '18px ' + FONT; c.fillStyle = grey;
       c.fillText(!M.cap ? 'The game fills empty places.' : open ? 'Removed bots stay out.' : 'They leave when this round ends.', 22, 128, 300);
       if (!l.length) { c.font = '24px ' + FONT; c.fillText(M.cap ? 'No bots. Bring back lets the game fill up again.' : 'No bots right now.', 22, 190, W - 44); }
