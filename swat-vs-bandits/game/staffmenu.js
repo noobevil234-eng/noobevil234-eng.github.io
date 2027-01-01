@@ -5,18 +5,22 @@
 //   Bots: the computer players, with Remove for one, Remove all and Bring back. match.js keeps the choice; the hub checks who asked.
 //   Mods (the owner only): make a one-time code for a new mod, see the mods and take one away.
 //   Look: what you wear (your team's clothes or any outfit in the game) and a gun of your own (any gun in the game); everybody sees them.
+//   Match: change the map and the mode now, for everybody (match.js move: the hub checks who asked and does the usual change of map).
 //   Powers: fly, and walk or fly faster (player.js). Off again each time the game is opened.
 //   You: your role, and Sign out.
 // In the headset: look at the inside of an empty wrist, as for the settings gear. Staff see a small shield further up the arm as well;
 // touch it with the other hand and the staff panel opens. On the website a shield button sits next to the gear button.
 // Signing in stays behind you while you pick your side (staffpad.js).
 import * as THREE from 'three';
+import { MAPS, MODES } from './choices.js';
 import { Menu, D, round, W, H, FONT, CREAM, DARK, DIM, RED } from './menu.js';
 import { may, LOOK_NAMES, LOOK_SAY, GUNS, GUN_SAY } from './staff.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0, 0, 1), FWD = V(0, 0, -1), UP = V(0, 1, 0), a1 = V(), a2 = V(), a3 = V(), m1 = new THREE.Matrix4();
 const GOLD = '#e2b13a', BLUE = '#6fa2ef', SAY = { owner: 'Owner', mod: 'Mod' }, PER = 6, BPER = 5, SIDES = ['SWAT', 'Bandits'];
 // a robot's head, for the Bots tab
 const wing = (c, x, y, s) => { c.beginPath(); c.moveTo(x - s * .9, y + s * .5); c.quadraticCurveTo(x - s * .5, y - s * .9, x + s * .9, y - s * .7); c.quadraticCurveTo(x + s * .3, y - s * .3, x + s * .6, y - s * .1); c.quadraticCurveTo(x, y + s * .05, x + s * .3, y + s * .25); c.quadraticCurveTo(x - s * .3, y + s * .3, x - s * .9, y + s * .5); c.fill(); };
+const MODE_SAY = { fifty: 'First to 50', vip: 'VIP extraction', hostage: 'Hostage rescue', ttt: 'TTT', rhf: 'Run Hide Fight' };
+const pin = (c, x, y, s) => { c.beginPath(); c.arc(x, y - s * .3, s * .55, Math.PI, 0); c.lineTo(x, y + s * .9); c.closePath(); c.fill(); c.fillStyle = DARK; c.beginPath(); c.arc(x, y - s * .3, s * .22, 0, Math.PI * 2); c.fill(); c.fillStyle = CREAM; };
 const robot = (c, x, y, s) => { round(c, x - s * .75, y - s * .5, s * 1.5, s * 1.15, s * .25); c.stroke(); c.beginPath(); c.arc(x - s * .32, y + .05 * s, s * .16, 0, Math.PI * 2); c.arc(x + s * .32, y + .05 * s, s * .16, 0, Math.PI * 2); c.fill(); c.beginPath(); c.moveTo(x, y - s * .5); c.lineTo(x, y - s * .85); c.stroke(); c.beginPath(); c.arc(x, y - s * .92, s * .12, 0, Math.PI * 2); c.fill(); };
 
 // a shirt, for the Look tab
@@ -27,13 +31,13 @@ export class StaffMenu extends Menu {
   get role_() { return this.G.staff && this.G.staff.role || ''; }
   // signed out, or no longer staff: it shuts and its button goes
   role() { if (!this.role_) { this.close(); if (this.page) this.leavePage(); this.code = ''; this.mods = null; this.tab = 'players'; } else if (this.tab === 'mods' && this.role_ !== 'owner') this.tab = 'players'; if (this.btn) this.btn.hidden = !this.role_ || this.r.xr.isPresenting; this.draw(); }
-  go(t) { this.note = ''; super.go(t); if (t === 'mods') this.refresh(); }
+  go(t) { this.note = ''; if (t === 'match') this.pick = null; super.go(t); if (t === 'mods') this.refresh(); }
   show() { if (!this.role_) return; if (this.G.menu && this.G.menu !== this && this.G.menu.open) this.G.menu.close(); super.show(); if (this.tab === 'mods') this.refresh(); }
   showPage() { if (!this.role_) return; if (this.G.menu && this.G.menu !== this && this.G.menu.page) this.G.menu.leavePage(); super.showPage(); if (this.tab === 'mods') this.refresh(); }
 
   // ---------- what is on it ----------
   widgets() {
-    const l = [], role = this.role_; const tabs = [['players', 'Players', (c, x, y) => { D.person(c, x - 8, y + 2, 15); D.person(c, x + 8, y - 2, 15); }], ['bots', 'Bots', (c, x, y) => robot(c, x, y, 17)], ['powers', 'Powers', (c, x, y) => wing(c, x, y, 18)], ...(role === 'owner' ? [['mods', 'Mods', (c, x, y) => D.shield(c, x, y, 17)]] : []), ['dress', 'Look', (c, x, y) => shirt(c, x, y, 18)], ['you', 'You', (c, x, y) => D.person(c, x, y, 19)]]; const tw = Math.floor((W - 100 - 10 * (tabs.length - 1)) / tabs.length);
+    const l = [], role = this.role_; const tabs = [['players', 'Players', (c, x, y) => { D.person(c, x - 8, y + 2, 15); D.person(c, x + 8, y - 2, 15); }], ['bots', 'Bots', (c, x, y) => robot(c, x, y, 17)], ['powers', 'Powers', (c, x, y) => wing(c, x, y, 18)], ['match', 'Match', (c, x, y) => pin(c, x, y, 18)], ...(role === 'owner' ? [['mods', 'Mods', (c, x, y) => D.shield(c, x, y, 17)]] : []), ['dress', 'Look', (c, x, y) => shirt(c, x, y, 18)], ['you', 'You', (c, x, y) => D.person(c, x, y, 19)]]; const tw = Math.floor((W - 100 - 10 * (tabs.length - 1)) / tabs.length);
     l.push({ kind: 'button', x: W - 68, y: 14, w: 52, h: 52, draw: (c, x, y) => D.cross(c, x, y, 26), act: () => this.close(), quiet: true });
     if (!tabs.some(([t]) => t === this.tab)) this.tab = 'players';
     const many = tabs.length > 4; tabs.forEach(([t, say, draw], i) => l.push({ kind: 'button', inline: !many, x: 16 + i * (tw + 10), y: many ? 4 : 12, w: tw, h: many ? 64 : 54, say, draw, on: this.tab === t, act: () => this.go(t) }));   // five tabs or more: the picture over the word
@@ -41,6 +45,7 @@ export class StaffMenu extends Menu {
     if (this.tab === 'dress') return this.dress(l);
     if (this.tab === 'bots') return this.botList(l);
     if (this.tab === 'powers') return this.powerList(l);
+    if (this.tab === 'match') return this.matchList(l);
     if (this.tab === 'mods') { l.push({ kind: 'button', key: true, x: 20, y: 96, w: 300, h: 62, say: this.busy ? 'Working\u2026' : 'New mod code', quiet: this.busy, act: () => this.makeCode() }); (this.mods ? this.mods.mods : []).slice(0, 4).forEach((m, i) => l.push({ kind: 'button', key: true, x: W - 170, y: 272 + i * 56, w: 150, h: 46, say: 'Remove', quiet: this.busy, act: () => this.drop(m.id) })); return l; }
     l.push({ kind: 'button', key: true, x: 20, y: 436, w: W - 40, h: 66, say: 'Sign out', act: () => this.out() }); return l;
   }
@@ -59,6 +64,13 @@ export class StaffMenu extends Menu {
     this.shown = list; return l; }
   async loadBans() { const g = ++this.banGen, j = await this.G.staff.bans(); if (g !== this.banGen) return; this.banList = j || []; this.banErr = !j; this.draw(); }
   async unban(dev) { if (this.busy) return; this.busy = true; this.draw(); await this.G.staff.unban(dev); this.busy = false; await this.loadBans(); }
+  // the map and the mode, now
+  matchList(l) {
+    const M = this.G.match; if (this.pick === undefined || !this.pick) this.pick = [M.map || 0, M.mode || 0]; const [pm, pd] = this.pick; if (this.sure && performance.now() - this.sureAt > 3000) this.sure = null;
+    MAPS.forEach((m, i) => l.push({ kind: 'button', key: true, x: 20 + i * 204, y: 122, w: 192, h: 50, say: m.name[0] + m.name.slice(1).toLowerCase(), on: pm === i, act: () => { this.pick = [i, this.pick[1]]; this.draw(); } }));
+    MODES.forEach((m, i) => l.push({ kind: 'button', key: true, x: 20 + i % 3 * 204, y: 234 + Math.floor(i / 3) * 58, w: 192, h: 50, say: MODE_SAY[m.id] || m.name, on: pd === i, act: () => { this.pick = [this.pick[0], i]; this.draw(); } }));
+    l.push({ kind: 'button', key: true, x: 20, y: 372, w: W - 40, h: 60, say: this.sure === 'move' ? 'Sure? Everybody goes there now' : 'Change now', on: this.sure === 'move', act: () => { if (this.sure !== 'move') { this.sure = 'move'; this.sureAt = performance.now(); this.draw(); return; } this.sure = null; this.note = M.staffDo('move', pm, pd) ? 'Changing\u2026' : 'Not now. Try again in a few seconds.'; this.draw(); } });
+    return l; }
   // fly and speed
   powerList(l) {
     const S = this.G.staff;
@@ -95,6 +107,9 @@ export class StaffMenu extends Menu {
       c.font = 'bold 20px ' + FONT; c.fillStyle = grey; c.fillText(this.G.net ? l.length + ' here' : 'Not online', 398, 108, 66);
       if (!l.length) { c.font = '24px ' + FONT; c.fillText(this.G.net ? 'Nobody else is here yet.' : 'Kick, Mute and Ban work once you play online.', 22, 180, W - 44); return; }
       l.slice(pg * PER, pg * PER + PER).forEach((p, i) => { const y = 146 + i * 58; round(c, 20, y, 236, 50, 10); c.fillStyle = DIM; c.fill(); c.fillStyle = CREAM; c.font = 'bold 22px ' + FONT; c.fillText(p.name, 30, y + (p.role || p.muted ? 17 : 26), 218); if (p.role || p.muted) { c.font = 'bold 16px ' + FONT; c.fillStyle = p.role === 'owner' ? GOLD : p.role === 'mod' ? BLUE : '#ff8a7a'; c.fillText([SAY[p.role] || '', p.muted ? 'Muted' : ''].filter(Boolean).join(' \u00b7 '), 30, y + 37, 218); c.fillStyle = CREAM; } }); return; }
+    if (this.tab === 'match') { const M = this.G.match, nm = x => x ? x.name[0] + x.name.slice(1).toLowerCase() : ''; c.font = 'bold 24px ' + FONT; c.fillText('Map', 22, 104); c.fillText('Mode', 22, 216); c.font = '19px ' + FONT; c.fillStyle = grey;
+      c.fillText('Now: ' + nm(MAPS[M.map]) + ', ' + (MODES[M.mode] ? MODE_SAY[MODES[M.mode].id] || MODES[M.mode].name : ''), 200, 104, W - 220);
+      c.fillText(this.note || 'The match starts over there for everybody, scores back to zero.', 22, 456, W - 44); c.fillText('Once every ten seconds at most.', 22, 484, W - 44); return; }
     if (this.tab === 'powers') { c.font = 'bold 30px ' + FONT; c.fillText('Fly', 24, 124); c.fillText('Speed', 24, 280); c.font = '19px ' + FONT; c.fillStyle = grey;
       ['Moving stick: move as on foot. Turning stick up or down: go up or down.', 'Walls, ceilings and the edge of the map still stop you; up to 10 m high.'].forEach((t, i) => c.fillText(t, 24, 184 + i * 28, W - 48));
       ['How fast you walk, and fly.', 'Everybody sees you fly. Both switch off when the game is opened again.'].forEach((t, i) => c.fillText(t, 24, 340 + i * 28, W - 48)); return; }

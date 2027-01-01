@@ -89,6 +89,9 @@ export class Match {
   // the computer players' own match makes way for yours
   fresh() { this.cap = null; this.out.clear(); this.phase = 0; this.choice = null; this.score = [0, 0]; this.winner = -1; for (const a of [...this.G.actors.values()]) if (a.brain) { this.G.actors.delete(a.id); a.gone(); } for (const c of [...this.corpses]) this.bury(c); this.G.loot.clear(); this.G.strike.reset(); this.fillT = 0; this.G.modes.stop(); this.G.modes.start(MODES[this.mode].id); }
   restart() { const c = this.choice || [this.map, this.mode]; this.tell(['e', 0, ...c]); this.begin(c); }
+  // staff change the map and the mode at once, in the middle of a match (staffmenu.js Match): the same change as after the vote in the station. Only from checked staff,
+  // and not more often than every ten seconds
+  move(by, map, mode) { if (!this.hub || !this.role(by) || !Number.isInteger(map) || !Number.isInteger(mode) || !MAPS[map] || !MODES[mode]) return false; const t = performance.now(); if (t - (this.movedAt ?? -1e9) < 10e3) return false; this.movedAt = t; this.choice = [map, mode]; this.restart(); return true; }
   // a new round, for everybody
   begin([map, mode]) { const G = this.G; if (!MAPS[map]) map = 0; if (!MODES[mode]) mode = 0; this.phase = 0; this.clock = 0; this.choice = null; this.map = map; this.mode = mode; this.score = [0, 0]; this.winner = -1; this.sweep(); G.modes.stop(); G.setPlace(map); G.visor.dark = G.player.playing ? 1 : 0; if (!this.hub) { G.player.newRound(G.player.team); G.modes.start(MODES[mode].id); return; } for (const a of G.actors.values()) { if (a.dead) { this.revive(a); if (a.brain) this.tell(['r', a.id, 0]); } a.hp = 100; a.safe = 2; if (a.brain) { a.brain.idle = null; a.brain.arm(); a.brain.spawn(); a.show(3, ''); a.show(1, a.brain.code); } } G.player.newRound(G.player.team); this.fillT = 0; G.modes.start(MODES[mode].id); }
 
@@ -166,6 +169,7 @@ export class Match {
     else if (k === 'K') { if (this.hub) this.act(from, 'kick', e[1]); }
     else if (k === 'MU') { if (this.hub) this.act(from, e[2] ? 'mute' : 'unmute', e[1]); }
     else if (k === 'RB') { if (this.hub) this.botAct(from, e[1]); }
+    else if (k === 'MC') { if (this.hub) this.move(from, e[1], e[2]); }
     else if (k === 'KA') { if (!this.hub && typeof e[1] === 'string') this.kickShow(e[1], e[2] | 0); }
     else if (k === 'KO') { if (!this.hub && G.kickedOut) G.kickedOut(Math.min(KICK, Math.max(1000, +e[1] || KICK)), !!e[2]); }
     else if (k === 'BN') { if (this.hub) this.act(from, 'ban', e[1]); }
@@ -254,7 +258,7 @@ export class Match {
   // a player says which headset he is on: banned ones go again at once (this hub's own list, then the database), muted ones stay muted. A kicked one who opened the game again may play again (so the hub keeps no kicks)
   known(id, dev) { if (!this.hub || typeof dev !== 'string' || !/^[a-z0-9]{12,24}$/.test(dev)) return; this.devs.set(id, dev); const now = performance.now(); if (now - (this.bans.get(dev) ?? -1e9) < 60e3) { this.boot(id, KICK, true); return; } if (this.G.staff && this.G.staff.banned && now - (this.askedBan.get(dev) ?? -1e9) > 60e3) { this.askedBan.set(dev, now); this.G.staff.banned(dev).then(b => { if (b && this.hub && this.devs.get(id) === dev) { this.bans.set(dev, performance.now()); this.boot(id, KICK, true); } }); } const t = performance.now(), m = this.mutes.get(dev); if (m > t && !this.muted.has(id)) { this.muted.add(id); this.staffDue = true; } }
   // the staff menu (menu.js) asks for it
-  staffDo(what, id) { if (what === 'ban') { if (this.hub) return this.act(this.G.player.id, 'ban', id); if (!this.net) return false; this.net.send(['BN', id]); return true; } if (what === 'bot' || what === 'bots' || what === 'back') { const x = what === 'bots' ? '*' : what === 'back' ? '+' : id; if (this.hub) return this.botAct(this.G.player.id, x); if (!this.net) return false; this.net.send(['RB', x]); return true; } if (this.hub) return this.act(this.G.player.id, what, id); if (!this.net) return false; this.net.send(what === 'kick' ? ['K', id] : ['MU', id, what === 'mute' ? 1 : 0]); return true; }
+  staffDo(what, id, more) { if (what === 'move') { if (this.hub) return this.move(this.G.player.id, id, more); if (!this.net) return false; this.net.send(['MC', id, more]); return true; } if (what === 'ban') { if (this.hub) return this.act(this.G.player.id, 'ban', id); if (!this.net) return false; this.net.send(['BN', id]); return true; } if (what === 'bot' || what === 'bots' || what === 'back') { const x = what === 'bots' ? '*' : what === 'back' ? '+' : id; if (this.hub) return this.botAct(this.G.player.id, x); if (!this.net) return false; this.net.send(['RB', x]); return true; } if (this.hub) return this.act(this.G.player.id, what, id); if (!this.net) return false; this.net.send(what === 'kick' ? ['K', id] : ['MU', id, what === 'mute' ? 1 : 0]); return true; }
   hearStaff(d) {
     const t = performance.now(), list = l => new Map((Array.isArray(l) ? l : []).slice(0, 300).filter(e => Array.isArray(e) && typeof e[0] === 'string' && Number.isFinite(e[1])).map(e => [e[0], t + Math.min(Math.max(e[1], 0), 30 * 60e3)]));
     if (Array.isArray(d.mu)) this.muted = new Set(d.mu.filter(x => typeof x === 'string').slice(0, 40));  if (d.md) this.mutes = list(d.md); }
