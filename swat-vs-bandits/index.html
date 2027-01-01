@@ -33,6 +33,7 @@ html,body{margin:0;height:100%;background:#101a17;overflow:hidden}
 #staff svg{width:28px;height:28px}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:#101a17}
 #load svg{width:120px;height:120px;transform:rotate(-90deg)}
+#why{position:fixed;left:8%;right:8%;bottom:14%;margin:0;text-align:center;color:#f3f0dc;font:15px/1.4 system-ui,sans-serif;opacity:.8}
 #load.bad #ring{stroke:#d8261c;stroke-dashoffset:0!important}
 </style>
 </head>
@@ -44,10 +45,10 @@ html,body{margin:0;height:100%;background:#101a17;overflow:hidden}
 <button id="staff" type="button" aria-label="Staff panel" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 20 5v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z"/></svg></button>
 <div id="staffbox" hidden></div>
 <a id="thanks" href="credits.html" aria-label="Credits"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21 3.600 12.700a5.300 5.300 0 0 1 7.500-7.500l.9.9.9-.9a5.300 5.300 0 0 1 7.500 7.500z"/></svg></a>
-<div id="load" role="progressbar" aria-label="Loading"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="#2a3b34" stroke-width="8"/><circle id="ring" cx="50" cy="50" r="44" fill="none" stroke="#f3f0dc" stroke-width="8" stroke-dasharray="276" stroke-dashoffset="276"/></svg></div>
+<div id="load" role="progressbar" aria-label="Loading"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="#2a3b34" stroke-width="8"/><circle id="ring" cx="50" cy="50" r="44" fill="none" stroke="#f3f0dc" stroke-width="8" stroke-dasharray="276" stroke-dashoffset="276"/></svg><p id="why"></p></div>
 <script>/* no 3D on this device, or a file that would not load: the ring turns red */
 // and once per visit it then throws away every saved copy of the game and starts again from the internet, so a headset that kept a broken version mends itself
-const stuck = why => { if (window.G && G.ready) return; const L = document.getElementById('load'); L.classList.add('bad'); L.setAttribute('aria-label', 'Loading failed: ' + String(why || 'a file').slice(0, 160)); try { if (sessionStorage.getItem('swat-retry') || !navigator.onLine) return; sessionStorage.setItem('swat-retry', '1'); } catch (_) { return; }
+const stuck = why => { if (window.G && G.ready) return; const L = document.getElementById('load'); L.classList.add('bad'); L.setAttribute('aria-label', 'Loading failed: ' + String(why || 'a file').slice(0, 160)); document.getElementById('why').textContent = String(why || 'a file did not load').slice(0, 160); try { if (sessionStorage.getItem('swat-retry') || !navigator.onLine) return; sessionStorage.setItem('swat-retry', '1'); } catch (_) { return; }
   const sw = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(l => Promise.all(l.map(r => r.unregister()))) : 0, cs = window.caches ? caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('swat-')).map(k => caches.delete(k)))) : 0;
   Promise.all([sw, cs]).catch(() => { }).then(() => setTimeout(() => location.replace(location.pathname + '?fresh=' + Date.now()), 300)); };
 addEventListener('error', e => { const t = e.target; if (t === window || t && t.tagName === 'SCRIPT') stuck(e.message || t.src); }, true); addEventListener('unhandledrejection', e => stuck(e.reason && (e.reason.message || e.reason)));</script>
